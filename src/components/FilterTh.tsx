@@ -1,6 +1,9 @@
 'use client'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
+
+// Gap kept between the dropdown and the viewport edges.
+const EDGE = 8
 
 interface FilterThProps {
   label: string
@@ -16,25 +19,50 @@ interface FilterThProps {
 export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect, onClear, onClose }: FilterThProps) {
   const [search, setSearch]   = useState('')
   const [pending, setPending] = useState<string[]>([])
-  const [pos, setPos]         = useState({ top: 0, left: 0, minWidth: 0 })
+  const [pos, setPos]         = useState<{ top?: number; bottom?: number; left: number; minWidth: number; maxHeight?: number }>({ top: 0, left: 0, minWidth: 0 })
   const thRef = useRef<HTMLTableCellElement>(null)
+  const dropRef = useRef<HTMLDivElement>(null)
+
+  // Keeps the dropdown fully on screen — same placement as GuidColumnFilter.
+  // A filter on the last column (e.g. Status) right-aligns to its header
+  // instead of spilling off the right edge and hiding the OK button, and
+  // one near the bottom opens upward or shrinks its option list.
+  function updatePos() {
+    if (!thRef.current) return
+    const r = thRef.current.getBoundingClientRect()
+    const minWidth = Math.max(r.width, 210)
+    const dropW = Math.max(dropRef.current?.offsetWidth ?? minWidth, minWidth)
+    const dropH = dropRef.current?.scrollHeight ?? 0
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+
+    let left = r.left
+    if (left + dropW > vw - EDGE) left = Math.max(EDGE, Math.min(r.right, vw - EDGE) - dropW)
+
+    const spaceBelow = vh - r.bottom - 4 - EDGE
+    const spaceAbove = r.top - 4 - EDGE
+    if (dropH > spaceBelow && spaceAbove > spaceBelow) {
+      setPos({ bottom: vh - r.top + 4, left, minWidth, maxHeight: spaceAbove })
+    } else {
+      setPos({ top: r.bottom + 4, left, minWidth, maxHeight: spaceBelow })
+    }
+  }
 
   useEffect(() => {
     if (isOpen && thRef.current) {
-      const r = thRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.left, minWidth: Math.max(r.width, 210) })
+      updatePos()
       setPending([...activeFilter])
     }
     if (!isOpen) setSearch('')
   }, [isOpen])
 
+  // Second pass once the portal has rendered and dropRef can be measured.
+  useLayoutEffect(() => {
+    if (isOpen) updatePos()
+  }, [isOpen, opts.length])
+
   useEffect(() => {
     if (!isOpen) return
-    function updatePos() {
-      if (!thRef.current) return
-      const r = thRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.left, minWidth: Math.max(r.width, 210) })
-    }
     function onScroll() { requestAnimationFrame(updatePos) }
     const observer = new IntersectionObserver(
       ([entry]) => { if (!entry.isIntersecting) onClose() },
@@ -42,8 +70,10 @@ export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect
     )
     if (thRef.current) observer.observe(thRef.current)
     document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
     return () => {
       document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
       observer.disconnect()
     }
   }, [isOpen, onClose])
@@ -84,8 +114,13 @@ export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect
         <>
           <div style={{ position: 'fixed', inset: 0, zIndex: 9998 }} onClick={e => { e.stopPropagation(); onClose() }} />
           <div
+            ref={dropRef}
             className="col-filter-drop"
-            style={{ position: 'fixed', top: pos.top, left: pos.left, minWidth: pos.minWidth, zIndex: 9999, padding: 0 }}
+            style={{
+              position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, minWidth: pos.minWidth,
+              maxWidth: `calc(100vw - ${EDGE * 2}px)`, maxHeight: pos.maxHeight,
+              display: 'flex', flexDirection: 'column', zIndex: 9999, padding: 0,
+            }}
             onClick={e => e.stopPropagation()}
           >
             <div className="col-filter-search">
@@ -104,7 +139,9 @@ export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect
               Select All
             </label>
 
-            <div className="col-filter-opts">
+            {/* Only the option list scrolls when height is capped — the
+                search box and Reset/Cancel/OK footer always stay visible. */}
+            <div className="col-filter-opts" style={{ flex: '1 1 auto', minHeight: 60, overflowY: 'auto' }}>
               {visible.map(o => (
                 <label key={o} className={`col-filter-opt-row${pending.includes(o) ? ' fil-active' : ''}`}>
                   <input type="checkbox" checked={pending.includes(o)} onChange={() => toggleOne(o)} />

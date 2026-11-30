@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
-import { getProgramMastersByCampus } from '@/lib/api/academic/programMaster'
+import { getApprovedProgramsByCampus, getProgramMastersByCampus } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getBatchDropdownForSemesters } from '@/lib/api/academic/batch'
 import { getSponsorCategories } from '@/lib/api/student/sponsor'
@@ -13,12 +13,19 @@ export const REPORT_MAX_BATCHES = 50
 
 // Campus → Programme → Semesters → Batches, plus Sponsor, for both reports.
 // Campus and Sponsor load on page open; each other list waits for its parent.
-export function useReportScopeOptions(campusGuid: string, programGuid: string, semesterGuids: string[]) {
+//
+// `programDropdown`: Programme options from GET /program-master/dropdown
+// ?campusGuid= (login only, approved programmes only) instead of
+// /program-master/by-campus/{campusGuid}, which also needs
+// academic.program.get — a finance-only user got a 403 there and an empty
+// Programme / Semester / Batch cascade. Used by the Finance Dashboard student
+// lists and the Outstanding Report; both return programGuid/Code/Name.
+export function useReportScopeOptions(campusGuid: string, programGuid: string, semesterGuids: string[], { programDropdown = false }: { programDropdown?: boolean } = {}) {
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
   const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'all'], queryFn: () => getSponsorCategories(1, 100) })
-  const programsQuery = useQuery({
-    queryKey: ['academic', 'program-master', 'by-campus', campusGuid],
-    queryFn: () => getProgramMastersByCampus(campusGuid),
+  const programsQuery = useQuery<{ programGuid: string; programCode: string; programName: string }[]>({
+    queryKey: ['academic', 'program-master', programDropdown ? 'dropdown-by-campus' : 'by-campus', campusGuid],
+    queryFn: () => (programDropdown ? getApprovedProgramsByCampus(campusGuid) : getProgramMastersByCampus(campusGuid)),
     enabled: !!campusGuid,
   })
   const semestersQuery = useQuery({
