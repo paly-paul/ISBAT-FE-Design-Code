@@ -21,7 +21,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
 import { useCurrenciesDropdown } from '@/hooks/finance/useCurrencies'
-import { getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { findFinanceCurrency, getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
 import { useExchangeRatesByDate, ExchangeRate } from '@/hooks/finance/useExchangeRates'
 import { TodayExchangeRateModal } from '@/components/modals/finance/TodayExchangeRateModal'
 import { RatesAlreadySetNote } from '@/components/finance/RatesAlreadySetNote'
@@ -837,7 +837,9 @@ export default function PaymentConsolePage() {
     // happened to be first in the API's own currency list order. Only runs
     // when the current selection is missing/no longer valid, so it doesn't
     // fight a cashier's own pick once one's been made.
-    const preferred = ledgerTotals.find(t => currencies.some(c => c.currencyGuid === t.currencyGuid))
+    // Matched case-insensitively against the currency dropdown API's list,
+    // and set to that list's own guid so the picker shows it.
+    const preferred = ledgerTotals.map(t => findFinanceCurrency(currencies, t.currencyGuid)).find(Boolean)
     setCurrencyGuid(preferred?.currencyGuid ?? getDefaultFinanceCurrencyGuid(currencies))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currencies, ledgerTotals])

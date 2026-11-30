@@ -14,6 +14,7 @@ import { useVettingQueue } from '@/hooks/admission/useVetting'
 import { useRegistrarDeskApplications } from '@/hooks/admission/useRegistrarDesk'
 import { useAdmissionDashboard, AdmissionDashboard, AdmissionSourceMixEntry, AdmissionConversionStep } from '@/hooks/admission/useAdmissionDashboard'
 import { useMenuPagePermissions } from '@/hooks/users/usePagePermissions'
+import { AuthError } from '@/lib/api/client'
 
 const PAGE_SIZE = 6
 
@@ -201,10 +202,16 @@ export default function DashboardPage() {
   const applicantsTotalPages = Math.max(1, Math.ceil(applicantsTotalCount / PAGE_SIZE))
 
   // Vetting Queue (Task 3: from Vetting Desk page API)
-  const { data: vettingData, isLoading: isVettingLoading } = useVettingQueue(1, 5)
+  const { data: vettingData, isLoading: isVettingLoading, error: vettingError } = useVettingQueue(1, 5)
 
   // Ready to Register (Task 4: from Registrar Desk page API)
-  const { data: regDeskData, isLoading: isRegDeskLoading } = useRegistrarDeskApplications(1, 5)
+  const { data: regDeskData, isLoading: isRegDeskLoading, error: regDeskError } = useRegistrarDeskApplications(1, 5)
+
+  // A 403 from either queue's API hides that box entirely; if only one box
+  // is left, it takes the full row.
+  const isForbidden = (e: unknown) => e instanceof AuthError && e.code === 'forbidden'
+  const showVetting = !isForbidden(vettingError)
+  const showRegDesk = !isForbidden(regDeskError)
 
   // Admission Progress card: the current admission intake
   const { data: dashboard, isLoading: isDashboardLoading, error: dashboardError } = useAdmissionDashboard()
@@ -449,7 +456,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Bottom panels */}
-      <div className="g2">
+      {(showVetting || showRegDesk) && (
+      <div className="g2" style={showVetting && showRegDesk ? undefined : { gridTemplateColumns: '1fr' }}>
+        {showVetting && (
         <div className="card adm-queue">
           <div className="card-hdr">
             <div className="card-title">Vetting Queue <span className="adm-count">{vettingData?.totalCount ?? 0}</span></div>
@@ -504,7 +513,9 @@ export default function DashboardPage() {
             </ul>
           )}
         </div>
+        )}
 
+        {showRegDesk && (
         <div className="card adm-queue">
           <div className="card-hdr">
             <div className="card-title">Ready to Register <span className="adm-count">{regDeskData?.totalCount ?? 0}</span></div>
@@ -552,7 +563,9 @@ export default function DashboardPage() {
             </ul>
           )}
         </div>
+        )}
       </div>
+      )}
 
       {isViewModalOpen && (
         <ViewApplicantModal

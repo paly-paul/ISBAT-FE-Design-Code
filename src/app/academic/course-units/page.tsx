@@ -9,7 +9,7 @@ import { CourseUnitFormModal } from '@/components/modals/academic/CourseUnitForm
 import { ViewCourseUnitModal } from '@/components/modals/academic/ViewCourseUnitModal'
 import { ElectiveSelectModal } from '@/components/modals/academic/ElectiveSelectModal'
 import { Toast } from '@/components/Toast'
-// import { FilterTh } from '@/components/FilterTh' — unused now that no column has a real filterable categorical field (see fth() below)
+import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -32,8 +32,9 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  // Mid / CW / CA column filters: 'Yes' / 'No' per column key.
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  // The filter state is kept for future table filtering, but the current view does not need it yet.
+  const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [programFilter, setProgramFilter] = useState('')
   // Label for the currently-picked programme filter, preserved independently
@@ -144,7 +145,11 @@ export default function Page() {
   // every row. Search no longer needs this (see useCourseUnits above): it's
   // a real server-side filter now, so it stays correct and paginated no
   // matter how large the real table gets, without a client-side row cap.
-  const usingFullList = !!programFilter
+  // The Mid / CW / CA filters have no server param either, so they also
+  // switch to the full list — that way they cover every unit, not just the
+  // 10 rows on the current page.
+  const hasFlagFilters = Object.values(filters).some(v => v.length > 0)
+  const usingFullList = !!programFilter || hasFlagFilters
 
   // Gated on usingFullList (2026-09-09, per request — this endpoint was
   // firing twice on every page load: this 1000-row fetch plus useCourseUnits'
@@ -154,10 +159,8 @@ export default function Page() {
   // of it already being warm — accepted in exchange for not paying that
   // 1000-row cost on every single page load regardless of whether the filter
   // is ever touched. Still capped at 1000 rows (ALL_COURSE_UNITS_PAGE_SIZE)
-  // once it does fire, which is a real, known gap for programme filtering
-  // once the table exceeds that (same class of bug search just had) — not
-  // fixed here since there's no server-side "filter by programme" query
-  // param on this endpoint to switch to instead.
+  // once it does fire — fixed 2026-11-30: useAllCourseUnits now pages through
+  // in 1000-row requests until it has every unit.
   const { data: allCourseUnits = [], isLoading: isAllCourseUnitsLoading } = useAllCourseUnits(usingFullList)
   const rows = data?.items ?? []
   const searchRows = usingFullList ? allCourseUnits : rows
@@ -173,10 +176,11 @@ export default function Page() {
   // changes the server query.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, programFilter])
+  }, [debouncedSearch, programFilter, filters])
 
+  // mid / cw / ca are 0/1 flags; the filters hold 'Yes' / 'No'.
   const filteredRows = searchRows.filter(r =>
-    Object.entries(filters).every(([k, v]) => !v.length || v.includes(String((r as unknown as Record<string, unknown>)[k])))
+    Object.entries(filters).every(([k, v]) => !v.length || v.includes((r as unknown as Record<string, unknown>)[k] ? 'Yes' : 'No'))
     && (searchTrimmed.length < MIN_SEARCH_CHARS || `${r.courseUnitCode} ${r.courseUnitName}`.toLowerCase().includes(searchTrimmed.toLowerCase()))
     && (!programFilter || programCourseUnitGuids.has(r.courseUnitGuid))
   )
@@ -204,6 +208,21 @@ export default function Page() {
   // Flag badges for mid/cw/ca — these are 0/1 numeric flags on the real
   // response (same convention as isClose/defaultCountry elsewhere), not the
   // old mock's Yes/No strings.
+  function flagTh(label: string, col: 'mid' | 'cw' | 'ca') {
+    return (
+      <FilterTh
+        label={label}
+        opts={['Yes', 'No']}
+        isOpen={openFilter === col}
+        activeFilter={filters[col] ?? []}
+        onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
+        onSelect={vals => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
+        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
+        onClose={() => setOpenFilter(null)}
+      />
+    )
+  }
+
   function flagBadge(val: number) {
     return val
       ? <span className="badge badge-green"><i className="lni lni-checkmark"></i></span>
@@ -241,23 +260,23 @@ export default function Page() {
         <div className="card">
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-book"></i></span> Course Unit Master</div>
-            {/* Programme / Semester / Type filters and Export hidden per request
-                (2026-10-15). The programme-filter logic above stays in place —
-                programFilter just stays empty, so no filtering is applied.
+            {/* Programme filter re-enabled 2026-11-30 (now matches against
+                every unit, see useAllCourseUnits). */}
+            <SearchSelect
+              className="w-64 text-[var(--fs-sm)]"
+              placeholder="All Programmes"
+              options={programOptions}
+              value={programFilter}
+              onOpenChange={setProgramPickerOpen}
+              isLoading={programQuery.isLoading}
+              onChange={value => {
+                const selected = programOptions.find(option => option.value === value)
+                setProgramFilter(value)
+                setProgramFilterLabel(selected?.label ?? null)
+              }}
+            />
+            {/* Semester / Type filters and Export hidden per request (2026-10-15).
             <div className="flex gap-2">
-              <SearchSelect
-                className="w-auto text-[var(--fs-sm)]"
-                placeholder="All Programmes"
-                options={programOptions}
-                value={programFilter}
-                onOpenChange={setProgramPickerOpen}
-                isLoading={programQuery.isLoading}
-                onChange={value => {
-                  const selected = programOptions.find(option => option.value === value)
-                  setProgramFilter(value)
-                  setProgramFilterLabel(selected?.label ?? null)
-                }}
-              />
               <SearchSelect
                 className="w-auto text-[var(--fs-sm)]"
                 placeholder="All Semesters"
@@ -280,9 +299,9 @@ export default function Page() {
                   <th>Unit Name</th>
                   <th>Credits</th>
                   <th>Chapters</th>
-                  <th>Mid</th>
-                  <th>CW</th>
-                  <th>CA</th>
+                  {flagTh('Mid', 'mid')}
+                  {flagTh('CW', 'cw')}
+                  {flagTh('CA', 'ca')}
                   <th>Syllabus</th>
                 </tr>
               </thead>

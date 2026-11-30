@@ -13,7 +13,9 @@ import { CourseUnitSearchPicker, CourseUnitPickOption } from '@/components/Cours
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { useFacultyDropdown } from '@/hooks/config/useFaculties'
-import { useProgramPlannings, useCreateProgramPlannings, useUnallocatedCourseUnits, useUpdateProgramPlanning, useDeleteProgramPlanning } from '@/hooks/academic/useProgramPlannings'
+import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { useProgramPlannings, useProgramPlanningsMulti, useCreateProgramPlannings, useUnallocatedCourseUnits, useUpdateProgramPlanning, useDeleteProgramPlanning } from '@/hooks/academic/useProgramPlannings'
 import { PROGRAM_PLANNING_MAX_UNITS, type ProgramPlanningDto, type UnallocatedCourseUnit } from '@/lib/api/academic/programPlanning'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
@@ -95,18 +97,70 @@ export default function CourseAllocationPage() {
 
   const [search, setSearch] = useState('')
   const [committedSearch, setCommittedSearch] = useState('')
-  const [lecturerFilter, setLecturerFilter] = useState('')
+  // Column filters (multi-select) for the list's lecturerGuid / unitGuid /
+  // schoolGuid / intakeGuid params (get-program-plannings.md). The endpoint
+  // takes one guid per filter: with at most one value per column it's a
+  // single paged request; otherwise one request per combination of picked
+  // values, merged by useProgramPlanningsMulti.
+  const [lecturerFilter, setLecturerFilter] = useState<string[]>([])
+  const [unitFilter, setUnitFilter] = useState<string[]>([])
+  const [schoolFilter, setSchoolFilter] = useState<string[]>([])
+  const [intakeFilter, setIntakeFilter] = useState<string[]>([])
   const [page, setPage] = useState(1)
   useEffect(() => {
     const t = setTimeout(() => setCommittedSearch(search.trim()), 300)
     return () => clearTimeout(t)
   }, [search])
+  const combos = useMemo(() => {
+    const each = (vals: string[]) => (vals.length ? vals : [null])
+    const out: { search: string; lecturerGuid: string | null; unitGuid: string | null; schoolGuid: string | null; intakeGuid: string | null }[] = []
+    for (const lecturerGuid of each(lecturerFilter))
+      for (const unitGuid of each(unitFilter))
+        for (const schoolGuid of each(schoolFilter))
+          for (const intakeGuid of each(intakeFilter))
+            out.push({ search: committedSearch, lecturerGuid, unitGuid, schoolGuid, intakeGuid })
+    return out
+  }, [committedSearch, lecturerFilter, unitFilter, schoolFilter, intakeFilter])
+  const isMultiCombo = combos.length > 1
   // One server page, newest intake first. The API's search doesn't cover the
   // lecturer's name, so that has its own filter.
-  const { data, isLoading } = useProgramPlannings(page, PAGE_SIZE, { search: committedSearch, lecturerGuid: lecturerFilter || null })
-  const rows = useMemo(() => data?.items ?? [], [data])
+  const single = useProgramPlannings(page, PAGE_SIZE, combos[0], !isMultiCombo)
+  const multi = useProgramPlanningsMulti(combos, page, PAGE_SIZE, isMultiCombo)
+  const isLoading = isMultiCombo ? multi.isLoading : single.isLoading
+  const listLoaded = isMultiCombo ? !multi.isLoading : !!single.data
+  const rows = useMemo(() => (isMultiCombo ? multi.items : single.data?.items ?? []), [isMultiCombo, multi.items, single.data])
   const lecturerFilterOptions = useMemo(() => employeeDropdownItems.map(e => ({ value: e.employeeGuid, label: e.displayName })), [employeeDropdownItems])
-  const hasListFilters = !!search.trim() || !!lecturerFilter
+  const schoolFilterOptions = useMemo(() => facultyDropdownItems.map(f => ({ value: f.facultyGuid, label: f.facultyCode ? `${f.facultyCode} — ${f.facultyName}` : f.facultyName })), [facultyDropdownItems])
+  const intakeFilterOptions = useMemo(() => intakeDropdownItems.map(i => ({ value: i.intakeGuid, label: `${i.description} (${i.intakeCode})` })), [intakeDropdownItems])
+  // Which column filter popover is open, if any.
+  const [openColFilter, setOpenColFilter] = useState<string | null>(null)
+  // Course units: GET /courseunits/dropdown (every unit), loaded once the
+  // Course Unit filter is first opened; the filter's own box searches it.
+  const [unitFilterLoaded, setUnitFilterLoaded] = useState(false)
+  const unitFilterQuery = useCourseUnitDropdown(undefined, unitFilterLoaded)
+  const unitFilterOptions = useMemo(() => (unitFilterQuery.data ?? []).map(u => ({
+    value: u.courseUnitGuid,
+    label: `${u.courseUnitCode ?? '—'} — ${u.courseUnitName ?? 'Course unit'}`,
+  })), [unitFilterQuery.data])
+  const hasListFilters = !!search.trim() || lecturerFilter.length > 0 || unitFilter.length > 0 || schoolFilter.length > 0 || intakeFilter.length > 0
+  function clearColFilters() { setLecturerFilter([]); setUnitFilter([]); setSchoolFilter([]); setIntakeFilter([]); setOpenColFilter(null) }
+  function clearListFilters() { setSearch(''); clearColFilters() }
+  // One header filter (multi-select), applied server-side via `set`.
+  function colFilter(id: string, label: string, options: { value: string; label: string }[], value: string[], set: (v: string[]) => void, loading: boolean, onOpen?: () => void) {
+    return (
+      <GuidColumnFilter
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === id}
+        activeFilter={value}
+        onToggle={e => { e.stopPropagation(); onOpen?.(); setOpenColFilter(v => v === id ? null : id) }}
+        onSelect={vals => { set(vals); setOpenColFilter(null) }}
+        onClear={() => { set([]); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
   const createPlanning = useCreateProgramPlannings()
   const updatePlanning = useUpdateProgramPlanning()
   const deletePlanning = useDeleteProgramPlanning()
@@ -148,19 +202,19 @@ export default function CourseAllocationPage() {
   // module treat deletes vs. saves differently too.
   const [saved, setSaved] = useState<{ title: string; subtitle: string } | null>(null)
 
-  const totalCount = data?.totalCount ?? 0
+  const totalCount = isMultiCombo ? multi.totalCount : single.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
 
   // Clamp only against loaded data, so a pending fetch can't snap the
   // page back to 1 (same fix as Room Management / Batch Summary).
   useEffect(() => {
-    if (data && page !== safePage) setPage(safePage)
-  }, [data, page, safePage])
+    if (listLoaded && page !== safePage) setPage(safePage)
+  }, [listLoaded, page, safePage])
 
   useEffect(() => {
     setPage(1)
-  }, [committedSearch, lecturerFilter])
+  }, [committedSearch, lecturerFilter, unitFilter, schoolFilter, intakeFilter])
 
   // post-program-planning.md: lecturer / school / intake, 1 to 50 units and a
   // term (1 or 2) on each unit are required; (lecturer, unit, intake) must be
@@ -545,30 +599,27 @@ export default function CourseAllocationPage() {
       <div className="card">
         <div className="card-hdr">
           <div className="card-title"><span className="ctitle-icon"><i className="lni lni-graduation"></i></span> Allocated List</div>
-          <div className="flex gap-2 flex-wrap" style={{ flex: '1 1 auto', justifyContent: 'flex-end', minWidth: 0 }}>
-            <SearchSelect
-              placeholder="All lecturers"
-              options={lecturerFilterOptions}
-              value={lecturerFilter}
-              onChange={setLecturerFilter}
-              isLoading={isLecturersLoading}
-              style={{ flex: '0 1 240px', minWidth: 180 }}
-            />
-            <div className="inp-wrap" style={{ flex: '0 1 260px', minWidth: 180 }}>
-              <span className="inp-icon"><i className="lni lni-search-alt"></i></span>
-              <input className="ctrl" placeholder="Course unit, school or session…" aria-label="Search allocations" value={search} onChange={e => setSearch(e.target.value)} />
-            </div>
+          <div className="inp-wrap" style={{ flex: '0 1 260px', minWidth: 180 }}>
+            <span className="inp-icon"><i className="lni lni-search-alt"></i></span>
+            <input className="ctrl" placeholder="Course unit, school or session…" aria-label="Search allocations" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         </div>
-        <ScrollTable>
+        <ScrollTable
+          filters={{ lecturer: lecturerFilter, unit: unitFilter, school: schoolFilter, session: intakeFilter }}
+          onResetFilters={clearColFilters}
+        >
           <table>
             <thead>
               <tr>
                 <th style={{ width: 48 }}></th>
-                <th>Lecturer</th>
-                <th>Course Unit</th>
-                <th>School</th>
-                <th>Session</th>
+                {/* Column filters (multi-select), sent to the list as
+                    lecturerGuid / unitGuid / schoolGuid / intakeGuid
+                    (get-program-plannings.md). Term and Load have no
+                    server filter. */}
+                {colFilter('lecturer', 'Lecturer', lecturerFilterOptions, lecturerFilter, setLecturerFilter, isLecturersLoading)}
+                {colFilter('unit', 'Course Unit', unitFilterOptions, unitFilter, setUnitFilter, !unitFilterLoaded || unitFilterQuery.isLoading, () => setUnitFilterLoaded(true))}
+                {colFilter('school', 'School', schoolFilterOptions, schoolFilter, setSchoolFilter, isFacultiesLoading)}
+                {colFilter('session', 'Session', intakeFilterOptions, intakeFilter, setIntakeFilter, isIntakesLoading)}
                 <th>Term</th>
                 <th>Load</th>
               </tr>
@@ -577,7 +628,7 @@ export default function CourseAllocationPage() {
               {isLoading
                 ? <TableLoadingState colSpan={999} />
                 : rows.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={hasListFilters} onClearFilters={() => { setSearch(''); setLecturerFilter('') }} />
+                  ? <EmptyState colSpan={999} hasFilters={hasListFilters} onClearFilters={clearListFilters} />
                   : null}
               {!isLoading && rows.map(r => (
                 <tr key={r.programPlanGuid} style={editingRow?.programPlanGuid === r.programPlanGuid ? { background: 'var(--b50)' } : undefined}>

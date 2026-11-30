@@ -82,3 +82,20 @@ export function useCurrenciesDropdown(enabled = true) {
     enabled,
   })
 }
+
+// The same GET /finance/currencies/dropdown call (shares the cache above),
+// reshaped for forms that expect { currencyGuid, currencyCode, currencyName,
+// isDefault: 0|1 }: rows without a currencyGuid are dropped, and the boolean
+// isDefault becomes 1/0. Same mapping Payment Console does inline.
+export function useCurrencyDropdownOptions(enabled = true) {
+  return useQuery({
+    queryKey: [...CURRENCIES_KEY, 'dropdown'],
+    queryFn: () => getCurrenciesDropdown(),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
+    select: (items: CurrencyDropdownItem[]) => items.flatMap(c => c.currencyGuid
+      ? [{ currencyGuid: c.currencyGuid, currencyCode: c.currencyCode, currencyName: c.currencyName, isDefault: c.isDefault ? 1 : 0 }]
+      : []),
+  })
+}

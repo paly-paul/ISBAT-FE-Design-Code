@@ -34,6 +34,30 @@ export function useProgramFeeStructures(pageNumber = 1, pageSize = 1000, program
   })
 }
 
+// Every fee structure, for the Fee Structure page's column filters (Intake,
+// Local / Foreign and Status have no server param). Pages through in
+// 1000-row requests until totalCount is reached, so nothing past row 1000
+// is dropped as the table grows.
+const ALL_FEE_STRUCTURES_PAGE_SIZE = 1000
+
+async function getAllProgramFeeStructures(): Promise<ProgramFeeStructureHeader[]> {
+  const first = await getProgramFeeStructures(1, ALL_FEE_STRUCTURES_PAGE_SIZE)
+  const pages = Math.ceil(first.totalCount / ALL_FEE_STRUCTURES_PAGE_SIZE)
+  if (pages <= 1) return first.items
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => getProgramFeeStructures(i + 2, ALL_FEE_STRUCTURES_PAGE_SIZE).then(res => res.items)),
+  )
+  return [...first.items, ...rest.flat()]
+}
+
+export function useAllProgramFeeStructures(enabled: boolean) {
+  return useQuery({
+    queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'all'],
+    queryFn: getAllProgramFeeStructures,
+    enabled,
+  })
+}
+
 // A programme's active fee structures, for pickers outside the Academic module.
 export function useFeeStructureDropdown(programGuid: string, enabled = true) {
   return useQuery({
@@ -51,11 +75,12 @@ export function useFeeStructureDropdown(programGuid: string, enabled = true) {
 // Lecturer Skills already went through. getProgramFeeStructures is already
 // confirmed to genuinely support pageNumber/pageSize/search together with a
 // real totalCount envelope — see its own comment.
-export function useProgramFeeStructuresPaged(page: number, pageSize: number, search: string, programGuid?: string | null) {
+export function useProgramFeeStructuresPaged(page: number, pageSize: number, search: string, programGuid?: string | null, enabled = true) {
   return useQuery({
     queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'paged', page, pageSize, search, programGuid ?? ''],
     queryFn: () => getProgramFeeStructures(page, pageSize, programGuid || undefined, search),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 

@@ -119,7 +119,14 @@ export function SearchSelect({
   useLayoutEffect(() => {
     if (!open || !dropRef.current) return
     const overflow = dropRef.current.getBoundingClientRect().right - (window.innerWidth - 8)
-    if (overflow > 0) setPos(p => ({ ...p, left: Math.max(8, p.left - overflow) }))
+    // Whole pixels only, and only when the shift actually moves it. A
+    // sub-pixel overflow (layout rounding) would otherwise nudge `left` by a
+    // fraction on every pass and re-run this effect until React gives up
+    // ("Maximum update depth exceeded"); likewise once pinned at the margin.
+    if (overflow >= 1) setPos(p => {
+      const left = Math.max(8, Math.floor(p.left - Math.ceil(overflow)))
+      return left === p.left ? p : { ...p, left }
+    })
   }, [open, pos])
 
   function openDrop() {

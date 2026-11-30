@@ -10,7 +10,9 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useProgramFeeStructuresPaged, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { useProgramFeeStructuresPaged, useAllProgramFeeStructures, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
 import { useProgramDropdown, useProgramsByGuids } from '@/hooks/academic/useProgramMaster'
 import type { ProgramDropdownItem } from '@/lib/api/academic/programMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -39,6 +41,18 @@ export default function Page() {
   // programme's fee structures via the list endpoint's ?programGuid=.
   const [programFilter, setProgramFilter] = useState<ProgramDropdownItem | null>(null)
   const { data: allPrograms = [] } = useProgramDropdown()
+  const allProgramsByGuid = new Map(allPrograms.map(p => [p.programGuid, p]))
+
+  // Column filters (multi-select). Programme, Intake, Local / Foreign and
+  // Status. The list endpoint only filters by one programmeGuid and has no
+  // params for the rest, so while any of them is set the page loads every
+  // fee structure once (useAllProgramFeeStructures) and filters and pages
+  // it here — covering every row, not just the current page.
+  const [colFilters, setColFilters] = useState<{ program: string[]; intake: string[]; origin: string[]; status: string[] }>({ program: [], intake: [], origin: [], status: [] })
+  const [openColFilter, setOpenColFilter] = useState<string | null>(null)
+  const hasColFilters = Object.values(colFilters).some(v => v.length > 0)
+  function setColFilter(key: keyof typeof colFilters, vals: string[]) { setColFilters(f => ({ ...f, [key]: vals })); setPage(1); setOpenColFilter(null) }
+  function clearColFilters() { setColFilters({ program: [], intake: [], origin: [], status: [] }); setPage(1); setOpenColFilter(null) }
 
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
@@ -46,14 +60,16 @@ export default function Page() {
   // requested for the page on screen (see useProgramFeeStructuresPaged),
   // not the whole table in one 1000-row shot, same conversion Programme
   // Master's own table already went through.
-  const { data, isLoading, isFetching } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, programFilter?.programGuid)
-  const records = data?.items ?? []
-  const totalCount = data?.totalCount ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+  const { data, isLoading: pagedLoading, isFetching } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, programFilter?.programGuid, !hasColFilters)
+  const allQuery = useAllProgramFeeStructures(hasColFilters)
+  const records = hasColFilters ? allQuery.data ?? [] : data?.items ?? []
+  const isLoading = hasColFilters ? allQuery.isLoading : pagedLoading
+  const searchPending = !hasColFilters && searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
 
-  // Programme column — one by-guids request for the programmes on this page.
-  const programsByGuid = useProgramsByGuids(records.map(r => r.programGuid))
+  // Programme column — one by-guids request for the programmes on this page
+  // (the full list falls back to the programme dropdown's names).
+  const programsByGuid = useProgramsByGuids(hasColFilters ? [] : records.map(r => r.programGuid))
+  function programmeOf(guid: string) { return programsByGuid.get(guid) ?? allProgramsByGuid.get(guid) }
 
   function nav(id: string) { router.push('/academic/' + id) }
   function openModal(id: string)  { setOpenModals(prev => new Set(prev).add(id)) }
@@ -88,8 +104,10 @@ export default function Page() {
     // Kept client-side too, in case the backend ignores ?programGuid=.
     if (programFilter && r.programGuid !== programFilter.programGuid) return false
     if (searchTrimmed.length < MIN_SEARCH_CHARS) return true
-    const programme = programsByGuid.get(r.programGuid)
-    if (!programme && r.programGuid) return true
+    const programme = programmeOf(r.programGuid)
+    // Paged mode trusts the server's ?search= until the name resolves; the
+    // full list has no server search, so it matches on what it has.
+    if (!programme && r.programGuid && !hasColFilters) return true
     const haystack = `${r.feeCode} ${r.feeDesc} ${programme?.programName ?? ''} ${programme?.programCode ?? ''}`
     return haystack.toLowerCase().includes(searchTrimmed.toLowerCase())
   }
@@ -121,13 +139,25 @@ export default function Page() {
 
   function clearProgramFilter() { setProgramFilter(null); setPage(1) }
 
+  function matchesColFilters(r: ProgramFeeStructureHeader) {
+    const f = colFilters
+    return (!f.program.length || f.program.includes(r.programGuid))
+      && (!f.intake.length || f.intake.includes(r.intakeGuid ?? ''))
+      && (!f.origin.length || f.origin.includes(r.localOrForeign ? 'Foreign' : 'Local'))
+      && (!f.status.length || f.status.includes(r.status ? 'Active' : 'Inactive'))
+  }
+
   // Re-filter client-side on top of whatever the server sent back, so
   // results stay correct even if the backend doesn't actually honor
-  // ?search= (see the note on getProgramFeeStructures).
-  const pageItems = records.filter(matchesSearch)
+  // ?search= (see the note on getProgramFeeStructures). With column filters
+  // on, `records` is every fee structure, so it's filtered and paged here.
+  const matched = records.filter(r => matchesSearch(r) && matchesColFilters(r))
+  const pageItems = hasColFilters ? matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matched
+  const totalCount = hasColFilters ? matched.length : data?.totalCount ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
   function suggestionSecondary(r: ProgramFeeStructureHeader) {
-    const programme = programsByGuid.get(r.programGuid)
+    const programme = programmeOf(r.programGuid)
     return programme ? `${r.feeDesc} · ${programme.programName}` : r.feeDesc
   }
 
@@ -138,6 +168,39 @@ export default function Page() {
     if (!intakeGuid) return '—'
     const intake = intakeDropdownItems.find(i => i.intakeGuid === intakeGuid)
     return intake ? String(intake.intakeCode) : '—'
+  }
+
+  const programOptions = allPrograms.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+  const intakeOptions = intakeDropdownItems.map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` }))
+
+  function guidTh(key: 'program' | 'intake', label: string, options: { value: string; label: string }[]) {
+    return (
+      <GuidColumnFilter
+        label={label}
+        options={options}
+        isOpen={openColFilter === key}
+        activeFilter={colFilters[key]}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => setColFilter(key, vals)}
+        onClear={() => setColFilter(key, [])}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
+
+  function textTh(key: 'origin' | 'status', label: string, opts: string[]) {
+    return (
+      <FilterTh
+        label={label}
+        opts={opts}
+        isOpen={openColFilter === key}
+        activeFilter={colFilters[key]}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => setColFilter(key, vals)}
+        onClear={() => setColFilter(key, [])}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
   }
 
   return (
@@ -185,27 +248,27 @@ export default function Page() {
           />
         </div>
 
-        <ScrollTable>
+        <ScrollTable filters={colFilters} onResetFilters={clearColFilters}>
           <table>
             <thead>
               <tr>
                 <th style={{ width: 48 }}></th>
                 <th>Fee Code</th>
                 <th>Description</th>
-                <th>Programme</th>
-                <th>Intake</th>
-                <th>Local / Foreign</th>
-                <th>Status</th>
+                {guidTh('program', 'Programme', programOptions)}
+                {guidTh('intake', 'Intake', intakeOptions)}
+                {textTh('origin', 'Local / Foreign', ['Local', 'Foreign'])}
+                {textTh('status', 'Status', ['Active', 'Inactive'])}
               </tr>
             </thead>
             <tbody>
               {(isLoading || searchPending)
                 ? <TableLoadingState colSpan={999} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search || !!programFilter} onClearFilters={() => { setSearch(''); setProgramFilter(null); setPage(1) }} />
+                  ? <EmptyState colSpan={999} hasFilters={!!search || !!programFilter || hasColFilters} onClearFilters={() => { setSearch(''); setProgramFilter(null); clearColFilters() }} />
                   : null}
               {!(isLoading || searchPending) && pageItems.map(r => {
-                const programme = programsByGuid.get(r.programGuid)
+                const programme = programmeOf(r.programGuid)
                 return (
                   <tr key={r.feeHdGuid}>
                     <td>

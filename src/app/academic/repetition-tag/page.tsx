@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -7,11 +7,12 @@ import { TableSearch } from '@/components/TableSearch'
 import { RepTagFormModal } from '@/components/modals/academic/RepTagFormModal'
 import { ViewRepTagModal } from '@/components/modals/academic/ViewRepTagModal'
 import { Toast } from '@/components/Toast'
-import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useRepetitionTagsPaged, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
+import { useRepetitionTagsPaged, useRepetitionTagsForLevels, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
+import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
 
@@ -26,8 +27,9 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
+  // Programme Level column filter: programLevelGuids, applied server-side.
+  const [levelGuids, setLevelGuids] = useState<string[]>([])
+  const [levelFilterOpen, setLevelFilterOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [editingRepTagGuid, setEditingRepTagGuid] = useState<string | null>(null)
   const [viewingRepTagGuid, setViewingRepTagGuid] = useState<string | null>(null)
@@ -66,15 +68,6 @@ export default function Page() {
     })
   }
 
-  useEffect(() => {
-    function closeFilter(e: MouseEvent) {
-      const target = e.target as HTMLElement
-      if (!target.closest('th')) setOpenFilter(null)
-    }
-    document.addEventListener('click', closeFilter)
-    return () => document.removeEventListener('click', closeFilter)
-  }, [])
-
   // Previous hardcoded rows (pre GET /api/v1/academic/course-unit-repetitions
   // integration) — kept here for reference until the backend fields are
   // fully confirmed.
@@ -87,33 +80,38 @@ export default function Page() {
   // ]
 
   // Real server-side pagination (2026-09-09) — only PAGE_SIZE rows are ever
-  // requested for the page on screen (see useRepetitionTagsPaged), not the
-  // whole table in one 1000-row shot. Trade-off: the Programme Level column
-  // filter below can now only narrow the rows already on the current page,
-  // same "server search, client filter stays page-scoped" trade-off
-  // enquiry-list's own Channel/Intake filters made.
+  // requested for the page on screen (see useRepetitionTagsPaged). Search and
+  // the Programme Level filter (programLevelGuid) are both applied by the
+  // server, so they cover every tag, not just the current page. One level →
+  // one paged request; several → useRepetitionTagsForLevels.
   const [page, setPage] = useState(1)
   const searchTrimmed = search.trim()
   // Only actually queried once the term clears MIN_SEARCH_CHARS, same gate
   // TableSearch's own dropdown uses, so a 1-character keystroke doesn't fire
   // a request.
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch)
-  const rows = data?.items ?? []
-  const totalCount = data?.totalCount ?? 0
+  const multiLevel = levelGuids.length > 1
+  const single = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids[0] ?? '', !multiLevel)
+  const multi = useRepetitionTagsForLevels(levelGuids, page, PAGE_SIZE, activeSearch, multiLevel)
+  const rows = multiLevel ? multi.items : single.data?.items ?? []
+  const totalCount = multiLevel ? multi.totalCount : single.data?.totalCount ?? 0
+  const isLoading = multiLevel ? multi.isLoading : single.isLoading
+  const isFetching = multiLevel ? multi.isFetching : single.isFetching
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+
+  // Filter options from GET /program-levels/dropdown, loaded once the filter opens.
+  const { data: levels = [], isLoading: levelsLoading } = useProgramLevelsDropdown(levelFilterOpen || levelGuids.length > 0)
+  const levelOptions = levels.map(l => ({ value: l.guid, label: l.name }))
+
+  function applyLevels(vals: string[]) { setLevelGuids(vals); setPage(1); setLevelFilterOpen(false) }
 
   const createRepetitionTag = useCreateRepetitionTag()
   const updateRepetitionTag = useUpdateRepetitionTag()
   const deleteRepetitionTag = useDeleteRepetitionTag()
 
-  // Search already happened server-side (see useRepetitionTagsPaged above) —
-  // this only applies the column filter on top of the current page's rows.
-  const filteredRows = rows.filter(r =>
-    Object.entries(filters).every(([k, v]) => !v.length || v.includes(String((r as unknown as Record<string, unknown>)[k])))
-  )
-  const pageItems = filteredRows
+  const filteredRows = rows
+  const pageItems = rows
 
   // Live preview shown in the search dropdown as the user types — rows are
   // already server-filtered by activeSearch, so this just previews up to 8
@@ -121,21 +119,6 @@ export default function Page() {
   // searchMatches). Empty below MIN_SEARCH_CHARS, matching TableSearch's own
   // minChars gate on when the dropdown is even allowed to open.
   const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? filteredRows.slice(0, 8) : []
-
-  function fth(label: string, col: string, opts: string[]) {
-    return (
-      <FilterTh
-        label={label}
-        opts={opts}
-        isOpen={openFilter === col}
-        activeFilter={filters[col] ?? []}
-        onToggle={(e) => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
-        onClose={() => setOpenFilter(null)}
-      />
-    )
-  }
 
   return (
     <>
@@ -168,21 +151,31 @@ export default function Page() {
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
-          <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
+          <ScrollTable filters={{ programLevelGuid: levelGuids }} onResetFilters={() => applyLevels([])}>
             <table>
               <thead>
                 <tr>
                   <th style={{ width: 48 }}></th>
                   <th>Repetition Tag Code</th>
                   <th>Description</th>
-                  {fth('Programme Level', 'levelName', ["Bachelor's Degree", 'Diploma', "Master's Degree", 'Postgraduate Diploma', 'Certificate', 'PhD / Doctorate'])}
+                  <GuidColumnFilter
+                    label="Programme Level"
+                    options={levelOptions}
+                    isLoading={levelsLoading}
+                    isOpen={levelFilterOpen}
+                    activeFilter={levelGuids}
+                    onToggle={e => { e.stopPropagation(); setLevelFilterOpen(v => !v) }}
+                    onSelect={applyLevels}
+                    onClear={() => applyLevels([])}
+                    onClose={() => setLevelFilterOpen(false)}
+                  />
                 </tr>
               </thead>
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || Object.values(filters).some(v => v.length > 0)} onClearFilters={() => { setSearch(''); setFilters({}); setPage(1) }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || levelGuids.length > 0} onClearFilters={() => { setSearch(''); applyLevels([]) }} />
                     : null}
                 {!(isLoading || searchPending) && pageItems.map((r) => (
                   <tr key={r.courseUnitRepetitionGuid}>

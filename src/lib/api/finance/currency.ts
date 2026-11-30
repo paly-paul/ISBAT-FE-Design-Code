@@ -47,6 +47,16 @@ export function getFinanceCurrencies(): Promise<FinanceCurrency[]> {
 // matching the `UGX` code directly when no row is flagged, then to the
 // first currency in the list as a last resort so the picker is never left
 // on a value that isn't actually one of the options.
+// Finds a currencyGuid that some other API returned (ledger lines, totals,
+// payments) in the currency dropdown API's own list. Case-insensitive: the
+// same GUID can come back in a different case from different endpoints, and
+// an exact match then finds nothing.
+export function findFinanceCurrency<T extends { currencyGuid: string }>(currencies: T[], guid: string | null | undefined): T | undefined {
+  if (!guid) return undefined
+  const g = guid.toLowerCase()
+  return currencies.find(c => c.currencyGuid?.toLowerCase() === g)
+}
+
 export function getDefaultFinanceCurrencyGuid(currencies: Pick<FinanceCurrency, 'currencyGuid' | 'currencyCode' | 'isDefault'>[]): string {
   const preferred = currencies.find(c => c.isDefault === 1) ?? currencies.find(c => c.currencyCode === 'UGX')
   return preferred?.currencyGuid ?? currencies[0]?.currencyGuid ?? ''
