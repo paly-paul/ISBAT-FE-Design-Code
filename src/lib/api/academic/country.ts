@@ -71,15 +71,18 @@ export type CountryInput = Omit<Country, 'countryGuid'>
 // 3-digit code. Strips that padding back to the real code; used by the
 // admission enquiry forms' phone-code dropdown (online/kiosk/ondesk-enquiry)
 // instead of countryPrefix.
+/** Parse a numeric ITU dial code (e.g. "256", "001", "+256" -> "+256"), ignoring alpha abbreviations like "UG". */
+export function parseNumericDialCode(raw?: string | null): string {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed) return ''
+  const bare = trimmed.startsWith('+') ? trimmed.slice(1).trim() : trimmed
+  if (!/^\d+$/.test(bare)) return ''
+  const normalized = bare.replace(/^0+/, '')
+  return normalized ? `+${normalized}` : ''
+}
+
 export function dialCode(country: { countryCode?: string; countryPrefix?: string | null }): string {
-  if (country.countryPrefix && country.countryPrefix.trim()) {
-    const trimmed = country.countryPrefix.trim()
-    return trimmed.startsWith('+') ? trimmed : `+${trimmed.replace(/^0+(?=\d)/, '')}`
-  }
-  if (country.countryCode && country.countryCode.trim()) {
-    return `+${country.countryCode.trim().replace(/^0+(?=\d)/, '')}`
-  }
-  return ''
+  return parseNumericDialCode(country.countryPrefix) || parseNumericDialCode(country.countryCode)
 }
 
 // The home country (Uganda). Never "first row" — the list's order isn't
@@ -113,11 +116,9 @@ export function findDefaultCountry(countryList: Array<Country | CountryDropdownI
 }
 
 // A countries/dropdown row in the full Country shape the pickers and
-// findDefaultCountry/dialCode work with. The dropdown has no countryCode, so
-// it's derived from countryPrefix (the dial code) the same way
-// findDefaultCountry does — dialCode() reads countryPrefix first anyway.
+// findDefaultCountry/dialCode work with. Drops non-numeric alpha prefixes like "UG".
 export function countryFromDropdown(dto: CountryDropdownItemDto): Country {
-  const dial = (dto.countryPrefix ?? '').replace(/^\+/, '').replace(/^0+(?=\d)/, '')
+  const dial = parseNumericDialCode(dto.countryPrefix).replace(/^\+/, '')
   return {
     countryGuid: dto.countryGuid,
     countryCode: dial,
@@ -128,18 +129,45 @@ export function countryFromDropdown(dto: CountryDropdownItemDto): Country {
   }
 }
 
+/** Unique numeric phone-code options: list shows "+256 · Uganda", closed trigger shows "+256". */
+export function dialCodeOptions(
+  countries: Country[],
+  includePlus = true,
+): { value: string; label: string; selectedLabel: string }[] {
+  const seen = new Set<string>()
+  const out: { value: string; label: string; selectedLabel: string }[] = []
+  for (const c of countries) {
+    const selectedLabel = dialCode(c)
+    if (!selectedLabel || seen.has(selectedLabel)) continue
+    seen.add(selectedLabel)
+    out.push({
+      value: includePlus ? selectedLabel : selectedLabel.slice(1),
+      label: `${selectedLabel} · ${c.countryName}`,
+      selectedLabel,
+    })
+  }
+  return out
+}
+
 // Options for a phone dial-code picker whose value is the country's GUID
 // (sent as e.g. mobileCountryGuid), labelled "+256 · Uganda". Built from the
 // picker's current search page; the selected country is kept listed (from
 // the full list) so the closed picker never renders blank. The label uses
 // dialCode() rather than countryPrefix, which isn't a dial code ("UG", "IND").
-export function phoneCountryOptions(pageCountries: Country[], allCountries: Country[], selectedGuid: string): { value: string; label: string }[] {
-  const label = (c: Country) => `${dialCode(c)} · ${c.countryName}`
-  const options = pageCountries.map(c => ({ value: c.countryGuid, label: label(c) }))
+export function phoneCountryOptions(pageCountries: Country[], allCountries: Country[], selectedGuid: string): { value: string; label: string; selectedLabel?: string }[] {
+  const toOption = (c: Country) => {
+    const code = dialCode(c)
+    return {
+      value: c.countryGuid,
+      label: code ? `${code} · ${c.countryName}` : c.countryName,
+      ...(code ? { selectedLabel: code } : {}),
+    }
+  }
+  const options = pageCountries.map(toOption)
   const selected = selectedGuid && !options.some(o => o.value === selectedGuid)
     ? allCountries.find(c => c.countryGuid === selectedGuid)
     : undefined
-  return selected ? [{ value: selected.countryGuid, label: label(selected) }, ...options] : options
+  return selected ? [toOption(selected), ...options] : options
 }
 
 // Options for a plain country picker (value = GUID, label = name), with the
@@ -209,17 +237,7 @@ export async function getCountries(page = 1, pageSize = 10): Promise<Country[]> 
   } catch (err: any) {
     if (err?.code === 'forbidden' || err?.status === 403 || err?.message?.includes('403') || err?.message?.includes('permission')) {
       const dtos = await getCountriesDropdown()
-      return dtos.map(dto => {
-        const dial = (dto.countryPrefix ?? '').replace(/^\+/, '').replace(/^0+(?=\d)/, '')
-        return {
-          countryGuid: dto.countryGuid,
-          countryCode: dial || dto.countryPrefix || '',
-          countryName: dto.countryName,
-          nationality: dto.nationality,
-          defaultCountry: dto.isDefault ? 1 : 0,
-          countryPrefix: dto.countryPrefix ?? '',
-        }
-      })
+      return dtos.map(countryFromDropdown)
     }
     throw err
   }

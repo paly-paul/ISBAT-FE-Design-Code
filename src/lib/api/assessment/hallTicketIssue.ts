@@ -1,12 +1,9 @@
 import { apiGet, apiGetBlob, apiPost, apiPostWithMessage } from '../client'
 
 // Hall Ticket Issue endpoints (assessment-attendance-service/assessment/
-// hall-ticket-issue/*.md). Backs three pages, per their page docs
-// (pages/assessment/hall-ticket-*.md, 2026-10-06):
-//  - /assessment/hall-ticket             — eligibility + issue only
-//  - /assessment/hall-print              — single-student print
-//  - /assessment/hall-ticket-print-all   — whole-intake combined PDF
-// `term` is always 1 or 2 — there's no API for it, the pages supply it.
+// hall-ticket-issue/*.md), consumed by the unified /assessment/hall-ticket
+// screen (gated by assessment.hallticket.{get,issue,print,printall}).
+// `term` is always 1 or 2 — there's no API for it, the page supplies it.
 
 export type HallTicketTerm = 1 | 2
 

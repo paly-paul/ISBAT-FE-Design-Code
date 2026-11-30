@@ -21,10 +21,11 @@ export interface UeAttendanceUnitDto {
 
 export interface UeAttendanceScheduleDto {
   universityExamGuid: string
-  examDate: string
-  startTime: string
-  endTime: string
-  ueType: number
+  examDate: string | null
+  startTime: string | null
+  endTime: string | null
+  ueType: number | string
+  canMarkAttendance?: boolean
 }
 
 export interface UeAttendanceStudentDto {
@@ -82,7 +83,7 @@ export function getUeAttendanceUnits(programGuid: string, semesterGuid: string) 
 export function getUeAttendanceSchedule(programGuid: string, semesterGuid: string, unitGuid: string, intakeGuid: string, ueType: number) {
   if (!programGuid || !semesterGuid || !unitGuid || !intakeGuid) return Promise.reject(new Error('Missing params'))
   if (MOCK_AUTH) {
-    return Promise.resolve({ universityExamGuid: 'exam-1', examDate: '2026-12-09', startTime: '11:00:00', endTime: '13:00:00', ueType })
+    return Promise.resolve({ universityExamGuid: 'exam-1', examDate: '2026-12-09', startTime: '11:00:00', endTime: '13:00:00', ueType, canMarkAttendance: true })
   }
   return apiGet<UeAttendanceScheduleDto>(`/api/v1/assessment/ue-attendance/schedule?programGuid=${programGuid}&semesterGuid=${semesterGuid}&unitGuid=${unitGuid}&intakeGuid=${intakeGuid}&ueType=${ueType}`)
 }

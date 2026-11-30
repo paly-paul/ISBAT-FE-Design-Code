@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 
-type Opt = { value: string; label: string; disabled?: boolean }
+type Opt = { value: string; label: string; selectedLabel?: string; disabled?: boolean }
 
 interface SearchSelectProps {
   options: (string | Opt)[]
@@ -202,7 +202,7 @@ export function SearchSelect({
     onOpenChange?.(false)
   }
 
-  const displayLabel = selected?.label ?? placeholder ?? (normalised[0]?.label ?? '')
+  const displayLabel = selected?.selectedLabel ?? selected?.label ?? placeholder ?? (normalised[0]?.selectedLabel ?? normalised[0]?.label ?? '')
   const isEmpty      = !selected && placeholder !== undefined
   // Only a field built with a placeholder has a real "unselected" state to
   // clear back to — an uncontrolled select with no placeholder always
@@ -219,7 +219,7 @@ export function SearchSelect({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openDrop())}
       >
-        <span className={`ss-label${isEmpty ? ' ss-placeholder' : ''}`} title={displayLabel || undefined}>{displayLabel}</span>
+        <span className={`ss-label${isEmpty ? ' ss-placeholder' : ''}`} title={selected?.label ?? (displayLabel || undefined)}>{displayLabel}</span>
         {clearable && (
           <span
             role="button"
