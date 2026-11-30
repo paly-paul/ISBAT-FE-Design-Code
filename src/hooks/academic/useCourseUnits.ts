@@ -41,10 +41,23 @@ const ALL_COURSE_UNITS_PAGE_SIZE = 1000
 // to the course-units table page itself, which now pages 10 at a time via
 // useCourseUnits() above. Kept as a separate query key/staleTime so paging
 // through the table doesn't touch this cache and vice versa.
+// Fetches page after page of ALL_COURSE_UNITS_PAGE_SIZE until totalCount is
+// reached, so it really is every unit — a single 1000-row request silently
+// dropped everything past row 1000 once the table grew beyond that.
+async function getAllCourseUnitPages(): Promise<CourseUnit[]> {
+  const first = await getCourseUnits(1, ALL_COURSE_UNITS_PAGE_SIZE)
+  const pages = Math.ceil(first.totalCount / ALL_COURSE_UNITS_PAGE_SIZE)
+  if (pages <= 1) return first.items
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => getCourseUnits(i + 2, ALL_COURSE_UNITS_PAGE_SIZE).then(res => res.items)),
+  )
+  return [...first.items, ...rest.flat()]
+}
+
 export function useAllCourseUnits(enabled = true) {
   return useQuery({
     queryKey: [...COURSE_UNITS_KEY, 'all'],
-    queryFn: () => getCourseUnits(1, ALL_COURSE_UNITS_PAGE_SIZE).then(res => res.items),
+    queryFn: getAllCourseUnitPages,
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,
