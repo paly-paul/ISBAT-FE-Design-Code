@@ -8,8 +8,7 @@ import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePaidStudents, PaidStudent, PaymentKindFilter } from '@/hooks/admission/usePaidStudents'
-import { canPrintPaidReceipt } from '@/lib/api/admission/paidStudents'
-import { getApplicationPaymentReceiptPdf } from '@/lib/api/admission/applicationPayment'
+import { canPrintPaidReceipt, getPaidStudentReceiptPdf } from '@/lib/api/admission/paidStudents'
 import { APPLICATION_STAGES, STAGE_IN_PROGRESS } from '@/lib/api/admission/applicationStatusReport'
 import { AuthError } from '@/lib/api/client'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
@@ -95,7 +94,7 @@ export default function PaidStudentsPage() {
     if (printing) return
     setPrinting(r.paymentGuid)
     try {
-      await openPdfInNewTab(() => getApplicationPaymentReceiptPdf(r.paymentGuid), `Receipt_${r.receiptNo ?? r.paymentGuid}.pdf`)
+      await openPdfInNewTab(() => getPaidStudentReceiptPdf(r.paymentGuid), `Receipt_${r.receiptNo ?? r.paymentGuid}.pdf`)
     } catch (err) {
       // receipt_generation_failed means Finance couldn't be reached; it's
       // safe to try again, so say so rather than calling it a failure.

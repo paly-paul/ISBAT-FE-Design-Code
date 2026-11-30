@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { FinanceCurrency, getDefaultFinanceCurrencyGuid, getFinanceCurrencies } from '@/lib/api/finance/currency'
+import { FinanceCurrency, findFinanceCurrency, getDefaultFinanceCurrencyGuid, getFinanceCurrencies } from '@/lib/api/finance/currency'
 
 const FINANCE_CURRENCIES_KEY = ['finance-currencies']
 
@@ -19,4 +19,4 @@ export function useFinanceCurrencies(enabled = true) {
 }
 
 export type { FinanceCurrency }
-export { getDefaultFinanceCurrencyGuid }
+export { findFinanceCurrency, getDefaultFinanceCurrencyGuid }

@@ -4,12 +4,11 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { useTimetableIntakes, useTimetableBySlot, useTimeSlots, SlotAuditParams } from '@/hooks/academic/useTimetable'
 import {
   TERM_OPTIONS, useTeachingDays, intakeOptionLabel, allowedDayCodes, capacityState, entryUnits, entryBatches,
-  slotName, slotRange, downloadCsv,
+  slotName, slotRange,
 } from '@/components/timetable/ttShared'
 
 // Time Slot Audit (timetable-page.md §4) — every room in use at one batch
@@ -21,7 +20,6 @@ const STATUS = {
 } as const
 
 export default function SlotAuditPage() {
-  const permissions = usePagePermissions()
   const { data: ttIntakes } = useTimetableIntakes()
   const { data: intakes = [] } = useIntakesDropdown()
   const { data: batchTimes = [] } = useBatchTimesDropdown()
@@ -60,27 +58,12 @@ export default function SlotAuditPage() {
   const shownShift = batchTimes.find(b => b.batchTimeGuid === params?.batchTimeGuid)?.batchTime
   const caption = params ? `${shownDay?.dayName ?? ''} · ${shownSlot ? `${slotName(shownSlot)} (${slotRange(shownSlot.startTime, shownSlot.endTime)})` : ''} · ${shownShift ?? ''} Shift` : ''
 
-  function exportExcel() {
-    downloadCsv(
-      `time-slot-audit-${(shownDay?.dayName ?? 'day').toLowerCase()}-${shownSlot?.timeSlotCode ?? 'slot'}.csv`,
-      ['#', 'Faculty', 'Course Unit', 'Batch', 'Room', 'Head Count', 'Capacity', 'Status'],
-      rows.map((e, i) => {
-        const st = capacityState(e.headCount, e.roomCapacity)
-        return [i + 1, e.lecturerName ?? '', entryUnits(e).code, entryBatches(e), e.roomCode, e.headCount, e.roomCapacity ?? '', st ? STATUS[st].label : '']
-      }),
-    )
-  }
-
   return (
     <div className="page active">
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Time Slot-wise Audit</div>
           <div className="pg-sub">Campus-wide room occupancy at any given hour</div>
-        </div>
-        <div className="flex gap-2 tt-no-print">
-          {permissions.export && <button type="button" className="btn btn-neu btn-sm" disabled={!data} onClick={() => window.print()}><i className="lni lni-files"></i> PDF</button>}
-          {permissions.export && <button type="button" className="btn btn-success btn-sm" disabled={!data || rows.length === 0} onClick={exportExcel}><i className="lni lni-download"></i> Excel</button>}
         </div>
       </div>
 

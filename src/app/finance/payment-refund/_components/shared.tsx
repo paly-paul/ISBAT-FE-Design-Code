@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { stripLeadingZeros } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import DatePicker from '@/components/DatePicker'
@@ -11,7 +11,8 @@ import {
   useRefundsByApplication,
   useTotalPaid,
 } from '@/hooks/finance/usePaymentRefund'
-import { useFinanceCurrencies, getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 import { formatDate } from '@/lib/date'
 import { AuthError } from '@/lib/api/client'
 import { mockCreateRefund, mockGetLedgerDetailsBatch, mockGetRefundsByApplication, mockGetTotalPaid } from './mockData'
@@ -108,7 +109,9 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
   const { data: totalPaidReal } = useTotalPaid(applicationGuid, ledgerGuid || null, !useMock && !!ledgerGuid)
   const totalPaid = useMock ? (ledgerGuid ? mockGetTotalPaid(applicationGuid, ledgerGuid) : null) : totalPaidReal
 
-  const { data: currencies = [] } = useFinanceCurrencies(true)
+  // Currency dropdown API (GET /finance/currencies/dropdown) — open to any
+  // signed-in user, unlike GET /finance/currencies.
+  const { data: currencies = [] } = useCurrencyDropdownOptions()
   const [currencyGuid, setCurrencyGuid] = useState('')
   const [refundAmount, setRefundAmount] = useState('')
   const [refundDate, setRefundDate] = useState(todayYmd)
@@ -152,7 +155,34 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
   }, [currencies])
 
   const createRefund = useCreateRefund()
-  const selectedCurrency = currencies.find(c => c.currencyGuid === currencyGuid)
+
+  // Map every currencyGuid the refund APIs return (ledger lines, total-paid,
+  // refund history) onto the currency dropdown API's own rows. Matched
+  // case-insensitively: the GUID can come back in a different case from
+  // /finance/currencies, and an exact-match lookup then left the Currency
+  // dropdown blank and the amounts without a currency.
+  const currencyByGuid = useMemo(
+    () => new Map(currencies.map(c => [c.currencyGuid.toLowerCase(), c])),
+    [currencies],
+  )
+  const findCurrency = (guid: string | null | undefined) => (guid ? currencyByGuid.get(guid.toLowerCase()) : undefined)
+  const selectedCurrency = findCurrency(currencyGuid)
+  const sameCurrency = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+  // When the ledger's currencyGuid isn't in the currency dropdown list at all
+  // (not just a case difference), auto-fill the dropdown by matching the
+  // total-paid API's currencyName ("Uganda Shillings" ↔ "Uganda Shilling"),
+  // then the ledger line's currencyCode, against the dropdown API's rows.
+  useEffect(() => {
+    if (!ledgerGuid || !currencyGuid || currencies.length === 0 || findCurrency(currencyGuid)) return
+    const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase().replace(/s$/, '')
+    const name = norm(totalPaid?.currencyName)
+    const code = (selectedLine?.currencyCode ?? '').trim().toUpperCase()
+    const match = (name ? currencies.find(c => norm(c.currencyName) === name) : undefined)
+      ?? (code ? currencies.find(c => c.currencyCode?.trim().toUpperCase() === code) : undefined)
+    if (match) setCurrencyGuid(match.currencyGuid)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ledgerGuid, currencyGuid, currencies, totalPaid, selectedLine?.currencyCode])
 
   // mockGetLedgerDetailsBatch/mockGetRefundsByApplication read a plain
   // module-level object, not React state — bump this after a mock submit to
@@ -179,7 +209,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
     if (!currencyGuid) { showToast('Please select a currency.', 'warn'); return }
     const amt = parseFloat(refundAmount)
     if (!refundAmount.trim() || isNaN(amt) || amt <= 0) { showToast('Refund amount must be greater than 0.', 'warn'); return }
-    if (totalPaid && currencyGuid === totalPaid.currencyGuid && amt > totalPaid.amount) {
+    if (totalPaid && sameCurrency(currencyGuid, totalPaid.currencyGuid) && amt > totalPaid.amount) {
       showToast(`Refund amount exceeds the total paid into this ledger (${fmtAmt(totalPaid.amount)}).`, 'warn')
       return
     }
@@ -187,7 +217,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
 
     const input = {
       ledgerGuid: selectedLine.ledgerGuid,
-      currencyGuid,
+      currencyGuid: selectedCurrency?.currencyGuid ?? currencyGuid,
       amount: amt,
       refundDate,
       studentGuid,
@@ -276,7 +306,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
                       {l.ledgerName}
                       {isSelected && <span className="text-blue" style={{ fontSize: 11, fontWeight: 600, marginLeft: 6 }}>Selected</span>}
                     </span>
-                    <span data-label="Amount" className="font-bold">{l.currencyCode} {fmtAmt(l.amount)}</span>
+                    <span data-label="Amount" className="font-bold">{l.currencyCode || findCurrency(l.currencyGuid)?.currencyCode || ''} {fmtAmt(l.amount)}</span>
                     <span data-label="Pay Date">{formatDate(l.payDate)}</span>
                     <span data-label="Receipt">{l.receipt}{l.receiptBookCode ? ` (${l.receiptBookCode})` : ''}</span>
                   </div>
@@ -322,7 +352,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
               <SearchSelect
                 placeholder="— Select currency —"
                 options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
-                value={currencyGuid}
+                value={selectedCurrency?.currencyGuid ?? currencyGuid}
                 onChange={setCurrencyGuid}
                 disabled={!selectedLine}
               />
@@ -372,7 +402,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
                         <tr key={r.refundGuid}>
                           <td>{r.ledgerName}</td>
                           <td className="text-green font-bold">{fmtAmt(r.amount)}</td>
-                          <td>{r.currencyName}</td>
+                          <td>{r.currencyName || findCurrency(r.currencyGuid)?.currencyName || '—'}</td>
                           <td>{formatDate(r.refundDate)}</td>
                           <td>{r.remarks || '—'}</td>
                         </tr>

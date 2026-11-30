@@ -14,6 +14,7 @@ import { useStudentStatementSearch, useStudentStatement, useStudentFeeSummary } 
 import { getStudentStatementPdfUrl, type StudentStatementPaymentDto } from '@/lib/api/student/studentStatement'
 import { PAYMENT_CATEGORY_LABELS, type PaymentHistoryListEntry } from '@/lib/api/finance/paymentConsole'
 import { useExchangeRatesByDate, useExchangeRatesByDates, type ExchangeRate } from '@/hooks/finance/useExchangeRates'
+import { findFinanceCurrency } from '@/hooks/finance/useFinanceCurrencies'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { semesterLabel } from '@/lib/semesterLabel'
 
@@ -117,10 +118,13 @@ function toUsd(
   rates: ExchangeRate[] | undefined,
 ): number | null {
   const usdRate = rates?.find(r => r.currencyCode?.toUpperCase() === 'USD')
-  if (usdRate && p.currencyGuid === usdRate.currencyGuid) return p.amount
+  // Rates matched by currencyGuid case-insensitively (findFinanceCurrency) —
+  // the payments API and the rates API can return the same GUID in a
+  // different case.
+  if (usdRate && findFinanceCurrency([usdRate], p.currencyGuid)) return p.amount
   if (currencyLabel(p.currencyName) === 'USD') return p.amount
   if (!usdRate?.exRate) return null
-  const ownRate = isUgx(p.currencyName) ? 1 : rates?.find(r => r.currencyGuid === p.currencyGuid)?.exRate
+  const ownRate = isUgx(p.currencyName) ? 1 : findFinanceCurrency(rates ?? [], p.currencyGuid)?.exRate
   if (!ownRate) return null
   return (p.amount * ownRate) / usdRate.exRate
 }
@@ -1393,7 +1397,7 @@ export default function StudentStatementPage() {
                                     {formatMoney(f.amountDue)}
                                   </td>
                                   <td>
-                                    <span className="badge badge-grey">{f.currencyName || 'US Dollar'}</span>
+                                    <span className="badge badge-grey">{f.currencyName || '—'}</span>
                                   </td>
                                 </tr>
                               ))}
@@ -1410,7 +1414,7 @@ export default function StudentStatementPage() {
                                 {formatMoney(f.amountDue)}
                               </td>
                               <td>
-                                <span className="badge badge-grey">{f.currencyName || 'US Dollar'}</span>
+                                <span className="badge badge-grey">{f.currencyName || '—'}</span>
                               </td>
                             </tr>
                           ))

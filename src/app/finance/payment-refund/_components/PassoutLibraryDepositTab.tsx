@@ -13,6 +13,8 @@ import {
   BulkRefundLineResultDto,
 } from '@/hooks/finance/usePaymentRefund'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
+import { findFinanceCurrency } from '@/hooks/finance/useFinanceCurrencies'
+import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 import { useSearchProgramMastersInfinite, useSearchProgramMastersByCampusInfinite } from '@/hooks/academic/useProgramMaster'
 import { useFilteredBatches } from '@/hooks/academic/useBatches'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -104,9 +106,9 @@ function linesFor(s: PassoutLibraryDepositRefundCandidateDto): SelectableLine[] 
 
 // Per-currency totals, for display only: "USD 50 + UGX 100,000". Each line
 // still refunds its own amount.
-function currencyTotals(lines: SelectableLine[]) {
+function currencyTotals(lines: SelectableLine[], codeOf: (l: SelectableLine) => string) {
   const totals = new Map<string, number>()
-  lines.forEach(l => totals.set(l.currencyCode, (totals.get(l.currencyCode) ?? 0) + l.amount))
+  lines.forEach(l => totals.set(codeOf(l), (totals.get(codeOf(l)) ?? 0) + l.amount))
   return Array.from(totals, ([code, sum]) => `${code} ${fmtAmt(sum)}`).join(' + ')
 }
 
@@ -250,6 +252,14 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
   // correct request field; the two sources are never summed or merged.
   const rows: SelectableLine[] = useMemo(() => items.flatMap(linesFor), [items])
 
+  // Currency for each line, mapped onto the currency dropdown API's own list
+  // (case-insensitive) — the ledger API's currencyCode is used when present,
+  // otherwise the code is looked up by currencyGuid. Resolved at display and
+  // submit time, so lines picked before the list loaded still map.
+  const { data: currencies = [] } = useCurrencyDropdownOptions()
+  const currencyCodeOf = (l: SelectableLine) => l.currencyCode || findFinanceCurrency(currencies, l.currencyGuid)?.currencyCode || ''
+  const currencyGuidOf = (l: SelectableLine) => findFinanceCurrency(currencies, l.currencyGuid)?.currencyGuid ?? l.currencyGuid
+
   const [selectedLines, setSelectedLines] = useState<Map<string, SelectableLine>>(new Map())
   // A row with no linked application can't be refunded on either ledger
   // (the refund endpoint requires applicationGuid even for otherLedgerLines)
@@ -337,7 +347,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
       studentGuid: r.studentGuid,
       ledgerGuid: r.source === 'main' ? r.ledgerGuid : null,
       ledgerOthersGuid: r.source === 'other' ? r.ledgerGuid : null,
-      currencyGuid: r.currencyGuid,
+      currencyGuid: currencyGuidOf(r),
       amount: r.amount,
       refundDate,
       remarks: remarks.trim() || null,
@@ -370,7 +380,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
       input: {
         ledgerGuid: r.source === 'main' ? r.ledgerGuid : null,
         ledgerOthersGuid: r.source === 'other' ? r.ledgerGuid : null,
-        currencyGuid: r.currencyGuid,
+        currencyGuid: currencyGuidOf(r),
         amount: r.amount,
         refundDate,
         studentGuid: r.studentGuid,
@@ -445,7 +455,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
           <div style={{ fontSize: 12.5, color: 'var(--g700)' }}>Select a line to refund it.</div>
         ) : (
           <div style={{ fontSize: 12.5, color: 'var(--g700)' }}>
-            <div className="text-g900 tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--fs-md)' }}>{currencyTotals(selectedRows)}</div>
+            <div className="text-g900 tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--fs-md)' }}>{currencyTotals(selectedRows, currencyCodeOf)}</div>
             {selectedRows.length} line{selectedRows.length === 1 ? '' : 's'} selected
             {mode === 'bulk' && ` · ${selectedStudentCount} student${selectedStudentCount === 1 ? '' : 's'}`}
           </div>
@@ -706,7 +716,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
                         </td>
                         <td><span className={`badge ${r.source === 'main' ? 'badge-cyan' : 'badge-purple'}`}>{r.source === 'main' ? 'Main Ledger' : 'Other Ledger'}</span></td>
                         <td>{r.ledgerName}{disabled && <span className="text-clr-red" style={{ fontSize: 10.5, marginLeft: 6 }}>No application</span>}</td>
-                        <td className="font-bold">{r.currencyCode} {fmtAmt(r.amount)}</td>
+                        <td className="font-bold">{currencyCodeOf(r)} {fmtAmt(r.amount)}</td>
                       </tr>
                     )
                   })}
@@ -763,7 +773,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
                         </td>
                         <td><span className={`badge ${r.source === 'main' ? 'badge-cyan' : 'badge-purple'}`}>{r.source === 'main' ? 'Main Ledger' : 'Other Ledger'}</span></td>
                         <td>{r.ledgerName}</td>
-                        <td className="font-bold">{r.currencyCode} {fmtAmt(r.amount)}</td>
+                        <td className="font-bold">{currencyCodeOf(r)} {fmtAmt(r.amount)}</td>
                       </tr>
                     )
                   })}
@@ -790,7 +800,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
                     <td className="font-bold">{r.row ? `${r.row.studentName} (${r.row.studentRegNo})` : r.applicationGuid}</td>
                     <td><span className={`badge ${r.ledgerGuid ? 'badge-cyan' : 'badge-purple'}`}>{r.ledgerGuid ? 'Main Ledger' : 'Other Ledger'}</span></td>
                     <td>{r.row?.ledgerName ?? '—'}</td>
-                    <td className="font-bold">{r.row ? `${r.row.currencyCode} ${fmtAmt(r.row.amount)}` : '—'}</td>
+                    <td className="font-bold">{r.row ? `${currencyCodeOf(r.row)} ${fmtAmt(r.row.amount)}` : '—'}</td>
                     <td>{r.success ? <span className="badge badge-green">Refunded</span> : <span className="badge badge-red">Failed</span>}</td>
                     <td>{r.success ? '—' : (r.error ?? 'Unknown error')}</td>
                   </tr>

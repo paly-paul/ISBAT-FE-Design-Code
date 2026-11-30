@@ -1,4 +1,4 @@
-import { apiGet } from '../client'
+import { apiGet, apiGetBlob } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -70,4 +70,17 @@ export function getPaidStudents(f: PaidStudentsFilters): Promise<PaidStudentsPag
 // receipt call returns 400.
 export function canPrintPaidReceipt(r: PaidStudent): boolean {
   return !r.isExempted && r.receiptNo != null && r.receiptNo !== 0 && r.amount != null && r.currencyGuid != null
+}
+
+// GET /api/v1/admissions/application-payments/{paymentGuid}/print-receipt
+// (get-paid-students-print-receipt.md) — the paid-students list's own receipt
+// PDF, same content as /receipt but under the PaidStudents.Print permission.
+// A PDF, not the JSON envelope; errors still come back as the envelope
+// (apiGetBlob turns them into AuthError). `receipt_generation_failed` is safe
+// to retry.
+export function getPaidStudentReceiptPdf(paymentGuid: string): Promise<{ blob: Blob; filename: string | null }> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock paid student receipt'], { type: 'application/pdf' }), filename: `Receipt_${paymentGuid}.pdf` })
+  }
+  return apiGetBlob(`/api/v1/admissions/application-payments/${encodeURIComponent(paymentGuid)}/print-receipt`)
 }
