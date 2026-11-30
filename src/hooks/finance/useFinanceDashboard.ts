@@ -74,10 +74,10 @@ export function useDashboardCollectionByFeeType(intakeGuid: string) {
   })
 }
 
-export function useDashboardAttention(changeDays = 7) {
+export function useDashboardAttention() {
   return useQuery({
-    queryKey: [...DASHBOARD_KEY, 'attention', changeDays],
-    queryFn: () => getDashboardAttention(changeDays),
+    queryKey: [...DASHBOARD_KEY, 'attention'],
+    queryFn: () => getDashboardAttention(),
   })
 }
 

@@ -54,13 +54,6 @@ function fmtShort(n: number) {
 // "2026-10-22T15:50:02.947" (local business time) → "15:50".
 function hhmm(local: string | null | undefined) { return local && local.length >= 16 ? local.slice(11, 16) : '—' }
 
-// recentChanges timestamps are UTC with a Z; show them in the viewer's time.
-function fmtUtc(ts: string) {
-  const d = new Date(ts)
-  if (isNaN(d.getTime())) return ts
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
 // The same scale in words for headline figures: 57.4 million, 5.48 billion,
 // 950 thousand. Trailing zeros dropped ("57 million", not "57.0 million").
 function scaleWords(n: number): { num: string; word: string } {
@@ -88,7 +81,6 @@ function isForbidden(err: unknown) { return err instanceof AuthError && err.code
 // A recent payment's identity across refreshes. NCHE has no receipt number.
 function payKey(p: DashboardRecentPayment) { return p.receipt ?? `${p.category}|${p.studentNumber}|${p.entryTime}|${p.amount}` }
 
-function changeSummary(text: string) { return text.replace(/\s+successfully\.?$/i, '').replace(/\d{4,}(\.\d+)?/g, n => fmtFull(Number(n))) }
 
 function clock(ms: number) { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
@@ -642,7 +634,7 @@ export default function FinanceDashboardPage() {
   const recentDay = recentQ.data?.date?.slice(0, 10) ?? ''
 
   const att = attQ.data
-  const attCount = att ? att.lowReceiptBooks.length + att.categoriesWithoutActiveBook.length + att.missingExchangeRates.length + att.blockedBanks.length + att.recentChanges.length : 0
+  const attCount = att ? att.lowReceiptBooks.length + att.categoriesWithoutActiveBook.length + att.missingExchangeRates.length + att.blockedBanks.length : 0
   const rateTone: AttTone = att?.missingExchangeRates.some(r => r.lastRateDate === null) ? 'red' : 'amber'
   const bookTone: AttTone = att?.categoriesWithoutActiveBook.length ? 'red' : 'amber'
   // Urgent = stops work today: a blocked bank in use, a receipt category with
@@ -755,7 +747,7 @@ export default function FinanceDashboardPage() {
               <div className="fd-clear">
                 <span className="fd-clear-ic"><i className="lni lni-checkmark"></i></span>
                 Nothing needs attention
-                <small>Rates, receipt books, banks and payment edits all look fine.</small>
+                <small>Rates, receipt books and banks all look fine.</small>
               </div>
             ) : (
               <div className="fd-att">
@@ -786,14 +778,6 @@ export default function FinanceDashboardPage() {
                         flag={r.daysSinceLastRate === null ? 'Never set' : `${r.daysSinceLastRate} ${r.daysSinceLastRate === 1 ? 'day' : 'days'} old`}
                         flagTone={r.daysSinceLastRate === null ? 'red' : 'amber'} />
                     ))}
-                  </AttentionGroup>
-                )}
-                {att.recentChanges.length > 0 && (
-                  <AttentionGroup icon="lni-pencil" tone="blue" title="Payments edited or deleted" note={`Last ${att.changeDays} days`} count={att.recentChanges.length} linkLabel="Audit log" onLink={() => router.push('/activity-log')}>
-                    {att.recentChanges.map((c, i) => {
-                      const deleted = /delete/i.test(c.action)
-                      return <AttRow key={c.timestamp + i} name={changeSummary(c.summary)} meta={`${c.userName} · ${fmtUtc(c.timestamp)}`} flag={deleted ? 'Deleted' : 'Edited'} flagTone={deleted ? 'red' : 'grey'} />
-                    })}
                   </AttentionGroup>
                 )}
               </div>
