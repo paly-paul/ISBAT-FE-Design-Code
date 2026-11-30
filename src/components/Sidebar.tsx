@@ -142,6 +142,16 @@ export function Sidebar({ panelOpen, setPanelOpen, currentPage, collapsedSection
     if (isOverlayWidth()) setPanelOpen(false)
   }, [currentPage, setPanelOpen])
 
+  // 14-inch laptops and smaller (≤1536px wide — a 14" 1920×1080 screen at
+  // the usual 125% scaling is 1536px, a 1366×768 one is 1366px): start with
+  // the panel collapsed so the page gets the room. Only when a module opens
+  // (each module layout mounts its own Sidebar); within a module the panel
+  // stays however the user last left it, since it pushes the page aside here
+  // rather than covering it.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1536px)').matches) setPanelOpen(false)
+  }, [setPanelOpen])
+
   // No route-warming effect here on purpose. A prior version fired
   // router.prefetch() for every route in the active module in one tight
   // loop — that's a no-op in `next dev` (prefetch is suppressed there, so it

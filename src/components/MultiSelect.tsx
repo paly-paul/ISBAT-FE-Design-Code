@@ -1,6 +1,9 @@
 'use client'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
+
+// Gap kept between the dropdown and the viewport edges.
+const EDGE = 8
 
 // `group` (optional): consecutive options with the same group are listed
 // under a small heading, e.g. "Fee ledgers" / "Other ledgers".
@@ -40,7 +43,7 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
 
   const [open, setOpen]     = useState(false)
   const [search, setSearch] = useState('')
-  const [pos, setPos]       = useState({ top: 0, left: 0, width: 0 })
+  const [pos, setPos]       = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight?: number }>({ top: 0, left: 0, width: 0 })
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dropRef    = useRef<HTMLDivElement>(null)
@@ -65,13 +68,35 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
     if (el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 48) onLoadMore()
   }
 
-  function openDrop() {
-    if (triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.left, width: r.width })
+  // Keeps the dropdown on screen: opens upward when there's more room above
+  // than below and the list doesn't fit underneath, and caps its height to
+  // the space available (only the option list scrolls). Same placement as
+  // the column filters (FilterTh / GuidColumnFilter).
+  function updatePos() {
+    if (!triggerRef.current) return
+    const r = triggerRef.current.getBoundingClientRect()
+    const dropH = dropRef.current?.scrollHeight ?? 0
+    const vh = window.innerHeight
+    const spaceBelow = vh - r.bottom - 4 - EDGE
+    const spaceAbove = r.top - 4 - EDGE
+    if (dropH > spaceBelow && spaceAbove > spaceBelow) {
+      setPos({ bottom: vh - r.top + 4, left: r.left, width: r.width, maxHeight: spaceAbove })
+    } else {
+      setPos({ top: r.bottom + 4, left: r.left, width: r.width, maxHeight: spaceBelow })
     }
+  }
+
+  function openDrop() {
+    updatePos()
     setOpen(true)
   }
+
+  // Second pass once the portal has rendered (and as results load or the
+  // search narrows them), so the measured height is real.
+  useLayoutEffect(() => {
+    if (open) updatePos()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, visible.length, isLoading])
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -85,11 +110,6 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
       if (!triggerRef.current?.contains(t) && !dropRef.current?.contains(t))
         setOpen(false)
     }
-    function updatePos() {
-      if (!triggerRef.current) return
-      const r = triggerRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.left, width: r.width })
-    }
     function onScroll() { requestAnimationFrame(updatePos) }
     const observer = new IntersectionObserver(
       ([entry]) => { if (!entry.isIntersecting) setOpen(false) },
@@ -98,9 +118,11 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
     if (triggerRef.current) observer.observe(triggerRef.current)
     document.addEventListener('mousedown', handle)
     document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
     return () => {
       document.removeEventListener('mousedown', handle)
       document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
       observer.disconnect()
     }
   }, [open])
@@ -156,7 +178,10 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
         <div
           ref={dropRef}
           className="ss-drop"
-          style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width, zIndex: 9999 }}
+          style={{
+            position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width,
+            maxHeight: pos.maxHeight, display: 'flex', flexDirection: 'column', zIndex: 9999,
+          }}
         >
           <div className="ss-search">
             <input
@@ -176,7 +201,7 @@ export function MultiSelect({ options, value, onChange, onSearch, placeholder, c
               Select All
             </label>
           )}
-          <div className="ss-opts" onScroll={handleOptionsScroll}>
+          <div className="ss-opts" style={{ flex: '1 1 auto', minHeight: 60, overflowY: 'auto' }} onScroll={handleOptionsScroll}>
             {isLoading
               ? <div className="ss-no-match"><i className="lni lni-spinner-arrow" /> Loading results…</div>
               : visible.length === 0

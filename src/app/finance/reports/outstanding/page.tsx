@@ -97,7 +97,7 @@ export default function OutstandingReportPage() {
   const {
     campusesQuery, sponsorsQuery, programsQuery, semestersQuery, batchesQuery,
     campusOptions, programOptions, semesterOptions, batchOptions, sponsorOptions,
-  } = useReportScopeOptions(form.campusGuid, form.programGuid, form.semesterGuids)
+  } = useReportScopeOptions(form.campusGuid, form.programGuid, form.semesterGuids, { programDropdown: true })
 
   const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}${i.currentIntake ? ' (current)' : ''}` })), [intakesQuery.data])
 
