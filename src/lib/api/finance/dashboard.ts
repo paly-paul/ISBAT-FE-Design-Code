@@ -159,13 +159,11 @@ export interface DashboardRecentPayments {
 export interface DashboardAttention {
   asOfDate: string
   bankUsageDays: number
-  changeDays: number
   blockedBanks: { shortCode: string; bankName: string; reason: string; recentPaymentCount: number }[]
   lowReceiptBooks: { receiptBookGuid: string; bookCode: string; categoryName: string; remaining: number; totalCount: number }[]
   // Shape not shown in the docs (the example is empty); read defensively.
   categoriesWithoutActiveBook: (string | { categoryName?: string })[]
   missingExchangeRates: { currencyCode: string; currencyName: string; lastRateDate: string | null; daysSinceLastRate: number | null }[]
-  recentChanges: { timestamp: string; userName: string; action: string; entityType: string; summary: string }[]  // timestamp is UTC
 }
 
 // ── Collections (trends) ───────────────────────────────────────────────────
@@ -317,9 +315,9 @@ export function getDashboardRecentPayments(intakeGuid: string, limit = 20, date?
   return apiGet<DashboardRecentPayments>(`/api/v1/finance/dashboard/recent-payments?${params.toString()}`)
 }
 
-// GET /finance/dashboard/attention. Not intake-specific.
-export function getDashboardAttention(changeDays = 7): Promise<DashboardAttention> {
-  return apiGet<DashboardAttention>(`/api/v1/finance/dashboard/attention?${new URLSearchParams({ changeDays: String(changeDays) }).toString()}`)
+// GET /finance/dashboard/attention. Not intake-specific; takes no parameters.
+export function getDashboardAttention(): Promise<DashboardAttention> {
+  return apiGet<DashboardAttention>('/api/v1/finance/dashboard/attention')
 }
 
 // GET /finance/dashboard/collections. One call fills the whole trends area.

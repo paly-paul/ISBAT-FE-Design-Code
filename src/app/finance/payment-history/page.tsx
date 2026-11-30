@@ -31,7 +31,7 @@ const FEE_TYPES = ['Admission Fee', 'Registration Fee', 'Tuition Fee', 'Semester
 // Explicit '' → 'All Fee Types' option, same convention as enquiry-list's
 // channelOptions/intakeOptions, rather than relying on SearchSelect's own
 // placeholder/isEmpty fallback — keeps '' a real, matchable option value.
-const FEE_TYPE_OPTIONS = [{ value: '', label: 'All Fee Types' }, ...FEE_TYPES.map(f => ({ value: f, label: f }))]
+const FEE_TYPE_OPTIONS = FEE_TYPES.map(f => ({ value: f, label: f }))
 
 const FEE_TYPE_BADGES: Record<string, string> = {
   'Admission Fee': 'badge-blue',
@@ -153,36 +153,6 @@ export default function Page() {
           </div>
         </div>
 
-        {/* Only Total Records is wired to real data (totalCount) — it counts
-            fee-line rows, not distinct payments (one receipt/paymentGuid can
-            span several rows, one per fee type, per the real sample data).
-            Collected (UGX/USD) and Avg. Payment Size would need a real
-            aggregate across all 100k+ rows, which no endpoint provides yet —
-            left as placeholders rather than computed from just this page's
-            20 rows and presented as if they were a genuine grand total. */}
-        <div className="stats-row">
-          <div className="stat-card">
-            <div className="stat-lbl">Total Records</div>
-            <div className="stat-num text-blue">{totalCount.toLocaleString()}</div>
-            <div className="stat-sub">Fee-line rows, all time</div>
-          </div>
-          <div className="stat-card [--b700:var(--green)] [--b400:#34d399]">
-            <div className="stat-lbl">Collected (UGX)</div>
-            <div className="stat-num text-green">—</div>
-            <div className="stat-sub">No aggregate endpoint yet</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-lbl">Collected (USD)</div>
-            <div className="stat-num text-blue">—</div>
-            <div className="stat-sub">No aggregate endpoint yet</div>
-          </div>
-          <div className="stat-card [--b700:var(--gold)] [--b400:#fbbf24]">
-            <div className="stat-lbl">Avg. Payment Size</div>
-            <div className="stat-num" style={{ color: 'var(--gold)' }}>—</div>
-            <div className="stat-sub">No aggregate endpoint yet</div>
-          </div>
-        </div>
-
         <div className="card">
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-list"></i></span> Transactions</div>
@@ -200,7 +170,7 @@ export default function Page() {
                 if (row) openReceipt(row, false)
               }}
             />
-            <SearchSelect className="w-36" options={FEE_TYPE_OPTIONS} value={feeType} onChange={setFeeType} />
+            <SearchSelect className="w-36" options={FEE_TYPE_OPTIONS} value={feeType} onChange={setFeeType} placeholder="All Fee Types" />
             {/* Export CSV — commented out per request, not wired to a real
                 export (was only ever a showToast stub); kept here rather
                 than deleted so it's easy to bring back once there's an
