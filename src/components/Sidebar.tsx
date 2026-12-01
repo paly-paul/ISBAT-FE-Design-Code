@@ -1,10 +1,11 @@
 'use client'
 import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useMenu } from '@/hooks/users/useMenu'
 import { MenuNode } from '@/lib/api/users/menu'
 import { canonicalPath } from '@/lib/menuRoutes'
+import { endNavPending, startNavPending } from '@/lib/navPending'
 
 export type RailId = 'student' | 'finance' | 'academic' | 'admission' | 'employee' | 'attendance' | 'assessment' | 'analytics' | 'configuration'
 
@@ -42,6 +43,20 @@ const RAIL_DEFS: RailDef[] = [
   { id: 'analytics', name: 'Analytics', fallbackIcon: 'lni lni-bar-chart', footer: 'Reports & Analytics' },
   { id: 'configuration', name: 'Configuration', fallbackIcon: 'lni lni-cog', footer: 'S0 · Core Config' },
 ]
+
+// Rendered inside each sidebar <Link>: while that link's navigation is still
+// loading the next route, flags it app-wide so RouteGuard shows the
+// page-area loader instead of the old page just sitting there until the new
+// one arrives. Renders nothing itself.
+function SbLinkPending() {
+  const { pending } = useLinkStatus()
+  useEffect(() => {
+    if (!pending) return
+    startNavPending()
+    return endNavPending
+  }, [pending])
+  return null
+}
 
 function normPath(path: string): string {
   return path.split('?')[0].replace(/\/+$/, '').toLowerCase() || '/'
@@ -235,6 +250,7 @@ export function Sidebar({ panelOpen, setPanelOpen, currentPage, collapsedSection
       >
         <span className="sb-icon"><i className={iconClass}></i></span>
         {displayName}
+        <SbLinkPending />
       </Link>
     )
   }
