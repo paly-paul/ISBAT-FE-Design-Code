@@ -2,20 +2,20 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { Toast } from '@/components/Toast'
-import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { useUeQuestionPrintCourseUnits } from '@/hooks/assessment/useUeMaterialPrint'
+import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import {
   useUePracticalPrintPrograms,
   useUePracticalPrintSemesters,
-  useUePracticalProgramUnits,
+  useUePracticalCourseUnits,
   usePrintUeQuestionPractical,
   useDownloadUeQuestionPracticalPdf,
   useDownloadUeQuestionPracticalWord,
   useDeleteUeQuestionPractical
 } from '@/hooks/assessment/useUePracticalPrint'
 
+const PRACTICAL_UNIT_TYPES = ['Practical']
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ExamRuleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
 type QpOutcome = typeof OUTCOME_NAMES[number]
 
@@ -44,7 +44,7 @@ function parseOutcome(result: any): { outcome: QpOutcome | null; message: string
 }
 
 export default function UniversityExamPracticalQpPrintPage() {
-  const permissions = usePagePermissions()
+  const perms = useUePrintPermissions('uepracticalqpprint')
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
 
   const showToast = (msg: string, type = '') => {
@@ -67,15 +67,13 @@ export default function UniversityExamPracticalQpPrintPage() {
   const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
   const { data: programs, isLoading: programsLoading } = useUePracticalPrintPrograms()
   const { data: semesters, isLoading: semLoading } = useUePracticalPrintSemesters(selectedProgramGuid || null)
-  const { data: allProgramUnits, isLoading: progUnitsLoading } = useUePracticalProgramUnits(selectedProgramGuid || null)
-  const { data: assessmentUnits, isLoading: assessUnitsLoading } = useUeQuestionPrintCourseUnits(
+  const { data: assessmentUnits, isLoading: unitsLoading } = useUePracticalCourseUnits(
     selectedProgramGuid,
     selectedSemesterGuid,
-    Boolean(selectedProgramGuid && selectedSemesterGuid),
+    Boolean(selectedProgramGuid && selectedSemesterGuid && perms.canGet),
     selectedIntakeGuid,
-    ['Practical']
+    PRACTICAL_UNIT_TYPES
   )
-  const unitsLoading = progUnitsLoading || assessUnitsLoading
 
   // Intake Dropdown Options: Load full list per MD line 19-20, mark current intake with label
   const intakeOptions = useMemo(() => {
@@ -93,21 +91,11 @@ export default function UniversityExamPracticalQpPrintPage() {
     }
   }, [intakes, selectedIntakeGuid])
 
-  // Filter Practical units for the selected semester (case-insensitive per MD line 23)
-  // Uses academic allProgramUnits if available; safely falls back to assessmentUnits
-  // if user has only assessment permissions (e.g. 403 on academic endpoints).
   const courseUnits = useMemo(() => {
-    if (allProgramUnits && allProgramUnits.length > 0 && selectedSemesterGuid) {
-      const filtered = allProgramUnits.filter((u: any) =>
-        u.semesterGuid?.toLowerCase() === selectedSemesterGuid.toLowerCase() &&
-        (u.unitTypeName || '').trim().toLowerCase() === 'practical'
-      )
-      if (filtered.length > 0) return filtered
-    }
-    return (assessmentUnits ?? []).filter((u: any) =>
+    return (assessmentUnits ?? []).filter(u =>
       !u.unitTypeName || u.unitTypeName.trim().toLowerCase() === 'practical'
     )
-  }, [allProgramUnits, selectedSemesterGuid, assessmentUnits])
+  }, [assessmentUnits])
 
   const selectedUnitRow = useMemo(() => {
     if (!selectedCourseUnitGuid || !courseUnits) return null
@@ -177,7 +165,7 @@ export default function UniversityExamPracticalQpPrintPage() {
 
   // 1. QP Print
   const handlePrintQP = async (confirm = false) => {
-    if (!isFormValid) return
+    if (!isFormValid || !perms.canPrint) return
     const req = buildRequest(confirm)
 
     try {
@@ -212,7 +200,7 @@ export default function UniversityExamPracticalQpPrintPage() {
 
   // 2. QP Delete
   const handleDeleteQP = async (confirm = false) => {
-    if (!isFormValid) return
+    if (!isFormValid || !perms.canDelete) return
     const req = buildRequest(confirm)
 
     try {
@@ -231,7 +219,7 @@ export default function UniversityExamPracticalQpPrintPage() {
 
   // Download Handlers
   const handleDownload = async (type: 'QPPDF' | 'QPWord', confirm = false) => {
-    if (!isFormValid) return
+    if (!isFormValid || !perms.canGet) return
     const req = buildRequest(confirm)
 
     if (!confirm) {
@@ -244,10 +232,16 @@ export default function UniversityExamPracticalQpPrintPage() {
           downloadFile(blob, filename, 'Practical_QuestionPaper.doc')
         }
         return
-      } catch {
+      } catch (getErr: any) {
+        if (!perms.canPrint) {
+          showToast(getErr?.message || 'Question paper is not available for download.', 'error')
+          return
+        }
         // If questions haven't been printed yet (returns 404), seamlessly generate and download per MD flow
       }
     }
+
+    if (!perms.canPrint) return
 
     try {
       const res = await printPracticalMut.mutateAsync(req)
@@ -331,10 +325,10 @@ export default function UniversityExamPracticalQpPrintPage() {
           <div className="fg mb-0">
             <label className="lbl">Course Unit (Practical) <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Practical Unit —"
+              placeholder={perms.canGet ? '— Select Practical Unit —' : 'No view permission'}
               value={selectedCourseUnitGuid}
               onChange={setSelectedCourseUnitGuid}
-              disabled={!selectedSemesterGuid || unitsLoading}
+              disabled={!selectedSemesterGuid || unitsLoading || !perms.canGet}
               options={courseUnits.map((u: any) => ({
                 value: u.courseUnitGuid,
                 label: `${u.courseUnitCode} - ${u.courseUnitName}`,
@@ -359,7 +353,8 @@ export default function UniversityExamPracticalQpPrintPage() {
               <button 
                 className="flex flex-col items-center justify-center p-4 border rounded-xl gap-2 text-sm font-medium transition-all hover:border-primary hover:text-primary hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:shadow-none disabled:hover:text-gray-700 bg-white"
                 onClick={() => handlePrintQP()}
-                disabled={!isFormValid || isWorking}
+                disabled={!isFormValid || !perms.canPrint || isWorking}
+                title={!perms.canPrint ? 'You do not have permission to print question papers.' : undefined}
               >
                 <i className="lni lni-printer text-3xl text-primary"></i>
                 Generate QP
@@ -368,7 +363,8 @@ export default function UniversityExamPracticalQpPrintPage() {
               <button 
                 className="flex flex-col items-center justify-center p-4 border rounded-xl gap-2 text-sm font-medium transition-all hover:border-primary hover:text-primary hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:shadow-none disabled:hover:text-gray-700 bg-blue-50 border-blue-100"
                 onClick={() => handleDownload('QPPDF')}
-                disabled={!isFormValid || isWorking}
+                disabled={!isFormValid || !perms.canGet || isWorking}
+                title={!perms.canGet ? 'You do not have permission to download question papers.' : undefined}
               >
                 <i className="lni lni-download text-3xl text-red-500"></i>
                 PDF Format
@@ -377,13 +373,14 @@ export default function UniversityExamPracticalQpPrintPage() {
               <button 
                 className="flex flex-col items-center justify-center p-4 border rounded-xl gap-2 text-sm font-medium transition-all hover:border-primary hover:text-primary hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:shadow-none disabled:hover:text-gray-700 bg-slate-50 border-slate-200"
                 onClick={() => handleDownload('QPWord')}
-                disabled={!isFormValid || isWorking}
+                disabled={!isFormValid || !perms.canGet || isWorking}
+                title={!perms.canGet ? 'You do not have permission to download question papers.' : undefined}
               >
                 <i className="lni lni-wordpress text-3xl text-blue-500"></i>
                 Word Format
               </button>
 
-              {permissions.delete !== false && (
+              {perms.canDelete && (
                 <button 
                   className="flex flex-col items-center justify-center p-4 border rounded-xl gap-2 text-sm font-medium transition-all hover:border-red-500 hover:text-red-600 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:shadow-none disabled:hover:text-gray-700 bg-red-50 border-red-100"
                   onClick={() => handleDeleteQP()}

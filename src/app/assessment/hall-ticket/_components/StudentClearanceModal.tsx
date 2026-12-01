@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import {
   useHallTicketEligibility,
@@ -15,6 +14,7 @@ export interface SelectedHallTicketStudent {
   programName: string
   semCode: string
   batchCode: string
+  blockedByExamOver?: boolean
 }
 
 interface StudentClearanceModalProps {
@@ -31,7 +31,6 @@ interface StudentClearanceModalProps {
   onIssue: (student: SelectedHallTicketStudent, termDisplayLabel: string) => void
   onPrint: (studentGuid: string, studentName: string | null) => void
   onOverrideTerm: (term: '1' | '2') => void
-  onDetectedAutoTerm?: (term: HallTicketTerm) => void
 }
 
 // ['class test'] → 'Class test'; ['a', 'b', 'c'] → 'A, b and c'
@@ -67,7 +66,6 @@ export function StudentClearanceModal({
   onIssue,
   onPrint,
   onOverrideTerm,
-  onDetectedAutoTerm,
 }: StudentClearanceModalProps) {
   const termParam = termOverride ? (Number(termOverride) as HallTicketTerm) : null
 
@@ -77,18 +75,13 @@ export function StudentClearanceModal({
     termParam,
   )
 
-  useEffect(() => {
-    if (!termOverride && elig?.term && onDetectedAutoTerm) {
-      onDetectedAutoTerm(elig.term)
-    }
-  }, [termOverride, elig?.term, onDetectedAutoTerm])
-
   if (!student) return null
 
   const name = elig?.studentName ?? student.studentName ?? '—'
   const effectiveTerm = termOverride ? (Number(termOverride) as HallTicketTerm) : elig?.term
   const isAutoTerm = !termOverride && !!elig?.term
   const termDisplayLabel = effectiveTerm ? `Term ${effectiveTerm}${isAutoTerm ? ' (auto)' : ''}` : 'Term (auto)'
+  const effectiveExamOver = Boolean(elig?.examOver || student.blockedByExamOver)
 
   // Guild and NCHE are checked only for Term 2 of an even semester
   // (2, 4, 6, 8); otherwise both are null (not applicable) and omitted.
@@ -99,7 +92,7 @@ export function StudentClearanceModal({
     { label: 'Class test', ok: elig.ctOk, note: 'First class test submitted on every unit with a mid-semester test' },
     ...(elig.guildOk !== null ? [{ label: 'Guild fee', ok: elig.guildOk, note: 'Current-semester Guild fee paid' }] : []),
     ...(elig.ncheOk !== null ? [{ label: 'NCHE', ok: elig.ncheOk, note: 'NCHE status for the semester is Paid' }] : []),
-    ...(elig.examOver ? [{ label: 'Exam schedule', ok: false, note: 'Exam is over — hall ticket cannot be issued' }] : []),
+    ...(effectiveExamOver ? [{ label: 'Exam schedule', ok: false, note: 'Exam is over — hall ticket cannot be issued' }] : []),
   ] : []
   const failing = checks.filter(c => !c.ok).map(c => c.label.toLowerCase())
   const showChecks = !checking && !eligError && !!elig && !elig.alreadyIssued
@@ -170,7 +163,7 @@ export function StudentClearanceModal({
               </div>
             ) : (
               <>
-                {elig.examOver && (
+                {effectiveExamOver && (
                   <div className="info-box mb-3" style={{ borderColor: 'var(--red-bd)', background: 'var(--red-bg)', color: 'var(--red)', display: 'flex', alignItems: 'center', gap: 10 }}>
                     <i className="lni lni-ban" style={{ fontSize: 18, flexShrink: 0, color: 'var(--red)' }}></i>
                     <div style={{ fontSize: 12.5, fontWeight: 600 }}>
@@ -199,13 +192,17 @@ export function StudentClearanceModal({
                 <div>
                   <div className="ht-verdict-title">{termDisplayLabel} hall ticket already issued</div>
                   <div className="ht-verdict-sub">
-                    {canPrintOne ? 'Ready to print a single hall ticket PDF.' : 'Hall ticket is active for this term.'}
+                    {effectiveExamOver
+                      ? 'Exam is over — printing and re-issuing are disabled.'
+                      : canPrintOne
+                        ? 'Ready to print a single hall ticket PDF.'
+                        : 'Hall ticket is active for this term.'}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {canIssue && (
-                  <button type="button" className="btn btn-neu" onClick={() => onIssue(student, termDisplayLabel)} disabled={issuing}>
+                  <button type="button" className="btn btn-neu" onClick={() => onIssue(student, termDisplayLabel)} disabled={issuing || effectiveExamOver}>
                     <i className="lni lni-reload"></i> {issuing ? 'Updating…' : 'Refresh Issue Date'}
                   </button>
                 )}
@@ -214,7 +211,7 @@ export function StudentClearanceModal({
                     type="button"
                     className="btn btn-primary"
                     onClick={() => onPrint(student.studentGuid, student.studentName)}
-                    disabled={printing || Boolean(elig.examOver)}
+                    disabled={printing || effectiveExamOver}
                   >
                     <i className={`lni ${printing ? 'lni-spinner-solid animate-spin' : 'lni-printer'}`}></i>{' '}
                     {printing ? 'Generating…' : 'Print Ticket'}
@@ -222,7 +219,7 @@ export function StudentClearanceModal({
                 )}
               </div>
             </footer>
-          ) : elig.examOver ? (
+          ) : effectiveExamOver ? (
             <footer className="ht-verdict bad">
               <div className="ht-verdict-msg">
                 <i className="lni lni-ban" aria-hidden="true"></i>

@@ -14,16 +14,21 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import {
+  BulkIssueResponseDto,
   HallTicketScope,
   HallTicketScopeStudentDto,
   HallTicketTerm,
+  useBulkIssueHallTickets,
   useHallTicketScopeStudents,
-  useHallTicketSearch,
   useIssueHallTicket,
 } from '@/hooks/assessment/useHallTicket'
 import { usePagePermissions, useRawPagePermissions } from '@/hooks/users/usePagePermissions'
 import { getSemestersBySemCode } from '@/lib/api/academic/semester'
-import { downloadBulkHallTicketPdf, downloadHallTicketPdf } from '@/lib/api/assessment/hallTicketIssue'
+import {
+  downloadBulkHallTicketPdf,
+  downloadHallTicketPdf,
+  downloadSelectedHallTicketsPdf,
+} from '@/lib/api/assessment/hallTicketIssue'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
@@ -31,25 +36,28 @@ import {
   formatIntakeLabel,
   getCriterionSummary,
   HALL_TICKET_TERM_OPTIONS,
+  isStudentExamOver,
   matchesMissingFilter,
   MISSING_CRITERION_OPTIONS,
   resolveHallTicketPermissions,
-  rowIncludesGuildAndNche,
-  scopeHasGuildOrNche,
+  rowShowsGuildAndNche,
   studentInitials,
 } from './_components/hallTicketShared'
 import {
   SelectedHallTicketStudent,
   StudentClearanceModal,
 } from './_components/StudentClearanceModal'
-import { BulkIssueModal } from './_components/BulkIssueModal'
 
 const PAGE_SIZE = 15
 
 type KpiFilter = 'all' | 'Issued' | 'Eligible' | 'NotEligible'
 
+function isSelectableForPrint(student: HallTicketScopeStudentDto): boolean {
+  return student.status === 'Issued' && !isStudentExamOver(student)
+}
+
 function CriterionBadge({ pill }: { pill: CriterionPill }) {
-  if (pill.state === 'ok') {
+  if (pill.state === 'Cleared') {
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-green-50 text-green-700 border border-green-200 whitespace-nowrap">
         <i className="lni lni-checkmark text-[10px]" aria-hidden="true"></i>
@@ -57,20 +65,20 @@ function CriterionBadge({ pill }: { pill: CriterionPill }) {
       </span>
     )
   }
-  if (pill.state === 'unknown') {
+  if (pill.state === 'NotApplicable') {
     return (
       <span
-        title={pill.message || 'Could not verify'}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap"
+        title={`${pill.label}: Not applicable`}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-slate-50 text-slate-500 border border-dashed border-slate-300 whitespace-nowrap"
       >
-        <i className="lni lni-question-circle text-[10px]" aria-hidden="true"></i>
+        <span aria-hidden="true">—</span>
         {pill.label}
       </span>
     )
   }
   return (
     <span
-      title={pill.message || `${pill.label} not cleared`}
+      title={pill.reasonText || `${pill.label} not cleared`}
       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-red-50 text-red-700 border border-red-200 whitespace-nowrap"
     >
       <i className="lni lni-close text-[10px]" aria-hidden="true"></i>
@@ -87,20 +95,10 @@ function StatusPill({ student }: { student: HallTicketScopeStudentDto }) {
       </span>
     )
   }
-  if (student.eligibility === 'Eligible') {
+  if (student.eligibility === 'Eligible' && !isStudentExamOver(student)) {
     return (
       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
         Eligible
-      </span>
-    )
-  }
-  if (student.eligibility === 'Unknown') {
-    return (
-      <span
-        title={student.reasons?.map(r => r.message).join(' · ') || 'Could not verify clearances'}
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 whitespace-nowrap"
-      >
-        Could not verify
       </span>
     )
   }
@@ -108,6 +106,42 @@ function StatusPill({ student }: { student: HallTicketScopeStudentDto }) {
     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
       Not eligible
     </span>
+  )
+}
+
+function BulkIssueResultPanel({
+  result,
+  onDismiss,
+}: {
+  result: BulkIssueResponseDto
+  onDismiss: () => void
+}) {
+  return (
+    <div className="info-box mb-4 justify-between items-start gap-3">
+      <div className="flex items-start gap-2.5">
+        <i className="lni lni-checkmark-circle mt-0.5" style={{ color: 'var(--b700)', fontSize: 16, flexShrink: 0 }}></i>
+        <div className="text-[12.5px] leading-relaxed">
+          <div className="font-semibold text-slate-900 mb-0.5">
+            Bulk issue completed ({result.totalConsidered} evaluated)
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700">
+            <span><strong style={{ color: 'var(--green)' }}>{result.issued}</strong> issued</span>
+            <span><strong>{result.alreadyIssued}</strong> already issued</span>
+            <span><strong style={{ color: 'var(--amber)' }}>{result.ineligible}</strong> ineligible</span>
+            <span><strong style={{ color: 'var(--purple)' }}>{result.examOver ?? 0}</strong> exam over</span>
+            <span><strong style={{ color: 'var(--red)' }}>{result.failed}</strong> failed</span>
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="text-slate-400 hover:text-slate-700 text-sm leading-none p-1"
+        aria-label="Dismiss result summary"
+      >
+        <i className="lni lni-close"></i>
+      </button>
+    </div>
   )
 }
 
@@ -145,30 +179,32 @@ function HallTicketPageContent() {
     [intakes, effectiveIntakeGuid],
   )
   const intakeLabel = formatIntakeLabel(selectedIntake)
+  const isNonCurrentIntake = Boolean(selectedIntake && !selectedIntake.currentIntake)
 
   const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
   const [termOverride, setTermOverride] = useState(() =>
     initialTermParam === '1' || initialTermParam === '2' ? initialTermParam : '',
   )
-  const [detectedAutoTerm, setDetectedAutoTerm] = useState<HallTicketTerm | null>(null)
   const termParam = termOverride ? (Number(termOverride) as HallTicketTerm) : undefined
 
   const { data: semesters = [], isLoading: semestersLoading } = useSemestersForProgram(programGuid || null, true)
 
-  // ---- Toolbar Filters & Pagination ---------------------------------------
+  // ---- Toolbar Filters, Selection & Pagination ----------------------------
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>('all')
   const [missingFilter, setMissingFilter] = useState('')
   const [searchInput, setSearchInput] = useState(initialQueryParam)
-  const [debouncedSearch, setDebouncedSearch] = useState(() => initialQueryParam.trim())
   const [page, setPage] = useState(1)
+  const [selectedGuids, setSelectedGuids] = useState<Set<string>>(() => new Set())
 
   // ---- Modals & Action State ----------------------------------------------
   const [selectedStudent, setSelectedStudent] = useState<SelectedHallTicketStudent | null>(null)
   const [issuingGuid, setIssuingGuid] = useState<string | null>(null)
   const [printingGuid, setPrintingGuid] = useState<string | null>(null)
   const [printingBatch, setPrintingBatch] = useState(false)
-  const [bulkModalOpen, setBulkModalOpen] = useState(false)
+  const [printingSelected, setPrintingSelected] = useState(false)
+  const [confirmIssueAllOpen, setConfirmIssueAllOpen] = useState(false)
+  const [bulkResult, setBulkResult] = useState<BulkIssueResponseDto | null>(null)
 
   // Deep-link support (?semCode=&program=).
   useEffect(() => {
@@ -188,12 +224,6 @@ function HallTicketPageContent() {
       })
     return () => { cancelled = true }
   }, [initialSemCode, initialProgramParam])
-
-  // Debounce cross-intake quick search when Programme + Semester are not scoped yet.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 350)
-    return () => clearTimeout(t)
-  }, [searchInput])
 
   // ---- Scope Query (Unified GET /bulk?includeEligibility=true) -------------
   const scopeReady = Boolean(effectiveIntakeGuid && programGuid && semesterGuid)
@@ -224,23 +254,10 @@ function HallTicketPageContent() {
     isPrintAllOnly && !scopeReady && Boolean(effectiveIntakeGuid),
   )
 
-  // Intake-wide search fallback when user types in Search before selecting Programme + Semester.
-  const quickSearchActive = htPerms.canView && !scopeReady && debouncedSearch.length > 0
-  const {
-    data: quickSearchRows = [],
-    isFetching: quickSearching,
-    isError: quickSearchError,
-    error: quickSearchErr,
-  } = useHallTicketSearch(
-    quickSearchActive ? debouncedSearch : '',
-    quickSearchActive ? effectiveIntakeGuid : null,
-  )
-
   // ---- KPI & Filtered List Derivations ------------------------------------
-  const hasGuildOrNcheInScope = useMemo(() => scopeHasGuildOrNche(scopeRows), [scopeRows])
   const anyRowShowsGuildNche = useMemo(
-    () => scopeRows.some(r => rowIncludesGuildAndNche(r, termParam, detectedAutoTerm, hasGuildOrNcheInScope)),
-    [scopeRows, termParam, detectedAutoTerm, hasGuildOrNcheInScope],
+    () => scopeRows.some(rowShowsGuildAndNche),
+    [scopeRows],
   )
 
   const kpiCounts = useMemo(() => {
@@ -250,7 +267,7 @@ function HallTicketPageContent() {
     let notEligible = 0
     for (const r of scopeRows) {
       if (r.status === 'Issued') issued += 1
-      else if (r.eligibility === 'Eligible') eligible += 1
+      else if (r.eligibility === 'Eligible' && !isStudentExamOver(r)) eligible += 1
       else notEligible += 1
     }
     return { all: scopeRows.length, issued, eligible, notEligible }
@@ -260,9 +277,10 @@ function HallTicketPageContent() {
     if (!scopeReady) return []
     const needle = searchInput.trim().toLowerCase()
     return scopeRows.filter(r => {
+      const examOver = isStudentExamOver(r)
       if (kpiFilter === 'Issued' && r.status !== 'Issued') return false
-      if (kpiFilter === 'Eligible' && !(r.status === 'NotIssued' && r.eligibility === 'Eligible')) return false
-      if (kpiFilter === 'NotEligible' && !(r.status === 'NotIssued' && r.eligibility !== 'Eligible')) return false
+      if (kpiFilter === 'Eligible' && !(r.status === 'NotIssued' && r.eligibility === 'Eligible' && !examOver)) return false
+      if (kpiFilter === 'NotEligible' && !(r.status === 'NotIssued' && (r.eligibility !== 'Eligible' || examOver))) return false
       if (missingFilter && !matchesMissingFilter(r, missingFilter)) return false
       if (needle) {
         const reg = (r.studentRegNo ?? '').toLowerCase()
@@ -274,12 +292,48 @@ function HallTicketPageContent() {
     })
   }, [scopeReady, scopeRows, kpiFilter, missingFilter, searchInput])
 
+  // Intersect selection with currently printable rows so stale/exam-over rows are never posted.
+  const printableGuidSet = useMemo(() => {
+    const next = new Set<string>()
+    for (const r of scopeRows) {
+      if (isSelectableForPrint(r)) next.add(r.studentGuid)
+    }
+    return next
+  }, [scopeRows])
+
+  const validSelectedGuids = useMemo(() => {
+    const list: string[] = []
+    for (const guid of selectedGuids) {
+      if (printableGuidSet.has(guid)) list.push(guid)
+    }
+    return list
+  }, [selectedGuids, printableGuidSet])
+
+  const validSelectedSet = useMemo(() => new Set(validSelectedGuids), [validSelectedGuids])
+
+  const selectableFilteredGuids = useMemo(
+    () => filteredScopeRows.filter(isSelectableForPrint).map(r => r.studentGuid),
+    [filteredScopeRows],
+  )
+  const selectedInFilteredCount = useMemo(
+    () => selectableFilteredGuids.filter(g => validSelectedSet.has(g)).length,
+    [selectableFilteredGuids, validSelectedSet],
+  )
+  const allFilteredPrintableSelected =
+    selectableFilteredGuids.length > 0 && selectedInFilteredCount === selectableFilteredGuids.length
+  const someFilteredPrintableSelected =
+    selectedInFilteredCount > 0 && selectedInFilteredCount < selectableFilteredGuids.length
+
   // ---- Mutations -----------------------------------------------------------
   const issue = useIssueHallTicket()
+  const bulkIssue = useBulkIssueHallTickets()
 
   // ---- Options -------------------------------------------------------------
   const intakeOptions = useMemo(
-    () => intakes.map(i => ({ value: i.intakeGuid, label: formatIntakeLabel(i) })),
+    () => intakes.map(i => ({
+      value: i.intakeGuid,
+      label: i.currentIntake ? `${formatIntakeLabel(i)} · Current` : formatIntakeLabel(i),
+    })),
     [intakes],
   )
   const programOptions = useMemo(
@@ -290,32 +344,63 @@ function HallTicketPageContent() {
     () => semesters.map(s => ({ value: s.semesterGuid, label: s.semName })),
     [semesters],
   )
-  const termOptions = useMemo(() => {
-    const autoLabel = detectedAutoTerm ? `Auto · Term ${detectedAutoTerm}` : 'Auto'
-    return HALL_TICKET_TERM_OPTIONS.map(o => (o.value === '' ? { ...o, label: autoLabel } : o))
-  }, [detectedAutoTerm])
+  const selectedProgramName = useMemo(
+    () => programs.find(p => p.programGuid === programGuid)?.programName ?? '',
+    [programs, programGuid],
+  )
+  const selectedSemesterName = useMemo(
+    () => semesters.find(s => s.semesterGuid === semesterGuid)?.semName ?? '',
+    [semesters, semesterGuid],
+  )
 
   // ---- Handlers ------------------------------------------------------------
+  function resetScopeContext() {
+    setPage(1)
+    setSelectedGuids(new Set())
+    setBulkResult(null)
+  }
+
   function handleIntakeChange(guid: string) {
     setIntakeOverrideGuid(guid)
-    setDetectedAutoTerm(null)
-    setPage(1)
+    resetScopeContext()
   }
 
   function handleProgramChange(guid: string) {
     setProgramGuid(guid)
     setSemesterGuid('')
-    setPage(1)
+    resetScopeContext()
   }
 
   function handleSemesterChange(guid: string) {
     setSemesterGuid(guid)
-    setPage(1)
+    resetScopeContext()
   }
 
   function handleTermChange(val: string) {
     setTermOverride(val)
-    setPage(1)
+    resetScopeContext()
+  }
+
+  function toggleRowSelection(guid: string) {
+    setSelectedGuids(prev => {
+      const next = new Set(prev)
+      if (next.has(guid)) next.delete(guid)
+      else next.add(guid)
+      return next
+    })
+  }
+
+  function toggleSelectAllFiltered() {
+    if (selectableFilteredGuids.length === 0) return
+    setSelectedGuids(prev => {
+      const next = new Set(prev)
+      if (allFilteredPrintableSelected) {
+        for (const guid of selectableFilteredGuids) next.delete(guid)
+      } else {
+        for (const guid of selectableFilteredGuids) next.add(guid)
+      }
+      return next
+    })
   }
 
   function handleIssueOne(student: { studentGuid: string; studentName: string | null }, termLabel?: string) {
@@ -348,8 +433,23 @@ function HallTicketPageContent() {
     )
   }
 
+  function handleConfirmIssueAll() {
+    if (!htPerms.canIssue || !activeScope || bulkIssue.isPending) return
+    setConfirmIssueAllOpen(false)
+    bulkIssue.mutate(activeScope, {
+      onSuccess: res => {
+        setBulkResult(res)
+        setPage(1)
+        showToast(`Issued ${res.issued} hall ticket${res.issued === 1 ? '' : 's'}.`, 'ok')
+      },
+      onError: (e: unknown) => {
+        showToast(extractApiErrorMessage(e, 'Could not issue hall tickets.'), 'error')
+      },
+    })
+  }
+
   async function handlePrintOne(studentGuid: string, studentName: string | null) {
-    if (!htPerms.canPrintOne || !effectiveIntakeGuid || printingGuid || printingBatch) return
+    if (!htPerms.canPrintOne || !effectiveIntakeGuid || printingGuid || printingBatch || printingSelected) return
     setPrintingGuid(studentGuid)
     try {
       const { blob, filename } = await downloadHallTicketPdf(studentGuid, effectiveIntakeGuid, termParam)
@@ -362,8 +462,35 @@ function HallTicketPageContent() {
     }
   }
 
+  async function handlePrintSelected() {
+    if (!htPerms.canPrintOne || !effectiveIntakeGuid || printingSelected || printingBatch || printingGuid) return
+    if (validSelectedGuids.length === 0) {
+      showToast('Select at least one issued student.', 'error')
+      return
+    }
+    setPrintingSelected(true)
+    try {
+      const { blob, filename } = await downloadSelectedHallTicketsPdf({
+        intakeGuid: effectiveIntakeGuid,
+        term: termParam ?? null,
+        programGuid: programGuid || null,
+        semesterGuid: semesterGuid || null,
+        studentGuids: validSelectedGuids,
+      })
+      downloadBlob(blob, filename)
+      showToast(
+        `Downloaded hall ticket${validSelectedGuids.length === 1 ? '' : 's'} for ${validSelectedGuids.length} selected student${validSelectedGuids.length === 1 ? '' : 's'}.`,
+        'ok',
+      )
+    } catch (e: unknown) {
+      showToast(extractApiErrorMessage(e, 'Could not generate hall tickets for selected students.'), 'error')
+    } finally {
+      setPrintingSelected(false)
+    }
+  }
+
   async function handlePrintAll() {
-    if (!htPerms.canPrintAll || !effectiveIntakeGuid || scopeIncomplete || printingBatch || printingGuid) return
+    if (!htPerms.canPrintAll || !effectiveIntakeGuid || scopeIncomplete || printingBatch || printingSelected || printingGuid) return
     setPrintingBatch(true)
     try {
       const { blob, filename } = await downloadBulkHallTicketPdf({
@@ -383,33 +510,39 @@ function HallTicketPageContent() {
   }
 
   // ---- Active Table Dataset & Pagination ----------------------------------
-  const showingQuickSearch = !scopeReady && debouncedSearch.length > 0
-  const activeRowsCount = showingQuickSearch ? quickSearchRows.length : filteredScopeRows.length
+  const showCheckboxCol = htPerms.canPrintOne && scopeReady
+  const colCount = showCheckboxCol ? 6 : 5
+
+  const activeRowsCount = filteredScopeRows.length
   const totalPages = Math.max(1, Math.ceil(activeRowsCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const pagedScopeRows = filteredScopeRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-  const pagedQuickRows = quickSearchRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const colCount = 5
-  const isTableLoading =
-    (scopeReady && scopeFetching && scopeRows.length === 0)
-    || (showingQuickSearch && quickSearching && quickSearchRows.length === 0)
-
+  const isTableLoading = scopeReady && scopeFetching && scopeRows.length === 0
   const hasActiveFilters = Boolean(kpiFilter !== 'all' || missingFilter || searchInput.trim())
+  const anyBulkBusy = printingBatch || printingSelected || printingGuid !== null || bulkIssue.isPending
 
   const printAllLabel = scopeReady
-    ? `Print all (${kpiCounts.issued})`
+    ? `Print all issued (${kpiCounts.issued})`
     : isPrintAllOnly && !wholeIntakePreviewLoading && !wholeIntakePreviewError
-      ? `Print all (${wholeIntakeIssuedRows.length})`
-      : 'Print all'
+      ? `Print all issued (${wholeIntakeIssuedRows.length})`
+      : 'Print all issued'
 
   const printAllDisabled =
     !htPerms.canPrintAll
     || !effectiveIntakeGuid
-    || printingBatch
-    || printingGuid !== null
+    || anyBulkBusy
     || scopeIncomplete
-    || (scopeReady ? (scopeFetching || kpiCounts.issued === 0) : (isPrintAllOnly && !wholeIntakePreviewError && wholeIntakeIssuedRows.length === 0))
+    || (scopeReady
+      ? (scopeFetching || kpiCounts.issued === 0)
+      : (!isPrintAllOnly || wholeIntakePreviewLoading || wholeIntakePreviewError || wholeIntakeIssuedRows.length === 0))
+
+  const issueAllDisabled =
+    !scopeReady
+    || scopeFetching
+    || kpiCounts.eligible === 0
+    || anyBulkBusy
+    || issuingGuid !== null
 
   return (
     <>
@@ -417,18 +550,8 @@ function HallTicketPageContent() {
         <div className="pg-hdr items-center">
           <div>
             <div className="pg-title">Hall Ticket</div>
-            <div className="pg-sub">Check exam clearances, issue hall tickets, and print one or all from a single list</div>
+            <div className="pg-sub">Check exam clearances, issue hall tickets, and print selected or all issued from a single list</div>
           </div>
-          {htPerms.canIssue && (
-            <button
-              type="button"
-              className="btn btn-primary shadow-xs"
-              onClick={() => setBulkModalOpen(true)}
-              disabled={!effectiveIntakeGuid}
-            >
-              <i className="lni lni-ticket"></i> Bulk Issue &amp; Status
-            </button>
-          )}
         </div>
 
         {!hasAnyAccess ? (
@@ -486,12 +609,21 @@ function HallTicketPageContent() {
                   <label className="lbl">Term Override <span className="text-slate-400 font-normal text-xs">(Optional)</span></label>
                   <SearchSelect
                     placeholder="Auto"
-                    options={termOptions}
+                    options={HALL_TICKET_TERM_OPTIONS}
                     value={termOverride}
                     onChange={handleTermChange}
                   />
                 </div>
               </div>
+
+              {isNonCurrentIntake && (
+                <div className="warn-box mt-4 text-sm">
+                  <i className="lni lni-warning mt-0.5"></i>
+                  <span>
+                    Selected intake is not marked as current. Hall tickets can only be viewed and issued for a current intake.
+                  </span>
+                </div>
+              )}
 
               {!htPerms.canIssue && (
                 <div className="warn-box mt-4 text-sm">
@@ -553,9 +685,16 @@ function HallTicketPageContent() {
                       {kpiCounts.issued} issued of {kpiCounts.all}
                     </span>
                   )}
-                  {showingQuickSearch && !quickSearching && quickSearchRows.length > 0 && (
+                  {validSelectedGuids.length > 0 && (
                     <span className="badge badge-blue">
-                      {quickSearchRows.length} match{quickSearchRows.length === 1 ? '' : 'es'}
+                      {validSelectedGuids.length} selected
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGuids(new Set())}
+                        className="ml-1.5 underline font-normal hover:text-blue-900"
+                      >
+                        Clear
+                      </button>
                     </span>
                   )}
                 </div>
@@ -571,7 +710,9 @@ function HallTicketPageContent() {
                       disabled={!scopeReady}
                       onChange={v => {
                         setMissingFilter(v)
-                        if (v && (kpiFilter === 'Issued' || kpiFilter === 'Eligible')) {
+                        if (v === 'EXAM_OVER') {
+                          if (kpiFilter === 'Eligible') setKpiFilter('all')
+                        } else if (v && (kpiFilter === 'Issued' || kpiFilter === 'Eligible')) {
                           setKpiFilter('NotEligible')
                         }
                         setPage(1)
@@ -580,15 +721,45 @@ function HallTicketPageContent() {
                   </div>
 
                   <TableSearch
-                    className="w-full sm:w-56"
-                    placeholder="Reg No. or name..."
+                    className="w-full sm:w-52"
+                    placeholder="Reg No., name or batch..."
                     value={searchInput}
-                    disabled={!effectiveIntakeGuid}
+                    disabled={!scopeReady}
                     onChange={v => {
                       setSearchInput(v)
                       setPage(1)
                     }}
                   />
+
+                  {htPerms.canIssue && (
+                    <button
+                      type="button"
+                      className="btn btn-primary shadow-xs"
+                      onClick={() => setConfirmIssueAllOpen(true)}
+                      disabled={issueAllDisabled}
+                      title={!scopeReady ? 'Select Programme and Semester first' : 'Issue hall tickets to every eligible student in this class'}
+                    >
+                      <i className={`lni ${bulkIssue.isPending ? 'lni-spinner-solid animate-spin' : 'lni-ticket'}`}></i>{' '}
+                      {bulkIssue.isPending
+                        ? 'Issuing…'
+                        : scopeReady
+                          ? `Issue all eligible (${kpiCounts.eligible})`
+                          : 'Issue all eligible'}
+                    </button>
+                  )}
+
+                  {htPerms.canPrintOne && (
+                    <button
+                      type="button"
+                      className="btn btn-neu shadow-xs"
+                      onClick={handlePrintSelected}
+                      disabled={!scopeReady || validSelectedGuids.length === 0 || anyBulkBusy}
+                      title="Download a combined PDF for the selected issued students"
+                    >
+                      <i className={`lni ${printingSelected ? 'lni-spinner-solid animate-spin' : 'lni-printer'}`}></i>{' '}
+                      {printingSelected ? 'Generating PDF…' : `Print selected (${validSelectedGuids.length})`}
+                    </button>
+                  )}
 
                   {htPerms.canPrintAll && (
                     <button
@@ -596,7 +767,13 @@ function HallTicketPageContent() {
                       className="btn btn-primary shadow-xs"
                       onClick={handlePrintAll}
                       disabled={printAllDisabled}
-                      title={scopeIncomplete ? 'Select a Semester or clear Programme for whole intake' : undefined}
+                      title={
+                        scopeIncomplete
+                          ? 'Select a Semester or clear Programme for whole intake'
+                          : !scopeReady && !isPrintAllOnly
+                            ? 'Select Programme and Semester first'
+                            : 'Prints all issued hall tickets for the entire Programme + Semester scope (ignores search and table filters)'
+                      }
                     >
                       <i className={`lni ${printingBatch ? 'lni-spinner-solid animate-spin' : 'lni-printer'}`}></i>{' '}
                       {printingBatch ? 'Generating PDF…' : printAllLabel}
@@ -605,37 +782,47 @@ function HallTicketPageContent() {
                 </div>
               </div>
 
+              {bulkResult && (
+                <BulkIssueResultPanel result={bulkResult} onDismiss={() => setBulkResult(null)} />
+              )}
+
               <ScrollTable className="no-sticky-col">
                 <table>
                   <thead>
-                    {showingQuickSearch ? (
-                      <tr>
-                        <th>Student</th>
-                        <th>Programme</th>
-                        <th>Sem</th>
-                        <th>Batch</th>
-                        <th style={{ width: 150, textAlign: 'right' }}>Action</th>
-                      </tr>
-                    ) : (
-                      <tr>
-                        <th style={{ minWidth: 230 }}>Student</th>
-                        <th style={{ minWidth: 115 }}>Batch</th>
-                        <th style={{ minWidth: anyRowShowsGuildNche ? 440 : 310 }}>
-                          {anyRowShowsGuildNche
-                            ? 'Clearance · Fee · Coursework · Class Test · Guild · NCHE'
-                            : 'Clearance · Fee · Coursework · Class Test'}
+                    <tr>
+                      {showCheckboxCol && (
+                        <th style={{ width: 42, textAlign: 'center' }}>
+                          <input
+                            type="checkbox"
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            aria-label="Select all printable issued students"
+                            title={`Select all printable issued students (${selectableFilteredGuids.length})`}
+                            disabled={selectableFilteredGuids.length === 0}
+                            checked={allFilteredPrintableSelected}
+                            ref={el => {
+                              if (el) el.indeterminate = someFilteredPrintableSelected
+                            }}
+                            onChange={toggleSelectAllFiltered}
+                          />
                         </th>
-                        <th style={{ minWidth: 120 }}>Status</th>
-                        <th style={{ minWidth: htPerms.canPrintOne && htPerms.canIssue ? 195 : 135, textAlign: 'right' }}>Action</th>
-                      </tr>
-                    )}
+                      )}
+                      <th style={{ minWidth: 230 }}>Student</th>
+                      <th style={{ minWidth: 115 }}>Batch</th>
+                      <th style={{ minWidth: anyRowShowsGuildNche ? 440 : 310 }}>
+                        {anyRowShowsGuildNche
+                          ? 'Clearance · Fee · Coursework · Class Test · Guild · NCHE'
+                          : 'Clearance · Fee · Coursework · Class Test'}
+                      </th>
+                      <th style={{ minWidth: 120 }}>Status</th>
+                      <th style={{ minWidth: htPerms.canPrintOne && htPerms.canIssue ? 195 : 135, textAlign: 'right' }}>Action</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {isTableLoading ? (
                       <TableLoadingState
                         colSpan={colCount}
-                        title={showingQuickSearch ? 'Searching students…' : 'Loading students…'}
-                        subtitle={showingQuickSearch ? 'Looking up matching students in this intake.' : 'Fetching students and exam clearance status.'}
+                        title="Loading students…"
+                        subtitle="Fetching students and exam clearance status."
                       />
                     ) : scopeReady && scopeError ? (
                       <tr>
@@ -655,33 +842,24 @@ function HallTicketPageContent() {
                           </div>
                         </td>
                       </tr>
-                    ) : showingQuickSearch && quickSearchError ? (
-                      <tr>
-                        <td colSpan={colCount} className="text-clr-red text-center" style={{ padding: 28 }}>
-                          <i className="lni lni-warning"></i> {(quickSearchErr as Error)?.message || "Couldn't search students. Please try again."}
-                        </td>
-                      </tr>
-                    ) : !scopeReady && !showingQuickSearch ? (
+                    ) : !scopeReady ? (
                       <EmptyState
                         colSpan={colCount}
                         title={scopeIncomplete ? 'Select a Semester' : 'Select Programme & Semester'}
                         subtitle={
                           scopeIncomplete
                             ? 'Choose a Semester above to load students and clearances for this programme.'
-                            : 'Choose Academic Intake, Programme, and Semester above — or search by Reg No. or name.'
+                            : 'Choose Academic Intake, Programme, and Semester above to view exam clearances and manage hall tickets.'
                         }
                       />
                     ) : activeRowsCount === 0 ? (
                       <EmptyState
                         colSpan={colCount}
                         hasFilters={hasActiveFilters}
-                        title={showingQuickSearch ? `No students match "${debouncedSearch}"` : undefined}
                         subtitle={
-                          showingQuickSearch
-                            ? 'No registered student of this intake matches your search.'
-                            : !hasActiveFilters
-                              ? 'No eligible or issued hall ticket candidates were found for this scope.'
-                              : undefined
+                          !hasActiveFilters
+                            ? 'No hall ticket candidates were found for this programme and semester.'
+                            : undefined
                         }
                         onClearFilters={
                           hasActiveFilters
@@ -689,58 +867,45 @@ function HallTicketPageContent() {
                               setKpiFilter('all')
                               setMissingFilter('')
                               setSearchInput('')
-                              setDebouncedSearch('')
                               setPage(1)
                             }
                             : undefined
                         }
                       />
-                    ) : showingQuickSearch ? (
-                      pagedQuickRows.map(s => (
-                        <tr
-                          key={s.studentGuid}
-                          onClick={() => setSelectedStudent(s)}
-                          className="cursor-pointer hover:bg-blue-50/50 transition-colors"
-                        >
-                          <td>
-                            <div className="flex items-center gap-3 text-left">
-                              <StudentAvatar
-                                photoUrl={null}
-                                initials={studentInitials(s.studentName)}
-                                className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <div className="font-semibold text-slate-900 truncate">{s.studentName ?? '—'}</div>
-                                <div className="text-xs font-mono text-blue-600">{s.studentRegNo ?? '—'}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="text-slate-700">{s.programName || '—'}</td>
-                          <td>
-                            {s.semCode ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-xs font-semibold">
-                                {s.semCode}
-                              </span>
-                            ) : '—'}
-                          </td>
-                          <td className="font-mono text-xs text-slate-600">{s.batchCode || '—'}</td>
-                          <td style={{ textAlign: 'right' }}>
-                            <span className="text-xs font-medium text-blue-600">Inspect clearances →</span>
-                          </td>
-                        </tr>
-                      ))
                     ) : (
                       pagedScopeRows.map(r => {
-                        const includeGuildNche = rowIncludesGuildAndNche(r, termParam, detectedAutoTerm, hasGuildOrNcheInScope)
-                        const summary = getCriterionSummary(r, includeGuildNche)
-                        const isIssued = r.status === 'Issued'
-                        const isEligible = r.status === 'NotIssued' && r.eligibility === 'Eligible'
+                        const summary = getCriterionSummary(r)
+                        const isIssued = summary.isIssued
+                        const isEligible = !isIssued && r.eligibility === 'Eligible' && !summary.isExamOver
+                        const canSelectRow = isSelectableForPrint(r)
+                        const isSelected = validSelectedSet.has(r.studentGuid)
+
                         return (
                           <tr
                             key={r.studentGuid}
-                            onClick={() => setSelectedStudent(r)}
-                            className="cursor-pointer transition-colors hover:bg-blue-50/50"
+                            onClick={() => { issue.reset(); setSelectedStudent(r) }}
+                            className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-50/40 hover:bg-blue-50/70' : 'hover:bg-blue-50/50'}`}
                           >
+                            {showCheckboxCol && (
+                              <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  className={`rounded border-slate-300 text-blue-600 focus:ring-blue-500 ${canSelectRow ? 'cursor-pointer' : 'opacity-35 cursor-not-allowed'}`}
+                                  aria-label={`Select ${r.studentName ?? r.studentRegNo ?? 'student'}`}
+                                  title={
+                                    summary.isExamOver
+                                      ? 'Exam is over — hall ticket cannot be printed'
+                                      : !isIssued
+                                        ? 'Issue a hall ticket first to select for printing'
+                                        : 'Select for batch print'
+                                  }
+                                  disabled={!canSelectRow}
+                                  checked={isSelected}
+                                  onChange={() => toggleRowSelection(r.studentGuid)}
+                                />
+                              </td>
+                            )}
+
                             <td>
                               <div className="flex items-center gap-3 text-left">
                                 <StudentAvatar
@@ -758,27 +923,55 @@ function HallTicketPageContent() {
                             <td className="font-mono text-xs text-slate-700 whitespace-nowrap">{r.batchCode || '—'}</td>
 
                             <td>
-                              <div className="flex items-center flex-wrap gap-1.5">
-                                {summary.pills.map(pill => (
-                                  <CriterionBadge key={pill.key} pill={pill} />
-                                ))}
-                                {summary.isExamOver && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">
-                                    <i className="lni lni-timer text-[10px]" aria-hidden="true"></i>
-                                    Exam over
-                                  </span>
+                              <div className="flex flex-col gap-1">
+                                <div className="flex items-center flex-wrap gap-1.5">
+                                  {isIssued ? (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                      <i className="lni lni-checkmark-circle text-[12px]" aria-hidden="true"></i>
+                                      Cleared at issue
+                                    </span>
+                                  ) : summary.pills.length > 0 ? (
+                                    <>
+                                      {summary.pills.map(pill => (
+                                        <CriterionBadge key={pill.key} pill={pill} />
+                                      ))}
+                                      {!summary.isExamOver && summary.applicableCount > 0 && (
+                                        <span className="text-xs font-mono text-slate-500 ml-1 tabular-nums">
+                                          {summary.passedCount}/{summary.applicableCount}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : !summary.isExamOver && summary.blockerReasons.length === 0 ? (
+                                    <span className="text-xs text-slate-400">—</span>
+                                  ) : null}
+
+                                  {summary.isExamOver && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">
+                                      <i className="lni lni-timer text-[10px]" aria-hidden="true"></i>
+                                      Exam over
+                                    </span>
+                                  )}
+                                </div>
+
+                                {summary.blockerReasons.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {summary.blockerReasons.map((reason, idx) => {
+                                      const isUnavailable = reason.code.endsWith('_UNAVAILABLE')
+                                      return (
+                                        <span
+                                          key={`${reason.code}-${idx}`}
+                                          className={`text-[11px] leading-tight ${isUnavailable
+                                            ? 'font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded'
+                                            : 'text-slate-600'
+                                            }`}
+                                          title={reason.code}
+                                        >
+                                          {reason.message}
+                                        </span>
+                                      )
+                                    })}
+                                  </div>
                                 )}
-                                {summary.extraReasons.map((extra, idx) => (
-                                  <span
-                                    key={extra.code || idx}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap"
-                                  >
-                                    {extra.message}
-                                  </span>
-                                ))}
-                                <span className="text-xs font-mono text-slate-500 ml-1 tabular-nums">
-                                  {summary.passedCount}/{summary.totalCount}
-                                </span>
                               </div>
                             </td>
 
@@ -798,7 +991,7 @@ function HallTicketPageContent() {
                                       type="button"
                                       className="btn btn-primary btn-sm"
                                       onClick={() => handleIssueOne(r)}
-                                      disabled={issuingGuid !== null || summary.isExamOver}
+                                      disabled={issuingGuid !== null || anyBulkBusy || summary.isExamOver}
                                     >
                                       <i className={`lni ${issuingGuid === r.studentGuid ? 'lni-spinner-solid animate-spin' : 'lni-ticket'}`}></i>{' '}
                                       {issuingGuid === r.studentGuid ? 'Issuing…' : 'Issue ticket'}
@@ -808,14 +1001,6 @@ function HallTicketPageContent() {
                                       <span className="text-xs text-indigo-700 font-medium">Ready to issue</span>
                                     )
                                   )
-                                ) : r.eligibility === 'Unknown' ? (
-                                  <button
-                                    type="button"
-                                    className="text-xs font-medium text-amber-700 hover:underline"
-                                    onClick={() => setSelectedStudent(r)}
-                                  >
-                                    Inspect error
-                                  </button>
                                 ) : !htPerms.canPrintOne ? (
                                   <span className="text-xs text-slate-400">—</span>
                                 ) : null}
@@ -835,7 +1020,7 @@ function HallTicketPageContent() {
                                       type="button"
                                       className="btn btn-neu btn-sm"
                                       onClick={() => handlePrintOne(r.studentGuid, r.studentName)}
-                                      disabled={!isIssued || printingGuid !== null || printingBatch || summary.isExamOver}
+                                      disabled={!isIssued || summary.isExamOver || anyBulkBusy}
                                     >
                                       <i className={`lni ${printingGuid === r.studentGuid ? 'lni-spinner-solid animate-spin' : 'lni-printer'}`}></i>{' '}
                                       {printingGuid === r.studentGuid ? 'Printing…' : 'Print'}
@@ -876,22 +1061,55 @@ function HallTicketPageContent() {
         issuing={issuingGuid !== null && issuingGuid === selectedStudent?.studentGuid}
         printing={printingGuid !== null && printingGuid === selectedStudent?.studentGuid}
         issueErrorMessage={issue.isError ? extractApiErrorMessage(issue.error, 'Could not issue the hall ticket.') : null}
-        onClose={() => setSelectedStudent(null)}
+        onClose={() => { setSelectedStudent(null); issue.reset() }}
         onIssue={handleIssueOne}
         onPrint={handlePrintOne}
         onOverrideTerm={t => handleTermChange(t)}
-        onDetectedAutoTerm={t => setDetectedAutoTerm(t)}
       />
 
-      {bulkModalOpen && htPerms.canIssue && (
-        <BulkIssueModal
-          canIssue={htPerms.canIssue}
-          intakeGuid={effectiveIntakeGuid}
-          intakeLabel={intakeLabel}
-          initialTermOverride={termOverride}
-          onClose={() => setBulkModalOpen(false)}
-          showToast={showToast}
-        />
+      {confirmIssueAllOpen && htPerms.canIssue && scopeReady && (
+        <div
+          className="perm-delete-overlay"
+          style={{ position: 'fixed', zIndex: 600 }}
+          onClick={() => setConfirmIssueAllOpen(false)}
+        >
+          <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
+            <div
+              className="perm-delete-icon"
+              style={{
+                background: 'var(--b50)',
+                border: '1.5px solid var(--b200)',
+                color: 'var(--b700)',
+              }}
+            >
+              <i className="lni lni-ticket" />
+            </div>
+            <div className="perm-delete-title">
+              Issue {kpiCounts.eligible} hall ticket{kpiCounts.eligible === 1 ? '' : 's'}?
+            </div>
+            <div className="perm-delete-sub">
+              Issue {termOverride ? `Term ${termOverride}` : 'current term'} hall tickets for{' '}
+              <strong>{selectedProgramName || 'this programme'}</strong>
+              {selectedSemesterName ? ` · ${selectedSemesterName}` : ''}. Students who already have a ticket or have not met all clearances will be skipped.
+            </div>
+            <div className="perm-delete-actions">
+              <button
+                type="button"
+                className="btn btn-neu"
+                onClick={() => setConfirmIssueAllOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleConfirmIssueAll}
+              >
+                <i className="lni lni-ticket"></i> Issue {kpiCounts.eligible} Ticket{kpiCounts.eligible === 1 ? '' : 's'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <Toast toast={toast} />

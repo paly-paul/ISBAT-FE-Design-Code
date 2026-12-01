@@ -40,6 +40,7 @@ const MOCK_FULL_ACCESS: MenuPermissions = {
   approve: true, reject: true, hold: true, verify: true, assign: true, submit: true,
   register: true, execute: true, cancel: true,
   generate: true, publish: true, withdraw: true, moderate: true, push: true, save: true, preview: true, record: true, search: true,
+  printbooklet: true, getbooklet: true, getanswerkey: true, getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true,
   learningMode: true, refugee: true, sponsor: true,
 }
 
@@ -217,8 +218,8 @@ const mockMenu: MenuNode[] = [
       leaf('Question Paper Vetting', 'upload', '/assessment/qp-vetting'),
       leaf('UE Practical QBank', 'upload', '/assessment/question-bank-practical'),
       leaf('Hall Ticket', 'ticket', '/assessment/hall-ticket'),
-      leaf('UE Material Print', 'printer', '/assessment/university-exam-material-print'),
-      leaf('UE QP/Booklet Print', 'printer', '/assessment/university-exam-qp-booklet-print'),
+      leaf('University Exam Theory QP Print', 'printer', '/assessment/university-exam-question-print'),
+      leaf('University Exam Material Print', 'printer', '/assessment/university-exam-material-print'),
       leaf('UE Practical QP Print', 'printer', '/assessment/university-exam-practical-qp-print'),
       leaf('UE Project Booklet Print', 'printer', '/assessment/university-exam-project-booklet-print'),
       leaf('UE Attendance', 'users', '/assessment/ue-attendance'),

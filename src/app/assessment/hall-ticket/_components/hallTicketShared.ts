@@ -1,8 +1,9 @@
 import type { MenuPermissions } from '@/lib/api/users/menu'
 import type {
+  HallTicketCriteriaDto,
+  HallTicketCriterionState,
   HallTicketEligibilityReasonDto,
   HallTicketScopeStudentDto,
-  HallTicketTerm,
 } from '@/hooks/assessment/useHallTicket'
 
 export const HALL_TICKET_TERM_OPTIONS = [
@@ -13,13 +14,13 @@ export const HALL_TICKET_TERM_OPTIONS = [
 
 export const MISSING_CRITERION_OPTIONS = [
   { value: '', label: 'Any criterion' },
-  { value: 'FEE_NOT_CLEARED', label: 'Fee' },
-  { value: 'COURSEWORK_INCOMPLETE', label: 'Coursework' },
-  { value: 'CLASS_TEST_INCOMPLETE', label: 'Class test' },
-  { value: 'GUILD_UNPAID', label: 'Guild' },
-  { value: 'NCHE_UNPAID', label: 'NCHE' },
+  { value: 'FEE', label: 'Fee' },
+  { value: 'COURSEWORK', label: 'Coursework' },
+  { value: 'CLASS_TEST', label: 'Class test' },
+  { value: 'GUILD', label: 'Guild' },
+  { value: 'NCHE', label: 'NCHE' },
   { value: 'EXAM_OVER', label: 'Exam over' },
-  { value: 'UNAVAILABLE', label: 'Could not verify' },
+  { value: 'UNAVAILABLE', label: 'Check unavailable' },
 ]
 
 export interface PrintOneHandoff {
@@ -68,127 +69,145 @@ export function getReasonIcon(code: string): string {
   }
 }
 
-export type CriterionState = 'ok' | 'bad' | 'unknown'
-
 export interface CriterionPill {
   key: 'fee' | 'cw' | 'ct' | 'guild' | 'nche'
   label: string
-  state: CriterionState
-  message?: string
+  state: HallTicketCriterionState
+  reasonText?: string
 }
 
 export interface CriterionSummary {
+  isIssued: boolean
+  isExamOver: boolean
   pills: CriterionPill[]
   passedCount: number
-  failedCount: number
-  totalCount: number
-  isExamOver: boolean
-  hasUnavailable: boolean
-  extraReasons: HallTicketEligibilityReasonDto[]
+  applicableCount: number
+  blockerReasons: HallTicketEligibilityReasonDto[]
 }
 
-const KNOWN_REASON_CODES = new Set([
-  'FEE_NOT_CLEARED',
-  'COURSEWORK_INCOMPLETE',
-  'CLASS_TEST_INCOMPLETE',
-  'GUILD_UNPAID',
-  'NCHE_UNPAID',
-  'EXAM_OVER',
-  'PROFILE_UNAVAILABLE',
-  'UNITS_UNAVAILABLE',
-  'FEE_CHECK_UNAVAILABLE',
-  'GUILD_CHECK_UNAVAILABLE',
-  'NCHE_CHECK_UNAVAILABLE',
-])
-
-export function scopeHasGuildOrNche(rows: HallTicketScopeStudentDto[]): boolean {
-  return rows.some(r =>
-    r.reasons?.some(rs =>
-      rs.code === 'GUILD_UNPAID'
-      || rs.code === 'NCHE_UNPAID'
-      || rs.code === 'GUILD_CHECK_UNAVAILABLE'
-      || rs.code === 'NCHE_CHECK_UNAVAILABLE',
-    ),
-  )
+interface CriterionSpec {
+  key: CriterionPill['key']
+  field: keyof HallTicketCriteriaDto
+  label: string
+  reasonCodes: string[]
 }
 
-export function rowIncludesGuildAndNche(
-  student: HallTicketScopeStudentDto,
-  termParam: HallTicketTerm | undefined,
-  knownAutoTerm: HallTicketTerm | null,
-  hasGuildOrNcheInScope: boolean,
-): boolean {
-  if (termParam === 1) return false
-  const hasExplicitReason = student.reasons?.some(
-    rs => rs.code.startsWith('GUILD_') || rs.code.startsWith('NCHE_'),
-  )
-  if (hasExplicitReason) return true
-  const semNum = parseInt(student.semCode ?? '', 10)
-  const isEvenSem = Number.isFinite(semNum) && semNum > 0 && semNum % 2 === 0
-  if (!isEvenSem) return false
-  return termParam === 2 || (termParam === undefined && (knownAutoTerm === 2 || hasGuildOrNcheInScope))
+const CRITERION_SPECS: CriterionSpec[] = [
+  { key: 'fee', field: 'fee', label: 'Fee', reasonCodes: ['FEE_NOT_CLEARED', 'FEE_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE'] },
+  { key: 'cw', field: 'coursework', label: 'Coursework', reasonCodes: ['COURSEWORK_INCOMPLETE', 'UNITS_UNAVAILABLE', 'PROFILE_UNAVAILABLE'] },
+  { key: 'ct', field: 'classTest', label: 'Class test', reasonCodes: ['CLASS_TEST_INCOMPLETE', 'UNITS_UNAVAILABLE', 'PROFILE_UNAVAILABLE'] },
+  { key: 'guild', field: 'guild', label: 'Guild', reasonCodes: ['GUILD_UNPAID', 'GUILD_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE'] },
+  { key: 'nche', field: 'nche', label: 'NCHE', reasonCodes: ['NCHE_UNPAID', 'NCHE_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE'] },
+]
+
+export function isStudentExamOver(student: HallTicketScopeStudentDto): boolean {
+  return Boolean(student.blockedByExamOver) || Boolean(student.reasons?.some(r => r.code === 'EXAM_OVER'))
 }
 
-export function getCriterionSummary(
-  student: HallTicketScopeStudentDto,
-  includeGuildAndNche: boolean,
-): CriterionSummary {
+export function rowShowsGuildAndNche(student: HallTicketScopeStudentDto): boolean {
+  if (student.status === 'Issued' || !student.criteria) return false
+  return student.criteria.guild !== 'NotApplicable' || student.criteria.nche !== 'NotApplicable'
+}
+
+function findReasonText(byCode: Map<string, string>, codes: string[]): string | undefined {
+  for (const code of codes) {
+    const msg = byCode.get(code)
+    if (msg) return msg
+  }
+  return undefined
+}
+
+// Summarizes GET /bulk row state directly from `status`, `criteria`, `blockedByExamOver`,
+// and `reasons`:
+// - Issued rows (criteria === null) never infer chips client-side ("Cleared at issue").
+// - Guild/NCHE chips are shown only when at least one isn't NotApplicable.
+// - Failed external checks (e.g. FEE_CHECK_UNAVAILABLE) arrive as NotCleared and are
+//   distinguished by their `reasons` text rather than a separate "unknown" chip.
+export function getCriterionSummary(student: HallTicketScopeStudentDto): CriterionSummary {
   const reasons = student.reasons ?? []
   const byCode = new Map(reasons.map(r => [r.code, r.message]))
   const isIssued = student.status === 'Issued'
-  const profileUnavailable = byCode.has('PROFILE_UNAVAILABLE')
-  const unitsUnavailable = byCode.has('UNITS_UNAVAILABLE')
-  const isExamOver = byCode.has('EXAM_OVER')
+  const isExamOver = isStudentExamOver(student)
 
-  function resolveState(
-    failCode: string,
-    unavailableCodes: string[],
-  ): { state: CriterionState; message?: string } {
-    if (isIssued) return { state: 'ok' }
-    if (byCode.has(failCode)) return { state: 'bad', message: byCode.get(failCode) }
-    for (const u of unavailableCodes) {
-      if (byCode.has(u)) return { state: 'unknown', message: byCode.get(u) }
+  if (isIssued) {
+    return {
+      isIssued: true,
+      isExamOver,
+      pills: [],
+      passedCount: 0,
+      applicableCount: 0,
+      blockerReasons: [],
     }
-    return { state: 'ok' }
   }
 
-  const pills: CriterionPill[] = [
-    { key: 'fee', label: 'Fee', ...resolveState('FEE_NOT_CLEARED', ['FEE_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE']) },
-    { key: 'cw', label: 'Coursework', ...resolveState('COURSEWORK_INCOMPLETE', ['UNITS_UNAVAILABLE', 'PROFILE_UNAVAILABLE']) },
-    { key: 'ct', label: 'Class test', ...resolveState('CLASS_TEST_INCOMPLETE', ['UNITS_UNAVAILABLE', 'PROFILE_UNAVAILABLE']) },
-  ]
+  const criteria = student.criteria
+  // Exam-over rows need only the "Exam over" badge — no extra reason text.
+  const blockerReasons = isExamOver ? [] : reasons.filter(r => r.code !== 'EXAM_OVER')
 
-  if (includeGuildAndNche) {
-    pills.push(
-      { key: 'guild', label: 'Guild', ...resolveState('GUILD_UNPAID', ['GUILD_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE']) },
-      { key: 'nche', label: 'NCHE', ...resolveState('NCHE_UNPAID', ['NCHE_CHECK_UNAVAILABLE', 'PROFILE_UNAVAILABLE']) },
-    )
+  // Never infer green "Cleared" chips client-side if criteria wasn't returned.
+  if (!criteria) {
+    return {
+      isIssued: false,
+      isExamOver,
+      pills: [],
+      passedCount: 0,
+      applicableCount: 0,
+      blockerReasons,
+    }
   }
 
-  const passedCount = pills.filter(p => p.state === 'ok').length
-  const failedCount = pills.filter(p => p.state === 'bad').length
-  const hasUnavailable = student.eligibility === 'Unknown' || profileUnavailable || unitsUnavailable || reasons.some(r => r.code.endsWith('_UNAVAILABLE'))
-  const extraReasons = reasons.filter(r => !KNOWN_REASON_CODES.has(r.code))
+  const includeGuildAndNche =
+    criteria.guild !== 'NotApplicable' || criteria.nche !== 'NotApplicable'
+
+  const visibleSpecs = includeGuildAndNche
+    ? CRITERION_SPECS
+    : CRITERION_SPECS.filter(s => s.key !== 'guild' && s.key !== 'nche')
+
+  const pills: CriterionPill[] = visibleSpecs.map(spec => {
+    const state = criteria[spec.field]
+    return {
+      key: spec.key,
+      label: spec.label,
+      state,
+      reasonText: state === 'NotCleared' ? findReasonText(byCode, spec.reasonCodes) : undefined,
+    }
+  })
+
+  const applicablePills = pills.filter(p => p.state !== 'NotApplicable')
+  const passedCount = applicablePills.filter(p => p.state === 'Cleared').length
 
   return {
+    isIssued: false,
+    isExamOver,
     pills,
     passedCount,
-    failedCount,
-    totalCount: pills.length,
-    isExamOver,
-    hasUnavailable,
-    extraReasons,
+    applicableCount: applicablePills.length,
+    blockerReasons,
   }
+}
+
+const FILTER_MATCHERS: Record<string, { field?: keyof HallTicketCriteriaDto; reasonCodes: string[] }> = {
+  FEE: { field: 'fee', reasonCodes: ['FEE_NOT_CLEARED', 'FEE_CHECK_UNAVAILABLE'] },
+  COURSEWORK: { field: 'coursework', reasonCodes: ['COURSEWORK_INCOMPLETE'] },
+  CLASS_TEST: { field: 'classTest', reasonCodes: ['CLASS_TEST_INCOMPLETE'] },
+  GUILD: { field: 'guild', reasonCodes: ['GUILD_UNPAID', 'GUILD_CHECK_UNAVAILABLE'] },
+  NCHE: { field: 'nche', reasonCodes: ['NCHE_UNPAID', 'NCHE_CHECK_UNAVAILABLE'] },
 }
 
 export function matchesMissingFilter(student: HallTicketScopeStudentDto, missingFilter: string): boolean {
   if (!missingFilter) return true
+  if (missingFilter === 'EXAM_OVER') return isStudentExamOver(student)
   if (student.status === 'Issued') return false
+
   const reasons = student.reasons ?? []
   if (missingFilter === 'UNAVAILABLE') {
     return student.eligibility === 'Unknown' || reasons.some(r => r.code.endsWith('_UNAVAILABLE'))
   }
-  return reasons.some(r => r.code === missingFilter)
+
+  const matcher = FILTER_MATCHERS[missingFilter]
+  if (!matcher) return reasons.some(r => r.code === missingFilter)
+  if (matcher.field && student.criteria?.[matcher.field] === 'NotCleared') return true
+  return reasons.some(r => matcher.reasonCodes.includes(r.code))
 }
 
 function hasGrantedAction(raw: MenuPermissions, patterns: RegExp[]): boolean {

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   applyModeration,
   deleteResults,
@@ -19,6 +19,7 @@ import {
   BatchSkippedItem,
   BatchStatusItem,
   BatchStatusSummaryCounts,
+  ExamResultRow,
   GenerateBatchResponse,
   GenerateResultResponse,
   GenerateResultStatusParams,
@@ -29,12 +30,14 @@ import {
   ModerationField,
   ModerationResponse,
   ModerationSkippedItem,
+  PagedExamResults,
   ProgramStatusNode,
   ResultFilters,
   ResultOperator,
   ScopeQueryParams,
   SemesterStatusNode,
 } from '@/lib/api/assessment/generateResult'
+import { mergePagedResults, multiFetchSize } from '@/hooks/useMultiPagedMerge'
 
 export const GENERATE_RESULT_KEYS = {
   all: ['assessment-attendance-service', 'assessment', 'generate-result'] as const,
@@ -69,12 +72,44 @@ export function useGenerateResultCourseUnits(programGuid: string, semesterGuid: 
 }
 
 // `filters` is null until Show Result is clicked.
-export function useGeneratedResults(filters: ResultFilters | null, page: number, pageSize: number) {
+export function useGeneratedResults(filters: ResultFilters | null, page: number, pageSize: number, enabled = true) {
   return useQuery({
     queryKey: GENERATE_RESULT_KEYS.list(filters ?? { intakeGuid: '' }, page, pageSize),
     queryFn: () => getGeneratedResults(filters as ResultFilters, page, pageSize),
-    enabled: !!filters?.intakeGuid,
+    enabled: enabled && !!filters?.intakeGuid,
     placeholderData: keepPreviousData,
+  })
+}
+
+// Disjoint per-combination queries until GET /generate-results accepts repeated filter guids.
+export function useGeneratedResultsMulti(
+  combos: ResultFilters[],
+  page: number,
+  pageSize: number,
+  enabled: boolean,
+) {
+  const fetchSize = multiFetchSize(page, pageSize)
+  const validEnabled = enabled && combos.length > 0 && Boolean(combos[0]?.intakeGuid)
+  const results = useQueries({
+    queries: combos.map(filters => ({
+      queryKey: GENERATE_RESULT_KEYS.list(filters, 1, fetchSize),
+      queryFn: () => getGeneratedResults(filters, 1, fetchSize),
+      enabled: validEnabled,
+    })),
+  })
+
+  return mergePagedResults<PagedExamResults, ExamResultRow>({
+    results,
+    enabled: validEnabled,
+    page,
+    pageSize,
+    getItems: d => d.items,
+    getTotalCount: d => d.totalCount,
+    sort: (a, b) =>
+      (a.programCode ?? '').localeCompare(b.programCode ?? '')
+      || (a.semCode ?? 0) - (b.semCode ?? 0)
+      || (a.studentName ?? '').localeCompare(b.studentName ?? '', undefined, { sensitivity: 'base' })
+      || (a.unitCode ?? '').localeCompare(b.unitCode ?? ''),
   })
 }
 

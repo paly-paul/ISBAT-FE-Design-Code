@@ -4,6 +4,7 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
@@ -12,6 +13,7 @@ import {
   useGenerateGraduateTranscripts,
   useGraduateTranscriptCollectionSearch,
   useGraduateTranscriptPending,
+  useGraduateTranscriptPendingMulti,
 } from '@/hooks/assessment/useGraduateTranscript'
 import { saveBlob } from '@/lib/xlsx'
 
@@ -45,7 +47,8 @@ interface Props {
 export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoading, programOptions, programsLoading, programLabel = 'Programme', defaultIntakeGuid, notice }: Props) {
   const permissions = usePagePermissions()
   const [intakeGuid, setIntakeGuid] = useState('')
-  const [programGuid, setProgramGuid] = useState('')
+  const [programFilters, setProgramFilters] = useState<string[]>([])
+  const [openCol, setOpenCol] = useState<'program' | null>(null)
   const [examMonth, setExamMonth] = useState('')
   const [examYear, setExamYear] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -53,7 +56,19 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
   function showToast(msg: string, type = 'success') { setToast({ msg, type }); setTimeout(() => setToast(null), 4500) }
 
   const effectiveIntake = intakeGuid || defaultIntakeGuid || ''
-  const pendingQuery = useGraduateTranscriptPending(effectiveIntake || null, programGuid || null)
+  const singleProgram = programFilters.length === 1 ? programFilters[0] : ''
+  const isMultiProgram = programFilters.length > 1
+  const singlePendingQuery = useGraduateTranscriptPending(
+    effectiveIntake || null,
+    singleProgram || null,
+    !isMultiProgram,
+  )
+  const multiPendingQuery = useGraduateTranscriptPendingMulti(
+    effectiveIntake || null,
+    programFilters,
+    isMultiProgram,
+  )
+  const pendingQuery = isMultiProgram ? multiPendingQuery : singlePendingQuery
   const pending = pendingQuery.data ?? []
   const generateMut = useGenerateGraduateTranscripts()
 
@@ -115,9 +130,9 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
           <div className="fg mb-0">
             <label className="lbl">{programLabel}</label>
             <SearchSelect
-              placeholder="All"
-              value={programGuid}
-              onChange={v => { setProgramGuid(v); setSelected(new Set()) }}
+              placeholder={isMultiProgram ? `${programFilters.length} selected` : 'All'}
+              value={singleProgram}
+              onChange={v => { setProgramFilters(v ? [v] : []); setSelected(new Set()) }}
               disabled={programsLoading}
               options={[{ value: '', label: 'All' }, ...programOptions]}
             />
@@ -132,7 +147,10 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
           </div>
         </div>
 
-        <ScrollTable>
+        <ScrollTable
+          filters={{ program: programFilters }}
+          onResetFilters={() => { setProgramFilters([]); setSelected(new Set()) }}
+        >
           <table>
             <thead>
               <tr>
@@ -141,7 +159,17 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
                 </th>
                 <th>Student No</th>
                 <th>Student Name</th>
-                <th>Programme</th>
+                <GuidColumnFilter
+                  label={programLabel}
+                  options={programOptions}
+                  isOpen={openCol === 'program'}
+                  activeFilter={programFilters}
+                  onToggle={e => { e.stopPropagation(); setOpenCol(c => c === 'program' ? null : 'program') }}
+                  onSelect={vals => { setProgramFilters(vals); setSelected(new Set()); setOpenCol(null) }}
+                  onClear={() => { setProgramFilters([]); setSelected(new Set()); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                  isLoading={programsLoading}
+                />
               </tr>
             </thead>
             <tbody>

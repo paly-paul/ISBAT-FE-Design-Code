@@ -1,54 +1,108 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useResitAppCourseUnits, useResitApplications } from '@/hooks/assessment/useResitApplications'
+import { useEffect, useMemo, useState } from 'react'
+import { useResitAppCourseUnits, useResitApplications, useResitApplicationsMulti } from '@/hooks/assessment/useResitApplications'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 
 // Resit Applications (resit-applications-list-page.md) — read-only list of
 // every resit application under the active resit of the current intake.
 
 const PAGE_SIZE = 10
 const NO_RESIT_MSG = 'There is no active resit in this academic intake.'
+const FEE_COL_OPTS = ['Paid', 'Unpaid']
 
 function errMsg(err: unknown, fallback: string) {
   return (err as { message?: string } | null)?.message || fallback
 }
 
 export default function ResitApplicationsListPage() {
-  const [courseUnitGuid, setCourseUnitGuid] = useState('')
-  const [feeStatus, setFeeStatus] = useState<number | undefined>(undefined)
+  const [unitGuids, setUnitGuids] = useState<string[]>([])
+  const [feeColFilter, setFeeColFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'unit' | 'fee' | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
+  const feeStatus: number | undefined =
+    feeColFilter.length === 1 ? (feeColFilter[0] === 'Paid' ? 1 : 0) : undefined
+
   const { data: courseUnits, isLoading: courseUnitsLoading } = useResitAppCourseUnits()
-  const appsQuery = useResitApplications({
-    courseUnitGuid: courseUnitGuid || undefined,
-    feeStatus,
-    search: search || undefined,
+  const unitOptions = useMemo(
+    () => (courseUnits ?? []).map(u => ({ value: u.courseUnitGuid, label: `${u.unitName} (${u.unitCode})` })),
+    [courseUnits],
+  )
+
+  const isMultiUnits = unitGuids.length > 1
+  const singleQuery = useResitApplications(
+    {
+      courseUnitGuid: unitGuids[0] || undefined,
+      feeStatus,
+      search: search || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+    },
+    !isMultiUnits,
+  )
+  const multiQuery = useResitApplicationsMulti(
+    unitGuids,
+    { feeStatus, search: search || undefined },
     page,
-    pageSize: PAGE_SIZE,
-  })
-  const data = appsQuery.data
-  const items = data?.applications.items ?? []
-  const totalCount = data?.applications.totalCount ?? 0
-  const summary = data?.summary ?? { total: 0, paid: 0, unpaid: 0 }
-  const noResit = !!data && data.resit === null
-  const filtered = !!courseUnitGuid || feeStatus !== undefined || !!search
+    PAGE_SIZE,
+    isMultiUnits,
+  )
+
+  const resit = isMultiUnits ? multiQuery.resit : singleQuery.data?.resit
+  const hasLoaded = isMultiUnits ? !multiQuery.isLoading : Boolean(singleQuery.data)
+  const items = isMultiUnits ? multiQuery.items : singleQuery.data?.applications.items ?? []
+  const totalCount = isMultiUnits ? multiQuery.totalCount : singleQuery.data?.applications.totalCount ?? 0
+  const summary = (isMultiUnits ? multiQuery.summary : singleQuery.data?.summary) ?? { total: 0, paid: 0, unpaid: 0 }
+  const isLoading = isMultiUnits ? multiQuery.isLoading : singleQuery.isLoading
+  const isFetching = isMultiUnits ? multiQuery.isFetching : singleQuery.isFetching
+  const isError = isMultiUnits ? multiQuery.isError : singleQuery.isError
+  const queryError = isMultiUnits ? multiQuery.error : singleQuery.error
+
+  const noResit = hasLoaded && resit === null
+  const filtered = unitGuids.length > 0 || feeStatus !== undefined || Boolean(search)
 
   // Page past the end (e.g. rows removed meanwhile) → go back to the last page.
   useEffect(() => {
-    if (data && items.length === 0 && totalCount > 0 && page > 1) {
+    if (hasLoaded && items.length === 0 && totalCount > 0 && page > 1) {
       setPage(Math.max(1, Math.ceil(totalCount / PAGE_SIZE)))
     }
-  }, [data, items.length, totalCount, page])
+  }, [hasLoaded, items.length, totalCount, page])
+
+  function applyUnits(next: string[]) {
+    setUnitGuids(next)
+    setPage(1)
+    setOpenFilter(null)
+  }
+
+  function applyFeeCol(vals: string[]) {
+    // Selecting both Paid & Unpaid is equivalent to All.
+    setFeeColFilter(vals.length === 2 ? [] : vals)
+    setPage(1)
+    setOpenFilter(null)
+  }
+
+  function setFeePill(val: number | undefined) {
+    setFeeColFilter(val === 1 ? ['Paid'] : val === 0 ? ['Unpaid'] : [])
+    setPage(1)
+  }
 
   function doSearch() { setSearch(searchInput.trim()); setPage(1) }
   function doClear() { setSearchInput(''); setSearch(''); setPage(1) }
+  function clearAllFilters() {
+    setUnitGuids([])
+    setFeeColFilter([])
+    setOpenFilter(null)
+    doClear()
+  }
 
   const feeOptions: { value: number | undefined; label: string; count: number }[] = [
     { value: undefined, label: 'All', count: summary.total },
@@ -66,7 +120,7 @@ export default function ResitApplicationsListPage() {
         <div>
           <div className="pg-title">Resit Applications</div>
           <div className="pg-sub">
-            {data?.resit ? <>Active resit: <strong>{data.resit.refCode}</strong></> : appsQuery.isLoading ? 'Loading the active resit…' : 'No active resit'}
+            {resit ? <>Active resit: <strong>{resit.refCode}</strong></> : isLoading ? 'Loading the active resit…' : 'No active resit'}
           </div>
         </div>
       </div>
@@ -79,14 +133,14 @@ export default function ResitApplicationsListPage() {
             <div className="w-full md:w-80">
               <label className="lbl">Course Unit</label>
               <SearchSelect
-                placeholder="All units"
-                value={courseUnitGuid}
-                onChange={v => { setCourseUnitGuid(v); setPage(1) }}
+                placeholder={unitGuids.length > 1 ? `${unitGuids.length} units selected` : 'All units'}
+                value={unitGuids.length === 1 ? unitGuids[0] : ''}
+                onChange={v => applyUnits(v ? [v] : [])}
                 disabled={courseUnitsLoading || noResit}
                 className="w-full mt-1"
                 options={[
                   { value: '', label: 'All units' },
-                  ...(courseUnits ?? []).map(u => ({ value: u.courseUnitGuid, label: `${u.unitName} (${u.unitCode})` })),
+                  ...unitOptions,
                 ]}
               />
             </div>
@@ -97,7 +151,7 @@ export default function ResitApplicationsListPage() {
                   <button
                     key={o.label}
                     className={`btn btn-sm ${feeStatus === o.value ? 'btn-primary' : 'btn-neu'}`}
-                    onClick={() => { setFeeStatus(o.value); setPage(1) }}
+                    onClick={() => setFeePill(o.value)}
                     disabled={noResit}
                   >
                     {o.label} <span className="font-mono">{o.count.toLocaleString()}</span>
@@ -125,15 +179,19 @@ export default function ResitApplicationsListPage() {
           </div>
         </div>
 
-        {appsQuery.isError ? (
+        {isError ? (
           <div className="empty">
             <div className="empty-icon"><i className="lni lni-warning"></i></div>
             <div className="empty-title">Couldn&apos;t load applications</div>
-            <div className="empty-sub">{errMsg(appsQuery.error, 'Please try again.')}</div>
-            <button className="btn btn-neu btn-sm mt-3" onClick={() => appsQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
+            <div className="empty-sub">{errMsg(queryError, 'Please try again.')}</div>
+            <button className="btn btn-neu btn-sm mt-3" onClick={() => singleQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
           </div>
         ) : (
-          <ScrollTable className="no-sticky-col">
+          <ScrollTable
+            className="no-sticky-col"
+            filters={{ courseUnitGuid: unitGuids, fee: feeColFilter }}
+            onResetFilters={() => { applyUnits([]); applyFeeCol([]) }}
+          >
             <table>
               <thead>
                 <tr>
@@ -142,20 +200,40 @@ export default function ResitApplicationsListPage() {
                   <th>Programme</th>
                   <th>Campus</th>
                   <th>Code</th>
-                  <th>Course Unit</th>
+                  <GuidColumnFilter
+                    label="Course Unit"
+                    options={unitOptions}
+                    isLoading={courseUnitsLoading}
+                    disabled={noResit}
+                    isOpen={openFilter === 'unit'}
+                    activeFilter={unitGuids}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'unit' ? null : 'unit')) }}
+                    onSelect={applyUnits}
+                    onClear={() => applyUnits([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
                   <th>Type</th>
                   <th className="text-center">CW</th>
                   <th className="text-center">UE</th>
-                  <th className="text-center">Fee</th>
+                  <FilterTh
+                    label="Fee"
+                    opts={FEE_COL_OPTS}
+                    isOpen={openFilter === 'fee'}
+                    activeFilter={feeColFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'fee' ? null : 'fee')) }}
+                    onSelect={applyFeeCol}
+                    onClear={() => applyFeeCol([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
                   <th>Email</th>
                   <th>Phone</th>
                 </tr>
               </thead>
-              <tbody style={{ opacity: appsQuery.isFetching && !appsQuery.isLoading ? 0.6 : 1 }}>
-                {appsQuery.isLoading ? (
+              <tbody style={{ opacity: isFetching && !isLoading ? 0.6 : 1 }}>
+                {isLoading ? (
                   <TableLoadingState colSpan={12} title="Loading applications..." />
                 ) : items.length === 0 ? (
-                  <EmptyState colSpan={12} title={emptyTitle} hasFilters={filtered && !noResit} onClearFilters={() => { setCourseUnitGuid(''); setFeeStatus(undefined); doClear() }} />
+                  <EmptyState colSpan={12} title={emptyTitle} hasFilters={filtered && !noResit} onClearFilters={clearAllFilters} />
                 ) : (
                   items.map(app => (
                     <tr key={app.resitApplicationGuid}>

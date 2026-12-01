@@ -101,6 +101,8 @@ export function useBulkIssueHallTickets() {
 export type {
   HallTicketEligibilityDto,
   HallTicketScopeStudentDto,
+  HallTicketCriteriaDto,
+  HallTicketCriterionState,
   HallTicketIssueStatus,
   HallTicketEligibilityState,
   HallTicketEligibilityReasonDto,
@@ -108,4 +110,5 @@ export type {
   HallTicketScope,
   HallTicketTerm,
   BulkIssueResponseDto,
+  BulkSelectedPdfPayload,
 } from '@/lib/api/assessment/hallTicketIssue'
