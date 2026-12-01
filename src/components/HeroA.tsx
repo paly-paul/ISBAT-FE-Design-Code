@@ -1,6 +1,6 @@
 import LiveStatsRotator from './LiveStatsRotator'
 import HeroImageSlider from './HeroImageSlider'
-import PolicyFooter from './PolicyFooter'
+// import PolicyFooter from './PolicyFooter' — footer commented out below
 
 const ACCENT = '#2E6BE6'
 
@@ -78,13 +78,16 @@ export default function HeroA() {
         <LiveStatsRotator />
       </div>
 
-      {/* Policy footer */}
+      {/* Policy footer commented out per request (2026-12-01) — its policy
+          links and IT Support line are both commented out in PolicyFooter,
+          so this would only leave an empty divider line.
       <div style={{
         position: 'relative', marginTop: 32, paddingTop: 20,
         borderTop: '1px solid rgba(255,255,255,.15)',
       }}>
         <PolicyFooter tone="dark" />
       </div>
+      */}
     </div>
   )
 }

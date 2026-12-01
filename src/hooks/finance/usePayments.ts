@@ -49,10 +49,10 @@ export function useAdvanceStatusByPayment(applicationGuid: string | null, enable
 // always visible, unfiltered, no studentGuid passed. (The Other Payment
 // tab's own Advance Payment picker uses the separate applicationGuid-scoped
 // useAdvanceDeposits instead — see that hook's own comment.)
-export function usePaymentAdvances(page: number, pageSize: number, enabled = true, studentGuid?: string | null) {
+export function usePaymentAdvances(page: number, pageSize: number, enabled = true, studentGuid?: string | null, currencyGuid?: string | null) {
   return useQuery({
-    queryKey: [...PAYMENTS_KEY, 'advances', page, pageSize, studentGuid ?? null],
-    queryFn: () => getPaymentAdvances(page, pageSize, studentGuid),
+    queryKey: [...PAYMENTS_KEY, 'advances', page, pageSize, studentGuid ?? null, currencyGuid ?? null],
+    queryFn: () => getPaymentAdvances(page, pageSize, studentGuid, currencyGuid),
     enabled,
     staleTime: 60 * 1000,
   })

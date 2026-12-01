@@ -57,8 +57,9 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
     return campuses.find(c => c.campusGuid === guid)?.campusName ?? '—'
   }
   // Prefer the server's genderLabel; fall back to labelling the enum value
-  // from the genders enum when it's missing.
-  const { data: genders = [] } = useEnquiryGenders()
+  // from the genders enum only when the label is missing but a value is set
+  // — so the genders call is normally skipped.
+  const { data: genders = [] } = useEnquiryGenders(isOpen && !!enquiry && !enquiry.genderLabel && enquiry.gender != null)
   function resolveGenderName(label: string | null | undefined, value: number | null | undefined) {
     if (label) return label
     if (value == null) return '—'

@@ -89,7 +89,14 @@ export function ViewApplicantModal({ isOpen, onClose, applicant: listRow }: View
   // can't be loaded, the list row is all there is to show.
   const { data: detail, isLoading: detailLoading, isError: detailUnavailable, error: detailError } =
     useApplicationAllDetail(listRow?.applicationGuid, isOpen && !!listRow)
-  const { data: programs = [] } = useProgramDropdown(undefined, isOpen && !!listRow)
+  // Programme dropdown only as a fallback, when neither the full record nor
+  // the list row carries a programme name but there is a programGuid to
+  // resolve — normally the name is there and this call is skipped.
+  const hasText = (s: string | null | undefined) => !!s?.trim() && s.trim().toLowerCase() !== 'null'
+  const needsProgramLookup = isOpen && !!listRow && !detailLoading
+    && !hasText(detail?.programName) && !hasText(listRow.programName)
+    && !!(detail?.programGuid ?? listRow.programGuid)
+  const { data: programs = [] } = useProgramDropdown(undefined, needsProgramLookup)
 
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null)
 

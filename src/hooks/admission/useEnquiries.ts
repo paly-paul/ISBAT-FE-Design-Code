@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
+import { createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
 
 const ENQUIRIES_KEY = ['enquiries']
 const ENQUIRY_COUNTS_KEY = ['enquiry-counts']
 const ENQUIRY_GENDERS_KEY = ['enquiry-genders']
 
 // Fixed backend enum — fetched once per session.
-export function useEnquiryGenders() {
+export function useEnquiryGenders(enabled = true) {
   return useQuery({
     queryKey: ENQUIRY_GENDERS_KEY,
     queryFn: () => getEnquiryGenders(),
     staleTime: Infinity,
     gcTime: Infinity,
+    enabled,
   })
 }
 
@@ -33,10 +34,10 @@ export function useReloadEnquiryDropdowns() {
 // master-data lists elsewhere in this app, this can't just fetch everything
 // in one big page. page/pageSize/search are part of the query key so each
 // combination is cached separately.
-export function useEnquiries(page: number, pageSize: number, search = '', enquiryStatusGuid = '', intakeGuid = '') {
+export function useEnquiries(page: number, pageSize: number, search = '', enquiryStatusGuid = '', intakeGuid = '', extra: EnquiryListExtraFilters = {}) {
   return useQuery({
-    queryKey: [...ENQUIRIES_KEY, page, pageSize, search, enquiryStatusGuid, intakeGuid],
-    queryFn: () => getEnquiries(page, pageSize, search, enquiryStatusGuid, intakeGuid),
+    queryKey: [...ENQUIRIES_KEY, page, pageSize, search, enquiryStatusGuid, intakeGuid, extra.programGuid ?? '', extra.campusGuid ?? '', extra.enquirySourceName ?? ''],
+    queryFn: () => getEnquiries(page, pageSize, search, enquiryStatusGuid, intakeGuid, extra),
     staleTime: Infinity,
     gcTime: Infinity,
   })

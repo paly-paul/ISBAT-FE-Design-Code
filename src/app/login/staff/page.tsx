@@ -127,7 +127,7 @@ export default function StaffLoginPage() {
             className="isb-input"
             value={staffId}
             onChange={e => { setStaffId(e.target.value); setIdError(null) }}
-            placeholder="e.g. AR-2019-0042"
+            placeholder="Enter your Staff ID"
             autoComplete="username"
             autoFocus
           />
@@ -220,6 +220,8 @@ export default function StaffLoginPage() {
         </button> */}
       </form>
 
+      {/* Consent notice commented out per request (2026-12-01) — its
+          Data Processing Consent / Privacy Policy links had no pages yet.
       <div style={{
         marginTop: 28, padding: 14,
         background: 'var(--isb-paper-2)', border: '1px solid var(--isb-line-2)',
@@ -231,6 +233,7 @@ export default function StaffLoginPage() {
         {' '}and{' '}
         <a href="#" className="isb-link">Privacy Policy</a>.
       </div>
+      */}
     </PanelA>
   )
 }

@@ -247,20 +247,31 @@ export function getIntakes(page = 1, pageSize = 10, search = ''): Promise<Intake
 // depend on those. This one keeps the real totalCount/pageNumber/pageSize
 // the endpoint already returns (IntakeListResponse) instead of discarding
 // it down to just items.
-export function getIntakesPaged(page = 1, pageSize = 10, search = ''): Promise<IntakeListResponse> {
+// ?currentIntake=true / ?currentAdmissionIntake=true (get-intakes.md) only
+// filter for the flag being set, and are ORed with each other when both are
+// sent — callers wanting both on the same row filter the result themselves.
+export interface IntakeListFlags {
+  currentIntake?: boolean
+  currentAdmissionIntake?: boolean
+}
+
+export function getIntakesPaged(page = 1, pageSize = 10, search = '', flags: IntakeListFlags = {}): Promise<IntakeListResponse> {
   const q = search.trim()
   if (MOCK_AUTH) {
-    const filtered = q
-      ? mockIntakes.filter(i =>
+    const filtered = mockIntakes
+      .filter(i => !q ||
           i.description.toLowerCase().includes(q.toLowerCase()) ||
           i.month.toLowerCase().includes(q.toLowerCase()) ||
           String(i.intakeCode).toLowerCase().includes(q.toLowerCase()))
-      : mockIntakes
+      .filter(i => (!flags.currentIntake && !flags.currentAdmissionIntake)
+        || (!!flags.currentIntake && i.currentIntake) || (!!flags.currentAdmissionIntake && i.currentAdmissionIntake))
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
+  if (flags.currentIntake) params.set('currentIntake', 'true')
+  if (flags.currentAdmissionIntake) params.set('currentAdmissionIntake', 'true')
   return apiGet<IntakeListResponse | null>(`/api/v1/academic/intakes?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

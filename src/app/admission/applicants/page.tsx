@@ -5,10 +5,13 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Pagination } from '@/components/Pagination'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { useApplicants, useExportApplicationsCsv, ApplicantListItem, ApplicantStatus, ApplicationListItem } from '@/hooks/admission/useApplicationFiling'
+import { useApplicants, useExportApplicationsCsv, APPLICANT_STATUSES, ApplicantListItem, ApplicantStatus, ApplicationListItem } from '@/hooks/admission/useApplicationFiling'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { ViewApplicantModal } from '@/components/modals/admission/ViewApplicantModal'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { AuthError } from '@/lib/api/client'
@@ -21,9 +24,10 @@ const PAGE_SIZE = 10
 // master pages' search boxes.
 const MIN_SEARCH_CHARS = 2
 
-// get-applicants.md statuses. null = application still being filled in,
-// shown blank per the ADM-027 handoff.
+// get-applicants.md statuses. 'Yet to Submit' = application still being
+// filled in (older responses sent null, shown blank per ADM-027).
 const STATUS_BADGE: Record<ApplicantStatus, string> = {
+  'Yet to Submit': 'badge-grey',
   Waiting: 'badge-amber',
   Submitted: 'badge-blue',
   Vetted: 'badge-cyan',
@@ -78,7 +82,48 @@ export default function ApplicantsPage() {
   // stay listed. Only queried once the term clears MIN_SEARCH_CHARS, the same
   // gate TableSearch's dropdown uses.
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isPlaceholderData: isRefetching } = useApplicants(page, PAGE_SIZE, activeSearch)
+
+  // Programme / Intake / Status column filters, applied server-side
+  // (get-applicants.md, 2026-11-30): ?programName= (contains match — the API
+  // has no programGuid param), ?intakeCode= (exact) and ?status=.
+  // Single-select, one value per param. Options come from the programme and
+  // intake dropdown APIs, fetched once their filter is opened.
+  type ColKey = 'programme' | 'intake' | 'status'
+  const [openColFilter, setOpenColFilter] = useState<ColKey | null>(null)
+  const [programGuid, setProgramGuid] = useState('')
+  const [intakeCode, setIntakeCode] = useState('')
+  const [status, setStatus] = useState<ApplicantStatus | ''>('')
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid)
+  const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown(openColFilter === 'intake' || !!intakeCode)
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+  const intakeOptions = intakes.map(i => ({ value: String(i.intakeCode), label: `${i.intakeCode} — ${i.description}` }))
+  const statusOptions = APPLICANT_STATUSES.map(s => ({ value: s, label: s }))
+  const programName = programs.find(p => p.programGuid === programGuid)?.programName ?? ''
+  const hasFilters = !!searchTrimmed || !!programGuid || !!intakeCode || !!status
+  function clearFilters() { setSearch(''); setProgramGuid(''); setIntakeCode(''); setStatus(''); setPage(1) }
+
+  function colFilter(key: ColKey, label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, loading = false) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === key}
+        activeFilter={value ? [value] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => { set(vals[0] ?? ''); setPage(1); setOpenColFilter(null) }}
+        onClear={() => { set(''); setPage(1); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
+
+  const { data, isLoading, isPlaceholderData: isRefetching } = useApplicants(page, PAGE_SIZE, activeSearch, {
+    programName: programName || undefined,
+    intakeCode: intakeCode || undefined,
+    status: status || undefined,
+  })
   const pageItems = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -148,9 +193,9 @@ export default function ApplicantsPage() {
                 <th className="pb-2 font-medium">Applicant Name</th>
                 <th className="pb-2 font-medium">Phone</th>
                 <th className="pb-2 font-medium">Email</th>
-                <th className="pb-2 font-medium">Programme</th>
-                <th className="pb-2 font-medium">Intake</th>
-                <th className="pb-2 font-medium">Status</th>
+                {colFilter('programme', 'Programme', programOptions, programGuid, setProgramGuid, programsLoading)}
+                {colFilter('intake', 'Intake', intakeOptions, intakeCode, setIntakeCode, intakesLoading)}
+                {colFilter('status', 'Status', statusOptions, status, v => setStatus(v as ApplicantStatus | ''))}
                 <th className="pb-2 font-medium">Date</th>
               </tr>
             </thead>
@@ -158,7 +203,7 @@ export default function ApplicantsPage() {
               {isLoading
                 ? <TableLoadingState colSpan={999} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search.trim()} onClearFilters={() => setSearch('')} />
+                  ? <EmptyState colSpan={999} hasFilters={hasFilters} onClearFilters={clearFilters} />
                   : null}
               {pageItems.map((a, i) => (
                 <tr key={a.applicationGuid} className="border-b border-g100 hover:bg-g50">

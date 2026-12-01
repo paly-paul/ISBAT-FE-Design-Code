@@ -353,18 +353,34 @@ export function verifyEnquiryEmailOtp(email: string, challengeToken: string, otp
 // (never sent as ''). Enquiries with no status drop out when it's set; an
 // unknown guid just returns an empty list.
 // intakeGuid / enquiryStatusGuid filter server-side (get-enquiries.md), so
-// totalCount covers the filtered set and paging walks it.
-export function getEnquiries(page = 1, pageSize = 10, search = '', enquiryStatusGuid = '', intakeGuid = ''): Promise<EnquiryListResult> {
+// totalCount covers the filtered set and paging walks it. The extra filters
+// (get-enquiries.md, 2026-11-30) work the same way: programGuid and
+// campusGuid are exact matches; enquirySourceName is a contains-match on the
+// source (Channel) name.
+export interface EnquiryListExtraFilters {
+  programGuid?: string
+  campusGuid?: string
+  enquirySourceName?: string
+}
+
+export function getEnquiries(page = 1, pageSize = 10, search = '', enquiryStatusGuid = '', intakeGuid = '', extra: EnquiryListExtraFilters = {}): Promise<EnquiryListResult> {
+  const { programGuid, campusGuid, enquirySourceName } = extra
   if (MOCK_AUTH) {
     const items = mockEnquiries.filter(e =>
       (!enquiryStatusGuid || e.enquiryStatusGuid === enquiryStatusGuid) &&
-      (!intakeGuid || e.intakeGuid === intakeGuid))
+      (!intakeGuid || e.intakeGuid === intakeGuid) &&
+      (!programGuid || e.programGuid === programGuid) &&
+      (!campusGuid || e.campusGuid === campusGuid) &&
+      (!enquirySourceName || (e.enquirySourceName ?? '').toLowerCase().includes(enquirySourceName.toLowerCase())))
     return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (search.trim()) params.set('search', search.trim())
   if (enquiryStatusGuid) params.set('enquiryStatusGuid', enquiryStatusGuid)
   if (intakeGuid) params.set('intakeGuid', intakeGuid)
+  if (programGuid) params.set('programGuid', programGuid)
+  if (campusGuid) params.set('campusGuid', campusGuid)
+  if (enquirySourceName) params.set('enquirySourceName', enquirySourceName)
   return apiGet<EnquiryListResult | null>(`/api/v1/admissions/enquiries?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

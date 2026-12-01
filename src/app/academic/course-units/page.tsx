@@ -1,21 +1,17 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
-import { SearchSelect } from '@/components/SearchSelect'
 import { CourseUnitFormModal } from '@/components/modals/academic/CourseUnitFormModal'
 import { ViewCourseUnitModal } from '@/components/modals/academic/ViewCourseUnitModal'
 import { ElectiveSelectModal } from '@/components/modals/academic/ElectiveSelectModal'
 import { Toast } from '@/components/Toast'
-import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useCourseUnits, useAllCourseUnits, useCreateCourseUnit, useUpdateCourseUnit, useDeleteCourseUnit, CourseUnit } from '@/hooks/academic/useCourseUnits'
-import { useProgramCourseUnitsDropdown } from '@/hooks/academic/useProgramCourseUnits'
-import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useCourseUnits, useCreateCourseUnit, useUpdateCourseUnit, useDeleteCourseUnit, CourseUnit } from '@/hooks/academic/useCourseUnits'
 import { getCourseUnitById } from '@/lib/api/academic/courseUnit'
 import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
@@ -32,15 +28,11 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  // Mid / CW / CA column filters: 'Yes' / 'No' per column key.
-  const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
+  // Programme and Mid / CW / CA filters removed for now (2026-12-01, per
+  // request): GET /courseunits has no programGuid/mid/cw/ca params, so they
+  // could only work by downloading every course unit (useAllCourseUnits).
+  // Add them back once the backend supports those params.
   const [search, setSearch] = useState('')
-  const [programFilter, setProgramFilter] = useState('')
-  // Label for the currently-picked programme filter, preserved independently
-  // of the currently loaded server-search page.
-  const [programFilterLabel, setProgramFilterLabel] = useState<string | null>(null)
-  const [programPickerOpen, setProgramPickerOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [editingCourseUnitGuid, setEditingCourseUnitGuid] = useState<string | null>(null)
   const [viewingCourseUnitGuid, setViewingCourseUnitGuid] = useState<string | null>(null)
@@ -122,106 +114,25 @@ export default function Page() {
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
 
-  // "All Programmes" dropdown — there's no programGuid filter on the
-  // course-units endpoint itself (CourseUnit carries no programme field at
-  // all), so a picked programme is resolved via program-course-units.ts's
-  // GET /program-course-units/{programGuid}/dropdown instead, which lists exactly which
-  // course-unit guids are actually assigned to that programme. Mock mode
-  // always returns [] here (see programCourseUnits.ts), so the filter has
-  // no matches to show under NEXT_PUBLIC_AUTH_MOCK=true. The filter's own
-  // options come from GET /program-master/dropdown, loaded on first open.
-  const { data: programCourseUnits = [], isLoading: isProgramCourseUnitsLoading } = useProgramCourseUnitsDropdown(programFilter || null, !!programFilter)
-  const programQuery = useProgramDropdown(undefined, programPickerOpen)
-  const programOptions = (programQuery.data ?? [])
-    .map(p => ({ value: p.programGuid, label: `${p.programCode} — ${p.programName}` }))
-  if (programFilter && programFilterLabel && !programOptions.some(p => p.value === programFilter)) {
-    programOptions.unshift({ value: programFilter, label: programFilterLabel })
-  }
-  const programCourseUnitGuids = useMemo(() => new Set(programCourseUnits.map(u => u.courseUnitGuid)), [programCourseUnits])
-
-  // Only the programme filter still needs the whole table in memory — course
-  // units carry no programme field of their own to filter by server-side,
-  // so matching against a picked programme has to happen client-side against
-  // every row. Search no longer needs this (see useCourseUnits above): it's
-  // a real server-side filter now, so it stays correct and paginated no
-  // matter how large the real table gets, without a client-side row cap.
-  // The Mid / CW / CA filters have no server param either, so they also
-  // switch to the full list — that way they cover every unit, not just the
-  // 10 rows on the current page.
-  const hasFlagFilters = Object.values(filters).some(v => v.length > 0)
-  const usingFullList = !!programFilter || hasFlagFilters
-
-  // Gated on usingFullList (2026-09-09, per request — this endpoint was
-  // firing twice on every page load: this 1000-row fetch plus useCourseUnits'
-  // own 10-row page above, when the Programme filter is hit on the vast
-  // majority of visits) rather than fetched eagerly on mount. Trade-off:
-  // picking a programme for the first time now pays for a cold fetch instead
-  // of it already being warm — accepted in exchange for not paying that
-  // 1000-row cost on every single page load regardless of whether the filter
-  // is ever touched. Still capped at 1000 rows (ALL_COURSE_UNITS_PAGE_SIZE)
-  // once it does fire — fixed 2026-11-30: useAllCourseUnits now pages through
-  // in 1000-row requests until it has every unit.
-  const { data: allCourseUnits = [], isLoading: isAllCourseUnitsLoading } = useAllCourseUnits(usingFullList)
+  // One server page at a time; search is the API's own ?search=.
   const rows = data?.items ?? []
-  const searchRows = usingFullList ? allCourseUnits : rows
   const createCourseUnit = useCreateCourseUnit()
   const updateCourseUnit = useUpdateCourseUnit()
   const deleteCourseUnit = useDeleteCourseUnit()
-  const loading = isLoading || searchPending || (usingFullList && isAllCourseUnitsLoading) || (!!programFilter && isProgramCourseUnitsLoading)
+  const loading = isLoading || searchPending
 
-  // Reset back to page 1 whenever the (debounced) search term or programme
-  // filter changes — the previous page offset almost never lands on a valid
-  // page of the newly-filtered result set. Depends on debouncedSearch (not
-  // the raw keystroke-by-keystroke search) since that's what actually
-  // changes the server query.
+  // Reset back to page 1 whenever the (debounced) search term changes — the
+  // previous page offset almost never lands on a valid page of the new
+  // result set.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, programFilter, filters])
+  }, [debouncedSearch])
 
-  // mid / cw / ca are 0/1 flags; the filters hold 'Yes' / 'No'.
-  const filteredRows = searchRows.filter(r =>
-    Object.entries(filters).every(([k, v]) => !v.length || v.includes((r as unknown as Record<string, unknown>)[k] ? 'Yes' : 'No'))
-    && (searchTrimmed.length < MIN_SEARCH_CHARS || `${r.courseUnitCode} ${r.courseUnitName}`.toLowerCase().includes(searchTrimmed.toLowerCase()))
-    && (!programFilter || programCourseUnitGuids.has(r.courseUnitGuid))
-  )
-
-  // Only re-slice by page offset while working off the full list —
-  // allCourseUnits (searchRows' source in that case) is unpaginated.
-  // Outside of that, filteredRows is already just this page's 10 rows
-  // straight from the server (useCourseUnits(page, PAGE_SIZE)); re-slicing
-  // it by `(page - 1) * PAGE_SIZE` was double-paginating an array that only
-  // ever has PAGE_SIZE items in it — correct by coincidence on page 1
-  // (.slice(0, 10)), but .slice(10, 20) on a 10-item array is always empty,
-  // which is why every page past the first showed a blank table.
-  const pageItems = usingFullList ? filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : filteredRows
-
-  // totalCount must reflect the actually-matched rows, not the whole table,
-  // once a search/programme filter narrows searchRows down via filteredRows
-  // — otherwise Pagination renders phantom pages past the real matches.
-  const totalCount = usingFullList ? filteredRows.length : data?.totalCount ?? 0
+  const pageItems = rows
+  const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? searchRows.filter(r => `${r.courseUnitCode} ${r.courseUnitName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  // Flag badges for mid/cw/ca — these are 0/1 numeric flags on the real
-  // response (same convention as isClose/defaultCountry elsewhere), not the
-  // old mock's Yes/No strings.
-  function flagTh(label: string, col: 'mid' | 'cw' | 'ca') {
-    return (
-      <FilterTh
-        label={label}
-        opts={['Yes', 'No']}
-        isOpen={openFilter === col}
-        activeFilter={filters[col] ?? []}
-        onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={vals => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
-        onClose={() => setOpenFilter(null)}
-      />
-    )
-  }
+  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? rows.slice(0, 8) : []
 
   function flagBadge(val: number) {
     return val
@@ -241,7 +152,7 @@ export default function Page() {
               value={search}
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.courseUnitGuid, primary: r.courseUnitCode, secondary: r.courseUnitName }))}
-              loading={searchPending || (usingFullList && isAllCourseUnitsLoading)}
+              loading={searchPending}
               minChars={MIN_SEARCH_CHARS}
               onSelect={(r) => openViewModal(r.id)}
             />
@@ -260,21 +171,8 @@ export default function Page() {
         <div className="card">
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-book"></i></span> Course Unit Master</div>
-            {/* Programme filter re-enabled 2026-11-30 (now matches against
-                every unit, see useAllCourseUnits). */}
-            <SearchSelect
-              className="w-64 text-[var(--fs-sm)]"
-              placeholder="All Programmes"
-              options={programOptions}
-              value={programFilter}
-              onOpenChange={setProgramPickerOpen}
-              isLoading={programQuery.isLoading}
-              onChange={value => {
-                const selected = programOptions.find(option => option.value === value)
-                setProgramFilter(value)
-                setProgramFilterLabel(selected?.label ?? null)
-              }}
-            />
+            {/* Programme filter removed 2026-12-01 until GET /courseunits
+                takes a programGuid param — see the note at the top. */}
             {/* Semester / Type filters and Export hidden per request (2026-10-15).
             <div className="flex gap-2">
               <SearchSelect
@@ -290,7 +188,7 @@ export default function Page() {
               {permissions.export && <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button>}
             </div> */}
           </div>
-          <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
+          <ScrollTable>
             <table>
               <thead>
                 <tr>
@@ -299,9 +197,9 @@ export default function Page() {
                   <th>Unit Name</th>
                   <th>Credits</th>
                   <th>Chapters</th>
-                  {flagTh('Mid', 'mid')}
-                  {flagTh('CW', 'cw')}
-                  {flagTh('CA', 'ca')}
+                  <th>Mid</th>
+                  <th>CW</th>
+                  <th>CA</th>
                   <th>Syllabus</th>
                 </tr>
               </thead>
@@ -309,7 +207,7 @@ export default function Page() {
                 {loading
                   ? <TableLoadingState colSpan={999} />
                   : pageItems.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={Object.values(filters).some(v => v.length > 0) || !!programFilter} onClearFilters={() => { setFilters({}); setProgramFilter(''); setProgramFilterLabel(null) }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!debouncedSearch} onClearFilters={() => setSearch('')} />
                     : null}
                 {!loading && pageItems.map((r) => (
                   <tr key={r.courseUnitGuid}>

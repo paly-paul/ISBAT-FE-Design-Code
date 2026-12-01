@@ -17,6 +17,7 @@ import {
   searchApplicationsForFiling,
   submitApplication,
   uploadPhoto,
+  type ApplicantListFilters,
 } from '@/lib/api/admission/applicationFiling'
 
 const FILING_KEY = ['application-filing']
@@ -33,10 +34,10 @@ export function useApplications(page: number, pageSize: number, search = '') {
 
 // Backs /admission/applicants since ADM-027 — every application, any status
 // (get-applicants.md). Keeps the current page on screen while the next loads.
-export function useApplicants(page: number, pageSize: number, search = '') {
+export function useApplicants(page: number, pageSize: number, search = '', filters: ApplicantListFilters = {}) {
   return useQuery({
-    queryKey: [...FILING_KEY, 'applicants', page, pageSize, search],
-    queryFn: () => getApplicants(page, pageSize, search),
+    queryKey: [...FILING_KEY, 'applicants', page, pageSize, search, filters.programName ?? '', filters.intakeCode ?? '', filters.status ?? ''],
+    queryFn: () => getApplicants(page, pageSize, search, filters),
     placeholderData: keepPreviousData,
   })
 }
@@ -170,7 +171,9 @@ export function useExportApplicationsCsv() {
   })
 }
 
+export { APPLICANT_STATUSES } from '@/lib/api/admission/applicationFiling'
 export type {
+  ApplicantListFilters,
   ApplicantListItem,
   ApplicantStatus,
   ApplicationDetailDto,

@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient, useQueries, keepPreviousData } from '@tanstack/react-query'
-import { createIntake, CreateIntakeInput, deleteIntake, getCurrentIntake, getIntakeById, getIntakes, getIntakesPaged, Intake, updateIntake, getIntakesDropdown } from '@/lib/api/academic/intake'
+import { createIntake, CreateIntakeInput, deleteIntake, getCurrentIntake, getIntakeById, getIntakes, getIntakesPaged, Intake, updateIntake, getIntakesDropdown, type IntakeListFlags } from '@/lib/api/academic/intake'
 
 const INTAKES_KEY = ['intakes']
 
@@ -47,10 +47,10 @@ export function useIntakeSearch(search: string) {
 
 // Real server-side pagination (2026-09-09) for Intake Master's own table —
 // see getIntakesPaged's own comment.
-export function useIntakesPaged(page: number, pageSize: number, search: string) {
+export function useIntakesPaged(page: number, pageSize: number, search: string, flags: IntakeListFlags = {}) {
   return useQuery({
-    queryKey: [...INTAKES_KEY, 'paged', page, pageSize, search],
-    queryFn: () => getIntakesPaged(page, pageSize, search),
+    queryKey: [...INTAKES_KEY, 'paged', page, pageSize, search, !!flags.currentIntake, !!flags.currentAdmissionIntake],
+    queryFn: () => getIntakesPaged(page, pageSize, search, flags),
     placeholderData: keepPreviousData,
   })
 }

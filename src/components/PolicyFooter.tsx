@@ -10,6 +10,9 @@ export default function PolicyFooter({ tone = 'light', includeStudentSupport = f
 
   return (
     <div style={{ fontSize: 11, color, lineHeight: 1.6 }}>
+      {/* Policy links commented out per request (2026-12-01) — they had no
+          pages yet (all href="#"). Restore marginTop: 8 on the IT Support
+          line below when bringing them back.
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px' }}>
         {[
           { href: '#', label: 'IT Policy' },
@@ -26,6 +29,8 @@ export default function PolicyFooter({ tone = 'light', includeStudentSupport = f
           </a>
         ))}
       </div>
+      */}
+      {/* IT Support line commented out per request (2026-12-01).
       <div style={{ marginTop: 8 }}>
         IT Support ·{' '}
         <a href="mailto:itsupport@isbatuniversity.ac.ug" style={{ color: linkColor }}>
@@ -34,6 +39,7 @@ export default function PolicyFooter({ tone = 'light', includeStudentSupport = f
         {' · '}
         <span className="nums">+256 414 532 500</span>
       </div>
+      */}
       {includeStudentSupport && (
         <div style={{ marginTop: 4 }}>
           Student Support ·{' '}

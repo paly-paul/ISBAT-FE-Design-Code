@@ -4,11 +4,10 @@ import { useRouter } from 'next/navigation'
 import { Breadcrumb } from '@/components/Breadcrumb'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
-import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { ViewProgrammeModal } from '@/components/modals/academic/ViewProgrammeModal'
 import { Toast } from '@/components/Toast'
-import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -30,7 +29,6 @@ export default function Page() {
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   
-  const [filters, setFilters] = useState<Record<string, string[]>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   
   const [levelFilter, setLevelFilter] = useState('')
@@ -113,8 +111,11 @@ export default function Page() {
     }
   }).sort((a, b) => new Date(b.dateAccRaw || 0).getTime() - new Date(a.dateAccRaw || 0).getTime())
 
-  const groupFilterOpts = Array.from(new Set(rows.map(r => r.group)))
-  const levelFilterOpts = Array.from(new Set(rows.map(r => r.level)))
+  // Programme Level is a header GuidColumnFilter bound to levelFilter
+  // (?programLevelGuid=), so it covers every page. The Group filter was
+  // removed for now (2026-12-01, per request): GET /not-approved has no
+  // programGroupGuid param, so it could only filter the rows on this page.
+  // Add it back once it does.
 
   // Empty below MIN_SEARCH_CHARS, matching TableSearch's own minChars gate on
   // when the dropdown is even allowed to open.
@@ -126,8 +127,7 @@ export default function Page() {
     // Re-filter client-side on top of whatever the server sent back — rows
     // is already search-scoped via debouncedSearch, but this keeps results
     // correct even if the backend doesn't actually honor ?search=.
-    if (searchTrimmed.length >= MIN_SEARCH_CHARS && !`${r.progCode} ${r.progName}`.toLowerCase().includes(searchTrimmed.toLowerCase())) return false
-    return Object.entries(filters).every(([k, v]) => !v.length || v.includes(String((r as Record<string, unknown>)[k])))
+    return searchTrimmed.length < MIN_SEARCH_CHARS || `${r.progCode} ${r.progName}`.toLowerCase().includes(searchTrimmed.toLowerCase())
   })
 
   // Reset back to page 1 whenever the (debounced) search term or level
@@ -147,21 +147,6 @@ export default function Page() {
   useEffect(() => {
     if (approvalsData && page > totalPages) setPage(totalPages)
   }, [approvalsData, page, totalPages])
-
-  function fth(label: string, col: string, opts: string[]) {
-    return (
-      <FilterTh
-        label={label}
-        opts={opts}
-        isOpen={openFilter === col}
-        activeFilter={filters[col] ?? []}
-        onToggle={(e) => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
-        onClose={() => setOpenFilter(null)}
-      />
-    )
-  }
 
   return (
     <>
@@ -192,24 +177,27 @@ export default function Page() {
                 minChars={MIN_SEARCH_CHARS}
                 onSelect={(r) => openViewModal(r.id)}
               />
-              <SearchSelect
-                className="w-auto text-[var(--fs-sm)]"
-                placeholder="All Levels"
-                options={levelDropdownOpts}
-                isLoading={programLevelsLoading}
-                value={levelFilter}
-                onChange={setLevelFilter}
-              />
             </div>
           </div>
-          <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
+          <ScrollTable>
             <table>
-              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th>{fth('Group', 'group', groupFilterOpts)}{fth('Programme Level', 'level', levelFilterOpts)}<th>Faculty → Campus</th><th>Accreditation Date</th><th>No IA</th></tr></thead>
+              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th><th>Group</th><GuidColumnFilter
+                single
+                label="Programme Level"
+                options={levelDropdownOpts}
+                isLoading={programLevelsLoading}
+                isOpen={openFilter === 'level'}
+                activeFilter={levelFilter ? [levelFilter] : []}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === 'level' ? null : 'level') }}
+                onSelect={vals => { setLevelFilter(vals[0] ?? ''); setOpenFilter(null) }}
+                onClear={() => { setLevelFilter(''); setOpenFilter(null) }}
+                onClose={() => setOpenFilter(null)}
+              /><th>Faculty → Campus</th><th>Accreditation Date</th><th>No IA</th></tr></thead>
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={Object.values(filters).some(v => v.length > 0) || !!search || !!levelFilter} onClearFilters={() => { setFilters({}); setSearch(''); setLevelFilter('') }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || !!levelFilter} onClearFilters={() => { setSearch(''); setLevelFilter('') }} />
                     : null}
                 {!(isLoading || searchPending) && pageItems.map(r => (
                   <tr key={r.programGuid}>

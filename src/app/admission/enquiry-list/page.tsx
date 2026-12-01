@@ -6,6 +6,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryFormModal } from '@/components/modals/admission/EnquiryFormModal'
@@ -15,6 +16,7 @@ import { useEnquiries, useEnquiryCounts, useUpdateEnquiry } from '@/hooks/admiss
 import { useEnquirySourceMastersDropdown } from '@/hooks/admission/useEnquirySourceMasters'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useCountriesForPicker } from '@/hooks/config/useCountries'
@@ -22,21 +24,20 @@ import { formatEnquiryPhone } from '@/lib/api/admission/enquiry'
 
 // Real server-side pagination — only DISPLAY_PAGE_SIZE rows are ever
 // requested for the page currently on screen (see useEnquiries), not the
-// whole ~11k-row table in one shot. Search, Intake and Status go to the
-// server; only the Channel filter below still narrows just the rows already
-// on the current page — a deliberate choice over the previous FETCH_SIZE
-// = 12000 "fetch everything, filter client-side" approach, which meant a
-// much heavier request on every page load.
+// whole ~11k-row table in one shot. Every filter goes to the server
+// (get-enquiries.md): search, Intake, Status and Campus above the table, and
+// the Programme Interest / Channel column filters (programGuid /
+// enquirySourceName, 2026-11-30) — so totalCount and paging cover them all.
 const DISPLAY_PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
 // typed at least this many characters — same convention as the other
 // master pages' search boxes.
 const MIN_SEARCH_CHARS = 2
 
-// enquiryStatusGuid resolves against the real Enquiry Status master
-// (useEnquiryStatuses) — same client-side resolution pattern as
-// resolveProgramName below, since the enquiry row itself doesn't carry the
-// status name.
+// The status name comes from the row's own enquiryStatusName (the list
+// response carries it); resolving enquiryStatusGuid against the Enquiry
+// Status master is only a fallback when it's missing. That master is still
+// loaded either way — it supplies the Status filter's options.
 function statusBadge(statusName: string | undefined) {
   if (!statusName) return <span className="badge badge-grey">—</span>
   return <span className="badge badge-blue">{statusName}</span>
@@ -62,13 +63,17 @@ export default function EnquiryListPage() {
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  // Server-side filters on GET /enquiries — each narrows the whole dataset
+  // and totalCount, so the page count and Next/Previous follow the filtered
+  // set. '' = All (param left out). `channel` holds the enquirySourceGuid
+  // (it doubles as the counts endpoint's sourceGuid); the list gets that
+  // source's name as ?enquirySourceName=.
   const [channel, setChannel] = useState('')
   const [intakeGuid, setIntakeGuid] = useState('')
-  // Server-side filters (intakeGuid / enquiryStatusGuid on GET /enquiries) —
-  // unlike Channel, they narrow the whole dataset and totalCount, so the
-  // page count and Next/Previous follow the filtered set. '' = All (param
-  // left out).
   const [statusGuid, setStatusGuid] = useState('')
+  const [campusGuid, setCampusGuid] = useState('')
+  const [programGuid, setProgramGuid] = useState('')
+  const [openColFilter, setOpenColFilter] = useState<'programme' | 'channel' | null>(null)
   const [page, setPage] = useState(1)
 
   const searchTrimmed = search.trim()
@@ -77,14 +82,22 @@ export default function EnquiryListPage() {
   // so a 1-character keystroke doesn't fire a request against the full ~11k
   // row table.
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading: loading } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid)
+  // Channel options come from the Enquiry Source master (not the rows), so
+  // they cover every source, not just the ones on this page.
+  const { data: enquirySources = [], isLoading: sourcesLoading } = useEnquirySourceMastersDropdown()
+  const channelName = enquirySources.find(s => s.enquirySourceGuid === channel)?.enquirySourceName ?? ''
+  const { data, isLoading: loading } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid, {
+    programGuid: programGuid || undefined,
+    campusGuid: campusGuid || undefined,
+    enquirySourceName: channelName || undefined,
+  })
   const updateEnquiry = useUpdateEnquiry()
   const rows = data?.items ?? []
   // Dial codes for the Phone column (GET /countries/dropdown, cached).
   const { countries } = useCountriesForPicker()
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / DISPLAY_PAGE_SIZE))
-  const hasActiveFilters = !!search.trim() || !!channel || !!intakeGuid || !!statusGuid
+  const hasActiveFilters = !!search.trim() || !!channel || !!intakeGuid || !!statusGuid || !!campusGuid || !!programGuid
 
   // Stats-row summary — GET /api/v1/admissions/enquiries/counts, a separate
   // endpoint from the paginated list above (its own totalCount only ever
@@ -95,9 +108,17 @@ export default function EnquiryListPage() {
   // global totals.
   const { data: counts } = useEnquiryCounts({ intakeGuid: intakeGuid || undefined, sourceGuid: channel || undefined })
 
-  // If programName is missing on any row, resolve it via lightweight dropdown lookup
+  // Programme dropdown: resolves programName when a row lacks it, and backs
+  // the Programme Interest column filter. Fetched only when either needs it.
   const needsProgramLookup = rows.some(r => !r.programName && !!r.programGuid)
-  const { data: programs = [] } = useProgramDropdown(undefined, needsProgramLookup)
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, needsProgramLookup || openColFilter === 'programme' || !!programGuid)
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+
+  const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
+  const campusOptions = [
+    { value: '', label: 'All Campuses' },
+    ...campuses.map(c => ({ value: c.campusGuid, label: c.campusName })),
+  ]
   function resolveProgramName(row: { programGuid: string | null; programName: string | null }) {
     if (row.programName) return row.programName
     if (!row.programGuid) return '—'
@@ -121,29 +142,32 @@ export default function EnquiryListPage() {
     ...enquiryStatuses.map(s => ({ value: s.enquiryStatusGuid, label: s.enquiryStatusName })),
   ]
 
-  // `channel` stores the real enquirySourceGuid (not sourceName) so it can
-  // double as the counts endpoint's `sourceGuid` filter above. Sourced from
-  // the actual Enquiry Source master rather than derived from the
-  // currently-loaded rows — with only DISPLAY_PAGE_SIZE rows loaded at a
-  // time now (server-side pagination, see above), deriving from rows would
-  // make the dropdown miss every channel not present on the current page.
-  const { data: enquirySources = [] } = useEnquirySourceMastersDropdown()
-  const channelOptions = [
-    { value: '', label: 'All Channels' },
-    ...enquirySources.map(s => ({ value: s.enquirySourceGuid, label: s.enquirySourceName })),
-  ]
-  // Search, Intake and Status are applied server-side (see useEnquiries
-  // above). Channel stays client-side, narrowing only the current page's own
-  // rows — GET /enquiries has no source filter (get-enquiries.md).
-  const filteredRows = rows.filter(r => !channel || r.enquirySourceGuid === channel)
-  // Rows are already server-paginated (see useEnquiries above) — filteredRows
-  // just narrows the current page's own rows, it doesn't page through them
-  // again client-side.
-  const pageItems = filteredRows
+  const channelOptions = enquirySources.map(s => ({ value: s.enquirySourceGuid, label: s.enquirySourceName }))
+  // Every filter is applied server-side (see useEnquiries above), so the
+  // rows are already exactly this page of the filtered set.
+  const pageItems = rows
   // Empty below MIN_SEARCH_CHARS, matching TableSearch's own minChars gate on
   // when the dropdown is even allowed to open.
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? filteredRows.slice(0, 8) : []
-  function clearFilters() { setSearch(''); setChannel(''); setIntakeGuid(''); setStatusGuid(''); setPage(1) }
+  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? rows.slice(0, 8) : []
+  function clearFilters() { setSearch(''); setChannel(''); setIntakeGuid(''); setStatusGuid(''); setCampusGuid(''); setProgramGuid(''); setPage(1) }
+
+  // Single-select header filter — the API takes one value per param.
+  function colFilter(key: 'programme' | 'channel', label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, loading: boolean) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === key}
+        activeFilter={value ? [value] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => { set(vals[0] ?? ''); setPage(1); setOpenColFilter(null) }}
+        onClear={() => { set(''); setPage(1); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
@@ -217,7 +241,13 @@ export default function EnquiryListPage() {
               // as TableSearch's own default behavior.
               onSelect={(r) => openViewModal(r.id)}
             />
-            <SearchSelect className="w-36" options={channelOptions} value={channel} onChange={v => { setChannel(v); setPage(1) }} />
+            <SearchSelect
+              className="w-44"
+              options={campusOptions}
+              value={campusGuid}
+              onChange={v => { setCampusGuid(v); setPage(1) }}
+              isLoading={campusesLoading}
+            />
             <SearchSelect
               className="w-40"
               options={intakeOptions}
@@ -230,7 +260,7 @@ export default function EnquiryListPage() {
         </div>
         <ScrollTable>
           <table>
-            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Name</th><th>Phone</th><th>Email</th><th>Programme Interest</th><th>Channel</th><th>Date</th><th>Status</th></tr></thead>
+            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Name</th><th>Phone</th><th>Email</th>{colFilter('programme', 'Programme Interest', programOptions, programGuid, setProgramGuid, programsLoading)}{colFilter('channel', 'Channel', channelOptions, channel, setChannel, sourcesLoading)}<th>Date</th><th>Status</th></tr></thead>
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={999} />
@@ -260,7 +290,7 @@ export default function EnquiryListPage() {
                   <td>{resolveProgramName(r)}</td>
                   <td>{sourceBadge(r)}</td>
                   <td className="text-sm text-g600">{r.enquiryDate.slice(0, 10)}</td>
-                  <td>{statusBadge(resolveStatusName(r.enquiryStatusGuid))}</td>
+                  <td>{statusBadge(r.enquiryStatusName?.trim() || resolveStatusName(r.enquiryStatusGuid))}</td>
                 </tr>
               ))}
             </tbody>

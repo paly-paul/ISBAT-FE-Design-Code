@@ -706,21 +706,10 @@ export default function StudentStatementPage() {
               ))}
             </div>
 
-            {/* Print & PDF Export Buttons — both produce the printable
-                statement, so both follow the menu's `print` permission.
-                Always shown; without it, clicking shows a toast instead of
-                printing. */}
-            <button
-              type="button"
-              className="btn btn-neu btn-sm"
-              onClick={() => guard('print', () => window.print(), 'student statements')}
-              disabled={!selectedGuid}
-              title="Print official statement"
-            >
-              <i className="lni lni-printer" />
-              <span>Print</span>
-            </button>
-
+            {/* PDF Export Button — the signed statement PDF is the one
+                printable output (the old window.print() button printed a
+                blank page), so it follows the menu's `print` permission.
+                Always shown; without it, clicking shows a toast instead. */}
             <button
               type="button"
               className="btn btn-primary btn-sm"

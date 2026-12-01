@@ -631,7 +631,10 @@ function PaymentPageContent() {
   // field — and the Preview panel's labelFor() — showed blank. Keep the
   // selected value listed with a label from data we already have until the
   // real option pages in.
-  const { data: allIntakes = [] } = useIntakesDropdown()
+  // The full intakes list is only needed when the prefilled intake isn't one
+  // of the open intakes already loaded above — not on every page load.
+  const needsIntakeLabel = !!form.intakeGuid && !intakes.some(i => i.intakeGuid === form.intakeGuid)
+  const { data: allIntakes = [] } = useIntakesDropdown(needsIntakeLabel)
   const selectedIntakeDetail = allIntakes.find(i => i.intakeGuid === form.intakeGuid)
   function withSelected(options: Option[], value: string, label: string | null | undefined): Option[] {
     return value && label && !options.some(o => o.value === value) ? [{ value, label }, ...options] : options
