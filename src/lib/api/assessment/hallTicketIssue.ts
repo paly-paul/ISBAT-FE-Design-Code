@@ -1,4 +1,4 @@
-import { apiGet, apiGetBlob, apiPost, apiPostWithMessage } from '../client'
+import { apiGet, apiGetBlob, apiPost, apiPostBlob, apiPostWithMessage } from '../client'
 
 // Hall Ticket Issue endpoints (assessment-attendance-service/assessment/
 // hall-ticket-issue/*.md), consumed by the unified /assessment/hall-ticket
@@ -118,6 +118,18 @@ export interface HallTicketEligibilityReasonDto {
   message: string
 }
 
+// 3 criterion chip states on the wire — unavailable checks are reported as
+// `NotCleared` alongside an explanation entry in `reasons` (e.g. FEE_CHECK_UNAVAILABLE).
+export type HallTicketCriterionState = 'Cleared' | 'NotCleared' | 'NotApplicable'
+
+export interface HallTicketCriteriaDto {
+  fee: HallTicketCriterionState
+  coursework: HallTicketCriterionState
+  classTest: HallTicketCriterionState
+  guild: HallTicketCriterionState
+  nche: HallTicketCriterionState
+}
+
 export interface HallTicketScopeStudentDto {
   studentGuid: string
   studentRegNo: string | null
@@ -128,6 +140,12 @@ export interface HallTicketScopeStudentDto {
   status: HallTicketIssueStatus
   eligibility?: HallTicketEligibilityState | null
   reasons?: HallTicketEligibilityReasonDto[] | null
+  criteria?: HallTicketCriteriaDto | null
+  blockedByExamOver?: boolean
+}
+
+export interface BulkSelectedPdfPayload extends HallTicketScope {
+  studentGuids: string[]
 }
 
 export interface HallTicketScopeFilterOptions {
@@ -182,6 +200,19 @@ export async function downloadHallTicketPdf(studentGuid: string, intakeGuid: str
 export async function downloadBulkHallTicketPdf(scope: HallTicketScope) {
   const { blob, filename } = await apiGetBlob(`/api/v1/assessment/hall-ticket-issue/bulk/pdf?${scopeParams(scope).toString()}`)
   return { blob, filename: filename ?? 'hallticket_batch.pdf' }
+}
+
+// POST /bulk/pdf (print selected) — reuses `assessment.hallticket.print`, not `printall`.
+export async function downloadSelectedHallTicketsPdf(payload: BulkSelectedPdfPayload) {
+  const body = {
+    academicIntakeGuid: payload.intakeGuid,
+    term: payload.term ?? null,
+    programGuid: payload.programGuid || null,
+    semesterGuid: payload.semesterGuid || null,
+    studentGuids: payload.studentGuids,
+  }
+  const { blob, filename } = await apiPostBlob('/api/v1/assessment/hall-ticket-issue/bulk/pdf', body)
+  return { blob, filename: filename ?? 'hallticket_selected.pdf' }
 }
 
 // image/png. intakeGuid is required (get-qr-image.md) — a student can hold

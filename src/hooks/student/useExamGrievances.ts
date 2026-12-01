@@ -1,12 +1,16 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ExamGrievanceListItem,
+  ExamGrievancesParams,
+  ExamGrievancesResponse,
   getExamGrievance,
   getExamGrievances,
   getGrievanceStatuses,
+  GrievanceStatusFilter,
   updateExamGrievanceStatus,
-  ExamGrievancesParams,
   UpdateGrievanceStatusRequest,
 } from '@/lib/api/student/examGrievances'
+import { mergePagedResults, multiFetchSize } from '@/hooks/useMultiPagedMerge'
 
 export const EXAM_GRIEVANCE_KEYS = {
   all: ['academic-service', 'students', 'exam-grievances'] as const,
@@ -23,13 +27,49 @@ export function useGrievanceStatuses() {
   })
 }
 
-export function useExamGrievances(params: ExamGrievancesParams) {
+export function useExamGrievances(params: ExamGrievancesParams, enabled = true) {
   return useQuery({
     queryKey: EXAM_GRIEVANCE_KEYS.list(params),
     queryFn: () => getExamGrievances(params),
-    enabled: !!params.intakeGuid,
+    enabled: enabled && !!params.intakeGuid,
     placeholderData: keepPreviousData,
   })
+}
+
+// Merges disjoint per-status queries until GET /students/exam-grievances accepts multiple statuses.
+export function useExamGrievancesMulti(
+  statuses: GrievanceStatusFilter[],
+  baseParams: Omit<ExamGrievancesParams, 'status' | 'page' | 'pageSize'>,
+  page: number,
+  pageSize: number,
+  enabled: boolean,
+) {
+  const fetchSize = multiFetchSize(page, pageSize)
+  const results = useQueries({
+    queries: statuses.map(status => ({
+      queryKey: EXAM_GRIEVANCE_KEYS.list({ ...baseParams, status, page: 1, pageSize: fetchSize }),
+      queryFn: () => getExamGrievances({ ...baseParams, status, page: 1, pageSize: fetchSize }),
+      enabled: enabled && !!baseParams.intakeGuid,
+    })),
+  })
+
+  const merged = mergePagedResults<ExamGrievancesResponse, ExamGrievanceListItem>({
+    results,
+    enabled: enabled && !!baseParams.intakeGuid,
+    page,
+    pageSize,
+    getItems: d => d.grievances.items,
+    getTotalCount: d => d.grievances.totalCount,
+    sort: (a, b) =>
+      Number(Boolean(a.receiptNumber)) - Number(Boolean(b.receiptNumber))
+      || (a.grievanceDate ?? '').localeCompare(b.grievanceDate ?? ''),
+  })
+
+  return {
+    ...merged,
+    summary: results.find(r => r.data)?.data?.summary,
+    refetch: () => Promise.all(results.map(r => r.refetch())),
+  }
 }
 
 // staleTime 0: always reload on open — the student may have edited or

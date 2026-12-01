@@ -12,9 +12,12 @@ import { ProjectProposalViewModal } from '@/components/modals/assessment/Project
 import { ProjectProposalUploadModal } from '@/components/modals/assessment/ProjectProposalUploadModal'
 import { TableSearch } from '@/components/TableSearch'
 import { Pagination } from '@/components/Pagination'
-import { 
-  useProjectProposals, 
-  useDeleteProjectProposal 
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import {
+  useProjectProposals,
+  useProjectProposalUnits,
+  useDeleteProjectProposal,
 } from '@/hooks/assessment/useProjectProposals'
 import { getProjectProposalSynopsis, ProjectProposalRow } from '@/lib/api/assessment/projectProposals'
 
@@ -37,18 +40,42 @@ export default function ProjectProposalsPage() {
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [unitFilter, setUnitFilter] = useState<string[]>([])
+  const [groupFilter, setGroupFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'unit' | 'group' | null>(null)
   const [page, setPage] = useState(1)
 
   const { data: proposals, isLoading: isLoadingProposals } = useProjectProposals()
+  const { data: proposalUnits = [], isLoading: unitsLoading } = useProjectProposalUnits()
+  const unitOptions = proposalUnits.map(u => ({
+    value: u.unitGuid,
+    label: `${u.unitCode} — ${u.unitName}`,
+  }))
   const deleteMut = useDeleteProjectProposal()
 
-  const filteredProposals = proposals?.filter(p => 
-    !search || 
-    p.projectName.toLowerCase().includes(search.toLowerCase()) || 
-    (p.studentName && p.studentName.toLowerCase().includes(search.toLowerCase())) ||
-    (p.studentNum && p.studentNum.toLowerCase().includes(search.toLowerCase())) ||
-    (p.unitCode && p.unitCode.toLowerCase().includes(search.toLowerCase()))
-  ) || []
+  const filteredProposals = proposals?.filter(p => {
+    if (unitFilter.length > 0 && (!p.unitGuid || !unitFilter.includes(p.unitGuid))) return false
+    if (groupFilter.length > 0 && !groupFilter.includes(p.isGroup ? 'Group' : 'Solo')) return false
+    if (search) {
+      const needle = search.toLowerCase()
+      const hit = p.projectName.toLowerCase().includes(needle)
+        || (p.studentName && p.studentName.toLowerCase().includes(needle))
+        || (p.studentNum && p.studentNum.toLowerCase().includes(needle))
+        || (p.unitCode && p.unitCode.toLowerCase().includes(needle))
+      if (!hit) return false
+    }
+    return true
+  }) || []
+
+  const hasFilters = Boolean(search) || unitFilter.length > 0 || groupFilter.length > 0
+  function clearAllFilters() {
+    setSearchInput('')
+    setSearch('')
+    setUnitFilter([])
+    setGroupFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
   
   const itemsPerPage = 10
   const totalCount = filteredProposals.length
@@ -160,7 +187,15 @@ export default function ProjectProposalsPage() {
             {search && <button className="btn btn-neu" onClick={() => { setSearchInput(''); setSearch(''); setPage(1) }}>Clear</button>}
           </div>
         </div>
-        <ScrollTable>
+        <ScrollTable
+          filters={{ unitGuid: unitFilter, group: groupFilter }}
+          onResetFilters={() => {
+            setUnitFilter([])
+            setGroupFilter([])
+            setOpenFilter(null)
+            setPage(1)
+          }}
+        >
           <table>
             <thead>
               <tr>
@@ -168,17 +203,36 @@ export default function ProjectProposalsPage() {
                 <th>Student No</th>
                 <th>Student Name</th>
                 <th>Unit Code</th>
-                <th>Unit Name</th>
+                <GuidColumnFilter
+                  label="Unit Name"
+                  options={unitOptions}
+                  isLoading={unitsLoading}
+                  isOpen={openFilter === 'unit'}
+                  activeFilter={unitFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'unit' ? null : 'unit')) }}
+                  onSelect={vals => { setUnitFilter(vals); setPage(1); setOpenFilter(null) }}
+                  onClear={() => { setUnitFilter([]); setPage(1); setOpenFilter(null) }}
+                  onClose={() => setOpenFilter(null)}
+                />
                 <th>Project Name</th>
                 <th>Lecturer</th>
-                <th className="w-24 text-center">Group</th>
+                <FilterTh
+                  label="Group"
+                  opts={['Group', 'Solo']}
+                  isOpen={openFilter === 'group'}
+                  activeFilter={groupFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'group' ? null : 'group')) }}
+                  onSelect={vals => { setGroupFilter(vals); setPage(1); setOpenFilter(null) }}
+                  onClear={() => { setGroupFilter([]); setPage(1); setOpenFilter(null) }}
+                  onClose={() => setOpenFilter(null)}
+                />
               </tr>
             </thead>
             <tbody>
               {isLoadingProposals ? (
                 <TableLoadingState colSpan={8} title="Loading project proposals..." />
               ) : paginatedProposals.length === 0 ? (
-                <EmptyState colSpan={8} title={search ? "No project proposals match your search." : "No project proposals found in this intake."} hasFilters={!!search} onClearFilters={() => { setSearchInput(''); setSearch(''); setPage(1) }} />
+                <EmptyState colSpan={8} title={hasFilters ? "No project proposals match your filters." : "No project proposals found in this intake."} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
               ) : (
                 paginatedProposals.map((row) => (
                   <tr key={row.proposalGuid}>

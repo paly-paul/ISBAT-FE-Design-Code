@@ -4,6 +4,7 @@ import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getProgramCourseUnits } from '@/lib/api/academic/programCourseUnits'
 import {
   getUeQuestionPrintCourseUnits,
+  getUeBookletCourseUnits,
   printUeBooklet,
   downloadUeBookletPdf,
   downloadUeBookletAttendance,
@@ -45,6 +46,22 @@ export function useUeQuestionPrintCourseUnits(
     queryKey: ['ue-question-print-course-units', programGuid, semesterGuid, intakeGuid, unitTypes],
     queryFn: () => getUeQuestionPrintCourseUnits(programGuid, semesterGuid, intakeGuid, unitTypes),
     enabled,
+    retry: false,
+  })
+}
+
+export function useUeBookletCourseUnits(
+  programGuid: string,
+  semesterGuid: string,
+  enabled: boolean,
+  intakeGuid?: string,
+  unitTypes?: string[]
+) {
+  return useQuery({
+    queryKey: ['ue-booklet-course-units', programGuid, semesterGuid, intakeGuid, unitTypes],
+    queryFn: () => getUeBookletCourseUnits(programGuid, semesterGuid, intakeGuid, unitTypes),
+    enabled,
+    retry: false,
   })
 }
 

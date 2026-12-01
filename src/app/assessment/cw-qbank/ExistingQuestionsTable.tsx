@@ -2,9 +2,29 @@
 
 import React, { useState, useMemo } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
 import { TableSearch } from '@/components/TableSearch'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { QuestionDto } from '@/lib/api/assessment/questions'
+
+export const QUESTION_TYPE_FILTER_OPTS = ['MCQ', 'DQ']
+
+export function questionSectionLabel(level?: number | string | null): string | null {
+  const lv = Number(level)
+  if (lv === 1) return 'Sec A'
+  if (lv === 2) return 'Sec B'
+  if (lv === 3) return 'Sec C'
+  return null
+}
+
+export function getSectionFilterOpts<T extends { level?: number | string | null }>(items: T[]): string[] {
+  const present = new Set<string>()
+  for (const item of items) {
+    const label = questionSectionLabel(item.level)
+    if (label) present.add(label)
+  }
+  return ['Sec A', 'Sec B', 'Sec C'].filter(o => present.has(o))
+}
 
 interface ExistingQuestionsTableProps {
   questions: QuestionDto[]
@@ -44,8 +64,14 @@ export function ExistingQuestionsTable({
   canAdd = true,
   canDelete = true,
 }: ExistingQuestionsTableProps) {
-  const [filterType, setFilterType] = useState<'ALL' | 'MCQ' | 'DQ'>('ALL')
+  const [typeFilters, setTypeFilters] = useState<string[]>([])
+  const [secFilters, setSecFilters] = useState<string[]>([])
+  const [openCol, setOpenCol] = useState<'type' | 'sec' | null>(null)
+  const filterType: 'ALL' | 'MCQ' | 'DQ' = typeFilters.length === 1 ? (typeFilters[0] as 'MCQ' | 'DQ') : 'ALL'
+  const setFilterType = (t: 'ALL' | 'MCQ' | 'DQ') => setTypeFilters(t === 'ALL' ? [] : [t])
   const [search, setSearch] = useState('')
+
+  const secOpts = useMemo(() => getSectionFilterOpts(questions), [questions])
 
   const targetAllQuestions = allQuestions && allQuestions.length > 0 ? allQuestions : questions
   const mcqCount = useMemo(() => questions.filter(q => q.questionType === 1).length, [questions])
@@ -59,8 +85,14 @@ export function ExistingQuestionsTable({
 
   const filteredQuestions = useMemo(() => {
     return questions.filter(q => {
-      if (filterType === 'MCQ' && q.questionType !== 1) return false
-      if (filterType === 'DQ' && q.questionType !== 2) return false
+      if (typeFilters.length > 0) {
+        const tLabel = q.questionType === 1 ? 'MCQ' : 'DQ'
+        if (!typeFilters.includes(tLabel)) return false
+      }
+      if (secFilters.length > 0) {
+        const sLabel = questionSectionLabel(q.level)
+        if (!sLabel || !secFilters.includes(sLabel)) return false
+      }
       if (search.trim()) {
         const needle = search.toLowerCase()
         const matchQ = q.questionText?.toLowerCase().includes(needle)
@@ -74,7 +106,7 @@ export function ExistingQuestionsTable({
       }
       return true
     })
-  }, [questions, filterType, search])
+  }, [questions, typeFilters, secFilters, search])
 
   return (
     <div className="card p-5">
@@ -194,17 +226,43 @@ export function ExistingQuestionsTable({
       </div>
 
       {/* Existing Questions Table */}
-      <ScrollTable maxHeight="540px">
+      <ScrollTable
+        maxHeight="540px"
+        filters={{ type: typeFilters, sec: secFilters }}
+        onResetFilters={() => { setTypeFilters([]); setSecFilters([]) }}
+      >
         <table style={{ minWidth: 880, width: '100%' }}>
           <thead className="sticky top-0 z-10 shadow-xs">
             <tr>
               <th style={{ width: 60, textAlign: 'center' }}>ACTION</th>
               <th style={{ width: 45, textAlign: 'center' }}>#</th>
-              <th style={{ width: 85, textAlign: 'center' }}>TYPE</th>
+              <FilterTh
+                label="TYPE"
+                opts={QUESTION_TYPE_FILTER_OPTS}
+                isOpen={openCol === 'type'}
+                activeFilter={typeFilters}
+                onToggle={(e) => { e.stopPropagation(); setOpenCol(c => c === 'type' ? null : 'type') }}
+                onSelect={(vals) => { setTypeFilters(vals); setOpenCol(null) }}
+                onClear={() => { setTypeFilters([]); setOpenCol(null) }}
+                onClose={() => setOpenCol(null)}
+              />
               <th style={{ minWidth: 280, maxWidth: 460 }}>QUESTION</th>
               <th style={{ minWidth: 260 }}>OPTIONS</th>
               <th style={{ minWidth: 160 }}>ANSWER</th>
-              <th style={{ width: 80, textAlign: 'center' }}>SECTION</th>
+              {secOpts.length > 0 ? (
+                <FilterTh
+                  label="SECTION"
+                  opts={secOpts}
+                  isOpen={openCol === 'sec'}
+                  activeFilter={secFilters}
+                  onToggle={(e) => { e.stopPropagation(); setOpenCol(c => c === 'sec' ? null : 'sec') }}
+                  onSelect={(vals) => { setSecFilters(vals); setOpenCol(null) }}
+                  onClear={() => { setSecFilters([]); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                />
+              ) : (
+                <th style={{ width: 80, textAlign: 'center' }}>SECTION</th>
+              )}
             </tr>
           </thead>
           <tbody>

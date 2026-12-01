@@ -3,6 +3,7 @@
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FilterTh } from '@/components/FilterTh'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -12,6 +13,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
   useExamGrievance,
   useExamGrievances,
+  useExamGrievancesMulti,
   useGrievanceStatuses,
   useUpdateGrievanceStatus,
   type GrievancePaymentFilter,
@@ -82,10 +84,15 @@ export default function ExamGrievancesPage() {
   // ── Filters ──────────────────────────────────────────────────────────────
   const [intakeGuid, setIntakeGuid] = useState('')
   const [tab, setTab] = useState<GrievanceStatusFilter>('Active')
-  const [payment, setPayment] = useState<'' | GrievancePaymentFilter>('')
+  const [statusColFilter, setStatusColFilter] = useState<string[]>([])
+  const [paidColFilter, setPaidColFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'status' | 'paid' | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+
+  const payment: '' | GrievancePaymentFilter =
+    paidColFilter.length === 1 ? (paidColFilter[0] === 'Paid' ? 'Paid' : 'NotPaid') : ''
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   useEffect(() => {
@@ -104,33 +111,108 @@ export default function ExamGrievancesPage() {
   }, [searchInput, search])
 
   const { data: statuses = [] } = useGrievanceStatuses()
+  const statusColOpts = statuses.length > 0
+    ? statuses.map(s => statusLabel(s.name))
+    : ['Open', 'In Progress', 'Pending', 'Closed']
+
+  const LABEL_TO_FILTER: Record<string, GrievanceStatusFilter> = {
+    Open: 'Open',
+    'In Progress': 'InProgress',
+    InProgress: 'InProgress',
+    Pending: 'Pending',
+    Closed: 'Closed',
+  }
+  const customStatuses = statusColFilter
+    .map(l => LABEL_TO_FILTER[l])
+    .filter((v): v is GrievanceStatusFilter => Boolean(v))
+  const isCustomMultiStatus = customStatuses.length > 1 && customStatuses.length < statusColOpts.length
+    && !(customStatuses.length === 3 && !customStatuses.includes('Closed'))
 
   // ── List ─────────────────────────────────────────────────────────────────
-  const listQuery = useExamGrievances({
-    intakeGuid,
-    status: tab,
-    paymentStatus: payment || undefined,
-    search: search || undefined,
+  const singleQuery = useExamGrievances(
+    {
+      intakeGuid,
+      status: tab,
+      paymentStatus: payment || undefined,
+      search: search || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+    },
+    !isCustomMultiStatus,
+  )
+  const multiQuery = useExamGrievancesMulti(
+    customStatuses,
+    {
+      intakeGuid,
+      paymentStatus: payment || undefined,
+      search: search || undefined,
+    },
     page,
-    pageSize: PAGE_SIZE,
-  })
-  const summary = listQuery.data?.summary
-  const rows = listQuery.data?.grievances.items ?? []
-  const totalCount = listQuery.data?.grievances.totalCount ?? 0
+    PAGE_SIZE,
+    isCustomMultiStatus,
+  )
+
+  const listIsError = isCustomMultiStatus ? multiQuery.isError : singleQuery.isError
+  const listError = isCustomMultiStatus ? multiQuery.error : singleQuery.error
+  const listIsLoading = isCustomMultiStatus ? multiQuery.isLoading : singleQuery.isLoading
+  const listIsFetching = isCustomMultiStatus ? multiQuery.isFetching : singleQuery.isFetching
+  const summary = isCustomMultiStatus ? multiQuery.summary : singleQuery.data?.summary
+  const rows = isCustomMultiStatus ? multiQuery.items : singleQuery.data?.grievances.items ?? []
+  const totalCount = isCustomMultiStatus ? multiQuery.totalCount : singleQuery.data?.grievances.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
   // A save can move the last row of the last page out of the tab.
   useEffect(() => {
-    if (listQuery.data && rows.length === 0 && totalCount > 0 && page > totalPages) setPage(totalPages)
-  }, [listQuery.data, rows.length, totalCount, page, totalPages])
+    const hasLoaded = isCustomMultiStatus ? !multiQuery.isLoading : Boolean(singleQuery.data)
+    if (hasLoaded && rows.length === 0 && totalCount > 0 && page > totalPages) setPage(totalPages)
+  }, [isCustomMultiStatus, multiQuery.isLoading, singleQuery.data, rows.length, totalCount, page, totalPages])
 
-  const filtered = !!payment || !!search
+  const filtered = Boolean(payment) || Boolean(search) || statusColFilter.length > 0
   let emptyMessage = 'No grievances match your filters.'
   if (!filtered && summary?.all === 0) emptyMessage = 'No exam grievances have been raised for this session.'
   else if (!filtered && tab === 'Active' && (summary?.all ?? 0) > 0) emptyMessage = 'All grievances for this session are closed.'
 
-  function changeTab(t: GrievanceStatusFilter) { setTab(t); setPage(1) }
-  function clearFilters() { setPayment(''); setSearchInput(''); setSearch(''); setPage(1) }
+  function changeTab(t: GrievanceStatusFilter) {
+    setTab(t)
+    setStatusColFilter([])
+    setPage(1)
+  }
+
+  function applyStatusColFilter(vals: string[]) {
+    setOpenFilter(null)
+    if (vals.length === 0 || vals.length === statusColOpts.length) {
+      setStatusColFilter([])
+      setTab(vals.length === 0 ? 'Active' : 'All')
+      setPage(1)
+      return
+    }
+    const mapped = vals.map(v => LABEL_TO_FILTER[v]).filter((v): v is GrievanceStatusFilter => Boolean(v))
+    if (mapped.length === 1) {
+      setTab(mapped[0])
+      setStatusColFilter(vals)
+    } else if (mapped.length === 3 && !mapped.includes('Closed')) {
+      setTab('Active')
+      setStatusColFilter(vals)
+    } else {
+      setStatusColFilter(vals)
+    }
+    setPage(1)
+  }
+
+  function applyPaidColFilter(vals: string[]) {
+    setOpenFilter(null)
+    setPaidColFilter(vals.length === 2 ? [] : vals)
+    setPage(1)
+  }
+
+  function clearFilters() {
+    setStatusColFilter([])
+    setPaidColFilter([])
+    setOpenFilter(null)
+    setSearchInput('')
+    setSearch('')
+    setPage(1)
+  }
 
   // ── Side panel ───────────────────────────────────────────────────────────
   const [openGuid, setOpenGuid] = useState<string | null>(null)
@@ -159,7 +241,15 @@ export default function ExamGrievancesPage() {
             </div>
             <div className="fg mb-0">
               <label className="lbl">Payment</label>
-              <SearchSelect options={PAYMENT_OPTIONS} value={payment} onChange={v => { setPayment(v as '' | GrievancePaymentFilter); setPage(1) }} />
+              <SearchSelect
+                options={PAYMENT_OPTIONS}
+                value={payment}
+                onChange={v => {
+                  const val = v as '' | GrievancePaymentFilter
+                  setPaidColFilter(val === 'Paid' ? ['Paid'] : val === 'NotPaid' ? ['Not paid'] : [])
+                  setPage(1)
+                }}
+              />
             </div>
             <div className="fg mb-0">
               <label className="lbl">Search</label>
@@ -186,17 +276,27 @@ export default function ExamGrievancesPage() {
             ))}
           </div>
 
-          {listQuery.isError ? (
+          {listIsError ? (
             <div className="empty">
               <div className="empty-icon"><i className="lni lni-warning"></i></div>
               <div className="empty-title">Couldn&apos;t load grievances</div>
-              <div className="empty-sub">{errMsg(listQuery.error, 'Please try again.')}</div>
-              <button className="btn btn-neu btn-sm mt-3" onClick={() => listQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
+              <div className="empty-sub">{errMsg(listError, 'Please try again.')}</div>
+              <button className="btn btn-neu btn-sm mt-3" onClick={() => singleQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
             </div>
           ) : (
             // No action column — the whole row opens the grievance, so opt out
             // of the sticky, centred first-column styling.
-            <ScrollTable className="no-sticky-col">
+            <ScrollTable
+              className="no-sticky-col"
+              filters={{ status: statusColFilter, paid: paidColFilter }}
+              onResetFilters={() => {
+                setStatusColFilter([])
+                setPaidColFilter([])
+                setTab('Active')
+                setOpenFilter(null)
+                setPage(1)
+              }}
+            >
               <table>
                 <thead>
                   <tr>
@@ -204,12 +304,30 @@ export default function ExamGrievancesPage() {
                     <th>Student</th>
                     <th>Programme / Batch</th>
                     <th>Course Unit</th>
-                    <th>Status</th>
-                    <th>Paid</th>
+                    <FilterTh
+                      label="Status"
+                      opts={statusColOpts}
+                      isOpen={openFilter === 'status'}
+                      activeFilter={statusColFilter}
+                      onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'status' ? null : 'status')) }}
+                      onSelect={applyStatusColFilter}
+                      onClear={() => applyStatusColFilter([])}
+                      onClose={() => setOpenFilter(null)}
+                    />
+                    <FilterTh
+                      label="Paid"
+                      opts={['Paid', 'Not paid']}
+                      isOpen={openFilter === 'paid'}
+                      activeFilter={paidColFilter}
+                      onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'paid' ? null : 'paid')) }}
+                      onSelect={applyPaidColFilter}
+                      onClear={() => applyPaidColFilter([])}
+                      onClose={() => setOpenFilter(null)}
+                    />
                   </tr>
                 </thead>
-                <tbody style={{ opacity: listQuery.isFetching && !listQuery.isLoading ? 0.6 : 1 }}>
-                  {!intakeGuid || listQuery.isLoading ? (
+                <tbody style={{ opacity: listIsFetching && !listIsLoading ? 0.6 : 1 }}>
+                  {!intakeGuid || listIsLoading ? (
                     <TableLoadingState colSpan={6} title="Loading grievances..." />
                   ) : rows.length === 0 ? (
                     <EmptyState colSpan={6} title="No grievances" subtitle={emptyMessage} hasFilters={filtered} onClearFilters={clearFilters} />
@@ -253,7 +371,7 @@ export default function ExamGrievancesPage() {
             </ScrollTable>
           )}
 
-          {!listQuery.isError && totalCount > 0 && (
+          {!listIsError && totalCount > 0 && (
             <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel="grievances" onPageChange={setPage} />
           )}
         </div>
@@ -269,7 +387,7 @@ export default function ExamGrievancesPage() {
             // 404: the student may have deleted it — close and reload.
             setOpenGuid(null)
             showToast(msg, 'error')
-            listQuery.refetch()
+            ;(isCustomMultiStatus ? multiQuery : singleQuery).refetch()
           }}
         />
       )}

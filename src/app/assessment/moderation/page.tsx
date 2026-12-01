@@ -4,6 +4,7 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -20,6 +21,7 @@ import {
 import {
   useApplyModeration,
   useGeneratedResults,
+  useGeneratedResultsMulti,
   GENERATE_RESULT_KEYS,
   type ExamResultRow,
   type ResultFilters,
@@ -115,42 +117,52 @@ export default function ResultModerationPage() {
   }, [])
 
   // ── Filters State ────────────────────────────────────────────────
-  const [filterProg, setFilterProg] = useState('')
-  const [filterSem, setFilterSem] = useState('')
-  const [filterCu, setFilterCu] = useState('')
+  const [filterProgs, setFilterProgs] = useState<string[]>([])
+  const [filterSems, setFilterSems] = useState<string[]>([])
+  const [filterCus, setFilterCus] = useState<string[]>([])
+  const [openCol, setOpenCol] = useState<string | null>(null)
   const [filterIaOp, setFilterIaOp] = useState<'' | ResultOperator>('')
   const [filterIaVal, setFilterIaVal] = useState('')
   const [filterUeOp, setFilterUeOp] = useState<'' | ResultOperator>('')
   const [filterUeVal, setFilterUeVal] = useState('')
 
+  const singleProg = filterProgs.length === 1 ? filterProgs[0] : ''
+
+  const toggleCol = (col: string) => (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setOpenCol((prev) => (prev === col ? null : col))
+  }
+
   // Programme dropdown
   const progQ = useProgramDropdown()
   const programs = useMemo(() => progQ.data ?? [], [progQ.data])
+  const progColOptions = useMemo(
+    () => programs.map((p) => ({ value: p.programGuid, label: `${p.programCode} — ${p.programName}` })),
+    [programs]
+  )
   const programOptions = useMemo(() => {
     return [
       { value: '', label: 'All programmes' },
-      ...programs.map((p) => ({
-        value: p.programGuid,
-        label: `${p.programCode} — ${p.programName}`,
-      })),
+      ...progColOptions,
     ]
-  }, [programs])
+  }, [progColOptions])
 
-  // Semester dropdown (disabled until programme selected)
-  const semQ = useSemestersForProgram(filterProg, Boolean(filterProg))
+  // Semester dropdown (disabled until a single programme is selected)
+  const semQ = useSemestersForProgram(singleProg, Boolean(singleProg))
   const semesters = useMemo(() => semQ.data ?? [], [semQ.data])
+  const semColOptions = useMemo(
+    () => semesters.map((s) => ({ value: s.semesterGuid, label: s.semName })),
+    [semesters]
+  )
   const semesterOptions = useMemo(() => {
     return [
       { value: '', label: 'All semesters' },
-      ...semesters.map((s) => ({
-        value: s.semesterGuid,
-        label: s.semName,
-      })),
+      ...semColOptions,
     ]
-  }, [semesters])
+  }, [semColOptions])
 
-  // Course unit dropdown (disabled until programme selected; in parallel with semester)
-  const cuQ = useProgramCourseUnitsDropdown(filterProg, Boolean(filterProg))
+  // Course unit dropdown (disabled until a single programme is selected)
+  const cuQ = useProgramCourseUnitsDropdown(singleProg, Boolean(singleProg))
   const rawUnits = useMemo(() => cuQ.data ?? [], [cuQ.data])
 
   // De-duplicate units by courseUnitGuid
@@ -164,61 +176,95 @@ export default function ResultModerationPage() {
     return Array.from(map.values())
   }, [rawUnits])
 
-  // Filter units client-side by semester when chosen
+  // Filter units client-side by selected semesters when chosen
   const visibleUnits = useMemo(() => {
-    if (!filterSem) return unitsForProgram
-    return rawUnits.filter((u) => u.semesterGuid === filterSem)
-  }, [rawUnits, unitsForProgram, filterSem])
-
-  // If selected course unit not in visible units, clear it
-  useEffect(() => {
-    if (filterCu && visibleUnits.length > 0 && !visibleUnits.some((u) => u.courseUnitGuid === filterCu)) {
-      setFilterCu('')
+    if (filterSems.length === 0) return unitsForProgram
+    const semSet = new Set(filterSems)
+    const map = new Map<string, ProgramCourseUnitDropdownItem>()
+    for (const u of rawUnits) {
+      if (semSet.has(u.semesterGuid) && !map.has(u.courseUnitGuid)) {
+        map.set(u.courseUnitGuid, u)
+      }
     }
-  }, [visibleUnits, filterCu])
+    return Array.from(map.values())
+  }, [rawUnits, unitsForProgram, filterSems])
 
-  const courseUnitOptions = useMemo(() => {
-    return [
-      { value: '', label: 'All course units' },
-      ...visibleUnits.map((u) => ({
+  // If selected course units are no longer in visible units, prune them
+  useEffect(() => {
+    if (filterCus.length > 0 && visibleUnits.length > 0) {
+      const valid = new Set(visibleUnits.map((u) => u.courseUnitGuid))
+      const next = filterCus.filter((g) => valid.has(g))
+      if (next.length !== filterCus.length) {
+        setFilterCus(next)
+      }
+    }
+  }, [visibleUnits, filterCus])
+
+  const cuColOptions = useMemo(
+    () =>
+      visibleUnits.map((u) => ({
         value: u.courseUnitGuid,
         label: `${u.courseUnitCode} · ${u.courseUnitName}`,
       })),
+    [visibleUnits]
+  )
+  const courseUnitOptions = useMemo(() => {
+    return [
+      { value: '', label: 'All course units' },
+      ...cuColOptions,
     ]
-  }, [visibleUnits])
+  }, [cuColOptions])
 
-  // Clear / change handlers
-  const handleProgChange = (val: string) => {
-    setFilterProg(val)
-    setFilterSem('')
-    setFilterCu('')
+  // Clear / change handlers (keep drawer single-select and column multi-select synced)
+  const applyProgFilters = (vals: string[]) => {
+    const prevSingle = filterProgs.length === 1 ? filterProgs[0] : ''
+    const nextSingle = vals.length === 1 ? vals[0] : ''
+    setFilterProgs(vals)
+    if (nextSingle !== prevSingle) {
+      setFilterSems([])
+      setFilterCus([])
+    }
     setPage(1)
     setLoadedRows([])
     setModerationPanelOpen(false)
   }
+
+  const applySemFilters = (vals: string[]) => {
+    setFilterSems(vals)
+    if (vals.length === 0 && singleProg) {
+      // keep existing CU selections if still valid
+    }
+    setPage(1)
+    setLoadedRows([])
+    setModerationPanelOpen(false)
+  }
+
+  const applyCuFilters = (vals: string[]) => {
+    setFilterCus(vals)
+    setPage(1)
+    setLoadedRows([])
+    setModerationPanelOpen(false)
+  }
+
+  const handleProgChange = (val: string) => applyProgFilters(val ? [val] : [])
 
   const handleSemChange = (val: string) => {
-    setFilterSem(val)
-    setFilterCu('')
+    setFilterSems(val ? [val] : [])
+    setFilterCus([])
     setPage(1)
     setLoadedRows([])
     setModerationPanelOpen(false)
   }
 
-  const handleCuChange = (val: string) => {
-    setFilterCu(val)
-    setPage(1)
-    setLoadedRows([])
-    setModerationPanelOpen(false)
-  }
+  const handleCuChange = (val: string) => applyCuFilters(val ? [val] : [])
 
   // ── Results Grid & Infinite Scroll ──────────────────────────────
   const [page, setPage] = useState(1)
   const pageSize = 15
   const [loadedRows, setLoadedRows] = useState<ExamResultRow[]>([])
 
-  const apiFilters = useMemo<ResultFilters | null>(() => {
-    if (!selectedIntake) return null
+  const combos = useMemo<ResultFilters[]>(() => {
+    if (!selectedIntake) return []
 
     const trimmed = debouncedSearch.trim()
     // Backend search rule: min 3 characters required, otherwise omit search
@@ -227,22 +273,48 @@ export default function ResultModerationPage() {
     const hasIa = filterIaOp !== '' && filterIaVal.trim() !== '' && !isNaN(Number(filterIaVal))
     const hasUe = filterUeOp !== '' && filterUeVal.trim() !== '' && !isNaN(Number(filterUeVal))
 
-    return {
+    const base = {
       intakeGuid: selectedIntake,
-      programGuid: filterProg || undefined,
-      semesterGuid: filterSem || undefined,
-      courseUnitGuid: filterCu || undefined,
       iaOperator: hasIa ? filterIaOp : undefined,
       iaValue: hasIa ? Number(filterIaVal) : undefined,
       ueOperator: hasUe ? filterUeOp : undefined,
       ueValue: hasUe ? Number(filterUeVal) : undefined,
       search: searchParam,
     }
+
+    const progs = filterProgs.length > 0 ? filterProgs : [undefined]
+    const sems = singleProg && filterSems.length > 0 ? filterSems : [undefined]
+    const cus = singleProg && filterCus.length > 0 ? filterCus : [undefined]
+
+    const list: ResultFilters[] = []
+    for (const p of progs) {
+      for (const s of sems) {
+        for (const c of cus) {
+          if (
+            s !== undefined &&
+            c !== undefined &&
+            rawUnits.length > 0 &&
+            !rawUnits.some((u) => u.courseUnitGuid === c && u.semesterGuid === s)
+          ) {
+            continue
+          }
+          list.push({
+            ...base,
+            programGuid: p,
+            semesterGuid: s,
+            courseUnitGuid: c,
+          })
+        }
+      }
+    }
+    return list
   }, [
     selectedIntake,
-    filterProg,
-    filterSem,
-    filterCu,
+    filterProgs,
+    filterSems,
+    filterCus,
+    singleProg,
+    rawUnits,
     filterIaOp,
     filterIaVal,
     filterUeOp,
@@ -250,21 +322,36 @@ export default function ResultModerationPage() {
     debouncedSearch,
   ])
 
-  const resultsQ = useGeneratedResults(canGetGrid ? apiFilters : null, page, pageSize)
-  const totalCount = resultsQ.data?.totalCount ?? 0
+  const isMultiFilter = combos.length > 1
+  const apiFilters = !isMultiFilter && combos.length === 1 ? combos[0] : null
+
+  const singleResultsQ = useGeneratedResults(apiFilters, page, pageSize, canGetGrid && !isMultiFilter)
+  const multiResultsQ = useGeneratedResultsMulti(combos, page, pageSize, canGetGrid && isMultiFilter)
+
+  const resultsLoading = isMultiFilter ? multiResultsQ.isLoading : singleResultsQ.isLoading
+  const resultsIsError = isMultiFilter ? multiResultsQ.isError : singleResultsQ.isError
+  const resultsError = isMultiFilter ? multiResultsQ.error : singleResultsQ.error
+  const gridHasData = isMultiFilter
+    ? !multiResultsQ.isLoading && !multiResultsQ.isError
+    : Boolean(singleResultsQ.data)
+  const gridItems = useMemo(
+    () => (isMultiFilter ? multiResultsQ.items : (singleResultsQ.data?.items ?? [])),
+    [isMultiFilter, multiResultsQ.items, singleResultsQ.data]
+  )
+  const totalCount = isMultiFilter ? multiResultsQ.totalCount : (singleResultsQ.data?.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
   // Sync loaded rows with current page results
   useEffect(() => {
-    if (!resultsQ.data) return
-    setLoadedRows(resultsQ.data.items ?? [])
-  }, [resultsQ.data])
+    if (!gridHasData) return
+    setLoadedRows(gridItems)
+  }, [gridHasData, gridItems])
 
   // Clear loaded rows and reset page on filter/search/intake changes
   useEffect(() => {
     setPage(1)
     setLoadedRows([])
-  }, [apiFilters])
+  }, [combos])
 
   // Autocomplete items derived from loaded rows
   const searchResults: TableSearchResult[] = useMemo(() => {
@@ -287,28 +374,46 @@ export default function ResultModerationPage() {
   // Active filter chips
   const activeChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = []
-    if (filterProg) {
-      const p = programs.find((x) => x.programGuid === filterProg)
+    if (filterProgs.length === 1) {
+      const p = programs.find((x) => x.programGuid === filterProgs[0])
       chips.push({
         key: 'prog',
-        label: `Programme: ${p ? p.programCode : filterProg}`,
-        onRemove: () => { setFilterProg(''); setFilterSem(''); setFilterCu(''); setPage(1); setLoadedRows([]) },
+        label: `Programme: ${p ? p.programCode : filterProgs[0]}`,
+        onRemove: () => { setFilterProgs([]); setFilterSems([]); setFilterCus([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
+      })
+    } else if (filterProgs.length > 1) {
+      chips.push({
+        key: 'prog',
+        label: `Programme: ${filterProgs.length} selected`,
+        onRemove: () => { setFilterProgs([]); setFilterSems([]); setFilterCus([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
       })
     }
-    if (filterSem) {
-      const s = semesters.find((x) => x.semesterGuid === filterSem)
+    if (filterSems.length === 1) {
+      const s = semesters.find((x) => x.semesterGuid === filterSems[0])
       chips.push({
         key: 'sem',
-        label: `Semester: ${s ? s.semName : filterSem}`,
-        onRemove: () => { setFilterSem(''); setFilterCu(''); setPage(1); setLoadedRows([]) },
+        label: `Semester: ${s ? s.semName : filterSems[0]}`,
+        onRemove: () => { setFilterSems([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
+      })
+    } else if (filterSems.length > 1) {
+      chips.push({
+        key: 'sem',
+        label: `Semester: ${filterSems.length} selected`,
+        onRemove: () => { setFilterSems([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
       })
     }
-    if (filterCu) {
-      const u = visibleUnits.find((x) => x.courseUnitGuid === filterCu)
+    if (filterCus.length === 1) {
+      const u = visibleUnits.find((x) => x.courseUnitGuid === filterCus[0])
       chips.push({
         key: 'cu',
-        label: `Course unit: ${u ? u.courseUnitCode : filterCu}`,
-        onRemove: () => { setFilterCu(''); setPage(1); setLoadedRows([]) },
+        label: `Course unit: ${u ? u.courseUnitCode : filterCus[0]}`,
+        onRemove: () => { setFilterCus([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
+      })
+    } else if (filterCus.length > 1) {
+      chips.push({
+        key: 'cu',
+        label: `Course unit: ${filterCus.length} selected`,
+        onRemove: () => { setFilterCus([]); setPage(1); setLoadedRows([]); setModerationPanelOpen(false) },
       })
     }
     const opText: Record<string, string> = {
@@ -334,12 +439,14 @@ export default function ResultModerationPage() {
       })
     }
     return chips
-  }, [filterProg, filterSem, filterCu, filterIaOp, filterIaVal, filterUeOp, filterUeVal, programs, semesters, visibleUnits])
+  }, [filterProgs, filterSems, filterCus, filterIaOp, filterIaVal, filterUeOp, filterUeVal, programs, semesters, visibleUnits])
+
+  const handleClearColumnFilters = () => applyProgFilters([])
 
   const handleClearFilters = () => {
-    setFilterProg('')
-    setFilterSem('')
-    setFilterCu('')
+    setFilterProgs([])
+    setFilterSems([])
+    setFilterCus([])
     setFilterIaOp('')
     setFilterIaVal('')
     setFilterUeOp('')
@@ -396,6 +503,11 @@ export default function ResultModerationPage() {
     const val = parseFloat(inputVal)
     const setMsg = field === 1 ? setIaModMsg : setUeModMsg
 
+    if (isMultiFilter) {
+      setMsg({ text: 'Bulk moderation supports at most 1 Programme, Semester, and Course Unit filter at a time.', ok: false })
+      return
+    }
+
     if (isNaN(val) || val <= 0) {
       setMsg({ text: 'Please enter a positive value greater than 0.', ok: false })
       return
@@ -412,7 +524,7 @@ export default function ResultModerationPage() {
 
   // Execute Batch Moderation
   const executeBatchMod = () => {
-    if (!confirmBatchMod || !apiFilters) return
+    if (!confirmBatchMod || !apiFilters || isMultiFilter) return
     const { field, value, count } = confirmBatchMod
 
     applyModMut.mutate(
@@ -738,9 +850,9 @@ export default function ResultModerationPage() {
                 </label>
                 <SearchSelect
                   options={programOptions}
-                  value={filterProg}
+                  value={singleProg}
                   onChange={handleProgChange}
-                  placeholder="All programmes"
+                  placeholder={filterProgs.length > 1 ? `${filterProgs.length} programmes selected` : 'All programmes'}
                 />
               </div>
 
@@ -751,10 +863,10 @@ export default function ResultModerationPage() {
                 </label>
                 <SearchSelect
                   options={semesterOptions}
-                  value={filterSem}
+                  value={filterSems.length === 1 ? filterSems[0] : ''}
                   onChange={handleSemChange}
-                  placeholder="All semesters"
-                  disabled={!filterProg}
+                  placeholder={filterSems.length > 1 ? `${filterSems.length} semesters selected` : 'All semesters'}
+                  disabled={!singleProg}
                 />
               </div>
 
@@ -765,10 +877,10 @@ export default function ResultModerationPage() {
                 </label>
                 <SearchSelect
                   options={courseUnitOptions}
-                  value={filterCu}
+                  value={filterCus.length === 1 ? filterCus[0] : ''}
                   onChange={handleCuChange}
-                  placeholder="All course units"
-                  disabled={!filterProg}
+                  placeholder={filterCus.length > 1 ? `${filterCus.length} course units selected` : 'All course units'}
+                  disabled={!singleProg}
                 />
               </div>
 
@@ -866,6 +978,11 @@ export default function ResultModerationPage() {
                 Applies moderation marks to all {totalCount || loadedRows.length}{' '}
                 {(totalCount || loadedRows.length) === 1 ? 'row' : 'rows'} currently matching these filters.
               </p>
+              {isMultiFilter && (
+                <div className="text-xs text-amber-700 font-medium mt-1">
+                  Bulk moderation requires at most 1 Programme, Semester, and Course Unit filter.
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -891,7 +1008,7 @@ export default function ResultModerationPage() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => handleRequestBatchMod(1)}
-                    disabled={applyModMut.isPending}
+                    disabled={applyModMut.isPending || isMultiFilter}
                   >
                     Apply to IA total
                   </button>
@@ -929,7 +1046,7 @@ export default function ResultModerationPage() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => handleRequestBatchMod(2)}
-                    disabled={applyModMut.isPending}
+                    disabled={applyModMut.isPending || isMultiFilter}
                   >
                     Apply to UE total
                   </button>
@@ -954,15 +1071,51 @@ export default function ResultModerationPage() {
         <ScrollTable
           className="flex-1 min-h-0"
           style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}
+          filters={{ prog: filterProgs, sem: filterSems, cu: filterCus }}
+          onResetFilters={handleClearColumnFilters}
         >
           <table>
             <thead>
               <tr>
                 <th style={{ textAlign: 'left', width: 44 }}>#</th>
                 <th style={{ textAlign: 'left', minWidth: 160 }}>STUDENT</th>
-                <th style={{ textAlign: 'left', width: 100 }}>PROGRAMME</th>
-                <th style={{ textAlign: 'center', width: 60 }}>SEM</th>
-                <th style={{ textAlign: 'left', minWidth: 200 }}>COURSE UNIT</th>
+                <GuidColumnFilter
+                  label="PROGRAMME"
+                  options={progColOptions}
+                  isOpen={openCol === 'prog'}
+                  activeFilter={filterProgs}
+                  onToggle={toggleCol('prog')}
+                  onSelect={(vals) => { applyProgFilters(vals); setOpenCol(null) }}
+                  onClear={() => { applyProgFilters([]); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                  isLoading={progQ.isLoading}
+                />
+                <GuidColumnFilter
+                  label="SEM"
+                  options={semColOptions}
+                  isOpen={openCol === 'sem'}
+                  activeFilter={filterSems}
+                  onToggle={toggleCol('sem')}
+                  onSelect={(vals) => { applySemFilters(vals); setOpenCol(null) }}
+                  onClear={() => { applySemFilters([]); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                  disabled={!singleProg}
+                  disabledHint="Filter by 1 Programme first"
+                  isLoading={semQ.isLoading}
+                />
+                <GuidColumnFilter
+                  label="COURSE UNIT"
+                  options={cuColOptions}
+                  isOpen={openCol === 'cu'}
+                  activeFilter={filterCus}
+                  onToggle={toggleCol('cu')}
+                  onSelect={(vals) => { applyCuFilters(vals); setOpenCol(null) }}
+                  onClear={() => { applyCuFilters([]); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                  disabled={!singleProg}
+                  disabledHint="Filter by 1 Programme first"
+                  isLoading={cuQ.isLoading}
+                />
                 <th style={{ textAlign: 'right', width: 60 }}>CT</th>
                 <th style={{ textAlign: 'right', width: 60 }}>CW</th>
                 <th style={{ textAlign: 'right', width: 60 }}>CA</th>
@@ -976,16 +1129,16 @@ export default function ResultModerationPage() {
               </tr>
             </thead>
             <tbody>
-              {resultsQ.isLoading && loadedRows.length === 0 ? (
+              {resultsLoading && loadedRows.length === 0 ? (
                 <TableLoadingState
                   colSpan={15}
                   title="Loading results..."
                   subtitle="Fetching moderation records for the intake."
                 />
-              ) : resultsQ.isError && loadedRows.length === 0 ? (
+              ) : resultsIsError && loadedRows.length === 0 ? (
                 <tr>
                   <td colSpan={15} className="text-clr-red text-center" style={{ padding: 24 }}>
-                    <i className="lni lni-warning"></i> {(resultsQ.error as Error)?.message || 'Failed to load moderation results.'}
+                    <i className="lni lni-warning"></i> {(resultsError as Error)?.message || 'Failed to load moderation results.'}
                   </td>
                 </tr>
               ) : loadedRows.length === 0 ? (
@@ -1240,7 +1393,7 @@ export default function ResultModerationPage() {
                 {confirmBatchMod.count === 1 ? 'row' : 'rows'} across the entire academic intake.
               </p>
               <p className="text-xs text-slate-500 mt-2.5">
-                Moderation raises totals up to 50% of each row's maximum. Rows already at or above 50% are skipped.
+                Moderation raises totals up to 50% of each row&apos;s maximum. Rows already at or above 50% are skipped.
               </p>
             </div>
             <div className="modal-footer flex justify-end items-center gap-2">

@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
 import { Toast } from '@/components/Toast'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
@@ -32,6 +34,43 @@ const CATEGORY_OPTIONS = [
   { value: '1', label: 'Test' },
 ]
 
+const IA_CATEGORY_BY_NUM: Record<number, string> = {
+  2: 'Course Work 1 (CW1)',
+  3: 'Course Work 2 (CW2)',
+  1: 'Test',
+}
+
+const IA_NUM_BY_LABEL: Record<string, string> = {
+  'Course Work 1 (CW1)': '2',
+  'Course Work 2 (CW2)': '3',
+  Test: '1',
+}
+
+const IA_CATEGORY_OPTS = ['Course Work 1 (CW1)', 'Course Work 2 (CW2)', 'Test']
+
+function filterIaUnits(units: PendingEvaluationDto[], categoryFilters: string[], search: string) {
+  let list = units.filter(u => {
+    const name = u.unitName?.trim()
+    return Boolean(name && name.toLowerCase() !== 'null' && name !== 'undefined')
+  })
+  if (categoryFilters.length > 0) {
+    list = list.filter(u => {
+      const label = IA_CATEGORY_BY_NUM[u.category] ?? u.categoryLabel
+      return categoryFilters.includes(label)
+    })
+  }
+  if (search.trim()) {
+    const q = search.toLowerCase()
+    list = list.filter(
+      u =>
+        (u.unitCode && u.unitCode.toLowerCase().includes(q)) ||
+        (u.unitName && u.unitName.toLowerCase().includes(q)) ||
+        (u.categoryLabel && u.categoryLabel.toLowerCase().includes(q))
+    )
+  }
+  return list
+}
+
 type NavigationStep = 'dashboard' | 'roster' | 'detail'
 type RosterStatusTab = 'All' | 'Pending' | 'Evaluated'
 
@@ -49,8 +88,13 @@ export default function IaEvaluationPage() {
   // Dashboard tab: 'pending' ("To Do") vs 'evaluated' ("Done")
   const [dashboardTab, setDashboardTab] = useState<'pending' | 'evaluated'>('pending')
 
-  // Roster status filter tab: 'All' | 'Pending' | 'Evaluated'
-  const [rosterStatusTab, setRosterStatusTab] = useState<RosterStatusTab>('All')
+  // Roster status filter tab + column filter: 'All' | 'Pending' | 'Evaluated'
+  const [rosterStatusFilters, setRosterStatusFilters] = useState<string[]>([])
+  const [openStep2Col, setOpenStep2Col] = useState<'status' | null>(null)
+  const rosterStatusTab: RosterStatusTab =
+    rosterStatusFilters.length === 1 ? (rosterStatusFilters[0] as RosterStatusTab) : 'All'
+  const setRosterStatusTab = (tab: RosterStatusTab) =>
+    setRosterStatusFilters(tab === 'All' ? [] : [tab])
 
   // ── 1. Academic Intake Selection ──────────────────────────────────────────
   const { data: intakesData, isLoading: isIntakesLoading } = useIntakesDropdown()
@@ -92,52 +136,27 @@ export default function IaEvaluationPage() {
   const evaluatedUnits = evaluatedUnitsData ?? EMPTY_ARRAY
 
   // Assessment Category Filter (Dashboard)
-  const [selectedCategory, setSelectedCategory] = useState<string>('')
+  const [categoryFilters, setCategoryFilters] = useState<string[]>([])
+  const [openStep1Col, setOpenStep1Col] = useState<'cat' | null>(null)
+  const selectedCategory =
+    categoryFilters.length === 1 ? (IA_NUM_BY_LABEL[categoryFilters[0]] ?? '') : ''
+  const setSelectedCategory = (val: string) => {
+    const label = val ? IA_CATEGORY_BY_NUM[Number(val)] : ''
+    setCategoryFilters(label ? [label] : [])
+  }
   const [dashboardSearch, setDashboardSearch] = useState<string>('')
 
   // Filter pending coursework rows
-  const filteredPendingUnits = useMemo(() => {
-    let list = pendingUnits.filter(u => {
-      const name = u.unitName?.trim()
-      return Boolean(name && name.toLowerCase() !== 'null' && name !== 'undefined')
-    })
-    if (selectedCategory) {
-      const catNum = Number(selectedCategory)
-      list = list.filter(u => u.category === catNum)
-    }
-    if (dashboardSearch.trim()) {
-      const q = dashboardSearch.toLowerCase()
-      list = list.filter(
-        u =>
-          (u.unitCode && u.unitCode.toLowerCase().includes(q)) ||
-          (u.unitName && u.unitName.toLowerCase().includes(q)) ||
-          (u.categoryLabel && u.categoryLabel.toLowerCase().includes(q))
-      )
-    }
-    return list
-  }, [pendingUnits, selectedCategory, dashboardSearch])
+  const filteredPendingUnits = useMemo(
+    () => filterIaUnits(pendingUnits, categoryFilters, dashboardSearch),
+    [pendingUnits, categoryFilters, dashboardSearch]
+  )
 
   // Filter evaluated coursework rows
-  const filteredEvaluatedUnits = useMemo(() => {
-    let list = evaluatedUnits.filter(u => {
-      const name = u.unitName?.trim()
-      return Boolean(name && name.toLowerCase() !== 'null' && name !== 'undefined')
-    })
-    if (selectedCategory) {
-      const catNum = Number(selectedCategory)
-      list = list.filter(u => u.category === catNum)
-    }
-    if (dashboardSearch.trim()) {
-      const q = dashboardSearch.toLowerCase()
-      list = list.filter(
-        u =>
-          (u.unitCode && u.unitCode.toLowerCase().includes(q)) ||
-          (u.unitName && u.unitName.toLowerCase().includes(q)) ||
-          (u.categoryLabel && u.categoryLabel.toLowerCase().includes(q))
-      )
-    }
-    return list
-  }, [evaluatedUnits, selectedCategory, dashboardSearch])
+  const filteredEvaluatedUnits = useMemo(
+    () => filterIaUnits(evaluatedUnits, categoryFilters, dashboardSearch),
+    [evaluatedUnits, categoryFilters, dashboardSearch]
+  )
 
   // ── 3. Step 2: Student Roster API Hook ────────────────────────────────────
   // Always query all students so overall roster counts (Total, Pending, Evaluated) remain accurate
@@ -171,14 +190,14 @@ export default function IaEvaluationPage() {
     }
   }, [allStudents])
 
-  // Search filter & Status tab filter for students on Roster
+  // Search filter & Status tab / column filter for students on Roster
   const [studentSearch, setStudentSearch] = useState<string>('')
   const displayedStudents = useMemo(() => {
     let list = allStudents
-    if (rosterStatusTab === 'Pending') {
-      list = list.filter(s => s.evaluationStatus === 'Pending')
-    } else if (rosterStatusTab === 'Evaluated') {
-      list = list.filter(s => s.evaluationStatus === 'Evaluated')
+    if (rosterStatusFilters.length > 0) {
+      list = list.filter(s =>
+        rosterStatusFilters.includes(s.evaluationStatus === 'Evaluated' ? 'Evaluated' : 'Pending')
+      )
     }
     if (!studentSearch.trim()) return list
     const q = studentSearch.toLowerCase()
@@ -187,7 +206,7 @@ export default function IaEvaluationPage() {
         (s.studentName && s.studentName.toLowerCase().includes(q)) ||
         (s.studentRegNo && s.studentRegNo.toLowerCase().includes(q))
     )
-  }, [allStudents, rosterStatusTab, studentSearch])
+  }, [allStudents, rosterStatusFilters, studentSearch])
 
   // ── 4. Step 3: Student Questions API Hook ─────────────────────────────────
   const {
@@ -691,7 +710,7 @@ export default function IaEvaluationPage() {
                   options={CATEGORY_OPTIONS}
                   value={selectedCategory}
                   onChange={setSelectedCategory}
-                  placeholder="All Categories"
+                  placeholder={categoryFilters.length > 1 ? `${categoryFilters.length} categories selected` : 'All Categories'}
                   className="w-full text-xs"
                 />
               </div>
@@ -771,21 +790,42 @@ export default function IaEvaluationPage() {
 
             {/* Coursework Units List View */}
             <div className="overflow-hidden">
-              <div className="overflow-x-auto">
+              <ScrollTable
+                filters={{ category: categoryFilters }}
+                onResetFilters={() => setCategoryFilters([])}
+              >
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                  <thead>
                     <tr>
-                      <th className="p-3 text-center w-12">#</th>
-                      <th className="p-3 text-left w-32">Unit Code</th>
-                      <th className="p-3 text-left">Course Unit Name</th>
-                      <th className="p-3 text-left w-40">Assessment Type</th>
-                      <th className="p-3 text-center w-28">Enrolled</th>
-                      <th className="p-3 text-center w-28">Attended</th>
-                      <th className="p-3 text-center w-36">
+                      <th style={{ textAlign: 'center', width: 48 }}>#</th>
+                      <th style={{ width: 120 }}>Unit Code</th>
+                      <th>Course Unit Name</th>
+                      <FilterTh
+                        label="Assessment Type"
+                        opts={IA_CATEGORY_OPTS}
+                        isOpen={openStep1Col === 'cat'}
+                        activeFilter={categoryFilters}
+                        onToggle={(e) => {
+                          e.stopPropagation()
+                          setOpenStep1Col(c => (c === 'cat' ? null : 'cat'))
+                        }}
+                        onSelect={(vals) => {
+                          setCategoryFilters(vals)
+                          setOpenStep1Col(null)
+                        }}
+                        onClear={() => {
+                          setCategoryFilters([])
+                          setOpenStep1Col(null)
+                        }}
+                        onClose={() => setOpenStep1Col(null)}
+                      />
+                      <th style={{ textAlign: 'center', width: 100 }}>Enrolled</th>
+                      <th style={{ textAlign: 'center', width: 100 }}>Attended</th>
+                      <th style={{ textAlign: 'center', width: 130 }}>
                         {dashboardTab === 'pending' ? 'Pending Eval' : 'Evaluated'}
                       </th>
-                      <th className="p-3 text-center w-28">Status</th>
-                      <th className="p-3 text-center w-32">Action</th>
+                      <th style={{ textAlign: 'center', width: 110 }}>Status</th>
+                      <th style={{ textAlign: 'center', width: 125 }}>Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
@@ -801,13 +841,13 @@ export default function IaEvaluationPage() {
                           colSpan={9}
                           title="No pending coursework units"
                           subtitle={
-                            selectedCategory || dashboardSearch
+                            categoryFilters.length > 0 || dashboardSearch
                               ? 'No coursework units match your category or search filter.'
                               : 'All coursework and tests for this intake have been completed!'
                           }
-                          hasFilters={Boolean(selectedCategory || dashboardSearch)}
+                          hasFilters={Boolean(categoryFilters.length > 0 || dashboardSearch)}
                           onClearFilters={() => {
-                            setSelectedCategory('')
+                            setCategoryFilters([])
                             setDashboardSearch('')
                           }}
                         />
@@ -879,13 +919,13 @@ export default function IaEvaluationPage() {
                         colSpan={9}
                         title="No evaluated coursework units"
                         subtitle={
-                          selectedCategory || dashboardSearch
+                          categoryFilters.length > 0 || dashboardSearch
                             ? 'No completed units match your category or search filter.'
                             : 'No coursework units have been finalized yet for this intake.'
                         }
-                        hasFilters={Boolean(selectedCategory || dashboardSearch)}
+                        hasFilters={Boolean(categoryFilters.length > 0 || dashboardSearch)}
                         onClearFilters={() => {
-                          setSelectedCategory('')
+                          setCategoryFilters([])
                           setDashboardSearch('')
                         }}
                       />
@@ -948,7 +988,7 @@ export default function IaEvaluationPage() {
                     )}
                   </tbody>
                 </table>
-              </div>
+              </ScrollTable>
             </div>
           </div>
         </div>
@@ -1057,20 +1097,41 @@ export default function IaEvaluationPage() {
 
           {/* Student Roster Table */}
           <div className="card p-0 shadow-xs border border-slate-200 overflow-hidden">
-            <div className="overflow-x-auto">
+            <ScrollTable
+              filters={{ status: rosterStatusFilters }}
+              onResetFilters={() => setRosterStatusFilters([])}
+            >
               <table className="w-full text-xs">
-                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <thead>
                   <tr>
-                    <th className="p-3 text-left w-12">#</th>
-                    <th className="p-3 text-left w-36">Reg No</th>
-                    <th className="p-3 text-left">Student Name</th>
-                    <th className="p-3 text-center w-28">Min Qs</th>
-                    <th className="p-3 text-center w-32">Status</th>
-                    <th className="p-3 text-center w-32">CBT Mark</th>
-                    <th className="p-3 text-center w-36">Total Mark</th>
-                    <th className="p-3 text-left w-44">Evaluated Date</th>
-                    <th className="p-3 text-left">Remarks</th>
-                    <th className="p-3 text-center w-32">Action</th>
+                    <th style={{ width: 48 }}>#</th>
+                    <th style={{ width: 140 }}>Reg No</th>
+                    <th>Student Name</th>
+                    <th style={{ textAlign: 'center', width: 100 }}>Min Qs</th>
+                    <FilterTh
+                      label="Status"
+                      opts={['Pending', 'Evaluated']}
+                      isOpen={openStep2Col === 'status'}
+                      activeFilter={rosterStatusFilters}
+                      onToggle={(e) => {
+                        e.stopPropagation()
+                        setOpenStep2Col(c => (c === 'status' ? null : 'status'))
+                      }}
+                      onSelect={(vals) => {
+                        setRosterStatusFilters(vals)
+                        setOpenStep2Col(null)
+                      }}
+                      onClear={() => {
+                        setRosterStatusFilters([])
+                        setOpenStep2Col(null)
+                      }}
+                      onClose={() => setOpenStep2Col(null)}
+                    />
+                    <th style={{ textAlign: 'center', width: 120 }}>CBT Mark</th>
+                    <th style={{ textAlign: 'center', width: 140 }}>Total Mark</th>
+                    <th style={{ width: 165 }}>Evaluated Date</th>
+                    <th>Remarks</th>
+                    <th style={{ textAlign: 'center', width: 125 }}>Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -1089,10 +1150,10 @@ export default function IaEvaluationPage() {
                           ? 'No students match your search filter.'
                           : `No ${rosterStatusTab.toLowerCase()} students found for this coursework.`
                       }
-                      hasFilters={Boolean(studentSearch || rosterStatusTab !== 'All')}
+                      hasFilters={Boolean(studentSearch || rosterStatusFilters.length > 0)}
                       onClearFilters={() => {
                         setStudentSearch('')
-                        setRosterStatusTab('All')
+                        setRosterStatusFilters([])
                       }}
                     />
                   ) : (
@@ -1185,7 +1246,7 @@ export default function IaEvaluationPage() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </ScrollTable>
           </div>
         </div>
       )}
