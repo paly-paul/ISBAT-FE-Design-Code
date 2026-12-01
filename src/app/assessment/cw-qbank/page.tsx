@@ -5,6 +5,7 @@ import { Toast } from '@/components/Toast'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
@@ -30,7 +31,12 @@ import {
 } from '@/hooks/assessment/useQuestionBank'
 import { QuestionDto } from '@/lib/api/assessment/questions'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
-import { ExistingQuestionsTable } from './ExistingQuestionsTable'
+import {
+  ExistingQuestionsTable,
+  QUESTION_TYPE_FILTER_OPTS,
+  questionSectionLabel,
+  getSectionFilterOpts,
+} from './ExistingQuestionsTable'
 
 const CATEGORY_UNIVERSITY_EXAM = 5
 const UE_TYPE = { Theory: 0, Practical: 1 } as const
@@ -67,7 +73,11 @@ export default function QuestionBankUploadPage() {
   // Categories: Class Test (1), Course Work (2), Class Activity (3)
   const [repoCategory, setRepoCategory] = useState<string>('')
   const [repoCourseUnitGuid, setRepoCourseUnitGuid] = useState<string>('')
-  const [repoFilterType, setRepoFilterType] = useState<'ALL' | 'MCQ' | 'DQ'>('ALL')
+  const [repoTypeFilters, setRepoTypeFilters] = useState<string[]>([])
+  const [repoSecFilters, setRepoSecFilters] = useState<string[]>([])
+  const [repoOpenCol, setRepoOpenCol] = useState<'type' | 'sec' | null>(null)
+  const repoFilterType: 'ALL' | 'MCQ' | 'DQ' = repoTypeFilters.length === 1 ? (repoTypeFilters[0] as 'MCQ' | 'DQ') : 'ALL'
+  const setRepoFilterType = (t: 'ALL' | 'MCQ' | 'DQ') => setRepoTypeFilters(t === 'ALL' ? [] : [t])
   // The on-screen Theory/Practical pick — only offered for combined units.
   // Read `repoUeFilterType` (derived below), which forces single-type units
   // to their own type.
@@ -88,7 +98,11 @@ export default function QuestionBankUploadPage() {
   // ── Excel Preview Table State ───────────────────────────────────────────────
   const [previewRows, setPreviewRows] = useState<QuestionPreviewItem[] | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
-  const [previewFilterType, setPreviewFilterType] = useState<'ALL' | 'MCQ' | 'DQ'>('ALL')
+  const [previewTypeFilters, setPreviewTypeFilters] = useState<string[]>([])
+  const [previewSecFilters, setPreviewSecFilters] = useState<string[]>([])
+  const [previewOpenCol, setPreviewOpenCol] = useState<'type' | 'sec' | null>(null)
+  const previewFilterType: 'ALL' | 'MCQ' | 'DQ' = previewTypeFilters.length === 1 ? (previewTypeFilters[0] as 'MCQ' | 'DQ') : 'ALL'
+  const setPreviewFilterType = (t: 'ALL' | 'MCQ' | 'DQ') => setPreviewTypeFilters(t === 'ALL' ? [] : [t])
   const [previewSearch, setPreviewSearch] = useState<string>('')
 
   // ── Modals State ────────────────────────────────────────────────────────────
@@ -587,11 +601,19 @@ export default function QuestionBankUploadPage() {
   }, [intakes, intakeGuid])
 
   // ── Filtered Live Questions ─────────────────────────────────────────────────
+  const repoSecOpts = useMemo(
+    () => getSectionFilterOpts(liveQuestions || []),
+    [liveQuestions]
+  )
+
   const filteredLiveQuestions = useMemo(() => {
     if (!liveQuestions) return []
     return liveQuestions.filter((q) => {
-      if (repoFilterType === 'MCQ' && q.questionType !== 1) return false
-      if (repoFilterType === 'DQ' && q.questionType !== 2) return false
+      if (repoTypeFilters.length > 0 && !repoTypeFilters.includes(q.questionType === 1 ? 'MCQ' : 'DQ')) return false
+      if (repoSecFilters.length > 0) {
+        const sLabel = questionSectionLabel(q.level)
+        if (!sLabel || !repoSecFilters.includes(sLabel)) return false
+      }
       if (repoCategory === '5') {
         if (repoUeFilterType === 'THEORY' && q.universityExamType !== 0) return false
         if (repoUeFilterType === 'PRACTICAL' && q.universityExamType !== 1) return false
@@ -609,7 +631,7 @@ export default function QuestionBankUploadPage() {
       }
       return true
     })
-  }, [liveQuestions, repoFilterType, repoUeFilterType, repoCategory, repoSearch])
+  }, [liveQuestions, repoTypeFilters, repoSecFilters, repoUeFilterType, repoCategory, repoSearch])
 
   const liveMcqCount = useMemo(() => {
     let list = liveQuestions || []
@@ -638,11 +660,20 @@ export default function QuestionBankUploadPage() {
   )
 
   // ── Filtered Preview Rows ───────────────────────────────────────────────────
+  const previewSecOpts = useMemo(
+    () => getSectionFilterOpts(previewRows || []),
+    [previewRows]
+  )
+
   const filteredPreviewRows = useMemo(() => {
     if (!previewRows) return []
     return previewRows.filter((item) => {
-      if (previewFilterType !== 'ALL' && item.questionType !== previewFilterType) {
+      if (previewTypeFilters.length > 0 && !previewTypeFilters.includes(item.questionType)) {
         return false
+      }
+      if (previewSecFilters.length > 0) {
+        const sLabel = questionSectionLabel(item.level)
+        if (!sLabel || !previewSecFilters.includes(sLabel)) return false
       }
       if (previewSearch.trim()) {
         const needle = previewSearch.toLowerCase()
@@ -657,7 +688,7 @@ export default function QuestionBankUploadPage() {
       }
       return true
     })
-  }, [previewRows, previewFilterType, previewSearch])
+  }, [previewRows, previewTypeFilters, previewSecFilters, previewSearch])
 
   const previewMcqCount = useMemo(
     () => previewRows?.filter(r => r.questionType === 'MCQ').length ?? 0,
@@ -1217,17 +1248,43 @@ export default function QuestionBankUploadPage() {
                 </div>
 
                 {/* Live Questions Table */}
-                <ScrollTable maxHeight="540px">
+                <ScrollTable
+                  maxHeight="540px"
+                  filters={{ type: repoTypeFilters, sec: repoSecFilters }}
+                  onResetFilters={() => { setRepoTypeFilters([]); setRepoSecFilters([]) }}
+                >
                   <table style={{ minWidth: 880, width: '100%' }}>
                     <thead className="sticky top-0 z-10 shadow-xs">
                       <tr>
                         <th style={{ width: 48, textAlign: 'center' }}>ACTION</th>
                         <th style={{ width: 45, textAlign: 'center' }}>#</th>
-                        <th style={{ width: 85, textAlign: 'center' }}>TYPE</th>
+                        <FilterTh
+                          label="TYPE"
+                          opts={QUESTION_TYPE_FILTER_OPTS}
+                          isOpen={repoOpenCol === 'type'}
+                          activeFilter={repoTypeFilters}
+                          onToggle={(e) => { e.stopPropagation(); setRepoOpenCol(c => c === 'type' ? null : 'type') }}
+                          onSelect={(vals) => { setRepoTypeFilters(vals); setRepoOpenCol(null) }}
+                          onClear={() => { setRepoTypeFilters([]); setRepoOpenCol(null) }}
+                          onClose={() => setRepoOpenCol(null)}
+                        />
                         <th style={{ minWidth: 280, maxWidth: 460 }}>QUESTION</th>
                         <th style={{ minWidth: 260 }}>OPTIONS</th>
                         <th style={{ minWidth: 160 }}>ANSWER</th>
-                        <th style={{ width: 85, textAlign: 'center' }}>SECTION</th>
+                        {repoSecOpts.length > 0 ? (
+                          <FilterTh
+                            label="SECTION"
+                            opts={repoSecOpts}
+                            isOpen={repoOpenCol === 'sec'}
+                            activeFilter={repoSecFilters}
+                            onToggle={(e) => { e.stopPropagation(); setRepoOpenCol(c => c === 'sec' ? null : 'sec') }}
+                            onSelect={(vals) => { setRepoSecFilters(vals); setRepoOpenCol(null) }}
+                            onClear={() => { setRepoSecFilters([]); setRepoOpenCol(null) }}
+                            onClose={() => setRepoOpenCol(null)}
+                          />
+                        ) : (
+                          <th style={{ width: 85, textAlign: 'center' }}>SECTION</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -1781,16 +1838,43 @@ export default function QuestionBankUploadPage() {
                     </div>
 
                     {/* Preview Table */}
-                    <ScrollTable className="no-sticky-col" maxHeight="540px">
+                    <ScrollTable
+                      className="no-sticky-col"
+                      maxHeight="540px"
+                      filters={{ type: previewTypeFilters, sec: previewSecFilters }}
+                      onResetFilters={() => { setPreviewTypeFilters([]); setPreviewSecFilters([]) }}
+                    >
                       <table style={{ width: '100%', minWidth: 820, tableLayout: 'auto' }}>
                         <thead className="sticky top-0 z-10 shadow-xs">
                           <tr>
                             <th style={{ width: 55, textAlign: 'center' }}>SL NO</th>
-                            <th style={{ width: 75, textAlign: 'center' }}>TYPE</th>
+                            <FilterTh
+                              label="TYPE"
+                              opts={QUESTION_TYPE_FILTER_OPTS}
+                              isOpen={previewOpenCol === 'type'}
+                              activeFilter={previewTypeFilters}
+                              onToggle={(e) => { e.stopPropagation(); setPreviewOpenCol(c => c === 'type' ? null : 'type') }}
+                              onSelect={(vals) => { setPreviewTypeFilters(vals); setPreviewOpenCol(null) }}
+                              onClear={() => { setPreviewTypeFilters([]); setPreviewOpenCol(null) }}
+                              onClose={() => setPreviewOpenCol(null)}
+                            />
                             <th style={{ minWidth: 240, maxWidth: 420 }}>QUESTION</th>
                             <th style={{ minWidth: 230, width: '28%' }}>OPTIONS</th>
                             <th style={{ minWidth: 150, width: '20%' }}>ANSWER</th>
-                            <th style={{ width: 75, textAlign: 'center' }}>SECTION</th>
+                            {previewSecOpts.length > 0 ? (
+                              <FilterTh
+                                label="SECTION"
+                                opts={previewSecOpts}
+                                isOpen={previewOpenCol === 'sec'}
+                                activeFilter={previewSecFilters}
+                                onToggle={(e) => { e.stopPropagation(); setPreviewOpenCol(c => c === 'sec' ? null : 'sec') }}
+                                onSelect={(vals) => { setPreviewSecFilters(vals); setPreviewOpenCol(null) }}
+                                onClear={() => { setPreviewSecFilters([]); setPreviewOpenCol(null) }}
+                                onClose={() => setPreviewOpenCol(null)}
+                              />
+                            ) : (
+                              <th style={{ width: 75, textAlign: 'center' }}>SECTION</th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>

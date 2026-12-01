@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -38,8 +39,10 @@ export default function UeAttendancePage() {
   const [unitGuid, setUnitGuid] = useState('')
   const [ueTypeManual, setUeTypeManual] = useState<string>('0')
 
-  // Search State
+  // Search & Column Filter State
   const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilters, setStatusFilters] = useState<string[]>([])
+  const [openCol, setOpenCol] = useState<'status' | null>(null)
 
   // Modal State
   const [confirmStudent, setConfirmStudent] = useState<{ studentGuid: string, name: string, isPresent: boolean } | null>(null)
@@ -242,13 +245,19 @@ export default function UeAttendancePage() {
 
   const filteredStudents = useMemo(() => {
     if (!students) return []
-    if (!searchTerm) return students
-    const lower = searchTerm.toLowerCase()
-    return students.filter(s =>
-      s.studentName.toLowerCase().includes(lower) ||
-      s.studentRegNo.toLowerCase().includes(lower)
-    )
-  }, [students, searchTerm])
+    const lower = searchTerm.trim().toLowerCase()
+    return students.filter(s => {
+      if (statusFilters.length > 0) {
+        const label = attendanceState[s.studentGuid] ? 'Present' : 'Absent'
+        if (!statusFilters.includes(label)) return false
+      }
+      if (!lower) return true
+      return (
+        s.studentName.toLowerCase().includes(lower) ||
+        s.studentRegNo.toLowerCase().includes(lower)
+      )
+    })
+  }, [students, searchTerm, statusFilters, attendanceState])
 
   const isLoadingData = loadingSchedule || fetchingStudents
 
@@ -429,7 +438,10 @@ export default function UeAttendancePage() {
           </div>
         </div>
 
-        <ScrollTable>
+        <ScrollTable
+          filters={{ status: statusFilters }}
+          onResetFilters={() => setStatusFilters([])}
+        >
           <table>
             <thead>
               <tr>
@@ -437,7 +449,16 @@ export default function UeAttendancePage() {
                 <th style={{ width: 60 }}>#</th>
                 <th>STUDENT NO.</th>
                 <th>STUDENT NAME</th>
-                <th>STATUS</th>
+                <FilterTh
+                  label="STATUS"
+                  opts={['Present', 'Absent']}
+                  isOpen={openCol === 'status'}
+                  activeFilter={statusFilters}
+                  onToggle={(e) => { e.stopPropagation(); setOpenCol(c => c === 'status' ? null : 'status') }}
+                  onSelect={(vals) => { setStatusFilters(vals); setOpenCol(null) }}
+                  onClear={() => { setStatusFilters([]); setOpenCol(null) }}
+                  onClose={() => setOpenCol(null)}
+                />
               </tr>
             </thead>
             <tbody>
@@ -454,7 +475,7 @@ export default function UeAttendancePage() {
               ) : !students || students.length === 0 ? (
                 <EmptyState colSpan={5} title="No students found" subtitle="No eligible students found for this exam combination." />
               ) : filteredStudents.length === 0 ? (
-                <EmptyState colSpan={5} hasFilters={true} onClearFilters={() => setSearchTerm('')} />
+                <EmptyState colSpan={5} hasFilters={true} onClearFilters={() => { setSearchTerm(''); setStatusFilters([]) }} />
               ) : (
                 filteredStudents.map((student, index) => {
                   const isPresent = attendanceState[student.studentGuid]
