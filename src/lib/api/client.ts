@@ -577,6 +577,41 @@ export async function apiDeleteWithMessage<T>(path: string, retried = false): Pr
 }
 
 // Raw file download — no JSON envelope on success (confirmed via
+async function requestBlob(
+  path: string,
+  buildInit: () => RequestInit,
+  retried = false,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await send(path, buildInit())
+
+  if (res.status === 401 && !isAuthEndpoint(path) && !retried) {
+    await handleUnauthorized(path, res)
+    return requestBlob(path, buildInit, true)
+  }
+
+  if (!res.ok) {
+    const envelope = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null
+    if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
+    const { code, message } = extractErrorInfo(envelope)
+    throw new AuthError(code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  }
+
+  const contentType = res.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    const envelope = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null
+    if (envelope && !envelope.success) {
+      const { code, message } = extractErrorInfo(envelope)
+      throw new AuthError(code, message, Array.isArray(envelope.errors) ? envelope.errors : undefined)
+    }
+  }
+
+  const disposition = res.headers.get('content-disposition') ?? ''
+  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)"?/i)
+  const filename = match ? decodeURIComponent(match[1]) : null
+
+  return { blob: await res.blob(), filename }
+}
+
 // get-export-csv.md: "Returns a text/csv file download", streamed directly
 // as the response body, not wrapped in the app's { success, data, ... }
 // shape every other api* helper here assumes). A non-2xx response on this
@@ -587,28 +622,28 @@ export async function apiDeleteWithMessage<T>(path: string, retried = false): Pr
 // the header's missing or in an unexpected shape, leaving the caller to
 // fall back to a name of its own.
 export async function apiGetBlob(path: string, retried = false): Promise<{ blob: Blob; filename: string | null }> {
-  const res = await send(path, {
-    method: 'GET',
-    headers: NGROK_HEADERS,
-    credentials: 'include',
-  })
+  return requestBlob(
+    path,
+    () => ({
+      method: 'GET',
+      headers: NGROK_HEADERS,
+      credentials: 'include',
+    }),
+    retried,
+  )
+}
 
-  if (res.status === 401 && !isAuthEndpoint(path) && !retried) {
-    await handleUnauthorized(path, res)
-    return apiGetBlob(path, true)
-  }
-
-  if (!res.ok) {
-    const envelope = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null
-    const { code, message } = extractErrorInfo(envelope)
-    throw new AuthError(code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
-  }
-
-  const disposition = res.headers.get('content-disposition') ?? ''
-  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)"?/i)
-  const filename = match ? decodeURIComponent(match[1]) : null
-
-  return { blob: await res.blob(), filename }
+export async function apiPostBlob(path: string, body: unknown, retried = false): Promise<{ blob: Blob; filename: string | null }> {
+  return requestBlob(
+    path,
+    () => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...NGROK_HEADERS },
+      credentials: 'include',
+      body: JSON.stringify(body),
+    }),
+    retried,
+  )
 }
 
 // Application Filing used to save every empty field as the text "null", and
