@@ -71,6 +71,29 @@ export function searchStudentsAdvanced(filters: StudentSearchFilters): Promise<P
     pageSize,
   }
   // Route was moved from /api/v1/studentsearch/search to /api/v1/students/search/search
-  return apiPost<PagedResult<StudentDto> | null>('/api/v1/students/search/search', payload)
-    .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
+  return apiPost<PagedResult<StudentSearchItem> | null>('/api/v1/students/search/search', payload)
+    .then(data => data
+      ? { ...data, items: (data.items ?? []).map(normalizeSearchItem) }
+      : { items: [], totalCount: 0, pageNumber, pageSize })
+}
+
+// The live search items (confirmed 2026-12-01) don't use StudentDto's
+// names: the semester comes as semName, and there's no programName at all,
+// only programCode (e.g. "BSc.VFXS22"). Backfill the StudentDto fields so
+// every StudentLookup page (Refugee Status, transfers, Learning Mode…) shows
+// them. programCode is the closest the search gives for the programme until
+// the backend adds programName.
+type StudentSearchItem = Omit<StudentDto, 'programName' | 'semesterName'> & {
+  programName?: string | null
+  semesterName?: string | null
+  programCode?: string | null
+  semName?: string | null
+}
+
+function normalizeSearchItem(item: StudentSearchItem): StudentDto {
+  return {
+    ...item,
+    programName: item.programName || item.programCode || '',
+    semesterName: item.semesterName || item.semName || '',
+  }
 }

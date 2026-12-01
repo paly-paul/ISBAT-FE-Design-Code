@@ -137,8 +137,10 @@ export default function FinanceRefugeeStatusPage() {
               items={[
                 { label: 'Student', value: student.studentName || '—' },
                 { label: 'Reg No.', value: student.studentRegNo || student.studentNum || '—', accent: true },
-                { label: 'Programme', value: student.programName || '—' },
-                { label: 'Semester', value: student.semesterName || '—' },
+                // The lookup's search result can come back without these, so
+                // fall back to the refugee-details response, which carries them.
+                { label: 'Programme', value: student.programName || refugeeDetail?.programName || '—' },
+                { label: 'Semester', value: student.semesterName || refugeeDetail?.semesterName || '—' },
                 { label: 'Refugee Status', value: isLoading ? '…' : isPendingApproval ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>Pending approval</span> : hasStatus ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>Refugee</span> : <span className="text-g500">Not a refugee</span> },
               ]}
             />

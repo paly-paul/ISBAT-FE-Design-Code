@@ -1,8 +1,32 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useMenu } from '@/hooks/users/useMenu'
 import { isRouteAllowed } from '@/lib/api/users/menu'
+import { useNavPending } from '@/lib/navPending'
+
+// Only show the navigation loader once a sidebar click has been waiting this
+// long, so an already-prefetched route that opens instantly doesn't flash it.
+const NAV_LOADER_DELAY_MS = 120
+
+function PageLoading({ sub }: { sub: string }) {
+  return (
+    <div role="status" style={{ display: 'grid', placeContent: 'center', minHeight: 'calc(100vh - 160px)' }}>
+      <div className="tbl-empty-inner">
+        <div className="tbl-loading-icon-wrap">
+          <i className="lni lni-reload" />
+        </div>
+        <div className="tbl-empty-title">Loading page…</div>
+        <div className="tbl-empty-sub">{sub}</div>
+        <div className="tbl-loading-dots">
+          <span className="tbl-loading-dot" />
+          <span className="tbl-loading-dot" />
+          <span className="tbl-loading-dot" />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 // Sends a route the user's /me/menu doesn't grant (see isRouteAllowed) to
 // /access-denied, so a typed URL can't open a page they lack. replace, not
@@ -11,11 +35,25 @@ import { isRouteAllowed } from '@/lib/api/users/menu'
 // forbidden page never flashes or fires its API calls. If the menu call
 // failed, access can't be checked, so the page stays blocked behind an error
 // with a Retry button (same as the sidebar) instead of opening.
+//
+// Also shows the page loader while a sidebar navigation is still loading the
+// next route (see src/lib/navPending.ts). The current page stays mounted,
+// just hidden, so its state (a half-filled form) survives if the navigation
+// doesn't complete.
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { data, isLoading, isError, isFetching, refetch } = useMenu()
   const denied = !!data && !isRouteAllowed(data.menu, pathname)
+
+  const navPending = useNavPending()
+  const [navDelayElapsed, setNavDelayElapsed] = useState(false)
+  useEffect(() => {
+    if (!navPending) return
+    const t = setTimeout(() => setNavDelayElapsed(true), NAV_LOADER_DELAY_MS)
+    return () => { clearTimeout(t); setNavDelayElapsed(false) }
+  }, [navPending])
+  const showNavLoader = navPending && navDelayElapsed
 
   useEffect(() => {
     if (denied) router.replace(`/access-denied?from=${encodeURIComponent(pathname)}`)
@@ -39,22 +77,12 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (isLoading || denied) {
-    return (
-      <div role="status" style={{ display: 'grid', placeContent: 'center', minHeight: 'calc(100vh - 160px)' }}>
-        <div className="tbl-empty-inner">
-          <div className="tbl-loading-icon-wrap">
-            <i className="lni lni-reload" />
-          </div>
-          <div className="tbl-empty-title">Loading page…</div>
-          <div className="tbl-empty-sub">Checking your access, just a moment.</div>
-          <div className="tbl-loading-dots">
-            <span className="tbl-loading-dot" />
-            <span className="tbl-loading-dot" />
-            <span className="tbl-loading-dot" />
-          </div>
-        </div>
-      </div>
-    )
+    return <PageLoading sub="Checking your access, just a moment." />
   }
-  return <>{children}</>
+  return (
+    <>
+      {showNavLoader && <PageLoading sub="Just a moment." />}
+      <div style={{ display: showNavLoader ? 'none' : 'contents' }}>{children}</div>
+    </>
+  )
 }
