@@ -24,7 +24,7 @@ import { useExchangeRateExists, useExchangeRatesByDate } from '@/hooks/finance/u
 import { TodayExchangeRateModal } from '@/components/modals/finance/TodayExchangeRateModal'
 import { RatesAlreadySetNote } from '@/components/finance/RatesAlreadySetNote'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
-import { Country, dialCode, findDefaultCountry } from '@/lib/api/academic/country'
+import { Country, dialCode, dialCodeOptions, findDefaultCountry, parseNumericDialCode } from '@/lib/api/academic/country'
 import { EMPTY_GUID } from '@/lib/api/academic/batch'
 import {
   useApplicationPaymentExemptionTypes,
@@ -80,7 +80,7 @@ function formatPaymentDate(yyyyMmDd: string): string {
   return `${String(d).padStart(2, '0')}/${MONTH_ABBR[m - 1]}/${String(y).padStart(4, '0')}`
 }
 
-interface Option { value: string; label: string }
+interface Option { value: string; label: string; selectedLabel?: string }
 
 function labelFor(options: Option[], value: string): string {
   return options.find(o => o.value === value)?.label ?? ''
@@ -369,11 +369,6 @@ function PaymentPageContent() {
   // was scoped to it downstream (Batch depends on Programme+Semester+Batch
   // Time; Semester and Fee Structure depend on Programme; Programme depends
   // on Campus per #7; Enquiry depends on Intake per #1/#2).
-  function setIntake(v: string) {
-    setForm(prev => ({ ...prev, intakeGuid: v, enquiryGuid: '' }))
-    setEnquirySearch('')
-    appliedEnquiryGuidRef.current = null
-  }
   function setCampus(v: string) { setForm(prev => ({ ...prev, campusGuid: v, programGuid: '', semesterGuid: '', batchGuid: '', feeHdGuid: '' })) }
   function setProgram(v: string) { setForm(prev => ({ ...prev, programGuid: v, semesterGuid: '', batchGuid: '', feeHdGuid: '' })) }
   function setSemester(v: string) { setForm(prev => ({ ...prev, semesterGuid: v, batchGuid: '' })) }
@@ -404,6 +399,47 @@ function PaymentPageContent() {
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
   const programQuery = useApprovedProgramsByCampus(form.campusGuid, '', true)
   const { countries, home: homeCountry, isLoading: countriesLoading } = useCountriesForPicker()
+  const defaultCountryGuid = homeCountry?.countryGuid ?? ''
+  const defaultPhoneCode = (homeCountry ? dialCode(homeCountry) : '') || initialForm.phoneCode
+
+  function clearedEnquiryFields(): Partial<FormData> {
+    return {
+      enquiryGuid: '',
+      firstName: '',
+      lastName: '',
+      phone: '',
+      email: '',
+      countryGuid: defaultCountryGuid,
+      phoneCode: defaultPhoneCode,
+      campusGuid: '',
+      programGuid: '',
+      semesterGuid: '',
+      batchTimeGuid: '',
+      batchGuid: '',
+      feeHdGuid: '',
+      remarks: '',
+    }
+  }
+
+  function handleEnquiryChange(guid: string) {
+    if (!guid) {
+      appliedEnquiryGuidRef.current = null
+      setEnquirySearch('')
+      setForm(prev => ({ ...prev, ...clearedEnquiryFields() }))
+      return
+    }
+    set('enquiryGuid', guid)
+  }
+
+  function setIntake(v: string) {
+    setForm(prev => (
+      prev.enquiryGuid
+        ? { ...prev, ...clearedEnquiryFields(), intakeGuid: v }
+        : { ...prev, intakeGuid: v }
+    ))
+    setEnquirySearch('')
+    appliedEnquiryGuidRef.current = null
+  }
   const intakes = useMemo(() => {
     const list = [admissionIntakeQuery.data, currentIntakeQuery.data].filter((i): i is NonNullable<typeof i> => !!i)
     return list.filter((i, idx) => list.findIndex(x => x.intakeGuid === i.intakeGuid) === idx)
@@ -512,25 +548,27 @@ function PaymentPageContent() {
       const mobileCountry = selectedEnquiry.mobileCountryGuid
         ? allCountries.find(c => c.countryGuid === selectedEnquiry.mobileCountryGuid)
         : undefined
-      const phoneDial = mobileCountry ? dialCode(mobileCountry)
-        : selectedEnquiry.mobileCountryPrefix?.trim() ? selectedEnquiry.mobileCountryPrefix.trim()
-        : matchedCountry ? dialCode(matchedCountry) : undefined
+      const phoneDial = (mobileCountry ? dialCode(mobileCountry) : '')
+        || parseNumericDialCode(selectedEnquiry.mobileCountryPrefix)
+        || (matchedCountry ? dialCode(matchedCountry) : '')
+        || undefined
 
       setForm(prev => ({
         ...prev,
         intakeGuid: selectedEnquiry.intakeGuid || prev.intakeGuid,
-        campusGuid: selectedEnquiry.campusGuid || prev.campusGuid,
+        campusGuid: selectedEnquiry.campusGuid ?? '',
         programGuid: selectedEnquiry.programGuid ?? '',
         semesterGuid: '',
+        batchTimeGuid: '',
         batchGuid: '',
         feeHdGuid: '',
         firstName: firstName ?? '',
         lastName: rest.join(' '),
-        phone: selectedEnquiry.mobile ?? prev.phone,
-        email: selectedEnquiry.email ?? prev.email,
+        phone: selectedEnquiry.mobile ?? '',
+        email: selectedEnquiry.email ?? '',
         countryGuid: matchedCountry?.countryGuid ?? enquiryCountryGuid,
-        phoneCode: phoneDial ?? prev.phoneCode,
-        remarks: selectedEnquiry.remarks ?? prev.remarks,
+        phoneCode: phoneDial || defaultPhoneCode,
+        remarks: selectedEnquiry.remarks ?? '',
       }))
     } else if (allCountries.length > 0 && !form.countryGuid) {
       // In case countries finished loading after selectedEnquiry was processed
@@ -539,11 +577,11 @@ function PaymentPageContent() {
         setForm(prev => ({
           ...prev,
           countryGuid: matchedCountry.countryGuid,
-          phoneCode: prev.phoneCode || dialCode(matchedCountry),
+          phoneCode: parseNumericDialCode(prev.phoneCode) || dialCode(matchedCountry) || prev.phoneCode,
         }))
       }
     }
-  }, [selectedEnquiry, allCountries, form.countryGuid, countriesLoading])
+  }, [selectedEnquiry, allCountries, form.countryGuid, countriesLoading, defaultPhoneCode])
 
   // Pre-select the home country (Uganda) on page load once it's loaded
   useEffect(() => {
@@ -551,7 +589,7 @@ function PaymentPageContent() {
       setForm(prev => ({
         ...prev,
         countryGuid: homeCountry.countryGuid,
-        phoneCode: dialCode(homeCountry),
+        phoneCode: dialCode(homeCountry) || prev.phoneCode,
       }))
     }
   }, [homeCountry, form.countryGuid, form.enquiryGuid])
@@ -618,19 +656,18 @@ function PaymentPageContent() {
   // The value is a dial code, which can come straight from an enquiry's own
   // prefix — kept listed so the field shows it.
   const phoneCodeOptions = withSelected(
-    Array.from(
-      new Map(countries.map(c => [dialCode(c), `${dialCode(c)} · ${c.countryName}`])).entries(),
-    ).map(([value, label]) => ({ value, label })),
+    dialCodeOptions(countries),
     form.phoneCode,
     form.phoneCode,
   )
 
   function handleCountryChange(guid: string) {
     const match = countries.find(c => c.countryGuid === guid)
+    const nextDial = match ? dialCode(match) : ''
     setForm(prev => ({
       ...prev,
       countryGuid: guid,
-      phoneCode: match ? dialCode(match) : prev.phoneCode,
+      phoneCode: nextDial || prev.phoneCode,
     }))
   }
   const semesterOptions = semesters.map(s => ({ value: s.semesterGuid, label: s.semName }))
@@ -1048,7 +1085,7 @@ function PaymentPageContent() {
                   options={enquiryOptions}
                   value={form.enquiryGuid}
                   placeholder={form.intakeGuid ? '-- Select Enquiry --' : '-- Select Intake First --'}
-                  onChange={v => set('enquiryGuid', v)}
+                  onChange={handleEnquiryChange}
                   onSearch={setEnquirySearch}
                   onOpenChange={setEnquiryPickerOpen}
                   disabled={!form.intakeGuid}

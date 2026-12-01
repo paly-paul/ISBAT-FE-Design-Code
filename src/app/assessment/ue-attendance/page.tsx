@@ -11,14 +11,15 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { Toast } from '@/components/Toast'
 import { formatDate } from '@/lib/date'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { 
-  getUeAttendanceSemesters, 
-  getUeAttendanceUnits, 
-  getUeAttendanceSchedule, 
-  getUeAttendanceStudents, 
-  saveUeAttendance 
+import {
+  getUeAttendanceSemesters,
+  getUeAttendanceUnits,
+  getUeAttendanceSchedule,
+  getUeAttendanceStudents,
+  saveUeAttendance
 } from '@/lib/api/assessment/ueAttendance'
 
 export default function UeAttendancePage() {
@@ -80,7 +81,7 @@ export default function UeAttendancePage() {
 
   const selectedUnit = useMemo(() => units?.find(u => u.courseUnitGuid === unitGuid), [units, unitGuid])
   const showUeTypeToggle = selectedUnit?.unitType === 3
-  
+
   const derivedUeType = useMemo(() => {
     if (!selectedUnit) return -1
     if (selectedUnit.unitType === 1) return 0 // Theory
@@ -99,40 +100,32 @@ export default function UeAttendancePage() {
     retry: false,
   })
 
-  // Start check validation (Business clock: East Africa Time UTC+3)
-  const examScheduleStatus = useMemo(() => {
-    if (!schedule) return null
+  // Driven by GET /ue-attendance/schedule (`canMarkAttendance`): never compute
+  // exam-start eligibility from the browser clock. While the backend field is
+  // absent on older deployments (`undefined`), only require a scheduled date/time
+  // (server `POST` still enforces start time); once present, honour the boolean strictly.
+  const canMarkAttendance = schedule
+    ? typeof schedule.canMarkAttendance === 'boolean'
+      ? schedule.canMarkAttendance
+      : Boolean(schedule.examDate && schedule.startTime)
+    : false
+  const canEditAttendance = canSave && canMarkAttendance
+
+  const scheduleNotice = useMemo(() => {
+    if (!schedule || canMarkAttendance) return null
     if (!schedule.examDate || !schedule.startTime) {
-      return {
-        hasStarted: false,
-        noSchedule: true,
-        message: 'This exam has no date / start time scheduled yet. Attendance cannot be marked.'
-      }
+      return 'This exam has no date / start time scheduled yet. Attendance cannot be marked.'
     }
+    const dateText = formatDate(`${schedule.examDate.slice(0, 10)}T00:00:00`)
+    const timeText = schedule.startTime.slice(0, 5)
+    return dateText && timeText
+      ? `Attendance can be marked only after the exam has started (${dateText} ${timeText}).`
+      : 'Attendance can be marked only after the exam starts.'
+  }, [schedule, canMarkAttendance])
 
-    try {
-      const dateStr = schedule.examDate.slice(0, 10)
-      const timeStr = schedule.startTime.slice(0, 5)
-      const [year, month, day] = dateStr.split('-').map(Number)
-      const [hour, min] = timeStr.split(':').map(Number)
-      // East Africa Time is UTC+3 (hour - 3)
-      const examStartUtc = Date.UTC(year, month - 1, day, hour - 3, min, 0)
-      const nowUtc = Date.now()
-
-      if (nowUtc < examStartUtc) {
-        const timeText = `${formatDate(`${dateStr}T00:00:00`)} ${timeStr}`
-        return {
-          hasStarted: false,
-          noSchedule: false,
-          examStartTimeText: timeText,
-          message: `Attendance can be marked only after the exam has started (${timeText} EAT).`
-        }
-      }
-      return { hasStarted: true, noSchedule: false, message: null }
-    } catch {
-      return null
-    }
-  }, [schedule])
+  const markDisabledHint = !canMarkAttendance
+    ? (scheduleNotice ?? 'Attendance can be marked only after the exam starts.')
+    : undefined
 
   // 5. Students
   const { data: students, isLoading: loadingStudents, isFetching: fetchingStudents, error: studentsError } = useQuery({
@@ -160,14 +153,14 @@ export default function UeAttendancePage() {
       showToast(`Successfully saved attendance for ${res.savedCount} students.`)
       queryClient.invalidateQueries({ queryKey: ['ueAttendanceStudents'] })
     },
-    onError: (err: any) => {
-      const msg = err?.errors?.[0] || err?.message || 'Failed to save attendance'
-      showToast(msg, 'error')
+    onError: (err: unknown) => {
+      showToast(extractApiErrorMessage(err, 'Failed to save attendance'), 'error')
+      queryClient.invalidateQueries({ queryKey: ['ueAttendanceSchedule'] })
     }
   })
 
   const handleSave = () => {
-    if (!canSave || !students) return
+    if (!canEditAttendance || !students) return
     const payload = {
       programGuid,
       semesterGuid,
@@ -180,7 +173,7 @@ export default function UeAttendancePage() {
       }))
     }
     saveMutate(payload, {
-      onError: (err: any) => {
+      onError: () => {
         // Rollback local state to match server's persisted state on refusal
         if (students) {
           const serverState: Record<string, boolean> = {}
@@ -189,15 +182,13 @@ export default function UeAttendancePage() {
           })
           setAttendanceState(serverState)
         }
-        const msg = err?.errors?.[0] || err?.message || 'Failed to save attendance'
-        showToast(msg, 'error')
       }
     })
   }
 
   const handleSingleSave = (studentGuid: string, newStatus: boolean) => {
-    if (!canSave || !students) return
-    
+    if (!canEditAttendance || !students) return
+
     // Remember previous status for safe rollback on refusal
     const previousStatus = !!attendanceState[studentGuid]
 
@@ -222,20 +213,18 @@ export default function UeAttendancePage() {
       })
     }
     saveMutate(payload, {
-      onError: (err: any) => {
+      onError: () => {
         // Revert local state on refusal
         setAttendanceState(prev => ({
           ...prev,
           [studentGuid]: previousStatus
         }))
-        const msg = err?.errors?.[0] || err?.message || 'Failed to save attendance'
-        showToast(msg, 'error')
       }
     })
   }
 
   const handleToggleAttendance = (studentGuid: string) => {
-    if (!canSave) return
+    if (!canEditAttendance) return
     setAttendanceState(prev => ({
       ...prev,
       [studentGuid]: !prev[studentGuid]
@@ -243,7 +232,7 @@ export default function UeAttendancePage() {
   }
 
   const handleMarkAll = (status: boolean) => {
-    if (!canSave || !students) return
+    if (!canEditAttendance || !students) return
     const newState = { ...attendanceState }
     students.forEach(s => {
       newState[s.studentGuid] = status
@@ -255,8 +244,8 @@ export default function UeAttendancePage() {
     if (!students) return []
     if (!searchTerm) return students
     const lower = searchTerm.toLowerCase()
-    return students.filter(s => 
-      s.studentName.toLowerCase().includes(lower) || 
+    return students.filter(s =>
+      s.studentName.toLowerCase().includes(lower) ||
       s.studentRegNo.toLowerCase().includes(lower)
     )
   }, [students, searchTerm])
@@ -374,11 +363,11 @@ export default function UeAttendancePage() {
               </>
             ) : null}
           </div>
-          {examScheduleStatus && !examScheduleStatus.hasStarted && (
+          {scheduleNotice && (
             <div className="px-5 pb-5">
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2.5 text-amber-800 text-sm">
                 <i className="lni lni-alarm-clock text-amber-600 text-lg shrink-0"></i>
-                <span>{examScheduleStatus.message}</span>
+                <span>{scheduleNotice}</span>
               </div>
             </div>
           )}
@@ -392,25 +381,48 @@ export default function UeAttendancePage() {
           </div>
           <div className="card-hdr-actions">
             {canSave && (
-            <button 
-              className="btn btn-primary" 
-              disabled={!isReadyForData || !students || students.length === 0 || saving || examScheduleStatus?.noSchedule} 
-              onClick={handleSave}
-              title={examScheduleStatus && !examScheduleStatus.hasStarted ? (examScheduleStatus.message ?? undefined) : undefined}
-            >
-              {saving ? <i className="lni lni-spinner-solid animate-spin mr-2"></i> : <i className="lni lni-save mr-2"></i>}
-              Save Attendance
-            </button>
+              <span className="inline-block" title={markDisabledHint}>
+                <button
+                  className="btn btn-primary"
+                  disabled={!isReadyForData || !students || students.length === 0 || saving || !canMarkAttendance}
+                  onClick={handleSave}
+                >
+                  {saving ? <i className="lni lni-spinner-solid animate-spin mr-2"></i> : <i className="lni lni-save mr-2"></i>}
+                  Save Attendance
+                </button>
+              </span>
             )}
           </div>
         </div>
-        
+
         <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col md:flex-row items-center justify-between gap-4">
           {canSave && (
-          <div className="flex gap-2">
-            <button className="btn btn-neu btn-sm" onClick={() => handleMarkAll(true)} disabled={isLoadingData || !students}>Mark All Present</button>
-            <button className="btn btn-neu btn-sm" onClick={() => handleMarkAll(false)} disabled={isLoadingData || !students}>Mark All Absent</button>
-          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block" title={markDisabledHint}>
+                <button
+                  className="btn btn-neu btn-sm"
+                  onClick={() => handleMarkAll(true)}
+                  disabled={isLoadingData || !students || !canMarkAttendance}
+                >
+                  Mark All Present
+                </button>
+              </span>
+              <span className="inline-block" title={markDisabledHint}>
+                <button
+                  className="btn btn-neu btn-sm"
+                  onClick={() => handleMarkAll(false)}
+                  disabled={isLoadingData || !students || !canMarkAttendance}
+                >
+                  Mark All Absent
+                </button>
+              </span>
+              {!loadingSchedule && schedule && !canMarkAttendance && (
+                <span className="text-xs text-amber-700 flex items-center gap-1.5 ml-1">
+                  <i className="lni lni-lock"></i>
+                  Attendance can be marked only after the exam starts.
+                </span>
+              )}
+            </div>
           )}
           <div className="w-full md:w-64">
             <TableSearch value={searchTerm} onChange={setSearchTerm} placeholder="Search students..." disabled={!isReadyForData} />
@@ -449,46 +461,46 @@ export default function UeAttendancePage() {
                   return (
                     <tr key={student.studentGuid}>
                       <td>
-                        {canSave && (
-                        <ActionMenu>
-                          <button className="btn btn-neu btn-sm" onClick={() => setConfirmStudent({
-                                studentGuid: student.studentGuid,
-                                name: student.studentName,
-                                isPresent: !!isPresent
-                              })}>
-                            <i className={`lni ${isPresent ? 'lni-close' : 'lni-checkmark'}`}></i> 
-                            Mark {isPresent ? 'Absent' : 'Present'}
-                          </button>
-                        </ActionMenu>
+                        {canEditAttendance && (
+                          <ActionMenu>
+                            <button className="btn btn-neu btn-sm" onClick={() => setConfirmStudent({
+                              studentGuid: student.studentGuid,
+                              name: student.studentName,
+                              isPresent: !!isPresent
+                            })}>
+                              <i className={`lni ${isPresent ? 'lni-close' : 'lni-checkmark'}`}></i>
+                              Mark {isPresent ? 'Absent' : 'Present'}
+                            </button>
+                          </ActionMenu>
                         )}
                       </td>
                       <td className="text-slate-500 font-mono text-[12px]">{index + 1}</td>
                       <td className="font-mono text-slate-700">{student.studentRegNo}</td>
                       <td className="font-medium text-slate-900">{student.studentName}</td>
                       <td>
-                        {canSave ? (
-                        <button 
-                          onClick={() => handleToggleAttendance(student.studentGuid)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold transition-colors ${
-                            isPresent 
-                              ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100' 
-                              : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
-                          }`}
-                        >
-                          <i className={`lni ${isPresent ? 'lni-checkmark-circle' : 'lni-close'}`}></i>
-                          {isPresent ? 'Present' : 'Absent'}
-                        </button>
+                        {canEditAttendance ? (
+                          <button
+                            onClick={() => handleToggleAttendance(student.studentGuid)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold transition-colors ${isPresent
+                                ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'
+                                : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                              }`}
+                          >
+                            <i className={`lni ${isPresent ? 'lni-checkmark-circle' : 'lni-close'}`}></i>
+                            {isPresent ? 'Present' : 'Absent'}
+                          </button>
                         ) : (
-                        <span 
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold ${
-                            isPresent 
-                              ? 'bg-green-50 text-green-700 border border-green-200' 
-                              : 'bg-red-50 text-red-700 border border-red-200'
-                          }`}
-                        >
-                          <i className={`lni ${isPresent ? 'lni-checkmark-circle' : 'lni-close'}`}></i>
-                          {isPresent ? 'Present' : 'Absent'}
-                        </span>
+                          <span
+                            title={canSave ? markDisabledHint : undefined}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold ${!canMarkAttendance && canSave ? 'opacity-70 cursor-not-allowed ' : ''
+                              }${isPresent
+                                ? 'bg-green-50 text-green-700 border border-green-200'
+                                : 'bg-red-50 text-red-700 border border-red-200'
+                              }`}
+                          >
+                            <i className={`lni ${isPresent ? 'lni-checkmark-circle' : 'lni-close'}`}></i>
+                            {isPresent ? 'Present' : 'Absent'}
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -500,7 +512,7 @@ export default function UeAttendancePage() {
         </ScrollTable>
       </div>
 
-      {canSave && confirmStudent && (
+      {canEditAttendance && confirmStudent && (
         <div className="modal-overlay open">
           <div className="modal" style={{ maxWidth: 400 }}>
             <div className="modal-hdr modal-hdr-blue">
@@ -511,14 +523,14 @@ export default function UeAttendancePage() {
               <div className="text-[48px] text-orange-500 mb-3"><i className="lni lni-warning"></i></div>
               <div className="text-lg font-semibold text-slate-800 mb-2">Are you sure?</div>
               <div className="text-[14px] text-slate-600">
-                You are about to mark <strong className="text-slate-900">{confirmStudent.name}</strong> as 
+                You are about to mark <strong className="text-slate-900">{confirmStudent.name}</strong> as
                 <strong className={confirmStudent.isPresent ? 'text-red-600' : 'text-green-600'}> {confirmStudent.isPresent ? 'Absent' : 'Present'}</strong>.
               </div>
             </div>
             <div className="flex justify-end gap-3 p-4 border-t border-slate-200 bg-slate-50">
               <button className="btn btn-neu" onClick={() => setConfirmStudent(null)}>Cancel</button>
-              <button 
-                className="btn btn-primary" 
+              <button
+                className="btn btn-primary"
                 onClick={() => {
                   handleSingleSave(confirmStudent.studentGuid, !confirmStudent.isPresent)
                   setConfirmStudent(null)
