@@ -480,7 +480,11 @@ export default function ResitEvaluationPage() {
       return (
         <div className="card empty">
           <div className="empty-icon"><i className="lni lni-checkmark-circle" style={{ color: 'var(--green)' }}></i></div>
-          <div className="empty-title">All {students.length} student{students.length === 1 ? '' : 's'} {students.length === 1 ? 'is' : 'are'} evaluated</div>
+          <div className="empty-title">
+            {students.length === 1
+              ? 'The student has been evaluated'
+              : `All ${students.length} students have been evaluated`}
+          </div>
           <button className="btn btn-primary btn-sm mt-3" onClick={backToDashboard}>Back to dashboard</button>
         </div>
       )

@@ -4,10 +4,10 @@ import {
   Country,
   CountryInput,
   CountryDropdownItemDto,
-  countryFromDropdown,
   createCountry,
   deleteCountry,
   findDefaultCountry,
+  getCountries,
   getCountriesDropdown,
   updateCountry } from '@/lib/api/academic/country'
 
@@ -51,14 +51,15 @@ export function useCountryDropdown(
 
 const NO_COUNTRIES: Country[] = []
 
-// Every country for a form's pickers, from GET /countries/dropdown (one
-// cached call, filtered in the browser by SearchSelect), in the Country shape
-// the option helpers use. home = the default country (Uganda); known = the
-// whole list, so a selected country's label is always available.
+// Every country for a form's pickers, fetched from GET /countries?page=1&pageSize=200
+// (with 403 fallback to /countries/dropdown inside getCountries) so numeric ITU
+// countryCode values (e.g. "256") are preserved alongside countryName and isDefault.
+// home = the default country (Uganda); known = the whole list, so a selected
+// country's label is always available.
 export function useCountriesForPicker(enabled = true) {
   const { data, isLoading } = useQuery({
-    queryKey: [...COUNTRIES_KEY, 'dropdown', 'picker'],
-    queryFn: () => getCountriesDropdown().then(rows => rows.map(countryFromDropdown)),
+    queryKey: [...COUNTRIES_KEY, 'picker'],
+    queryFn: () => getCountries(1, 200),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled })

@@ -28,7 +28,7 @@ import {
   useUploadOdelPhoto,
 } from '@/hooks/admission/useOdelApplication'
 import { OdelApplication, OdelQualification, ODEL_SAVE_STATUS } from '@/lib/api/admission/odelApplication'
-import { countryPickerOptions, dialCode, phoneCountryOptions } from '@/lib/api/academic/country'
+import { countryPickerOptions, dialCode, dialCodeOptions, phoneCountryOptions } from '@/lib/api/academic/country'
 import { DocumentPreview, resolveDocumentPreview } from '@/lib/documentViewer'
 import { extractApiErrorMessage, sanitizePhoneInput } from '@/lib/errorMessages'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
@@ -404,14 +404,7 @@ export default function OdelApplicationPage() {
   const countryOptions = countryPickerOptions(countries, countries, form.countryGuid)
   const spPhoneCountryOptions = phoneCountryOptions(countries, countries, form.spCountryGuid)
   // The student's own dial code is stored as plain digits ("256"), not a GUID.
-  const phoneCodeOptions = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const c of countries) {
-      const code = dialCode(c).replace(/^\+/, '')
-      if (code && !map.has(code)) map.set(code, `+${code} · ${c.countryName}`)
-    }
-    return toOptions(map)
-  }, [countries])
+  const phoneCodeOptions = useMemo(() => dialCodeOptions(countries, false), [countries])
 
   const pickerProps = { isLoading: countriesLoading }
 

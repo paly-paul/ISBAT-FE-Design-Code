@@ -1151,18 +1151,12 @@ const fullCatalog: CatalogModule[] = [
             ],
           },
           {
-            page: 'Hall Ticket Issuance',
+            page: 'Hall Ticket',
             permissions: [
-              { intPermission: 457, permissionName: 'View Hall Ticket Issuance' },
+              { intPermission: 457, permissionName: 'View Hall Ticket' },
               { intPermission: 458, permissionName: 'Issue Hall Ticket' },
-            ],
-          },
-          {
-            page: 'Hall Ticket Print',
-            permissions: [
-              { intPermission: 459, permissionName: 'View Hall Ticket Print' },
-              { intPermission: 460, permissionName: 'Print All Ready Hall Tickets' },
-              { intPermission: 461, permissionName: 'Preview and Print Hall Ticket' },
+              { intPermission: 459, permissionName: 'Print Hall Ticket' },
+              { intPermission: 460, permissionName: 'Print All Hall Tickets' },
             ],
           },
         ],
