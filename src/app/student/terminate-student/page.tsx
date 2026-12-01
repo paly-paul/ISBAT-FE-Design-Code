@@ -7,7 +7,6 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { useSearchStudentsInfinite, useStudentProfile } from '@/hooks/finance/usePaymentConsole'
 import { refugeeLabel, sponsorCategoryLabel } from '@/lib/api/finance/paymentConsole'
-import { useStudent } from '@/hooks/student/useStudents'
 import { useTerminationReasonsDropdown } from '@/hooks/student/useTerminationReasons'
 import { useTerminateStudent } from '@/hooks/student/useStudentTermination'
 import { AuthError } from '@/lib/api/client'
@@ -87,21 +86,13 @@ export default function TerminateStudentPage() {
   const { data: profile, isLoading: isProfileLoading, isError: isProfileError } = useStudentProfile(selectedApplicationGuid, !!selectedApplicationGuid, selectedStudentGuidHint, 'termination')
   const studentGuid = profile?.studentGuid ?? selectedStudentGuidHint ?? null
 
-  // Current active/inactive status — resolved off get-student-by-guid, the
-  // one field the Payment Console profile shape above doesn't carry
-  // (StudentDetailDto.studActive). Only fetched once a real studentGuid is
-  // known (an application with no linked student record yet has nothing to
-  // terminate — see the "select a student" empty state below).
-  const { data: studentDetail, isLoading: isStudentDetailLoading } = useStudent(studentGuid, !!studentGuid)
-
-  // Students terminated from this page during the current visit. The live
-  // GET /students/{guid} response doesn't include studActive (confirmed
-  // 2026-09-28), so without this the page can't tell a student it just
-  // terminated from an active one. Lost on reload — until the backend
-  // exposes studActive, a reload shows the status as unknown, not Active.
+  // Students terminated from this page during the current visit. Neither the
+  // termination profile nor GET /students/{guid} returns studActive, and the
+  // latter sits under a different permission (403s for termination-only
+  // users), so it isn't called here. Lost on reload — until the termination
+  // profile exposes an active flag, a reload shows the student as Active.
   const [terminatedGuids, setTerminatedGuids] = useState<Set<string>>(new Set())
-  const terminatedHere = !!studentGuid && terminatedGuids.has(studentGuid)
-  const alreadyTerminated = terminatedHere || studentDetail?.studActive === 0
+  const alreadyTerminated = !!studentGuid && terminatedGuids.has(studentGuid)
   // Status badge: Terminated once terminated (here or already on the
   // server), otherwise Active — per request, 2026-10-01. Reg status itself
   // is shown separately in the facts grid below.
@@ -267,7 +258,7 @@ export default function TerminateStudentPage() {
                       <div className="pc-hero-sub truncate">{profile.programName ?? '—'}</div>
                       <span className="pc-hero-badge"><i className="lni lni-bookmark"></i> {profile.appRefNo}</span>
                     </div>
-                    {!isStudentDetailLoading && (studentDetail || alreadyTerminated) && (
+                    {studentGuid && (
                       <div className="pc-hero-actions pc-hero-actions-top">
                         <span className={`badge ${alreadyTerminated ? 'badge-red' : 'badge-green'}`}>{statusLabel}</span>
                       </div>
