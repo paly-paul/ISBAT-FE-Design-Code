@@ -1,4 +1,5 @@
 import { apiPostWithMessage, apiGetBlob, apiDeleteWithMessage } from '@/lib/api/client'
+import { fetchUeCourseUnits, UeQuestionPrintCourseUnit } from '@/lib/api/assessment/ueMaterialPrint'
 
 export interface UePracticalPrintParams {
   programGuid: string
@@ -18,6 +19,22 @@ export interface UePracticalOutcomeResponse {
 }
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
+
+export function getUePracticalCourseUnits(
+  programGuid: string,
+  semesterGuid: string,
+  intakeGuid?: string,
+  unitTypes: string[] = ['Practical']
+): Promise<UeQuestionPrintCourseUnit[]> {
+  return fetchUeCourseUnits(
+    '/api/v1/assessment/ue-question-print/practical/course-units',
+    programGuid,
+    semesterGuid,
+    intakeGuid,
+    unitTypes,
+    [{ courseUnitGuid: 'cu-prac-1', courseUnitCode: 'CS102', courseUnitName: 'Computer Lab I', unitTypeName: 'Practical', allowedUeTypes: [1] }]
+  )
+}
 
 export async function printUeQuestionPractical(data: UePracticalPrintParams): Promise<UePracticalOutcomeResponse> {
   if (MOCK_AUTH) return { outcome: 'Printed' as const, message: '' }

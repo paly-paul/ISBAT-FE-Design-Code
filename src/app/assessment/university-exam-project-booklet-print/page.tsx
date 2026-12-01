@@ -1,23 +1,24 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
-import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { getProgramCourseUnitsDropdown } from '@/lib/api/academic/programCourseUnits'
+import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import {
   useUePracticalPrintPrograms as useUeProjectPrintPrograms,
   useUePracticalPrintSemesters as useUeProjectPrintSemesters,
 } from '@/hooks/assessment/useUePracticalPrint'
 import {
+  useUeBookletCourseUnits,
   usePrintUeBooklet,
   useDownloadUeBookletPdf,
   useDownloadUeBookletAttendance,
   useDownloadUeBookletCover,
   useDownloadUeConsolidatedMarkSheet,
 } from '@/hooks/assessment/useUeMaterialPrint'
+
+const PROJECT_UNIT_TYPES = ['Project']
 
 // University Exam Project Booklet Print (university-exam-project-booklet-print-page.md).
 // Booklet roster and its documents for a Project course unit — no question
@@ -35,7 +36,7 @@ import {
 type Action = 'booklet' | 'booklet-pdf' | 'attendance' | 'cover' | 'consolidated'
 
 export default function UniversityExamProjectBookletPrintPage() {
-  const permissions = usePagePermissions()
+  const perms = useUePrintPermissions('ueprojectbooklet')
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [activeAction, setActiveAction] = useState<Action | null>(null)
@@ -56,16 +57,15 @@ export default function UniversityExamProjectBookletPrintPage() {
   const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
   const { data: programs, isLoading: programsLoading } = useUeProjectPrintPrograms()
   const { data: semesters, isLoading: semLoading } = useUeProjectPrintSemesters(selectedProgramGuid || null)
-  // Own query (not the shared Practical hook, which turns a failure into an
-  // empty list): a failed load must say so, not look like "no Project units".
-  const unitsQuery = useQuery({
-    queryKey: ['ue-project-program-course-units-dropdown', selectedProgramGuid],
-    queryFn: () => getProgramCourseUnitsDropdown(selectedProgramGuid),
-    enabled: !!selectedProgramGuid,
-    retry: false,
-  })
+  const unitsQuery = useUeBookletCourseUnits(
+    selectedProgramGuid,
+    selectedSemesterGuid,
+    Boolean(selectedProgramGuid && selectedSemesterGuid && perms.canGet),
+    selectedIntakeGuid || undefined,
+    PROJECT_UNIT_TYPES,
+  )
   const allProgramUnits = unitsQuery.data
-  const unitsLoading = unitsQuery.isLoading && !!selectedProgramGuid
+  const unitsLoading = unitsQuery.isLoading && !!selectedProgramGuid && !!selectedSemesterGuid
 
   // Pre-select current intake
   useEffect(() => {
@@ -80,11 +80,11 @@ export default function UniversityExamProjectBookletPrintPage() {
     if (!allProgramUnits || !selectedSemesterGuid) return []
     const seen = new Set<string>()
     return allProgramUnits.filter((u: any) => {
-      if (u.semesterGuid !== selectedSemesterGuid) return false
-      // Case/space-insensitive: the type name isn't guaranteed to be exactly "Project".
-      if (String(u.unitTypeName ?? '').trim().toLowerCase() !== 'project') return false
-      if (!u.courseUnitGuid || seen.has(u.courseUnitGuid)) return false
-      seen.add(u.courseUnitGuid)
+      if (u.semesterGuid && u.semesterGuid.toLowerCase() !== selectedSemesterGuid.toLowerCase()) return false
+      if (u.unitTypeName && String(u.unitTypeName).trim().toLowerCase() !== 'project') return false
+      const key = String(u.courseUnitGuid ?? '').toLowerCase()
+      if (!key || seen.has(key)) return false
+      seen.add(key)
       return true
     })
   }, [allProgramUnits, selectedSemesterGuid])
@@ -120,15 +120,12 @@ export default function UniversityExamProjectBookletPrintPage() {
   const formComplete = Boolean(selectedIntakeGuid && selectedProgramGuid && selectedSemesterGuid && selectedCourseUnitGuid)
   const isWorking = activeAction !== null
 
-  // Per-button permissions (page doc): uebooklet.print, .get,
-  // .getattendancesheet, .getcoverletter, consolidatedmarksheet.get. Same
-  // lenient mapping as the UE Material Print page; the backend's 403 decides.
-  const p = permissions as Record<string, boolean | undefined>
-  const canPrint = p.print !== false && Boolean(p.print || p.generate || p.add || p.view || p.get)
-  const canGetBooklet = p.get !== false && Boolean(p.get || p.view || p.print)
-  const canGetAttendance = p.getattendancesheet !== false && Boolean(p.getattendancesheet || p.get || p.view || p.print)
-  const canGetCover = p.getcoverletter !== false && Boolean(p.getcoverletter || p.get || p.view || p.print)
-  const canGetConsolidated = p.get !== false && Boolean(p.get || p.view || p.print)
+  // Strict Section 2 permissions (assessment.ueprojectbooklet.*):
+  const canPrint = perms.canPrint
+  const canGetBooklet = perms.canGet
+  const canGetAttendance = perms.canGetAttendanceSheet
+  const canGetCover = perms.canGetCoverLetter
+  const canGetConsolidated = perms.canGetConsolidatedMarkSheet
 
   const request = (confirm = false) => ({
     programGuid: selectedProgramGuid,
@@ -173,8 +170,10 @@ export default function UniversityExamProjectBookletPrintPage() {
         })
         return
       }
-      const file = await downloadBooklet.mutateAsync(request())
-      saveFile(file.blob, file.filename, 'ProjectBooklet.pdf')
+      if (canGetBooklet) {
+        const file = await downloadBooklet.mutateAsync(request())
+        saveFile(file.blob, file.filename, 'ProjectBooklet.pdf')
+      }
       showToast(result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet printed successfully.', 'success')
     } catch (error) {
       fail(error, 'Failed to print the booklet.')
@@ -211,7 +210,7 @@ export default function UniversityExamProjectBookletPrintPage() {
     { key: 'consolidated', label: 'Mark Sheet', icon: 'lni-list', allowed: canGetConsolidated, run: () => runDownload('consolidated', 'ConsolidatedMarkSheet.pdf', 'Consolidated mark sheet downloaded.', 'Failed to download the consolidated mark sheet. Print the booklet first.') },
   ]
 
-  const noProjectUnits = !!selectedSemesterGuid && !unitsLoading && !unitsQuery.isError && courseUnits.length === 0
+  const noProjectUnits = perms.canGet && !!selectedSemesterGuid && !unitsLoading && !unitsQuery.isError && courseUnits.length === 0
 
   return (
     <div className="page active">
@@ -270,10 +269,10 @@ export default function UniversityExamProjectBookletPrintPage() {
           <div className="fg mb-0">
             <label className="lbl">Course Unit (Project) <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder={noProjectUnits ? 'No Project units' : '— Select Project Unit —'}
+              placeholder={!perms.canGet ? 'No view permission' : noProjectUnits ? 'No Project units' : '— Select Project Unit —'}
               value={selectedCourseUnitGuid}
               onChange={v => { setSelectedCourseUnitGuid(v); setActionError(null) }}
-              disabled={!selectedSemesterGuid || unitsLoading || courseUnits.length === 0}
+              disabled={!perms.canGet || !selectedSemesterGuid || unitsLoading || courseUnits.length === 0}
               options={courseUnits.map((u: any) => ({
                 value: u.courseUnitGuid,
                 label: `${u.courseUnitCode} - ${u.courseUnitName}`,

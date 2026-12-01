@@ -32,6 +32,8 @@ export interface UeQuestionPrintCourseUnit {
   courseUnitCode: string
   courseUnitName: string
   unitTypeName?: string
+  semesterGuid?: string | null
+  streamGuid?: string | null
   // [0] Theory, [1] Practical, [0, 1] Combined, null for Project / no type
   // (get-course-units.md, 2026-11-17). Only a unit with both offers the
   // Theory/Practical choice.
@@ -39,16 +41,18 @@ export interface UeQuestionPrintCourseUnit {
 }
 
 // -- Dropdowns --
-export function getUeQuestionPrintCourseUnits(
+export function fetchUeCourseUnits(
+  endpoint: string,
   programGuid: string,
   semesterGuid: string,
   intakeGuid?: string,
-  unitTypes?: string[]
-): Promise<UeQuestionPrintCourseUnit[]> {
-  if (MOCK_AUTH) return Promise.resolve([
+  unitTypes?: string[],
+  mockUnits: UeQuestionPrintCourseUnit[] = [
     { courseUnitGuid: 'cu-1', courseUnitCode: 'CS101', courseUnitName: 'Introduction to CS', unitTypeName: 'Theory', allowedUeTypes: [0] },
     { courseUnitGuid: 'cu-2', courseUnitCode: 'CS103', courseUnitName: 'Advanced CS', unitTypeName: 'Combined', allowedUeTypes: [0, 1] }
-  ])
+  ]
+): Promise<UeQuestionPrintCourseUnit[]> {
+  if (MOCK_AUTH) return Promise.resolve(mockUnits)
   const params = new URLSearchParams({
     programGuid: programGuid?.toUpperCase() || '',
     semesterGuid: semesterGuid?.toUpperCase() || ''
@@ -59,7 +63,39 @@ export function getUeQuestionPrintCourseUnits(
   if (unitTypes && unitTypes.length > 0) {
     unitTypes.forEach(ut => params.append('unitTypes', ut))
   }
-  return apiGet<UeQuestionPrintCourseUnit[]>(`/api/v1/assessment/ue-question-print/course-units?${params.toString()}`)
+  return apiGet<UeQuestionPrintCourseUnit[]>(`${endpoint}?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
+export function getUeQuestionPrintCourseUnits(
+  programGuid: string,
+  semesterGuid: string,
+  intakeGuid?: string,
+  unitTypes?: string[]
+): Promise<UeQuestionPrintCourseUnit[]> {
+  return fetchUeCourseUnits(
+    '/api/v1/assessment/ue-question-print/course-units',
+    programGuid,
+    semesterGuid,
+    intakeGuid,
+    unitTypes
+  )
+}
+
+export function getUeBookletCourseUnits(
+  programGuid: string,
+  semesterGuid: string,
+  intakeGuid?: string,
+  unitTypes?: string[]
+): Promise<UeQuestionPrintCourseUnit[]> {
+  return fetchUeCourseUnits(
+    '/api/v1/assessment/ue-booklet/course-units',
+    programGuid,
+    semesterGuid,
+    intakeGuid,
+    unitTypes,
+    [{ courseUnitGuid: 'cu-proj-1', courseUnitCode: 'PRJ401', courseUnitName: 'Final Year Project', unitTypeName: 'Project', allowedUeTypes: null }]
+  )
 }
 
 // -- Theory Actions --

@@ -3,6 +3,7 @@ import { getProgramDropdown } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getProgramCourseUnits } from '@/lib/api/academic/programCourseUnits'
 import {
+  getUePracticalCourseUnits,
   printUeQuestionPractical,
   downloadUeQuestionPracticalPdf,
   downloadUeQuestionPracticalWord,
@@ -34,6 +35,21 @@ export function useUePracticalProgramUnits(programGuid: string | null) {
     queryKey: ['ue-practical-program-course-units', programGuid],
     queryFn: () => getProgramCourseUnits(programGuid!),
     enabled: !!programGuid,
+    retry: false,
+  })
+}
+
+export function useUePracticalCourseUnits(
+  programGuid: string,
+  semesterGuid: string,
+  enabled: boolean,
+  intakeGuid?: string,
+  unitTypes: string[] = ['Practical']
+) {
+  return useQuery({
+    queryKey: ['ue-practical-course-units', programGuid, semesterGuid, intakeGuid, unitTypes],
+    queryFn: () => getUePracticalCourseUnits(programGuid, semesterGuid, intakeGuid, unitTypes),
+    enabled,
     retry: false,
   })
 }
