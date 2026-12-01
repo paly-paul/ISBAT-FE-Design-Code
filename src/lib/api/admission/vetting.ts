@@ -252,11 +252,13 @@ const mockDetails: Record<string, VettingApplicationDetail> = Object.fromEntries
 // and studentName a partial match on the backend — sending the same typed
 // search term as studentName (partial match is more forgiving for a single
 // search box) rather than appRefNo.
-export function getVettingQueue(page = 1, pageSize = 10, filters?: { appRefNo?: string; studentName?: string }): Promise<VettingQueueResponse> {
+export function getVettingQueue(page = 1, pageSize = 10, filters?: VettingQueueFilters): Promise<VettingQueueResponse> {
   if (MOCK_AUTH) {
     let items = mockQueue
     if (filters?.appRefNo) items = items.filter(i => i.appRefNo === filters.appRefNo)
     if (filters?.studentName) items = items.filter(i => i.studentName.toLowerCase().includes(filters.studentName!.toLowerCase()))
+    if (filters?.programName) items = items.filter(i => i.programName.toLowerCase().includes(filters.programName!.toLowerCase()))
+    if (filters?.type) items = items.filter(i => i.type.toLowerCase() === filters.type!.toLowerCase())
     return Promise.resolve({
       items,
       totalCount: items.length,
@@ -271,6 +273,8 @@ export function getVettingQueue(page = 1, pageSize = 10, filters?: { appRefNo?: 
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (filters?.appRefNo) params.set('appRefNo', filters.appRefNo)
   if (filters?.studentName) params.set('studentName', filters.studentName)
+  if (filters?.programName) params.set('programName', filters.programName)
+  if (filters?.type) params.set('type', filters.type)
   const url = `/api/v1/admissions/vetting/applications?${params.toString()}`
   return apiGet<VettingQueueResponse | null>(url)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize, summary: { pendingCount: 0, oldestSubmittedDate: null } })
@@ -288,9 +292,11 @@ export function getVettingApplicationDetail(applicationGuid: string): Promise<Ve
 export function getVettingWaitingList(page = 1, pageSize = 10, filters?: VettingWaitingFilters): Promise<VettingWaitingListResponse> {
   if (MOCK_AUTH) {
     const term = filters?.search?.trim().toLowerCase()
-    const items = mockWaiting.filter(w => !term
+    const items = mockWaiting.filter(w => (!term
       || [w.appRefNo, w.phone, w.emailId].some(v => v?.toLowerCase() === term)
       || w.studentName.toLowerCase().includes(term))
+      && (!filters?.programGuid || w.programGuid === filters.programGuid)
+      && (!filters?.type || w.type.toLowerCase() === filters.type.toLowerCase()))
     return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
@@ -298,6 +304,7 @@ export function getVettingWaitingList(page = 1, pageSize = 10, filters?: Vetting
   if (filters?.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   if (filters?.campusGuid) params.set('campusGuid', filters.campusGuid)
   if (filters?.programGuid) params.set('programGuid', filters.programGuid)
+  if (filters?.type) params.set('type', filters.type)
   return apiGet<VettingWaitingListResponse | null>(`/api/v1/admissions/vetting/waiting-list?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
@@ -359,6 +366,20 @@ export interface VettingRejectionFilters {
   intakeGuid?: string
   campusGuid?: string
   programGuid?: string
+  // 'Direct' or 'ODL' (case-insensitive; get-vetting-rejections.md /
+  // get-vetting-waiting-list.md, 2026-11-30). Anything else is ignored.
+  type?: VettingApplicantType
+}
+
+export type VettingApplicantType = 'Direct' | 'ODL'
+
+// Vetting queue filters (get-vetting-queue.md). programName is a
+// contains-match on the programme name — the queue has no programGuid param.
+export interface VettingQueueFilters {
+  appRefNo?: string
+  studentName?: string
+  programName?: string
+  type?: VettingApplicantType
 }
 
 export interface VettingRejectionsResponse {
@@ -376,9 +397,11 @@ const mockRejections: VettingRejectionItem[] = [
 export function getVettingRejections(page = 1, pageSize = 10, filters?: VettingRejectionFilters): Promise<VettingRejectionsResponse> {
   if (MOCK_AUTH) {
     const term = filters?.search?.trim().toLowerCase()
-    const items = mockRejections.filter(r => !term
+    const items = mockRejections.filter(r => (!term
       || [r.appRefNo, r.phone, r.emailId].some(v => v?.toLowerCase() === term)
       || r.studentName.toLowerCase().includes(term))
+      && (!filters?.programGuid || r.programGuid === filters.programGuid)
+      && (!filters?.type || r.type.toLowerCase() === filters.type.toLowerCase()))
     return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
@@ -386,6 +409,7 @@ export function getVettingRejections(page = 1, pageSize = 10, filters?: VettingR
   if (filters?.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   if (filters?.campusGuid) params.set('campusGuid', filters.campusGuid)
   if (filters?.programGuid) params.set('programGuid', filters.programGuid)
+  if (filters?.type) params.set('type', filters.type)
   return apiGet<VettingRejectionsResponse | null>(`/api/v1/admissions/vetting/rejections?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

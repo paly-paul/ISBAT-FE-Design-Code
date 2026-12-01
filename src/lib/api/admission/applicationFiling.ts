@@ -414,9 +414,21 @@ export function getApplications(page = 1, pageSize = 10, search = ''): Promise<A
 // Backs /admission/applicants since ADM-027 (get-applicants.md, 2026-10-16).
 // Unlike getApplications above (Submitted only), this returns every
 // application whatever its status, so vetted and registered applicants stay
-// in the list. Newest first. status is null while an application is still
-// being filled in; studentGuid is null until the applicant is registered.
-export type ApplicantStatus = 'Waiting' | 'Submitted' | 'Vetted' | 'Rejected' | 'Registered'
+// in the list. Newest first. studentGuid is null until the applicant is
+// registered. An application still being filled in comes back as
+// 'Yet to Submit' (get-applicants.md, 2026-11-30); older responses sent null.
+export type ApplicantStatus = 'Yet to Submit' | 'Waiting' | 'Submitted' | 'Vetted' | 'Rejected' | 'Registered'
+
+export const APPLICANT_STATUSES: ApplicantStatus[] = ['Yet to Submit', 'Waiting', 'Submitted', 'Vetted', 'Rejected', 'Registered']
+
+// Column filters (get-applicants.md, 2026-11-30): programName is a
+// contains-match on the programme name, intakeCode an exact match, status
+// one of APPLICANT_STATUSES (case-insensitive).
+export interface ApplicantListFilters {
+  programName?: string
+  intakeCode?: string
+  status?: ApplicantStatus
+}
 
 export interface ApplicantListItem {
   applicationGuid: string
@@ -441,9 +453,9 @@ export interface ApplicantListResponse {
 // pageSize is capped at 100 server-side (400 above that). search matches
 // ref no / phone / email (exact), name (contains), and student reg no or
 // student number.
-export function getApplicants(page = 1, pageSize = 10, search = ''): Promise<ApplicantListResponse> {
+export function getApplicants(page = 1, pageSize = 10, search = '', filters: ApplicantListFilters = {}): Promise<ApplicantListResponse> {
   if (MOCK_AUTH) {
-    const items: ApplicantListItem[] = mockApplications.map(a => ({
+    const items: ApplicantListItem[] = mockApplications.map((a): ApplicantListItem => ({
       applicationGuid: a.applicationGuid,
       studentGuid: null,
       appRefNo: a.appRefNo,
@@ -454,11 +466,17 @@ export function getApplicants(page = 1, pageSize = 10, search = ''): Promise<App
       intakeCode: a.intakeCode,
       status: 'Submitted',
       applicationDate: a.createdDate ?? new Date().toISOString(),
-    }))
+    })).filter(a =>
+      (!filters.programName || (a.programName ?? '').toLowerCase().includes(filters.programName.toLowerCase())) &&
+      (!filters.intakeCode || a.intakeCode === filters.intakeCode) &&
+      (!filters.status || a.status === filters.status))
     return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(Math.min(pageSize, 100)) })
   if (search.trim()) params.set('search', search.trim())
+  if (filters.programName) params.set('programName', filters.programName)
+  if (filters.intakeCode) params.set('intakeCode', filters.intakeCode)
+  if (filters.status) params.set('status', filters.status)
   return apiGet<ApplicantListResponse | null>(`/api/v1/admissions/application-filling/applicants?${params.toString()}`)
     .then(data => ({ items: data?.items ?? [], totalCount: data?.totalCount ?? 0, pageNumber: data?.pageNumber ?? page, pageSize: data?.pageSize ?? pageSize }))
 }

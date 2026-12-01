@@ -158,7 +158,7 @@ export default function ResetExpiredPasswordPage() {
             className="isb-input"
             value={username}
             onChange={e => setUsername(e.target.value)}
-            placeholder="e.g. AR-2019-0042"
+            placeholder="Enter your Staff ID or username"
             autoComplete="username"
             disabled={loading}
           />

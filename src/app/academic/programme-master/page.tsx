@@ -4,8 +4,8 @@ import { useRouter } from 'next/navigation'
 import { Breadcrumb } from '@/components/Breadcrumb'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
-import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { ProgrammeModal } from '@/components/modals/academic/ProgrammeModal'
 import { ViewProgrammeModal } from '@/components/modals/academic/ViewProgrammeModal'
 import { SpecializationModal } from '@/components/modals/academic/SpecializationModal'
@@ -17,7 +17,15 @@ import { Pagination } from '@/components/Pagination'
 import { useCreateProgramMaster, useDeleteProgramMasterComplete, useProgramMastersPaged, useUpdateProgramMasterComplete } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
+import { useProgramGroupsDropdown } from '@/hooks/academic/useProgramGroups'
+import { useFacultyDropdown } from '@/hooks/config/useFaculties'
 import { formatDate } from '@/lib/date'
+
+// Header column filters, one value each — the list endpoint's exact-match
+// params (get-programs.md, 2026-11-27) each take a single value.
+type ColKey = 'level' | 'group' | 'faculty' | 'status'
+const NO_COL_FILTERS: Record<ColKey, string> = { level: '', group: '', faculty: '', status: '' }
+const STATUS_OPTIONS = [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -30,8 +38,9 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  // '' means no filter — SearchSelect's placeholder state, not a literal "All ..." option.
-  const [levelFilter, setLevelFilter] = useState('')
+  // '' means that column isn't filtered.
+  const [colFilters, setColFilters] = useState<Record<ColKey, string>>(NO_COL_FILTERS)
+  const [openColFilter, setOpenColFilter] = useState<ColKey | null>(null)
   const [search, setSearch] = useState('')
   const [progMode, setProgMode] = useState<'add' | 'edit'>('add')
   const [editingProgramGuid, setEditingProgramGuid] = useState<string | null>(null)
@@ -79,12 +88,11 @@ export default function Page() {
   // ]
 
   // Server-side paging: one GET /program-master request per page
-  // (pageNumber/pageSize), with search and Programme Level sent as the
-  // endpoint's own ?search= / ?programLevelGuid= params (get-programs.md).
-  // Replaces a single pageSize=1000 fetch paged in the browser. The API has
-  // no status/group/sort params, so the Status dropdown, the column filters
-  // and the client-side newest-first sort were dropped rather than left
-  // acting on the current page only — rows come back in server order.
+  // (pageNumber/pageSize), with search and the header column filters sent as
+  // the endpoint's own params (get-programs.md): ?search=, ?programLevelGuid=,
+  // ?programGroupGuid=, ?facultyGuid= and ?pgmStatus= (Admission Status).
+  // Each takes one value, so the column filters are single-select. There's
+  // still no sort param, so rows come back in server order.
   const [page, setPage] = useState(1)
   // programGroups backs the table's own Group column (the list endpoint only
   // echoes back a guid, no name) — gated on the Add/Edit modal being open
@@ -100,7 +108,12 @@ export default function Page() {
   // full-list fetch rather than a batched-by-guid lookup.
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching, isPlaceholderData } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, levelFilter)
+  const { data, isLoading, isFetching, isPlaceholderData } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, {
+    programLevelGuid: colFilters.level || undefined,
+    programGroupGuid: colFilters.group || undefined,
+    facultyGuid: colFilters.faculty || undefined,
+    pgmStatus: colFilters.status ? colFilters.status === 'true' : undefined,
+  })
   const programs = data?.items ?? []
   // keepPreviousData holds the old page on screen while the next one loads;
   // show the loader then instead of stale rows.
@@ -123,11 +136,41 @@ export default function Page() {
     }
   })
 
-  // Options from GET /program-levels/dropdown (get-program-levels-dropdown.md,
-  // in the levels' own order), not from the rows — `guid` is the same
-  // programLevelGuid each programme row carries, which levelFilter matches on.
-  const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown()
-  const levelDropdownOpts = programLevels.map(l => ({ value: l.guid, label: l.name }))
+  // Column filter options from the dropdown endpoints, not the rows, so they
+  // cover every programme: /program-levels/dropdown, /program-groups/dropdown
+  // and /faculties/dropdown. Each is fetched once its filter is first opened
+  // (or holds a value), not on every page load.
+  const wants = (k: ColKey) => openColFilter === k || !!colFilters[k]
+  const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown(wants('level'))
+  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(wants('group'))
+  const { data: faculties = [], isLoading: facultiesLoading } = useFacultyDropdown(null, wants('faculty'))
+  const levelOptions = programLevels.map(l => ({ value: l.guid, label: l.name }))
+  const groupOptions = programGroups.map(g => ({ value: g.guid, label: g.name }))
+  const facultyOptions = faculties.map(f => ({ value: f.facultyGuid, label: f.facultyCode ? `${f.facultyCode} — ${f.facultyName}` : f.facultyName }))
+  const hasColFilters = Object.values(colFilters).some(Boolean)
+
+  function setColFilter(key: ColKey, value: string) {
+    setColFilters(f => ({ ...f, [key]: value }))
+    setOpenColFilter(null)
+    setPage(1)
+  }
+
+  function colFilter(key: ColKey, label: string, options: { value: string; label: string }[], loading = false) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === key}
+        activeFilter={colFilters[key] ? [colFilters[key]] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => setColFilter(key, vals[0] ?? '')}
+        onClear={() => setColFilter(key, '')}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
 
   // Search dropdown preview — the first few rows of the server's own search
   // results (already filtered by ?search=). Empty below MIN_SEARCH_CHARS,
@@ -172,14 +215,6 @@ export default function Page() {
                 minChars={MIN_SEARCH_CHARS}
                 onSelect={(r) => openViewModal(r.id)}
               />
-              <SearchSelect
-                className="w-auto text-[var(--fs-sm)]"
-                placeholder="All Levels"
-                options={levelDropdownOpts}
-                isLoading={programLevelsLoading}
-                value={levelFilter}
-                onChange={v => { setLevelFilter(v); setPage(1) }}
-              />
               {permissions.export && <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button>}
             </div>
           </div>
@@ -189,14 +224,12 @@ export default function Page() {
                   has no backing field in the real response, so it's dropped rather than left blank.
               <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th>{fth('Group', 'group', ['BCA', 'BBA', 'MBA', '—'])}{fth('Programme Level', 'level', ["Bachelor's · 3yr / 6sem", "Master's · 2yr / 4sem", 'PhD · 3yr / 6sem'])}<th>Faculty → Campus</th><th>Accreditation Date</th><th>Expires</th><th>No IA</th><th>Specializations</th>{fth('Admission Status', 'admissionStatus', ['Active', 'Inactive'])}</tr></thead>
               */}
-              {/* Plain headers — Group/Level/Status column filters dropped with
-                  server paging (no matching API params; see the note above). */}
-              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th><th>Group</th><th>Programme Level</th><th>Faculty → Campus</th><th>Accreditation Date</th><th>No IA</th><th>Admission Status</th></tr></thead>
+              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th>{colFilter('group', 'Group', groupOptions, programGroupsLoading)}{colFilter('level', 'Programme Level', levelOptions, programLevelsLoading)}{colFilter('faculty', 'Faculty → Campus', facultyOptions, facultiesLoading)}<th>Accreditation Date</th><th>No IA</th>{colFilter('status', 'Admission Status', STATUS_OPTIONS)}</tr></thead>
               <tbody>
                 {(isLoading || pagePending)
                   ? <TableLoadingState colSpan={999} />
                   : rows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!activeSearch || !!levelFilter} onClearFilters={() => { setSearch(''); setLevelFilter(''); setPage(1) }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!activeSearch || hasColFilters} onClearFilters={() => { setSearch(''); setColFilters(NO_COL_FILTERS); setPage(1) }} />
                     : null}
                 {!(isLoading || pagePending) && rows.map(r => (
                   <tr key={r.programGuid}>

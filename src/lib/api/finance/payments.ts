@@ -130,10 +130,14 @@ export interface PaymentAdvance extends CancelledFields {
 // page still wants. The doc also documents an independent applicationGuid
 // filter, not used here — this app only ever has a studentGuid on hand by
 // the time it wants to scope this list.
-export function getPaymentAdvances(page = 1, pageSize = 10, studentGuid?: string | null): Promise<PagedResult<PaymentAdvance>> {
+// currencyGuid backs Advanced Payments' Currency column filter. NOT yet in
+// get-payment-advances.md (2026-12-01): requested from the backend; until it
+// exists the API ignores it and the list comes back unfiltered.
+export function getPaymentAdvances(page = 1, pageSize = 10, studentGuid?: string | null, currencyGuid?: string | null): Promise<PagedResult<PaymentAdvance>> {
   if (MOCK_AUTH) return Promise.resolve(emptyPage(page, pageSize))
   const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (studentGuid) qs.set('studentGuid', studentGuid)
+  if (currencyGuid) qs.set('currencyGuid', currencyGuid)
   // Route moved from /payment-advances to /advance-payment on 2026-09-05
   // (get-payment-advances.md's changelog) — the list now sits at the
   // advance-payment group root, alongside POST /advance-payment. API ID

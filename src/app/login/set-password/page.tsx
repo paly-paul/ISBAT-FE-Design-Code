@@ -163,7 +163,7 @@ export default function SetPasswordPage() {
             className="isb-input"
             value={username}
             onChange={e => { setUsername(e.target.value); setError(null) }}
-            placeholder="Your staff username (short code)"
+            placeholder="Enter your username"
             autoComplete="username"
             autoFocus
           />

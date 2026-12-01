@@ -155,7 +155,7 @@ export default function ForgotPage() {
               className="isb-input"
               value={username}
               onChange={e => { setUsername(e.target.value); setError(null) }}
-              placeholder="The staff ID you sign in with"
+              placeholder="Enter your Staff ID"
               autoComplete="username"
               autoFocus
             />

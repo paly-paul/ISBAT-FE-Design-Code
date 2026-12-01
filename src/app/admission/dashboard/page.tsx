@@ -19,6 +19,7 @@ import { AuthError } from '@/lib/api/client'
 const PAGE_SIZE = 6
 
 const STATUS_BADGE: Record<ApplicantStatus, string> = {
+  'Yet to Submit': 'badge-grey',
   Waiting: 'badge-amber',
   Submitted: 'badge-blue',
   Vetted: 'badge-cyan',

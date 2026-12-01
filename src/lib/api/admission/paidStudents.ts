@@ -43,6 +43,9 @@ export interface PaidStudentsFilters {
   paymentKind?: PaymentKindFilter
   stage?: number
   searchTerm?: string
+  // Contains-match on the programme name (get-paid-students.md, 2026-11-30) —
+  // the API has no programGuid param.
+  programName?: string
   page: number
   pageSize: number
 }
@@ -61,6 +64,7 @@ export function getPaidStudents(f: PaidStudentsFilters): Promise<PaidStudentsPag
   if (f.paymentKind) qs.set('paymentKind', f.paymentKind)
   if (f.stage) qs.set('stage', String(f.stage))
   if (f.searchTerm?.trim()) qs.set('searchTerm', f.searchTerm.trim())
+  if (f.programName) qs.set('programName', f.programName)
   return apiGet<PaidStudentsPage | null>(`/api/v1/admissions/application-payments/paid-students?${qs.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: f.page, pageSize: f.pageSize })
 }

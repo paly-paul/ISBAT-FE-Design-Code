@@ -5,12 +5,14 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignModal'
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
 import { useEnquiryFollowUpsByAdvisor, useCreateEnquiryFollowUp } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -45,7 +47,14 @@ export default function EnquiryFollowupPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  const { data, isLoading, isFetching } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch)
+  // Programme Interest column filter → ?programGuid= (exact match, server-side).
+  // Options from GET /program-master/dropdown, fetched once the filter opens.
+  const [programGuid, setProgramGuid] = useState('')
+  const [programFilterOpen, setProgramFilterOpen] = useState(false)
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid)
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+
+  const { data, isLoading, isFetching } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid)
   const rows = data?.items ?? []
   const updateEnquiry = useUpdateEnquiry('enquiry-followups')
   const createFollowUp = useCreateEnquiryFollowUp('enquiry-followups')
@@ -118,12 +127,23 @@ export default function EnquiryFollowupPage() {
         </div>
         <ScrollTable>
           <table>
-            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Student Name</th><th>Programme Interest</th><th>Enquiry Status</th><th>Follow-up Status</th><th>Source</th><th>Next Follow-up</th></tr></thead>
+            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Student Name</th><GuidColumnFilter
+              single
+              label="Programme Interest"
+              options={programOptions}
+              isLoading={programsLoading}
+              isOpen={programFilterOpen}
+              activeFilter={programGuid ? [programGuid] : []}
+              onToggle={e => { e.stopPropagation(); setProgramFilterOpen(o => !o) }}
+              onSelect={vals => { setProgramGuid(vals[0] ?? ''); setPage(1); setProgramFilterOpen(false) }}
+              onClear={() => { setProgramGuid(''); setPage(1); setProgramFilterOpen(false) }}
+              onClose={() => setProgramFilterOpen(false)}
+            /><th>Enquiry Status</th><th>Follow-up Status</th><th>Source</th><th>Next Follow-up</th></tr></thead>
             <tbody>
               {(isLoading || searchPending)
                 ? <TableLoadingState colSpan={999} />
                 : rows.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search.trim()} onClearFilters={() => setSearch('')} />
+                  ? <EmptyState colSpan={999} hasFilters={!!search.trim() || !!programGuid} onClearFilters={() => { setSearch(''); setProgramGuid(''); setPage(1) }} />
                   : null}
               {!(isLoading || searchPending) && rows.map(r => (
                 <tr key={r.enquiryGuid}>

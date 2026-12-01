@@ -26,12 +26,15 @@ interface GuidColumnFilterProps {
   // Options still being fetched (e.g. loaded only once the filter opens) —
   // shows a loading line instead of "No matches".
   isLoading?: boolean
+  // One value at a time (radio buttons, no Select All) — for an API
+  // parameter that takes a single guid, e.g. Programme Master's filters.
+  single?: boolean
 }
 
 // Gap kept between the dropdown and the viewport edges.
 const EDGE = 8
 
-export function GuidColumnFilter({ label, options, isOpen, activeFilter, onToggle, onSelect, onClear, onClose, disabled, disabledHint, isLoading }: GuidColumnFilterProps) {
+export function GuidColumnFilter({ label, options, isOpen, activeFilter, onToggle, onSelect, onClear, onClose, disabled, disabledHint, isLoading, single }: GuidColumnFilterProps) {
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState<string[]>([])
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; minWidth: number; maxHeight?: number }>({ top: 0, left: 0, minWidth: 0 })
@@ -101,6 +104,7 @@ export function GuidColumnFilter({ label, options, isOpen, activeFilter, onToggl
   const allVisibleChecked = visible.length > 0 && visible.every(o => pending.includes(o.value))
 
   function toggleOne(v: string) {
+    if (single) { setPending([v]); return }
     setPending(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v])
   }
 
@@ -155,17 +159,19 @@ export function GuidColumnFilter({ label, options, isOpen, activeFilter, onToggl
               />
             </div>
 
-            <label className="col-filter-select-all">
-              <input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} />
-              Select All
-            </label>
+            {!single && (
+              <label className="col-filter-select-all">
+                <input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} />
+                Select All
+              </label>
+            )}
 
             {/* Only the option list scrolls when height is capped — the
                 search box and Reset/Cancel/OK footer always stay visible. */}
             <div className="col-filter-opts" style={{ flex: '1 1 auto', minHeight: 60, overflowY: 'auto' }}>
               {visible.map(o => (
                 <label key={o.value} className={`col-filter-opt-row${pending.includes(o.value) ? ' fil-active' : ''}`}>
-                  <input type="checkbox" checked={pending.includes(o.value)} onChange={() => toggleOne(o.value)} />
+                  <input type={single ? 'radio' : 'checkbox'} name={single ? `guid-filter-${label}` : undefined} checked={pending.includes(o.value)} onChange={() => toggleOne(o.value)} />
                   {o.label}
                 </label>
               ))}

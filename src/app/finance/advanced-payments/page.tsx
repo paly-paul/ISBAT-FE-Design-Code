@@ -5,6 +5,7 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { NewAdvanceDepositModal } from '@/components/modals/finance/NewAdvanceDepositModal'
@@ -17,6 +18,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { CancelPaymentModal } from '@/components/modals/finance/CancelPaymentModal'
 import { CancelledBadge } from '@/components/finance/CancelledBadge'
 import { useCancelPayment, useCancelPermissions } from '@/hooks/finance/usePaymentCancel'
+import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -59,7 +61,17 @@ export default function Page() {
   const cancelPayment = useCancelPayment()
   const [cancelTarget, setCancelTarget] = useState<PaymentAdvance | null>(null)
 
-  const { data, isLoading } = usePaymentAdvances(page, PAGE_SIZE)
+  // Currency column filter → ?currencyGuid= on the list (single value).
+  // Options from GET /finance/currencies/dropdown, fetched once the filter is
+  // opened. The param is requested from the backend but not documented yet
+  // (get-payment-advances.md, 2026-12-01) — until it's supported the list
+  // comes back unfiltered.
+  const [currencyGuid, setCurrencyGuid] = useState('')
+  const [currencyFilterOpen, setCurrencyFilterOpen] = useState(false)
+  const { data: currencies = [], isLoading: currenciesLoading } = useCurrencyDropdownOptions(currencyFilterOpen || !!currencyGuid)
+  const currencyOptions = currencies.map(c => ({ value: c.currencyGuid, label: c.currencyCode ? `${c.currencyCode} — ${c.currencyName}` : c.currencyName }))
+
+  const { data, isLoading } = usePaymentAdvances(page, PAGE_SIZE, true, null, currencyGuid || null)
   const rows = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -159,7 +171,20 @@ export default function Page() {
                       column for the usual Actions column, which this table
                       only has when the user may cancel deposits. */}
                   <th style={{ textAlign: 'left' }}>Student</th><th>Deposit Code</th><th>Deposit Date</th>
-                  <th>Deposited</th><th>Cur.</th><th>Method</th>
+                  <th>Deposited</th>
+                  <GuidColumnFilter
+                    single
+                    label="Cur."
+                    options={currencyOptions}
+                    isLoading={currenciesLoading}
+                    isOpen={currencyFilterOpen}
+                    activeFilter={currencyGuid ? [currencyGuid] : []}
+                    onToggle={e => { e.stopPropagation(); setCurrencyFilterOpen(o => !o) }}
+                    onSelect={vals => { setCurrencyGuid(vals[0] ?? ''); setPage(1); setCurrencyFilterOpen(false) }}
+                    onClear={() => { setCurrencyGuid(''); setPage(1); setCurrencyFilterOpen(false) }}
+                    onClose={() => setCurrencyFilterOpen(false)}
+                  />
+                  <th>Method</th>
                   {/* Base Value (baseCurrency/baseAmount) commented out, not
                       removed — a real live sample (10-row page) had
                       baseCurrency: null on 8 of 10 rows despite baseAmount
@@ -181,7 +206,7 @@ export default function Page() {
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || !!currencyGuid} onClearFilters={() => { setSearch(''); setCurrencyGuid(''); setPage(1) }} />
                     : null}
                 {!isLoading && filteredRows.map(r => {
                   const s = studentLabel(r)

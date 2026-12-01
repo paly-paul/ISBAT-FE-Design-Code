@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   VetApplicationInput,
+  VettingQueueFilters,
   VettingRejectionFilters,
   VettingWaitingFilters,
   getVettingApplicationDetail,
@@ -17,9 +18,9 @@ const VETTING_DETAIL_KEY = ['vetting-detail']
 const VETTING_REJECTIONS_KEY = ['vetting-rejections']
 const VETTING_WAITING_KEY = ['vetting-waiting']
 
-export function useVettingQueue(page: number, pageSize: number, filters?: { appRefNo?: string; studentName?: string }) {
+export function useVettingQueue(page: number, pageSize: number, filters?: VettingQueueFilters) {
   return useQuery({
-    queryKey: [...VETTING_QUEUE_KEY, page, pageSize, filters?.appRefNo ?? '', filters?.studentName ?? ''],
+    queryKey: [...VETTING_QUEUE_KEY, page, pageSize, filters?.appRefNo ?? '', filters?.studentName ?? '', filters?.programName ?? '', filters?.type ?? ''],
     queryFn: () => getVettingQueue(page, pageSize, filters),
     staleTime: Infinity,
     gcTime: Infinity,
@@ -29,7 +30,7 @@ export function useVettingQueue(page: number, pageSize: number, filters?: { appR
 // Rejections tab — each filter combination is cached separately.
 export function useVettingRejections(page: number, pageSize: number, filters: VettingRejectionFilters, enabled = true) {
   return useQuery({
-    queryKey: [...VETTING_REJECTIONS_KEY, page, pageSize, filters.search ?? '', filters.intakeGuid ?? '', filters.campusGuid ?? '', filters.programGuid ?? ''],
+    queryKey: [...VETTING_REJECTIONS_KEY, page, pageSize, filters.search ?? '', filters.intakeGuid ?? '', filters.campusGuid ?? '', filters.programGuid ?? '', filters.type ?? ''],
     queryFn: () => getVettingRejections(page, pageSize, filters),
     enabled,
   })
@@ -38,7 +39,7 @@ export function useVettingRejections(page: number, pageSize: number, filters: Ve
 // Waiting List tab — same shape and caching as Rejections.
 export function useVettingWaitingList(page: number, pageSize: number, filters: VettingWaitingFilters, enabled = true) {
   return useQuery({
-    queryKey: [...VETTING_WAITING_KEY, page, pageSize, filters.search ?? '', filters.intakeGuid ?? '', filters.campusGuid ?? '', filters.programGuid ?? ''],
+    queryKey: [...VETTING_WAITING_KEY, page, pageSize, filters.search ?? '', filters.intakeGuid ?? '', filters.campusGuid ?? '', filters.programGuid ?? '', filters.type ?? ''],
     queryFn: () => getVettingWaitingList(page, pageSize, filters),
     enabled,
   })

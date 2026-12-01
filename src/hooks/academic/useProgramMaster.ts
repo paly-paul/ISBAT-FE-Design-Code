@@ -31,6 +31,7 @@ import {
   ProgramUnitUpdateInput,
   FeeLineUpdateInput,
   FeeStructureUpdateInput,
+  ProgramMasterListFilters,
 } from '@/lib/api/academic/programMaster'
 import { getNextPageParam } from '@/lib/pagination'
 
@@ -119,10 +120,10 @@ export function useProgramMasterSearch(search: string) {
 // infinite scroll). useProgramMasters() above stays untouched — programme-
 // master's own name-resolution consumers elsewhere (ProgrammeModal,
 // ViewProgrammeModal, course-allocation, etc.) still need the full list.
-export function useProgramMastersPaged(page: number, pageSize: number, search: string, programLevelGuid = '') {
+export function useProgramMastersPaged(page: number, pageSize: number, search: string, filters: ProgramMasterListFilters = {}) {
   return useQuery({
-    queryKey: [...PROGRAM_MASTERS_KEY, 'paged', page, pageSize, search, programLevelGuid],
-    queryFn: () => getProgramMastersPage(page, pageSize, search, programLevelGuid),
+    queryKey: [...PROGRAM_MASTERS_KEY, 'paged', page, pageSize, search, filters.programLevelGuid ?? '', filters.programGroupGuid ?? '', filters.facultyGuid ?? '', filters.pgmStatus ?? ''],
+    queryFn: () => getProgramMastersPage(page, pageSize, search, filters),
     placeholderData: keepPreviousData,
   })
 }

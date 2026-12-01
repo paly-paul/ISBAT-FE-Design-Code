@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
-import { SearchSelect } from '@/components/SearchSelect'
 import { InfiniteSearchSelect } from '@/components/InfiniteSearchSelect'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -13,19 +13,29 @@ import { VettingReviewModal } from '@/components/modals/admission/VettingReviewM
 import { RevertRejectionModal } from '@/components/modals/admission/RevertRejectionModal'
 import { useVettingQueue, useVettingRejections, useVettingWaitingList, useVetApplication } from '@/hooks/admission/useVetting'
 import { useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
-import { VettingQueueItem, VettingRejectionItem } from '@/lib/api/admission/vetting'
+import { VettingApplicantType, VettingQueueItem, VettingRejectionItem } from '@/lib/api/admission/vetting'
 import { searchIntakesDropdown } from '@/lib/api/academic/intake'
 import { searchCampusDropdown } from '@/lib/api/academic/campus'
 import { dropdownAsPage } from '@/lib/pagination'
-import { searchProgramDropdown } from '@/lib/api/academic/programMaster'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { formatDate } from '@/lib/date'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
-// Intake, Campus and Programme filters read their dropdown APIs (GET /intakes/dropdown,
+// Intake and Campus filters read their dropdown APIs (GET /intakes/dropdown,
 // /campus/dropdown) — one call per search, no paging.
 const intakeDropdownPage = dropdownAsPage(searchIntakesDropdown)
 const campusDropdownPage = dropdownAsPage(searchCampusDropdown)
-const programDropdownPage = dropdownAsPage(searchProgramDropdown)
+
+// Programme and Type are header column filters on all three tabs, applied
+// server-side (2026-11-30 params): the queue takes ?programName= (contains
+// match — it has no programGuid param) and ?type=; the waiting list and
+// rejections take ?programGuid= (exact) and ?type=. Single-select — each
+// param takes one value.
+const TYPE_OPTIONS: { value: VettingApplicantType; label: string }[] = [
+  { value: 'Direct', label: 'Direct' },
+  { value: 'ODL', label: 'ODL' },
+]
+type ColFilterKey = `${'queue' | 'wait' | 'rej'}-${'program' | 'type'}`
 
 // Real server-side pagination — only DISPLAY_PAGE_SIZE rows are ever
 // requested for the page currently on screen (studentName search is also a
@@ -99,8 +109,8 @@ export default function VettingPage() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [activeTab, setActiveTab] = useState<Tab>('queue')
-  const [filterProg, setFilterProg] = useState('all')
   const [search, setSearch] = useState('')
+  const [openColFilter, setOpenColFilter] = useState<ColFilterKey | null>(null)
   const [page, setPage] = useState(1)
   const [selectedApplicationGuid, setSelectedApplicationGuid] = useState<string | null>(null)
   // Waiting applications are already on hold, so Review hides "Wait" for them.
@@ -138,9 +148,43 @@ export default function VettingPage() {
   // "APP-2025-0041", All Applicants' real data uses "APP20261/7115", no
   // dash) — a real student name starting with "app" is vanishingly unlikely.
   const looksLikeAppRefNo = /^app/i.test(searchTrimmed)
-  const { data, isLoading } = useVettingQueue(page, DISPLAY_PAGE_SIZE, looksLikeAppRefNo
-    ? { appRefNo: searchTrimmed || undefined }
-    : { studentName: searchTrimmed || undefined })
+
+  // Programme column filter options — GET /program-master/dropdown, one
+  // cached call shared by all three tabs, fetched once a Programme filter is
+  // opened or holds a value.
+  const [queueProgram, setQueueProgram] = useState('')
+  const [queueType, setQueueType] = useState<VettingApplicantType | ''>('')
+  const [waitProgram, setWaitProgram] = useState('')
+  const [waitType, setWaitType] = useState<VettingApplicantType | ''>('')
+  const [rejProgram, setRejProgram] = useState('')
+  const [rejType, setRejType] = useState<VettingApplicantType | ''>('')
+  const needPrograms = !!openColFilter?.endsWith('program') || !!(queueProgram || waitProgram || rejProgram)
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, needPrograms)
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: p.programName || p.programCode }))
+  const queueProgramName = programs.find(p => p.programGuid === queueProgram)?.programName ?? ''
+
+  function colFilter(key: ColFilterKey, label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, resetPage: () => void, loading = false) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === key}
+        activeFilter={value ? [value] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => { set(vals[0] ?? ''); resetPage(); setOpenColFilter(null) }}
+        onClear={() => { set(''); resetPage(); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
+
+  const { data, isLoading } = useVettingQueue(page, DISPLAY_PAGE_SIZE, {
+    ...(looksLikeAppRefNo ? { appRefNo: searchTrimmed || undefined } : { studentName: searchTrimmed || undefined }),
+    programName: queueProgramName || undefined,
+    type: queueType || undefined,
+  })
   const vetApplicationMutation = useVetApplication()
   // Approve only works for the current admission intake — flag other rows
   // in the queue so staff know before opening the review.
@@ -151,24 +195,10 @@ export default function VettingPage() {
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / DISPLAY_PAGE_SIZE))
 
-  // The API has no programme filter param — built dynamically from whatever
-  // programme names are present on the currently-fetched page, same pattern
-  // as programme-master's level/group filter options. Now that only
-  // DISPLAY_PAGE_SIZE rows are ever loaded at a time (see above), this can
-  // only ever offer programmes present on the CURRENT page — a real, known
-  // narrowing versus the old FETCH_SIZE = 1000 batch, same tradeoff
-  // enquiry-list's own Channel/Intake filters already accepted for the same
-  // reason.
-  const progOptions = [
-    { value: 'all', label: 'All Programmes' },
-    ...Array.from(new Set(items.map(i => i.programName))).map(name => ({ value: name, label: name })),
-  ]
-
-  // Rows are already server-paginated (see useVettingQueue above) —
-  // visibleRows narrows the current page's own rows by programme.
-  const visibleRows = filterProg === 'all'
-    ? items
-    : items.filter(r => r.programName === filterProg)
+  // Every queue filter is applied server-side (see useVettingQueue above).
+  const visibleRows = items
+  const queueHasFilters = !!search.trim() || !!queueProgram || !!queueType
+  function clearQueueFilters() { setSearch(''); setQueueProgram(''); setQueueType(''); setPage(1) }
 
   function updateSearch(value: string) { setSearch(value); setPage(1) }
 
@@ -199,7 +229,6 @@ export default function VettingPage() {
   const [rejCommittedSearch, setRejCommittedSearch] = useState('')
   const [rejIntake, setRejIntake] = useState('')
   const [rejCampus, setRejCampus] = useState('')
-  const [rejProgram, setRejProgram] = useState('')
   const [rejPage, setRejPage] = useState(1)
   // search is matched server-side (exact ref no / phone / email, or name
   // contains) — debounce so typing doesn't fire a request per keystroke.
@@ -216,16 +245,17 @@ export default function VettingPage() {
     intakeGuid: rejIntake || undefined,
     campusGuid: rejCampus || undefined,
     programGuid: rejProgram || undefined,
+    type: rejType || undefined,
   })
   const rejItems = rejections.data?.items ?? []
   const rejTotal = rejections.data?.totalCount ?? 0
   const rejTotalPages = Math.max(1, Math.ceil(rejTotal / DISPLAY_PAGE_SIZE))
-  const rejHasFilters = !!(rejCommittedSearch || rejIntake || rejCampus || rejProgram)
+  const rejHasFilters = !!(rejCommittedSearch || rejIntake || rejCampus || rejProgram || rejType)
   // Revert has no server-side permission check either — the action column
   // only shows with edit permission.
   // Revert undoes a rejection, so it follows the menu's `reject` key.
   const rejColSpan = permissions.reject ? 9 : 8
-  function clearRejFilters() { setRejSearch(''); setRejCommittedSearch(''); setRejIntake(''); setRejCampus(''); setRejProgram(''); setRejPage(1) }
+  function clearRejFilters() { setRejSearch(''); setRejCommittedSearch(''); setRejIntake(''); setRejCampus(''); setRejProgram(''); setRejType(''); setRejPage(1) }
 
   // ---- Waiting list (GET /admissions/vetting/waiting-list) ----
   // Same filters and debounce as Rejections; always enabled for the same
@@ -234,7 +264,6 @@ export default function VettingPage() {
   const [waitCommittedSearch, setWaitCommittedSearch] = useState('')
   const [waitIntake, setWaitIntake] = useState('')
   const [waitCampus, setWaitCampus] = useState('')
-  const [waitProgram, setWaitProgram] = useState('')
   const [waitPage, setWaitPage] = useState(1)
   useEffect(() => {
     const t = setTimeout(() => { setWaitCommittedSearch(waitSearch.trim()); setWaitPage(1) }, 300)
@@ -245,12 +274,13 @@ export default function VettingPage() {
     intakeGuid: waitIntake || undefined,
     campusGuid: waitCampus || undefined,
     programGuid: waitProgram || undefined,
+    type: waitType || undefined,
   })
   const waitItems = waiting.data?.items ?? []
   const waitTotal = waiting.data?.totalCount ?? 0
   const waitTotalPages = Math.max(1, Math.ceil(waitTotal / DISPLAY_PAGE_SIZE))
-  const waitHasFilters = !!(waitCommittedSearch || waitIntake || waitCampus || waitProgram)
-  function clearWaitFilters() { setWaitSearch(''); setWaitCommittedSearch(''); setWaitIntake(''); setWaitCampus(''); setWaitProgram(''); setWaitPage(1) }
+  const waitHasFilters = !!(waitCommittedSearch || waitIntake || waitCampus || waitProgram || waitType)
+  function clearWaitFilters() { setWaitSearch(''); setWaitCommittedSearch(''); setWaitIntake(''); setWaitCampus(''); setWaitProgram(''); setWaitType(''); setWaitPage(1) }
 
   const tabs: { id: Tab; label: string; icon: string; count?: number }[] = [
     { id: 'queue', label: 'Vetting Queue', icon: 'lni-list', count: summary?.pendingCount },
@@ -320,7 +350,6 @@ export default function VettingPage() {
                   // Picking a suggestion opens that application straight away.
                   onSelect={r => { updateSearch(r.primary); handleReview(r.id) }}
                 />
-                <SearchSelect options={progOptions} value={filterProg} onChange={v => { setFilterProg(v); setPage(1) }} />
               </div>
             </div>
             <ScrollTable>
@@ -330,8 +359,8 @@ export default function VettingPage() {
                     <th><span className="sr-only">Actions</span></th>
                     <th>App. Ref</th>
                     <th>Applicant Name</th>
-                    <th>Programme</th>
-                    <th>Type</th>
+                    {colFilter('queue-program', 'Programme', programOptions, queueProgram, setQueueProgram, () => setPage(1), programsLoading)}
+                    {colFilter('queue-type', 'Type', TYPE_OPTIONS, queueType, v => setQueueType(v as VettingApplicantType | ''), () => setPage(1))}
                     <th>Documents</th>
                     <th>Submitted</th>
                     <th>Intake</th>
@@ -341,7 +370,7 @@ export default function VettingPage() {
                   {isLoading
                     ? <TableLoadingState colSpan={8} />
                     : visibleRows.length === 0
-                      ? <EmptyState colSpan={8} hasFilters={!!search.trim() || filterProg !== 'all'} onClearFilters={() => { setSearch(''); setFilterProg('all'); setPage(1) }} />
+                      ? <EmptyState colSpan={8} hasFilters={queueHasFilters} onClearFilters={clearQueueFilters} />
                       : null}
                   {visibleRows.map(row => (
                     <tr key={row.applicationGuid}>
@@ -404,16 +433,6 @@ export default function VettingPage() {
                   onChange={v => { setWaitCampus(v); setWaitPage(1) }}
                 />
               </div>
-              <div style={{ width: 240 }}>
-                <InfiniteSearchSelect
-                  queryKey={['program-masters', 'vetting-waiting']}
-                  fetchPage={programDropdownPage}
-                  toOption={p => ({ value: p.programGuid, label: p.programName || p.programCode })}
-                  allLabel="All programmes"
-                  value={waitProgram}
-                  onChange={v => { setWaitProgram(v); setWaitPage(1) }}
-                />
-              </div>
             </div>
             <ScrollTable>
               <table>
@@ -423,8 +442,8 @@ export default function VettingPage() {
                     <th>App. Ref</th>
                     <th>Applicant</th>
                     <th>Contact</th>
-                    <th>Programme</th>
-                    <th>Type</th>
+                    {colFilter('wait-program', 'Programme', programOptions, waitProgram, setWaitProgram, () => setWaitPage(1), programsLoading)}
+                    {colFilter('wait-type', 'Type', TYPE_OPTIONS, waitType, v => setWaitType(v as VettingApplicantType | ''), () => setWaitPage(1))}
                     <th>Submitted</th>
                     <th>Waiting Since</th>
                     <th>Remarks</th>
@@ -498,16 +517,6 @@ export default function VettingPage() {
                   onChange={v => { setRejCampus(v); setRejPage(1) }}
                 />
               </div>
-              <div style={{ width: 240 }}>
-                <InfiniteSearchSelect
-                  queryKey={['program-masters', 'vetting-rejections']}
-                  fetchPage={programDropdownPage}
-                  toOption={p => ({ value: p.programGuid, label: p.programName || p.programCode })}
-                  allLabel="All programmes"
-                  value={rejProgram}
-                  onChange={v => { setRejProgram(v); setRejPage(1) }}
-                />
-              </div>
             </div>
             <ScrollTable>
               <table>
@@ -517,8 +526,8 @@ export default function VettingPage() {
                     <th>App. Ref</th>
                     <th>Applicant</th>
                     <th>Contact</th>
-                    <th>Programme</th>
-                    <th>Type</th>
+                    {colFilter('rej-program', 'Programme', programOptions, rejProgram, setRejProgram, () => setRejPage(1), programsLoading)}
+                    {colFilter('rej-type', 'Type', TYPE_OPTIONS, rejType, v => setRejType(v as VettingApplicantType | ''), () => setRejPage(1))}
                     <th>Submitted</th>
                     <th>Rejected</th>
                     <th>Reason</th>

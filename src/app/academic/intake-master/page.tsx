@@ -87,11 +87,20 @@ export default function Page() {
   // term clears MIN_SEARCH_CHARS, same gate TableSearch's own dropdown uses.
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching } = useIntakesPaged(page, PAGE_SIZE, activeSearch)
+  // Academic / Admission column filters go to the API as ?currentIntake=true /
+  // ?currentAdmissionIntake=true (get-intakes.md), so they cover every intake,
+  // not just this page. The API only filters for "Current" (there's no
+  // "not current" param), and ORs the two flags when both are sent — so with
+  // both on, the rows are narrowed to ones that are both, below. That result
+  // is at most a couple of rows, all on one page.
+  const academicCurrent = (filters.academic ?? []).includes('Current')
+  const admissionCurrent = (filters.admission ?? []).includes('Current')
+  const bothFlags = academicCurrent && admissionCurrent
+  const { data, isLoading, isFetching } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent })
   const intakes = data?.items ?? []
-  const totalCount = data?.totalCount ?? 0
+  const baseRows = bothFlags ? intakes.filter(i => i.currentIntake && i.currentAdmissionIntake) : intakes
+  const totalCount = bothFlags ? baseRows.length : data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const baseRows = intakes
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
 
   // Used to build a stand-in row key (financialYear + examYear + intakes +
@@ -112,18 +121,11 @@ export default function Page() {
     return intake.academicCalendar?.[0]
   }
 
-  // Text matching against Description/Month/IntakeCode already happened
-  // server-side (baseRows is search-scoped) — this only applies the column
-  // filters on top.
-  const filteredRows = baseRows.filter(r => {
-    return Object.entries(filters).every(([k, v]) => {
-      if (!v.length) return true
-      if (k === 'finYear') return v.includes(formatFinancialYear(r.financialYear))
-      if (k === 'academic') return v.includes(r.currentIntake ? 'Current' : '—')
-      if (k === 'admission') return v.includes(r.currentAdmissionIntake ? 'Current' : '—')
-      return true
-    })
-  })
+  // Search and the Academic / Admission filters are all applied by the API
+  // (see useIntakesPaged above). The Fin. Year filter was removed for now
+  // (2026-12-01, per request): GET /intakes has no financialYear param, so
+  // it could only filter the rows on this page. Add it back once it does.
+  const filteredRows = baseRows
 
   // Live preview shown in the search dropdown as the user types — reads the
   // same server-scoped baseRows, ignoring the column filters and capped to a
@@ -141,8 +143,8 @@ export default function Page() {
         isOpen={openFilter === col}
         activeFilter={filters[col] ?? []}
         onToggle={(e) => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
+        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null); setPage(1) }}
+        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null); setPage(1) }}
         onClose={() => setOpenFilter(null)}
       />
     )
@@ -255,7 +257,7 @@ export default function Page() {
           </div>
           <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
             <table>
-              <thead><tr><th style={{ width: 48 }}></th><th>Code</th><th>Description</th>{fth('Fin. Year', 'finYear', Array.from(new Set(intakes.map(i => formatFinancialYear(i.financialYear)))))}{/* <th>Sem Start</th><th>Term1 End</th><th>Term2 End</th> */}<th>Grievance End</th><th>Last Re-registration</th>{fth('Academic', 'academic', ['Current', '—'])}{fth('Admission', 'admission', ['Current', '—'])}</tr></thead>
+              <thead><tr><th style={{ width: 48 }}></th><th>Code</th><th>Description</th><th>Fin. Year</th>{/* <th>Sem Start</th><th>Term1 End</th><th>Term2 End</th> */}<th>Grievance End</th><th>Last Re-registration</th>{fth('Academic', 'academic', ['Current'])}{fth('Admission', 'admission', ['Current'])}</tr></thead>
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={8} />

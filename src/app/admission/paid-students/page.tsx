@@ -1,12 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { usePaidStudents, PaidStudent, PaymentKindFilter } from '@/hooks/admission/usePaidStudents'
 import { canPrintPaidReceipt, getPaidStudentReceiptPdf } from '@/lib/api/admission/paidStudents'
 import { APPLICATION_STAGES, STAGE_IN_PROGRESS } from '@/lib/api/admission/applicationStatusReport'
@@ -59,6 +61,15 @@ export default function PaidStudentsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [page, setPage] = useState(1)
 
+  // Programme column filter → ?programName= (contains match; the API has no
+  // programGuid param). Options from GET /program-master/dropdown, fetched
+  // once the filter is opened.
+  const [programGuid, setProgramGuid] = useState('')
+  const [programFilterOpen, setProgramFilterOpen] = useState(false)
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid)
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+  const programName = programs.find(p => p.programGuid === programGuid)?.programName ?? ''
+
   // Default to the current admission intake, as the API does.
   useEffect(() => {
     if (intakeGuid) return
@@ -76,17 +87,18 @@ export default function PaidStudentsPage() {
     paymentKind,
     stage: stage ? +stage : undefined,
     searchTerm: searchTerm || undefined,
+    programName: programName || undefined,
     page,
     pageSize: PAGE_SIZE,
   })
   const rows = query.data?.items ?? []
   const totalCount = query.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const hasFilters = !!stage || !!searchTerm || paymentKind !== 'Paid'
+  const hasFilters = !!stage || !!searchTerm || paymentKind !== 'Paid' || !!programGuid
   // Hold the loader over the previous page while the next one arrives.
   const loading = query.isLoading || (query.isFetching && query.isPlaceholderData)
 
-  function clearFilters() { setStage(''); setSearch(''); setSearchTerm(''); setPaymentKind('Paid'); setPage(1) }
+  function clearFilters() { setStage(''); setSearch(''); setSearchTerm(''); setPaymentKind('Paid'); setProgramGuid(''); setPage(1) }
 
   const [printing, setPrinting] = useState<string | null>(null)
   const guard = useActionGuard(showToast)
@@ -154,7 +166,18 @@ export default function PaidStudentsPage() {
                 <th style={{ width: 48 }}></th>
                 <th>Ref No</th>
                 <th>Student</th>
-                <th>Programme · Campus</th>
+                <GuidColumnFilter
+                  single
+                  label="Programme · Campus"
+                  options={programOptions}
+                  isLoading={programsLoading}
+                  isOpen={programFilterOpen}
+                  activeFilter={programGuid ? [programGuid] : []}
+                  onToggle={e => { e.stopPropagation(); setProgramFilterOpen(o => !o) }}
+                  onSelect={vals => { setProgramGuid(vals[0] ?? ''); setPage(1); setProgramFilterOpen(false) }}
+                  onClear={() => { setProgramGuid(''); setPage(1); setProgramFilterOpen(false) }}
+                  onClose={() => setProgramFilterOpen(false)}
+                />
                 <th style={{ textAlign: 'right' }}>Amount</th>
                 <th>Paid On</th>
                 <th>Receipt No</th>

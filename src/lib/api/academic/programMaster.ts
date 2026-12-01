@@ -391,14 +391,26 @@ export interface ProgramMasterListResponse {
 // snapshot. That plain function above stays as-is for its other callers
 // (programme-master's own table, ProgrammeModal, etc.), which don't need
 // scroll-to-load-more. Backs useSearchProgramMastersInfinite below.
-// programLevelGuid narrows to one level server-side (get-programs.md) and
-// combines with search and paging; totalCount reflects the filtered set.
-export function getProgramMastersPage(page = 1, pageSize = 20, search = '', programLevelGuid = ''): Promise<ProgramMasterListResponse> {
+// The list's exact-match filters (get-programs.md, 2026-11-27): one value
+// each, all combined with search and paging; totalCount reflects the
+// filtered set. pgmStatus true = active only, false = inactive only.
+export interface ProgramMasterListFilters {
+  programLevelGuid?: string
+  programGroupGuid?: string
+  facultyGuid?: string
+  pgmStatus?: boolean
+}
+
+export function getProgramMastersPage(page = 1, pageSize = 20, search = '', filters: ProgramMasterListFilters = {}): Promise<ProgramMasterListResponse> {
   const q = search.trim()
+  const { programLevelGuid, programGroupGuid, facultyGuid, pgmStatus } = filters
   if (MOCK_AUTH) {
     const filtered = mockProgramMasters
       .filter(p => !q || `${p.programCode} ${p.programName}`.toLowerCase().includes(q.toLowerCase()))
       .filter(p => !programLevelGuid || p.programLevelGuid === programLevelGuid)
+      .filter(p => !programGroupGuid || p.programGroupGuid === programGroupGuid)
+      .filter(p => !facultyGuid || p.facultyGuid === facultyGuid)
+      .filter(p => pgmStatus === undefined || p.pgmStatus === pgmStatus)
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
@@ -407,6 +419,9 @@ export function getProgramMastersPage(page = 1, pageSize = 20, search = '', prog
   const params = new URLSearchParams({ page: String(page), pageNumber: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
   if (programLevelGuid) params.set('programLevelGuid', programLevelGuid)
+  if (programGroupGuid) params.set('programGroupGuid', programGroupGuid)
+  if (facultyGuid) params.set('facultyGuid', facultyGuid)
+  if (pgmStatus !== undefined) params.set('pgmStatus', String(pgmStatus))
   return apiGet<any>(`/api/v1/academic/program-master?${params.toString()}`).then(data => {
     const items: ProgramMaster[] = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
     return {
