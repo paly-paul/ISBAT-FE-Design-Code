@@ -5,6 +5,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
+import { InlineDocumentViewer } from '@/components/InlineDocumentViewer'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -1590,6 +1591,14 @@ export default function IaEvaluationPage() {
                     )}
                   </div>
 
+                  {/* File answer: shown in an iframe in place of the text box. */}
+                  {currentQuestion.answerFileUrl ? (
+                    <InlineDocumentViewer
+                      key={currentQuestion.answerFileUrl}
+                      url={currentQuestion.answerFileUrl}
+                      title={currentQuestion.answerFileName || 'Student answer'}
+                    />
+                  ) : (
                   <div className="bg-white border border-slate-300 rounded-xl p-4 min-h-[100px] max-h-[180px] overflow-y-auto text-[13px] text-slate-800 leading-relaxed font-sans shadow-inner">
                     {currentQuestion.answerText ? (
                       /<[a-z][\s\S]*>/i.test(currentQuestion.answerText) ? (
@@ -1604,6 +1613,7 @@ export default function IaEvaluationPage() {
                       <span className="text-slate-400 italic">No typed answer provided. Check attached file.</span>
                     )}
                   </div>
+                  )}
                 </div>
               )}
 
