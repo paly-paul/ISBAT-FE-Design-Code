@@ -5,6 +5,7 @@ import {
   getProgramFeeLines,
   saveProgramFeeStructureComplete,
   updateProgramFeeStructureComplete,
+  FeeStructureListFilters,
   FeeStructureScope,
   ProgramFeeStructureHeader,
   ProgramFeeStructureHeaderInput,
@@ -27,7 +28,7 @@ const PROGRAM_FEE_STRUCTURES_KEY = ['programFeeStructures']
 export function useProgramFeeStructures(pageNumber = 1, pageSize = 1000, programGuid?: string, enabled = true) {
   return useQuery({
     queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, pageNumber, pageSize, programGuid ?? null],
-    queryFn: () => getProgramFeeStructures(pageNumber, pageSize, programGuid),
+    queryFn: () => getProgramFeeStructures(pageNumber, pageSize, programGuid ? { programGuids: [programGuid] } : {}),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,
@@ -75,10 +76,10 @@ export function useFeeStructureDropdown(programGuid: string, enabled = true) {
 // Lecturer Skills already went through. getProgramFeeStructures is already
 // confirmed to genuinely support pageNumber/pageSize/search together with a
 // real totalCount envelope — see its own comment.
-export function useProgramFeeStructuresPaged(page: number, pageSize: number, search: string, programGuid?: string | null, enabled = true) {
+export function useProgramFeeStructuresPaged(page: number, pageSize: number, search: string, filters: FeeStructureListFilters = {}, enabled = true) {
   return useQuery({
-    queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'paged', page, pageSize, search, programGuid ?? ''],
-    queryFn: () => getProgramFeeStructures(page, pageSize, programGuid || undefined, search),
+    queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'paged', page, pageSize, search, filters],
+    queryFn: () => getProgramFeeStructures(page, pageSize, filters, search),
     placeholderData: keepPreviousData,
     enabled,
   })
@@ -87,7 +88,7 @@ export function useProgramFeeStructuresPaged(page: number, pageSize: number, sea
 export function useSearchProgramFeeStructuresInfinite(search: string, pageSize: number, enabled: boolean, scope: FeeStructureScope = 'fee-structure') {
   return useInfiniteQuery({
     queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'search-infinite', search, pageSize, scope],
-    queryFn: ({ pageParam }) => getProgramFeeStructures(pageParam, pageSize, undefined, search, scope),
+    queryFn: ({ pageParam }) => getProgramFeeStructures(pageParam, pageSize, {}, search, scope),
     initialPageParam: 1,
     getNextPageParam,
     enabled,

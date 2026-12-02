@@ -10,9 +10,10 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { useProgramFeeStructuresPaged, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
 import { useProgramDropdown, useProgramsByGuids } from '@/hooks/academic/useProgramMaster'
-import type { ProgramDropdownItem } from '@/lib/api/academic/programMaster'
+import type { FeeStructureListFilters } from '@/lib/api/academic/programFeeStructure'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -35,18 +36,31 @@ export default function Page() {
   const [viewRecord, setViewRecord] = useState<ProgramFeeStructureHeader | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  // Picked from the search suggestions: narrows the table to one
-  // programme's fee structures via the list endpoint's ?programGuid=.
-  const [programFilter, setProgramFilter] = useState<ProgramDropdownItem | null>(null)
   const { data: allPrograms = [] } = useProgramDropdown()
   const allProgramsByGuid = new Map(allPrograms.map(p => [p.programGuid, p]))
 
-  // Programme / Intake / Local-Foreign / Status column filters removed for
-  // now (2026-12-01, per request): the list endpoint only takes one
-  // programGuid and has no intake/origin/status params, so they could only
-  // work by downloading every fee structure (useAllProgramFeeStructures).
-  // Add them back once the backend supports those params. Picking a
-  // programme from the search suggestions still narrows via ?programGuid=.
+  // Column filters, all sent to the list API (get-fees-by-program.md):
+  // Programme → repeated ?programGuids= (several allowed; picking a programme
+  // from the search suggestions sets it too), Intake → ?intakeGuid=,
+  // Local / Foreign → ?localOrForeign=0|1, Status → ?status=true|false. The
+  // last three take one value each, so their filters are single-choice.
+  // With no Status picked the API returns Active fee structures only.
+  const [colFilters, setColFilters] = useState<{ program: string[]; intake: string; origin: string; status: string }>({ program: [], intake: '', origin: '', status: '' })
+  const [openColFilter, setOpenColFilter] = useState<string | null>(null)
+  const programFilter = colFilters.program
+  const hasColFilters = programFilter.length > 0 || !!colFilters.intake || !!colFilters.origin || !!colFilters.status
+  function setColFilter<K extends keyof typeof colFilters>(key: K, value: (typeof colFilters)[K]) {
+    setColFilters(f => ({ ...f, [key]: value }))
+    setPage(1)
+    setOpenColFilter(null)
+  }
+  function clearColFilters() { setColFilters({ program: [], intake: '', origin: '', status: '' }); setPage(1); setOpenColFilter(null) }
+
+  const listFilters: FeeStructureListFilters = {}
+  if (programFilter.length) listFilters.programGuids = programFilter
+  if (colFilters.intake) listFilters.intakeGuid = colFilters.intake
+  if (colFilters.origin) listFilters.localOrForeign = colFilters.origin === '1' ? 1 : 0
+  if (colFilters.status) listFilters.status = colFilters.status === 'true'
 
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
@@ -54,9 +68,11 @@ export default function Page() {
   // requested for the page on screen (see useProgramFeeStructuresPaged),
   // not the whole table in one 1000-row shot, same conversion Programme
   // Master's own table already went through.
-  const { data, isLoading, isFetching } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, programFilter?.programGuid)
+  const { data, isLoading, isFetching, isPlaceholderData } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, listFilters)
   const records = data?.items ?? []
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+  // A filter change keeps the old rows as placeholder data until the new
+  // page arrives — show the loading row instead of the stale result.
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
 
   // Programme column — one by-guids request for the programmes on this page.
   const programsByGuid = useProgramsByGuids(records.map(r => r.programGuid))
@@ -92,8 +108,8 @@ export default function Page() {
   // programme comes from a separate by-guids lookup; until it resolves the
   // row is kept, trusting the server's own ?search= match.
   function matchesSearch(r: ProgramFeeStructureHeader) {
-    // Kept client-side too, in case the backend ignores ?programGuid=.
-    if (programFilter && r.programGuid !== programFilter.programGuid) return false
+    // Kept client-side too, in case the backend ignores ?programGuids=.
+    if (programFilter.length && !programFilter.includes(r.programGuid)) return false
     if (searchTrimmed.length < MIN_SEARCH_CHARS) return true
     const programme = programmeOf(r.programGuid)
     // Trusts the server's ?search= until the programme name resolves.
@@ -106,7 +122,7 @@ export default function Page() {
 
   // Programmes whose name or code matches — listed first in the suggestions.
   // Picking one shows every fee structure under it, not just this page's.
-  const programMatches = searchTrimmed.length >= MIN_SEARCH_CHARS && !programFilter
+  const programMatches = searchTrimmed.length >= MIN_SEARCH_CHARS && !programFilter.length
     ? allPrograms
       .filter(p => `${p.programName} ${p.programCode}`.toLowerCase().includes(searchTrimmed.toLowerCase()))
       .slice(0, 5)
@@ -120,14 +136,18 @@ export default function Page() {
   function selectSuggestion(id: string) {
     if (id.startsWith('prog:')) {
       const prog = allPrograms.find(p => p.programGuid === id.slice(5))
-      if (prog) { setProgramFilter(prog); setSearch(''); setPage(1) }
+      if (prog) { setColFilter('program', [prog.programGuid]); setSearch('') }
       return
     }
     const rec = records.find(x => x.feeHdGuid === id.slice(4))
     if (rec) openViewModal(rec)
   }
 
-  function clearProgramFilter() { setProgramFilter(null); setPage(1) }
+  function clearProgramFilter() { setColFilter('program', []) }
+  // Badge label for the programme filter: the name when one is picked.
+  const programFilterLabel = programFilter.length === 1
+    ? allProgramsByGuid.get(programFilter[0])?.programName ?? '1 programme'
+    : `${programFilter.length} programmes`
 
   // Re-filter client-side on top of whatever the server sent back, so
   // results stay correct even if the backend doesn't actually honor
@@ -148,6 +168,25 @@ export default function Page() {
     if (!intakeGuid) return '—'
     const intake = intakeDropdownItems.find(i => i.intakeGuid === intakeGuid)
     return intake ? String(intake.intakeCode) : '—'
+  }
+
+  const programOptions = allPrograms.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+  const intakeOptions = intakeDropdownItems.map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` }))
+
+  function colTh(key: 'intake' | 'origin' | 'status', label: string, options: { value: string; label: string }[]) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isOpen={openColFilter === key}
+        activeFilter={colFilters[key] ? [colFilters[key]] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => setColFilter(key, vals[0] ?? '')}
+        onClear={() => setColFilter(key, '')}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
   }
 
   return (
@@ -175,9 +214,9 @@ export default function Page() {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
-          {programFilter && (
+          {programFilter.length > 0 && (
             <span className="badge badge-blue inline-flex items-center gap-1.5">
-              Programme: {programFilter.programName}
+              Programme: {programFilterLabel}
               <button type="button" onClick={clearProgramFilter} aria-label="Clear programme filter" title="Clear programme filter" className="inline-flex" style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit' }}>
                 <i className="lni lni-close" style={{ fontSize: 10 }}></i>
               </button>
@@ -185,7 +224,7 @@ export default function Page() {
           )}
           <TableSearch
             className="w-72"
-            placeholder={programFilter ? 'Search this programme’s fee structures…' : 'Search by fee code, description or programme…'}
+            placeholder={programFilter.length ? 'Search this programme’s fee structures…' : 'Search by fee code, description or programme…'}
             value={search}
             onChange={v => { setSearch(v); setPage(1) }}
             results={suggestions}
@@ -202,17 +241,26 @@ export default function Page() {
                 <th style={{ width: 48 }}></th>
                 <th>Fee Code</th>
                 <th>Description</th>
-                <th>Programme</th>
-                <th>Intake</th>
-                <th>Local / Foreign</th>
-                <th>Status</th>
+                <GuidColumnFilter
+                  label="Programme"
+                  options={programOptions}
+                  isOpen={openColFilter === 'program'}
+                  activeFilter={programFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'program' ? null : 'program') }}
+                  onSelect={vals => setColFilter('program', vals)}
+                  onClear={() => setColFilter('program', [])}
+                  onClose={() => setOpenColFilter(null)}
+                />
+                {colTh('intake', 'Intake', intakeOptions)}
+                {colTh('origin', 'Local / Foreign', [{ value: '0', label: 'Local' }, { value: '1', label: 'Foreign' }])}
+                {colTh('status', 'Status', [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }])}
               </tr>
             </thead>
             <tbody>
               {(isLoading || searchPending)
                 ? <TableLoadingState colSpan={999} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search || !!programFilter} onClearFilters={() => { setSearch(''); setProgramFilter(null); setPage(1) }} />
+                  ? <EmptyState colSpan={999} hasFilters={!!search || hasColFilters} onClearFilters={() => { setSearch(''); clearColFilters() }} />
                   : null}
               {!(isLoading || searchPending) && pageItems.map(r => {
                 const programme = programmeOf(r.programGuid)

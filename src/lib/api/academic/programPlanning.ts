@@ -29,14 +29,16 @@ export interface ProgramPlanningDto {
   term: number | null
 }
 
+// Each guid filter takes several values, sent as a repeated param
+// (?unitGuids=a&unitGuids=b, get-program-plannings.md 2026-12-01): values
+// within one filter are ORed, the filters themselves ANDed.
 export interface ProgramPlanningListParams {
-  unitGuid?: string | null
-  schoolGuid?: string | null
-  intakeGuid?: string | null
-  // Documented filter (get-program-plannings.md); combines with the others (AND).
-  lecturerGuid?: string | null
+  unitGuids?: string[]
+  schoolGuids?: string[]
+  intakeGuids?: string[]
+  lecturerGuids?: string[]
   // Matches course unit code/name, faculty code/name and intake description —
-  // not the lecturer's name, which is what lecturerGuid is for.
+  // not the lecturer's name, which is what lecturerGuids is for.
   search?: string | null
 }
 
@@ -119,11 +121,12 @@ export function getProgramPlannings(params: ProgramPlanningListParams = {}, page
   const q = params.search?.trim().toLowerCase() ?? ''
 
   if (MOCK_AUTH) {
+    const matches = (vals: string[] | undefined, v: string) => !vals?.length || vals.includes(v)
     const filtered = mockProgramPlannings.filter(p =>
-      (!params.unitGuid || p.unitGuid === params.unitGuid)
-      && (!params.schoolGuid || p.schoolGuid === params.schoolGuid)
-      && (!params.intakeGuid || p.intakeGuid === params.intakeGuid)
-      && (!params.lecturerGuid || p.lecturerGuid === params.lecturerGuid)
+      matches(params.unitGuids, p.unitGuid)
+      && matches(params.schoolGuids, p.schoolGuid)
+      && matches(params.intakeGuids, p.intakeGuid)
+      && matches(params.lecturerGuids, p.lecturerGuid)
       && (!q || `${p.employeeName ?? ''} ${p.courseUnitCode ?? ''} ${p.courseUnitName ?? ''}`.toLowerCase().includes(q)),
     )
     const start = (pageNumber - 1) * pageSize
@@ -139,10 +142,10 @@ export function getProgramPlannings(params: ProgramPlanningListParams = {}, page
     page: String(pageNumber),
     pageSize: String(pageSize),
   })
-  if (params.unitGuid) qs.set('unitGuid', params.unitGuid)
-  if (params.schoolGuid) qs.set('schoolGuid', params.schoolGuid)
-  if (params.intakeGuid) qs.set('intakeGuid', params.intakeGuid)
-  if (params.lecturerGuid) qs.set('lecturerGuid', params.lecturerGuid)
+  for (const g of params.unitGuids ?? []) qs.append('unitGuids', g)
+  for (const g of params.schoolGuids ?? []) qs.append('schoolGuids', g)
+  for (const g of params.intakeGuids ?? []) qs.append('intakeGuids', g)
+  for (const g of params.lecturerGuids ?? []) qs.append('lecturerGuids', g)
   if (q) qs.set('search', q)
 
   return apiGet<ProgramPlanningListResult | ProgramPlanningDto[] | null>(`/api/v1/academic/program-plannings?${qs.toString()}`)

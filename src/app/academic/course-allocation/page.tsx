@@ -15,7 +15,7 @@ import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { useFacultyDropdown } from '@/hooks/config/useFaculties'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { useProgramPlannings, useProgramPlanningsMulti, useCreateProgramPlannings, useUnallocatedCourseUnits, useUpdateProgramPlanning, useDeleteProgramPlanning } from '@/hooks/academic/useProgramPlannings'
+import { useProgramPlannings, useCreateProgramPlannings, useUnallocatedCourseUnits, useUpdateProgramPlanning, useDeleteProgramPlanning } from '@/hooks/academic/useProgramPlannings'
 import { PROGRAM_PLANNING_MAX_UNITS, type ProgramPlanningDto, type UnallocatedCourseUnit } from '@/lib/api/academic/programPlanning'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
@@ -97,11 +97,9 @@ export default function CourseAllocationPage() {
 
   const [search, setSearch] = useState('')
   const [committedSearch, setCommittedSearch] = useState('')
-  // Column filters (multi-select) for the list's lecturerGuid / unitGuid /
-  // schoolGuid / intakeGuid params (get-program-plannings.md). The endpoint
-  // takes one guid per filter: with at most one value per column it's a
-  // single paged request; otherwise one request per combination of picked
-  // values, merged by useProgramPlanningsMulti.
+  // Column filters (multi-select) for the list's lecturerGuids / unitGuids /
+  // schoolGuids / intakeGuids params (get-program-plannings.md), each sent
+  // as a repeated param — one paged request whatever is picked.
   const [lecturerFilter, setLecturerFilter] = useState<string[]>([])
   const [unitFilter, setUnitFilter] = useState<string[]>([])
   const [schoolFilter, setSchoolFilter] = useState<string[]>([])
@@ -111,24 +109,21 @@ export default function CourseAllocationPage() {
     const t = setTimeout(() => setCommittedSearch(search.trim()), 300)
     return () => clearTimeout(t)
   }, [search])
-  const combos = useMemo(() => {
-    const each = (vals: string[]) => (vals.length ? vals : [null])
-    const out: { search: string; lecturerGuid: string | null; unitGuid: string | null; schoolGuid: string | null; intakeGuid: string | null }[] = []
-    for (const lecturerGuid of each(lecturerFilter))
-      for (const unitGuid of each(unitFilter))
-        for (const schoolGuid of each(schoolFilter))
-          for (const intakeGuid of each(intakeFilter))
-            out.push({ search: committedSearch, lecturerGuid, unitGuid, schoolGuid, intakeGuid })
-    return out
-  }, [committedSearch, lecturerFilter, unitFilter, schoolFilter, intakeFilter])
-  const isMultiCombo = combos.length > 1
+  const listFilters = useMemo(() => ({
+    search: committedSearch,
+    lecturerGuids: lecturerFilter,
+    unitGuids: unitFilter,
+    schoolGuids: schoolFilter,
+    intakeGuids: intakeFilter,
+  }), [committedSearch, lecturerFilter, unitFilter, schoolFilter, intakeFilter])
   // One server page, newest intake first. The API's search doesn't cover the
-  // lecturer's name, so that has its own filter.
-  const single = useProgramPlannings(page, PAGE_SIZE, combos[0], !isMultiCombo)
-  const multi = useProgramPlanningsMulti(combos, page, PAGE_SIZE, isMultiCombo)
-  const isLoading = isMultiCombo ? multi.isLoading : single.isLoading
-  const listLoaded = isMultiCombo ? !multi.isLoading : !!single.data
-  const rows = useMemo(() => (isMultiCombo ? multi.items : single.data?.items ?? []), [isMultiCombo, multi.items, single.data])
+  // lecturer's name, so that has its own filter. A filter change keeps the
+  // old rows as placeholder data until the new page arrives — show the
+  // loading row instead of the stale result.
+  const list = useProgramPlannings(page, PAGE_SIZE, listFilters)
+  const isLoading = list.isLoading || (list.isFetching && list.isPlaceholderData)
+  const listLoaded = !!list.data
+  const rows = useMemo(() => list.data?.items ?? [], [list.data])
   const lecturerFilterOptions = useMemo(() => employeeDropdownItems.map(e => ({ value: e.employeeGuid, label: e.displayName })), [employeeDropdownItems])
   const schoolFilterOptions = useMemo(() => facultyDropdownItems.map(f => ({ value: f.facultyGuid, label: f.facultyCode ? `${f.facultyCode} — ${f.facultyName}` : f.facultyName })), [facultyDropdownItems])
   const intakeFilterOptions = useMemo(() => intakeDropdownItems.map(i => ({ value: i.intakeGuid, label: `${i.description} (${i.intakeCode})` })), [intakeDropdownItems])
@@ -202,7 +197,7 @@ export default function CourseAllocationPage() {
   // module treat deletes vs. saves differently too.
   const [saved, setSaved] = useState<{ title: string; subtitle: string } | null>(null)
 
-  const totalCount = isMultiCombo ? multi.totalCount : single.data?.totalCount ?? 0
+  const totalCount = list.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
 

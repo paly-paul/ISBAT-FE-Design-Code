@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient, useQueries, keepPreviousData } from '@tanstack/react-query'
-import { createIntake, CreateIntakeInput, deleteIntake, getCurrentIntake, getIntakeById, getIntakes, getIntakesPaged, Intake, updateIntake, getIntakesDropdown, type IntakeListFlags } from '@/lib/api/academic/intake'
+import { createIntake, CreateIntakeInput, deleteIntake, getCurrentIntake, getIntakeById, getIntakeFinancialYears, getIntakes, getIntakesPaged, Intake, updateIntake, getIntakesDropdown, type IntakeListFlags } from '@/lib/api/academic/intake'
 
 const INTAKES_KEY = ['intakes']
 
@@ -49,9 +49,19 @@ export function useIntakeSearch(search: string) {
 // see getIntakesPaged's own comment.
 export function useIntakesPaged(page: number, pageSize: number, search: string, flags: IntakeListFlags = {}) {
   return useQuery({
-    queryKey: [...INTAKES_KEY, 'paged', page, pageSize, search, !!flags.currentIntake, !!flags.currentAdmissionIntake],
+    queryKey: [...INTAKES_KEY, 'paged', page, pageSize, search, !!flags.currentIntake, !!flags.currentAdmissionIntake, flags.financialYear ?? null],
     queryFn: () => getIntakesPaged(page, pageSize, search, flags),
     placeholderData: keepPreviousData,
+  })
+}
+
+// Fin. Year filter options. Under INTAKES_KEY so an intake create / edit /
+// delete refreshes the list; fetched only once the filter is used.
+export function useIntakeFinancialYears(enabled: boolean) {
+  return useQuery({
+    queryKey: [...INTAKES_KEY, 'financial-years'],
+    queryFn: getIntakeFinancialYears,
+    enabled,
   })
 }
 

@@ -8,7 +8,7 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // put-update-announcement.md, delete-announcement.md — same shape on every
 // admin endpoint. GET /api/v1/students/announcements returns every
 // announcement (no date filter, unlike the student portal endpoint), newest
-// announceDate first, unpaginated, wrapped in `{ announcements: [...] }`.
+// announceDate first, paged, wrapped in `{ announcements: [...] }`.
 export interface AnnouncementItem {
   announcementGuid: string
   subject: string | null // immutable after creation
@@ -112,23 +112,27 @@ export interface AnnouncementPage {
   totalPages: number
 }
 
-// Server-side paged with page/pageSize — the same params and response fields
-// as the student portal endpoint (get-student-announcements.md); the admin
-// doc (get-admin-announcements.md) hasn't been updated yet. If the response
+// Server-side paged with page/pageSize, plus ?search= — a contains-match on
+// subject and body (get-admin-announcements.md, 2026-12-01). If the response
 // comes back without totalCount (an older backend returning every row), the
 // requested page is sliced from the full list so the table still pages.
-export function getAnnouncements(page: number, pageSize: number): Promise<AnnouncementPage> {
+export function getAnnouncements(page: number, pageSize: number, search = ''): Promise<AnnouncementPage> {
   const toPage = (all: AnnouncementItem[]): AnnouncementPage => ({
     announcements: all.slice((page - 1) * pageSize, page * pageSize),
     totalCount: all.length,
     totalPages: Math.ceil(all.length / pageSize),
   })
+  const q = search.trim()
   if (MOCK_AUTH) {
-    const sorted = [...mockAnnouncements].sort((a, b) => b.announceDate.localeCompare(a.announceDate))
+    const sorted = [...mockAnnouncements]
+      .filter(a => !q || `${a.subject ?? ''} ${a.announcementBody ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => b.announceDate.localeCompare(a.announceDate))
     return withMockProgramNames(sorted).then(toPage)
   }
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (q) params.set('search', q)
   return apiGet<{ announcements: AnnouncementItem[]; totalCount?: number; totalPages?: number } | null>(
-    `/api/v1/students/announcements?page=${page}&pageSize=${pageSize}`,
+    `/api/v1/students/announcements?${params.toString()}`,
   ).then(data => {
     const rows = data?.announcements ?? []
     if (typeof data?.totalCount !== 'number') return toPage(rows)

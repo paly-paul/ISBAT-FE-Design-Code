@@ -11,7 +11,7 @@ import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useRepetitionTagsPaged, useRepetitionTagsForLevels, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
+import { useRepetitionTagsPaged, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
@@ -81,24 +81,22 @@ export default function Page() {
 
   // Real server-side pagination (2026-09-09) — only PAGE_SIZE rows are ever
   // requested for the page on screen (see useRepetitionTagsPaged). Search and
-  // the Programme Level filter (programLevelGuid) are both applied by the
-  // server, so they cover every tag, not just the current page. One level →
-  // one paged request; several → useRepetitionTagsForLevels.
+  // the Programme Level filter (repeated ?programLevelGuids=) are both
+  // applied by the server, so they cover every tag, not just the current
+  // page — one paged request however many levels are picked.
   const [page, setPage] = useState(1)
   const searchTrimmed = search.trim()
   // Only actually queried once the term clears MIN_SEARCH_CHARS, same gate
   // TableSearch's own dropdown uses, so a 1-character keystroke doesn't fire
   // a request.
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const multiLevel = levelGuids.length > 1
-  const single = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids[0] ?? '', !multiLevel)
-  const multi = useRepetitionTagsForLevels(levelGuids, page, PAGE_SIZE, activeSearch, multiLevel)
-  const rows = multiLevel ? multi.items : single.data?.items ?? []
-  const totalCount = multiLevel ? multi.totalCount : single.data?.totalCount ?? 0
-  const isLoading = multiLevel ? multi.isLoading : single.isLoading
-  const isFetching = multiLevel ? multi.isFetching : single.isFetching
+  const { data, isLoading, isFetching, isPlaceholderData } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids)
+  const rows = data?.items ?? []
+  const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+  // A filter change keeps the old rows as placeholder data until the new
+  // page arrives — show the loading row instead of the stale result.
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
 
   // Filter options from GET /program-levels/dropdown, loaded once the filter opens.
   const { data: levels = [], isLoading: levelsLoading } = useProgramLevelsDropdown(levelFilterOpen || levelGuids.length > 0)

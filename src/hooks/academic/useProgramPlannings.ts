@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createProgramPlannings,
   deleteProgramPlanning,
@@ -27,45 +27,6 @@ export function useProgramPlannings(page: number, pageSize: number, filters: Pro
     gcTime: Infinity,
     enabled,
   })
-}
-
-// Several values picked in a column filter: the endpoint takes one guid per
-// filter, so the page sends one request per combination of picked values and
-// merges them (same approach as useStudentsFilterMulti). An allocation has
-// exactly one lecturer, unit, school and intake, so combinations never
-// overlap. The server orders each by intake, newest first
-// (get-program-plannings.md "Ordering"), so the first K rows of the merged
-// list are always among the first K of each combination: for page p fetch
-// each combination's first K = p × pageSize rows (rounded up to a chunk so
-// neighbouring pages share requests), merge by intake, and take page p.
-// The rows carry intakeCode, not the internal IntIntake key the server sorts
-// by; intakeCode rises with each new intake, so it gives the same order.
-const MULTI_CHUNK = 50
-
-export function useProgramPlanningsMulti(combos: ProgramPlanningListParams[], page: number, pageSize: number, enabled: boolean) {
-  const needed = page * pageSize
-  const fetchSize = Math.ceil(needed / MULTI_CHUNK) * MULTI_CHUNK
-  const results = useQueries({
-    queries: combos.map(f => ({
-      queryKey: [...PROGRAM_PLANNINGS_KEY, 'list', 1, fetchSize, f],
-      queryFn: () => getProgramPlannings(f, 1, fetchSize),
-      enabled,
-      staleTime: Infinity,
-      gcTime: Infinity,
-    })),
-  })
-  const ready = enabled && results.length > 0 && results.every(r => r.data)
-  // Array.prototype.sort is stable: ties keep combination order, then the
-  // server's own order within each combination.
-  const items: ProgramPlanningDto[] = ready
-    ? results.flatMap(r => r.data!.items).sort((a, b) => (b.intakeCode ?? 0) - (a.intakeCode ?? 0)).slice((page - 1) * pageSize, needed)
-    : []
-  const isError = results.some(r => r.isError)
-  return {
-    items,
-    totalCount: results.reduce((sum, r) => sum + (r.data?.totalCount ?? 0), 0),
-    isLoading: !isError && !ready,
-  }
 }
 
 export function useProgramPlanning(guid: string | null, enabled: boolean) {

@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut, AuthError } from '../client'
-import { dialCode, type Country } from '../academic/country'
+import { parseNumericDialCode } from '../academic/country'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -136,19 +136,21 @@ export interface Enquiry {
   spPhoneCountryGuid?: string | null
   spPhoneCountryName?: string | null
   spPhoneCountryPrefix?: string | null
+  // Numeric dialling codes of the two phone countries (the master's
+  // countryCode, e.g. "256"); null when no country is saved or the lookup
+  // failed. The *Prefix fields above are the short code ("UG"), not this.
+  mobileDialCode?: string | null
+  spPhoneDialCode?: string | null
+  // The enquiry's intake, resolved server-side (e.g. "20261", "Spring 2026").
+  intakeCode?: string | null
+  intakeName?: string | null
 }
 
-// Full number for display — just the digits when there's no code (older
-// enquiries). mobileCountryPrefix comes from the master's countryPrefix, which
-// isn't always a dial code (e.g. "IND"), so the code is taken the same way the
-// form's picker labels it: dialCode() of the saved country. The prefix is only
-// the fallback while the country list loads or if it doesn't have that country.
-export function formatEnquiryPhone(
-  e: Pick<Enquiry, 'mobile' | 'mobileCountryGuid' | 'mobileCountryPrefix'>,
-  countries: Pick<Country, 'countryGuid' | 'countryCode'>[] = [],
-): string {
-  const country = countries.find(c => c.countryGuid === e.mobileCountryGuid)
-  const prefix = country ? dialCode(country) : e.mobileCountryPrefix?.trim()
+// Full number for display, e.g. "+256 2637627", from the response's own
+// mobileDialCode — no countries lookup needed. Just the digits when there's
+// no code (older enquiries).
+export function formatEnquiryPhone(e: Pick<Enquiry, 'mobile' | 'mobileDialCode'>): string {
+  const prefix = parseNumericDialCode(e.mobileDialCode)
   return prefix ? `${prefix} ${e.mobile}` : e.mobile
 }
 

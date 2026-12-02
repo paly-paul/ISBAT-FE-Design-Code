@@ -253,6 +253,8 @@ export function getIntakes(page = 1, pageSize = 10, search = ''): Promise<Intake
 export interface IntakeListFlags {
   currentIntake?: boolean
   currentAdmissionIntake?: boolean
+  // ?financialYear= (start year, e.g. 2025 for 2025–26), ANDed with the rest.
+  financialYear?: number | null
 }
 
 export function getIntakesPaged(page = 1, pageSize = 10, search = '', flags: IntakeListFlags = {}): Promise<IntakeListResponse> {
@@ -265,6 +267,7 @@ export function getIntakesPaged(page = 1, pageSize = 10, search = '', flags: Int
           String(i.intakeCode).toLowerCase().includes(q.toLowerCase()))
       .filter(i => (!flags.currentIntake && !flags.currentAdmissionIntake)
         || (!!flags.currentIntake && i.currentIntake) || (!!flags.currentAdmissionIntake && i.currentAdmissionIntake))
+      .filter(i => !flags.financialYear || i.financialYear === flags.financialYear)
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
@@ -272,8 +275,18 @@ export function getIntakesPaged(page = 1, pageSize = 10, search = '', flags: Int
   if (q) params.set('search', q)
   if (flags.currentIntake) params.set('currentIntake', 'true')
   if (flags.currentAdmissionIntake) params.set('currentAdmissionIntake', 'true')
+  if (flags.financialYear) params.set('financialYear', String(flags.financialYear))
   return apiGet<IntakeListResponse | null>(`/api/v1/academic/intakes?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+}
+
+// GET /intakes/financial-years (get-intake-financial-years.md): the distinct
+// financial years on any intake, newest first — the Fin. Year filter options.
+export function getIntakeFinancialYears(): Promise<number[]> {
+  if (MOCK_AUTH) {
+    return Promise.resolve(Array.from(new Set(mockIntakes.map(i => i.financialYear))).sort((a, b) => b - a))
+  }
+  return apiGet<number[] | null>('/api/v1/academic/intakes/financial-years').then(data => data ?? [])
 }
 
 // Confirmed live (2026-09-10) that GET /api/v1/academic/intakes genuinely

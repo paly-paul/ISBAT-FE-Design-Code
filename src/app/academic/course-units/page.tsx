@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { SearchSelect } from '@/components/SearchSelect'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { CourseUnitFormModal } from '@/components/modals/academic/CourseUnitFormModal'
 import { ViewCourseUnitModal } from '@/components/modals/academic/ViewCourseUnitModal'
 import { ElectiveSelectModal } from '@/components/modals/academic/ElectiveSelectModal'
@@ -12,7 +14,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useCourseUnits, useCreateCourseUnit, useUpdateCourseUnit, useDeleteCourseUnit, CourseUnit } from '@/hooks/academic/useCourseUnits'
-import { getCourseUnitById } from '@/lib/api/academic/courseUnit'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { getCourseUnitById, type CourseUnitListFilters } from '@/lib/api/academic/courseUnit'
 import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -23,15 +26,22 @@ const PAGE_SIZE = 10
 // Intake/Skill/Repetition Tag's search boxes.
 const MIN_SEARCH_CHARS = 2
 
+type FlagCol = 'mid' | 'cw' | 'ca'
+const FLAG_OPTIONS = [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]
+
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  // Programme and Mid / CW / CA filters removed for now (2026-12-01, per
-  // request): GET /courseunits has no programGuid/mid/cw/ca params, so they
-  // could only work by downloading every course unit (useAllCourseUnits).
-  // Add them back once the backend supports those params.
+  // Mid / CW / CA header filters and the All Programmes picker go to the API
+  // as ?mid= / ?cw= / ?ca= / ?programGuid= (get-courseunits.md), so they cover
+  // every course unit. Each flag param takes one value, so its filter is
+  // single-choice: '1' (Yes) or '0' (No).
+  const [flagFilters, setFlagFilters] = useState<Record<FlagCol, string>>({ mid: '', cw: '', ca: '' })
+  const [openFilter, setOpenFilter] = useState<FlagCol | null>(null)
+  const [programFilter, setProgramFilter] = useState('')
+  const [programPickerOpen, setProgramPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [editingCourseUnitGuid, setEditingCourseUnitGuid] = useState<string | null>(null)
@@ -110,23 +120,60 @@ export default function Page() {
   // past 1000 rows, silently missed anything past that cap when searching too
   // (confirmed live: a freshly created unit past row 1000 of 1500 never
   // showed up in search results until this switched to server-side search).
-  const { data, isLoading, isFetching } = useCourseUnits(page, PAGE_SIZE, debouncedSearch)
+  const listFilters: CourseUnitListFilters = {}
+  for (const col of ['mid', 'cw', 'ca'] as const) {
+    if (flagFilters[col]) listFilters[col] = flagFilters[col] === '1' ? 1 : 0
+  }
+  if (programFilter) listFilters.programGuid = programFilter
+  const hasListFilters = Object.keys(listFilters).length > 0
+  const { data, isLoading, isFetching, isPlaceholderData } = useCourseUnits(page, PAGE_SIZE, debouncedSearch, listFilters)
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
+
+  // All Programmes options (GET /program-master/dropdown), loaded on first open.
+  const programQuery = useProgramDropdown(undefined, programPickerOpen || !!programFilter)
+  const programOptions = (programQuery.data ?? []).map(p => ({ value: p.programGuid, label: `${p.programCode} — ${p.programName}` }))
+
+  function setFlagFilter(col: FlagCol, value: string) {
+    setFlagFilters(f => ({ ...f, [col]: value }))
+    setOpenFilter(null)
+  }
+  function clearListFilters() {
+    setFlagFilters({ mid: '', cw: '', ca: '' })
+    setProgramFilter('')
+    setOpenFilter(null)
+  }
+  function flagTh(label: string, col: FlagCol) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={FLAG_OPTIONS}
+        isOpen={openFilter === col}
+        activeFilter={flagFilters[col] ? [flagFilters[col]] : []}
+        onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
+        onSelect={vals => setFlagFilter(col, vals[0] ?? '')}
+        onClear={() => setFlagFilter(col, '')}
+        onClose={() => setOpenFilter(null)}
+      />
+    )
+  }
 
   // One server page at a time; search is the API's own ?search=.
   const rows = data?.items ?? []
   const createCourseUnit = useCreateCourseUnit()
   const updateCourseUnit = useUpdateCourseUnit()
   const deleteCourseUnit = useDeleteCourseUnit()
-  const loading = isLoading || searchPending
+  // A filter change keeps the old rows as placeholder data until the new
+  // page arrives — show the loading row instead of the stale result.
+  const loading = isLoading || searchPending || (isFetching && isPlaceholderData)
 
-  // Reset back to page 1 whenever the (debounced) search term changes — the
-  // previous page offset almost never lands on a valid page of the new
-  // result set.
+  // Reset back to page 1 whenever the (debounced) search term or a filter
+  // changes — the previous page offset almost never lands on a valid page of
+  // the new result set.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch])
+  }, [debouncedSearch, flagFilters, programFilter])
 
   const pageItems = rows
   const totalCount = data?.totalCount ?? 0
@@ -171,8 +218,15 @@ export default function Page() {
         <div className="card">
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-book"></i></span> Course Unit Master</div>
-            {/* Programme filter removed 2026-12-01 until GET /courseunits
-                takes a programGuid param — see the note at the top. */}
+            <SearchSelect
+              className="w-64 text-[var(--fs-sm)]"
+              placeholder="All Programmes"
+              options={programOptions}
+              value={programFilter}
+              onOpenChange={setProgramPickerOpen}
+              isLoading={programQuery.isLoading}
+              onChange={setProgramFilter}
+            />
             {/* Semester / Type filters and Export hidden per request (2026-10-15).
             <div className="flex gap-2">
               <SearchSelect
@@ -197,9 +251,9 @@ export default function Page() {
                   <th>Unit Name</th>
                   <th>Credits</th>
                   <th>Chapters</th>
-                  <th>Mid</th>
-                  <th>CW</th>
-                  <th>CA</th>
+                  {flagTh('Mid', 'mid')}
+                  {flagTh('CW', 'cw')}
+                  {flagTh('CA', 'ca')}
                   <th>Syllabus</th>
                 </tr>
               </thead>
@@ -207,7 +261,7 @@ export default function Page() {
                 {loading
                   ? <TableLoadingState colSpan={999} />
                   : pageItems.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!debouncedSearch} onClearFilters={() => setSearch('')} />
+                    ? <EmptyState colSpan={999} hasFilters={!!debouncedSearch || hasListFilters} onClearFilters={() => { setSearch(''); clearListFilters() }} />
                     : null}
                 {!loading && pageItems.map((r) => (
                   <tr key={r.courseUnitGuid}>
