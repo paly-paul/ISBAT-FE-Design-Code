@@ -140,6 +140,12 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
           // previous-semester guard, missing exchange rate, …) all come
           // back as a plain message on the generic-failure branch —
           // surface it as-is rather than a generic "failed" toast.
+          // exchange_rate_missing and amount_exceeds_program_outstanding are
+          // shown as sent; base_currency_not_configured is a setup problem.
+          if (error instanceof AuthError && error.code === 'base_currency_not_configured') {
+            showToast(`${error.message} Please contact an administrator.`, 'error')
+            return
+          }
           showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')
         },
       },

@@ -1,5 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { StudentSearchScope } from '@/lib/api/finance/paymentConsole'
+import { useState } from 'react'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { PaymentHistoryFilterOptions, PaymentHistoryFilters, StudentSearchScope } from '@/lib/api/finance/paymentConsole'
 import { AuthError } from '@/lib/api/client'
 import {
   createAdvanceDeposit,
@@ -7,6 +8,7 @@ import {
   createPaymentOther,
   getAllOutstandingLedgers,
   getCurrentSemesterPayable,
+  getExchangeRateCheck,
   getLedgerOthers,
   getOutstandingLedgers,
   getPayableLedgers,
@@ -18,6 +20,7 @@ import {
   updatePayment,
   updatePaymentOther,
   AdvanceDepositInput,
+  ExchangeRateCheckParams,
   PaymentInput,
   PaymentOtherInput,
   PayableLedgersParams,
@@ -85,12 +88,32 @@ export function useOutstandingLedgers(applicationGuid: string | null, enabled: b
 
 // Discount-aware replacement for useOutstandingLedgers on Step 2's
 // Outstanding Balance display — see getCurrentSemesterPayable's own comment.
-// Same optional-studentGuid convention as useOutstandingLedgers.
-export function useCurrentSemesterPayable(applicationGuid: string | null, enabled: boolean, studentGuid?: string | null) {
+// Same optional-studentGuid convention as useOutstandingLedgers. Refetched
+// whenever the Payment Date or Currency Received changes (both in the key).
+export function useCurrentSemesterPayable(
+  applicationGuid: string | null,
+  enabled: boolean,
+  studentGuid?: string | null,
+  payDate?: string | null,
+  currencyGuid?: string | null,
+) {
   return useQuery({
-    queryKey: [...PAYMENT_CONSOLE_KEY, 'current-semester-payable', applicationGuid, studentGuid],
-    queryFn: () => getCurrentSemesterPayable(applicationGuid as string, studentGuid),
+    queryKey: [...PAYMENT_CONSOLE_KEY, 'current-semester-payable', applicationGuid, studentGuid, payDate ?? null, currencyGuid ?? null],
+    queryFn: () => getCurrentSemesterPayable(applicationGuid as string, studentGuid, payDate, currencyGuid),
     enabled: enabled && !!applicationGuid,
+    // Keeps the figures on screen while a new date or currency loads.
+    placeholderData: keepPreviousData,
+  })
+}
+
+// get-exchange-rate-check.md — run on a date or currency change, before the
+// preview. Not cached: a rate can be added by someone else at any time.
+export function useExchangeRateCheck(params: ExchangeRateCheckParams | null) {
+  return useQuery({
+    queryKey: [...PAYMENT_CONSOLE_KEY, 'exchange-rate-check', params],
+    queryFn: () => getExchangeRateCheck(params as ExchangeRateCheckParams),
+    enabled: !!params,
+    staleTime: 0,
   })
 }
 
@@ -127,16 +150,32 @@ export function usePaymentHistory(applicationGuid: string | null, enabled: boole
 // Cross-application ledger (GET .../payment-history, no guid) — genuinely
 // distinct from usePaymentHistory(applicationGuid, enabled) above, see the
 // getPaymentHistoryList() comment in lib/api/finance/paymentConsole.ts.
-// Backs the standalone /finance/payment-history page's server-side pagination
-// (the real totalCount runs into six figures — fetch-all-client-side, the old
-// mock page's approach, isn't viable here).
-export function usePaymentHistoryList(pageNumber: number, pageSize: number) {
-  return useQuery({
-    queryKey: [...PAYMENT_CONSOLE_KEY, 'payment-history-list', pageNumber, pageSize],
-    queryFn: () => getPaymentHistoryList(pageNumber, pageSize),
+// Backs the standalone /finance/payment-history page's server-side search,
+// filters and pagination (the real totalCount runs into six figures).
+//
+// Filter dropdown values come back in the same response, but only when asked
+// with includeFilterOptions=true (get-payment-receipts.md): ask on the first
+// load of each set of filters, and leave it out when only the page or page
+// size changes, keeping the lists already loaded for those filters.
+export function usePaymentHistoryList(filters: PaymentHistoryFilters, pageNumber: number, pageSize: number) {
+  const filterKey = JSON.stringify(filters)
+  const [options, setOptions] = useState<{ byKey: Record<string, PaymentHistoryFilterOptions>; latest: PaymentHistoryFilterOptions | null }>({ byKey: {}, latest: null })
+  const hasOptions = filterKey in options.byKey
+  const query = useQuery({
+    queryKey: [...PAYMENT_CONSOLE_KEY, 'payment-history-list', filters, pageNumber, pageSize],
+    queryFn: async () => {
+      const result = await getPaymentHistoryList(filters, pageNumber, pageSize, !hasOptions)
+      const loaded = result.filterOptions
+      if (loaded) setOptions(prev => ({ byKey: { ...prev.byKey, [filterKey]: loaded }, latest: loaded }))
+      return result
+    },
+    placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
     gcTime: Infinity,
   })
+  // While a new set of filters loads, the previous lists stay on screen.
+  const filterOptions = options.byKey[filterKey] ?? options.latest
+  return { ...query, filterOptions }
 }
 
 // params is expected to already be debounced by the caller (Step 3's Amount/
@@ -278,5 +317,5 @@ export function useCreateAdvanceDeposit() {
   })
 }
 
-export type { AdvanceDepositInput, AdvanceDepositResult, AllOutstandingItem, ApplicationSummary, CurrentSemesterPayableLedger, CurrentSemesterPayableResult, CurrentSemesterPayableTotal, CurrentSemesterUpcomingSemester, LedgerOthersDto, OutstandingLedger, PaidLedgerDto, PayableLedgerLine, PayableLedgersParams, PaymentHistoryEntry, PaymentHistoryListEntry, PaymentInput, PaymentOtherInput, PaymentOtherResult, PaymentResult, StudentProfile, UpdatePaymentInput } from '@/lib/api/finance/paymentConsole'
+export type { AdvanceDepositInput, AdvanceDepositResult, AllOutstandingItem, ApplicationSummary, CurrentSemesterPayableLedger, CurrentSemesterPayableResult, CurrentSemesterPayableTotal, CurrentSemesterUpcomingSemester, ExchangeRateCheckResult, LedgerOthersDto, MissingExchangeRateCurrency, OutstandingLedger, PaidLedgerDto, PayableLedgerLine, PayableLedgersParams, PaymentHistoryEntry, PaymentHistoryFilterOptions, PaymentHistoryFilters, PaymentHistoryListEntry, PaymentInput, PaymentOtherInput, PaymentOtherResult, PaymentResult, StudentProfile, UpdatePaymentInput } from '@/lib/api/finance/paymentConsole'
 export { PAYMENT_CATEGORY_LABELS, PAY_TYPE_LABELS, PAY_TYPE_TO_RECEIPT_CATEGORY } from '@/lib/api/finance/paymentConsole'

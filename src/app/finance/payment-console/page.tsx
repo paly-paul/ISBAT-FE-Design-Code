@@ -1,6 +1,7 @@
 'use client'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -22,7 +23,7 @@ import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
 import { useCurrenciesDropdown } from '@/hooks/finance/useCurrencies'
 import { findFinanceCurrency, getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
-import { useExchangeRatesByDate, ExchangeRate } from '@/hooks/finance/useExchangeRates'
+import { useExchangeRatesByDate, useCreateExchangeRate, ExchangeRate } from '@/hooks/finance/useExchangeRates'
 import { TodayExchangeRateModal } from '@/components/modals/finance/TodayExchangeRateModal'
 import { RatesAlreadySetNote } from '@/components/finance/RatesAlreadySetNote'
 import { useAdvanceStatusByPayment } from '@/hooks/finance/usePayments'
@@ -39,6 +40,7 @@ import {
   useSearchStudentsInfinite,
   useStudentProfile,
   useCurrentSemesterPayable,
+  useExchangeRateCheck,
   useAllOutstandingLedgers,
   useLedgerOthers,
   usePaymentHistory,
@@ -50,6 +52,7 @@ import {
   PAY_TYPE_TO_RECEIPT_CATEGORY,
   AllOutstandingItem,
   CurrentSemesterPayableTotal,
+  MissingExchangeRateCurrency,
   PaymentHistoryEntry,
 } from '@/hooks/finance/usePaymentConsole'
 import { useGrievanceFee, usePaymentOthersList, usePenaltyFee, useResitFee, type ResitFee, type ResitFeeSemester } from '@/hooks/finance/usePaymentOthers'
@@ -215,47 +218,6 @@ const PAY_TYPE_ICONS: Record<number, string> = {
 // page.tsx's own EMPTY_RATES. A module-level constant has one identity for
 // the app's whole lifetime.
 const EMPTY_RATES: ExchangeRate[] = []
-
-// Currency conversion for Outstanding Balance's Scheduled Bill/Outstanding
-// figures (per request, 2026-09-04). exRate was previously assumed to be
-// "this currency's units per 1 unit of the base currency" (a small fraction
-// for anything stronger than the base, e.g. USD ≈ 0.00026) — confirmed
-// WRONG against a real get-exchange-rate-exists response: USD came back as
-// exRate: 3774.90 and KSH as exRate: 29.16, both of which are exactly
-// "1 {currency} = {exRate} {base}" (real UGX/USD and UGX/KSH rates), not a
-// tiny fraction. exRate is actually base-currency units per 1 unit of the
-// given currency, the reverse of what this used to assume. Converting A→B
-// always routes through the base: amountInBase = amount * rateA (rateA
-// units of base per unit of A), amountInB = amountInBase / rateB. The base
-// currency itself has an implicit rate of 1 against itself (unaffected by
-// which direction that identity multiplication/division goes) — it has no
-// row in the exchange-rates board at all. Returns null (not a fallback
-// guess) when either currency's rate can't be resolved — a ledger with no
-// currencyGuid, or a currency with no rate on file for today — so callers
-// can show "no rate available" instead of silently wrong math.
-function convertAmount(
-  amount: number,
-  fromGuid: string | null,
-  toGuid: string | null,
-  baseGuid: string | null,
-  ratesByGuid: Map<string, number>,
-): number | null {
-  if (!fromGuid || !toGuid) return null
-  if (fromGuid === toGuid) return amount
-  const fromRate = fromGuid === baseGuid ? 1 : ratesByGuid.get(fromGuid)
-  const toRate = toGuid === baseGuid ? 1 : ratesByGuid.get(toGuid)
-  // A rate of exactly 0 is never a real "no rate available" — no currency
-  // trades at 0 units per 1 base — but it slips past the `== null` check
-  // above (0 isn't null), and amount / 0 produces Infinity, which then
-  // propagates into NaN once anything downstream multiplies/subtracts it.
-  // Confirmed root cause of the "∞ Total Payable / NaN Discount" bug: a
-  // currency the cashier hasn't entered today's rate for yet (e.g. USD/KSH
-  // before the Exchange Rates bar is filled in) can come back from the
-  // by-date board as an exRate: 0 row instead of being omitted entirely.
-  // Treat it the same as a missing rate — return null so callers show "—".
-  if (fromRate == null || toRate == null || fromRate <= 0 || toRate <= 0) return null
-  return (amount * fromRate) / toRate
-}
 
 function applicantName(a: { firstName: string | null; lastName: string | null }) {
   return `${a.firstName ?? ''}${a.lastName ? ` ${a.lastName}` : ''}`.trim() || '—'
@@ -762,7 +724,10 @@ export default function PaymentConsolePage() {
   // scoped to "this semester" server-side, so there's no client-side
   // semester-grouping/picking step left to do the way the old
   // ledgerGroups/currentSemesterGroup had to.
-  const { data: currentSemesterPayable, isLoading: isLedgersLoading } = useCurrentSemesterPayable(selectedApplicationGuid, !!selectedApplicationGuid, studentGuid)
+  // Sent with the Payment Date and Currency Received, and refetched when
+  // either changes (2026-12-01): the figures are for that date, and each
+  // ledger carries inSelectedCurrency amounts for the Fee Breakdown.
+  const { data: currentSemesterPayable, isLoading: isLedgersLoading } = useCurrentSemesterPayable(selectedApplicationGuid, !!selectedApplicationGuid, studentGuid, payDate || null, currencyGuid || null)
   const currentLedgers = currentSemesterPayable?.ledgers ?? []
   // Current semester paid up → the cashier can bill the next semester that
   // still owes. This only changes which ledgers Fee Breakdown shows: the
@@ -887,36 +852,42 @@ export default function PaymentConsolePage() {
     if (usdRateMissing && !usdPromptShown.current) { usdPromptShown.current = true; openRateModal(usdCurrency?.currencyGuid) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usdRateMissing])
-  const ratesByGuid = new Map(todayRates.map(r => [r.currencyGuid, r.exRate]))
   const targetOutstandingCurrency = currencies.find(c => c.currencyGuid === currencyGuid)
-  const targetCurrencyGuid = targetOutstandingCurrency?.currencyGuid ?? null
   const targetCurrencyName = targetOutstandingCurrency?.currencyName ?? ''
-  // null on a given ledger means its own currency (or the target's) has no
-  // resolvable rate — shown as "—" rather than silently defaulting to the
-  // original, unconverted figure, which would misreport what's actually
-  // owed in the chosen currency.
+  // Amounts in the Currency Received come from the server
+  // (ledgers[].inSelectedCurrency, current-semester-payable with currencyGuid
+  // and payDate) — never converted here. null when no currency is picked or
+  // the rate for the payment date is missing; that row then shows its own
+  // currency only.
   const convertedLedgers = ledgers.map(l => ({
     ...l,
-    convScheduled: convertAmount(l.ledgerAmount, l.currencyGuid, targetCurrencyGuid, baseCurrency?.currencyGuid ?? null, ratesByGuid),
-    convOutstanding: convertAmount(l.outstanding, l.currencyGuid, targetCurrencyGuid, baseCurrency?.currencyGuid ?? null, ratesByGuid),
+    convScheduled: l.inSelectedCurrency?.ledgerAmount ?? null,
+    convOutstanding: l.inSelectedCurrency?.outstanding ?? null,
   }))
   // The backend's own wording, once each (a discount group's ledgers repeat it).
   const discountMessages = [...new Set(ledgers.flatMap(l => l.discountMessage ? [l.discountMessage] : []))]
   const discountWarnings = [...new Set(ledgers.flatMap(l => l.discountWarning ? [l.discountWarning] : []))]
   const convertedTotalOutstanding = convertedLedgers.reduce((sum, l) => sum + (l.convOutstanding ?? 0), 0)
   // What the ledgers offer (discountAmount), earned or not.
-  const availableDiscount = ledgers.reduce((sum, l) => sum + (convertAmount(l.discountAmount, l.currencyGuid, targetCurrencyGuid, baseCurrency?.currencyGuid ?? null, ratesByGuid) ?? 0), 0)
-  // Owed once every discount is earned: only the "Full semester balance"
-  // quick-fill, which is the amount that earns them.
-  const convertedTotalNetPayable = ledgerTotals.reduce((sum, t) => {
-    const conv = convertAmount(t.totalNetPayable, t.currencyGuid, targetCurrencyGuid, baseCurrency?.currencyGuid ?? null, ratesByGuid)
-    return sum + (conv ?? 0)
-  }, 0)
+  const availableDiscount = ledgers.reduce((sum, l) => sum + (l.inSelectedCurrency?.discountAmount ?? 0), 0)
+  // What's due once the discounts are earned (each ledger's netPayable, which
+  // already includes the UGX last-fee rounding) — shown beside Full semester
+  // balance, which is the amount before discounts.
+  const netPayableInSelected = ledgers.every(l => l.inSelectedCurrency)
+    ? ledgers.reduce((sum, l) => sum + (l.inSelectedCurrency?.netPayable ?? 0), 0)
+    : null
+  // Full semester balance: the server's figure for the current semester
+  // (before discounts, UGX last-fee rounding included). For an upcoming
+  // semester there's no such figure, so its ledgers' outstanding in the
+  // selected currency is added up — null if any has no amount.
+  const fullSemesterBalance = payingNextSemester
+    ? (convertedLedgers.every(l => l.convOutstanding != null) ? convertedTotalOutstanding : null)
+    : currentSemesterPayable?.currentSemesterOutstandingInSelectedCurrency ?? null
   const hasUnconvertibleLedger = convertedLedgers.some(l => l.convOutstanding === null)
   // The header's semester tile follows the semester being paid. The API only
   // sends these figures for the current semester, and an upcoming semester's
-  // ledgers can mix currencies, so they're summed from the converted rows
-  // (the currency received) — and not shown at all if any row has no rate.
+  // ledgers can mix currencies, so they're summed from the rows in the
+  // currency received — and not shown at all if any row has no amount.
   const tileAmount = payingNextSemester ? convertedLedgers.reduce((sum, l) => sum + (l.convScheduled ?? 0), 0) : semesterAmount
   const tileOutstanding = payingNextSemester ? convertedLedgers.reduce((sum, l) => sum + (l.convOutstanding ?? 0), 0) : semesterOutstanding
   const tileRateMissing = payingNextSemester && (hasUnconvertibleLedger || convertedLedgers.some(l => l.convScheduled === null))
@@ -1090,11 +1061,66 @@ export default function PaymentConsolePage() {
   const payAmountNum = parseFloat(amount) || 0
   const payCurrencyCode = selectedCurrency?.currencyCode ?? ''
 
+  // Exchange rate check (get-exchange-rate-check.md): on a date or currency
+  // change, before the preview. A missing rate shows the server's message,
+  // skips the preview and disables Save and Full semester balance until the
+  // rate is added. A failed check doesn't block — the preview and submit
+  // apply the same rule and return their own message.
+  const rateCheckParams = useMemo(() => (
+    tuitionMode === 'payment' && selectedApplicationGuid && selectedCurrency && payDate
+      ? { applicationGuid: selectedApplicationGuid, studentGuid, currencyGuid: selectedCurrency.currencyGuid, payDate }
+      : null
+  ), [tuitionMode, selectedApplicationGuid, studentGuid, selectedCurrency, payDate])
+  const rateCheck = useExchangeRateCheck(rateCheckParams)
+  const rateMissing = rateCheck.data?.isRateMissing === true
+  const rateCheckPending = !!rateCheckParams && rateCheck.isPending
+
+  // Re-run everything that depends on the rate for this date: the check, the
+  // student figures and the preview (after a rate is added, or when the
+  // server reports one missing on submit).
+  const queryClient = useQueryClient()
+  function recheckExchangeRates() {
+    queryClient.invalidateQueries({ queryKey: ['payment-console', 'exchange-rate-check'] })
+    queryClient.invalidateQueries({ queryKey: ['payment-console', 'current-semester-payable'] })
+    queryClient.invalidateQueries({ queryKey: ['payment-console', 'payable-ledgers'] })
+  }
+
+  // Add exchange rate, per missing currency (post-exchange-rate.md). Saved
+  // for the selected Payment Date, not today — exDate is that yyyy-mm-dd
+  // string as-is, never converted to UTC. The currency can differ from
+  // Currency Received (UGX paid for a USD fee needs the USD rate).
+  const createExchangeRate = useCreateExchangeRate()
+  const [missingRateInputs, setMissingRateInputs] = useState<Record<string, string>>({})
+  const [savingRateGuid, setSavingRateGuid] = useState<string | null>(null)
+  async function addMissingRate(c: MissingExchangeRateCurrency) {
+    const rate = parseFloat(missingRateInputs[c.currencyGuid] ?? '')
+    if (!(rate > 0)) { showToast(`Enter the ${c.currencyCode} rate.`, 'warn'); return }
+    setSavingRateGuid(c.currencyGuid)
+    try {
+      await createExchangeRate.mutateAsync({ currencyGuid: c.currencyGuid, exRate: rate, exDate: payDate })
+      setMissingRateInputs(prev => ({ ...prev, [c.currencyGuid]: '' }))
+      showToast(`${c.currencyCode} rate saved for ${formatDate(payDate)}.`, 'success')
+      recheckExchangeRates()
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      // Someone else added it in the meantime — just check again.
+      if (/already exists/i.test(msg)) {
+        showToast(`A ${c.currencyCode} rate for ${formatDate(payDate)} was already added.`, 'success')
+        recheckExchangeRates()
+      } else {
+        showToast(msg || `Could not save the ${c.currencyCode} rate.`, 'error')
+      }
+    } finally {
+      setSavingRateGuid(null)
+    }
+  }
+
   const payableLedgersParams = useMemo(() => {
     const amt = parseFloat(debouncedAmount) || 0
     if (!selectedApplicationGuid || !selectedCurrency || amt <= 0 || !payDate) return null
+    if (rateCheckPending || rateMissing) return null
     return { applicationGuid: selectedApplicationGuid, studentGuid, amount: amt, currencyGuid: selectedCurrency.currencyGuid, payDate }
-  }, [selectedApplicationGuid, studentGuid, selectedCurrency, debouncedAmount, payDate])
+  }, [selectedApplicationGuid, studentGuid, selectedCurrency, debouncedAmount, payDate, rateCheckPending, rateMissing])
 
   // isError surfaced explicitly — same reasoning as isSearchError/
   // isProfileError above. A real failure here (confirmed live: "Today's
@@ -1112,10 +1138,18 @@ export default function PaymentConsolePage() {
   const previewCurrent = tuitionMode === 'payment' && (parseFloat(debouncedAmount) || 0) === payAmountNum
   const previewPending = tuitionMode === 'payment' && payAmountNum > 0 && (!previewCurrent || isPreviewLoading)
   const previewFailed = previewCurrent && payAmountNum > 0 && isPreviewError
-  const shownSemesterGuids = new Set(ledgers.map(l => l.semesterGuid))
-  const earnedDiscount = !previewCurrent ? 0 : (payableLedgers?.lines ?? [])
-    .filter(l => l.isDiscountLine && shownSemesterGuids.has(l.semesterGuid))
-    .reduce((sum, l) => sum + (convertAmount(Math.abs(l.amount), l.currencyGuid, targetCurrencyGuid, baseCurrency?.currencyGuid ?? null, ratesByGuid) ?? 0), 0)
+  // A discount line in the preview means that ledger's discount is earned;
+  // its amount in the Currency Received is the ledger's own
+  // inSelectedCurrency.discountAmount (the discount is all-or-nothing), so
+  // nothing is converted here.
+  const earnedDiscountKeys = new Set(
+    !previewCurrent ? [] : (payableLedgers?.lines ?? [])
+      .filter(l => l.isDiscountLine)
+      .map(l => `${l.semesterGuid}|${l.ledgerGuid}`),
+  )
+  const earnedDiscount = ledgers
+    .filter(l => earnedDiscountKeys.has(`${l.semesterGuid}|${l.ledgerGuid}`))
+    .reduce((sum, l) => sum + (l.inSelectedCurrency?.discountAmount ?? 0), 0)
   // Fee Breakdown's total and coverage bar, and Record Payment's summary. The
   // ledger table converts into the Currency Received, so the typed amount is
   // already in the same currency. Paying more than this semester owes is
@@ -1179,10 +1213,10 @@ export default function PaymentConsolePage() {
     !grievanceUnitFee || (amount > 0 && Math.abs(amount / grievanceUnitFee - Math.round(amount / grievanceUnitFee)) < 1e-9)
 
   // Penalty fee preview (step 3b, get-penalty-fee.md) — picking the class
-  // test or coursework penalty ledger shows its price, the cap, what the
-  // student has paid and the most that can be entered now, as returned. The
-  // amount stays editable: a multiple of unitAmount, at most maxPayableNow.
-  // maxPayableNow 0 means the cap is reached, so Save is not offered.
+  // test or coursework penalty ledger shows its price and what the student
+  // has paid this intake, as returned. The amount stays editable and must be
+  // a multiple of unitAmount. There's no maximum: the cap was removed
+  // (2026-12-01).
   const ctLedgerGuid = findPenaltyLedger(ledgerOthers, 'ClassTest')?.ledgerOthersGuid ?? null
   const cwLedgerGuid = findPenaltyLedger(ledgerOthers, 'Coursework')?.ledgerOthersGuid ?? null
   const hasCtRow = !!ctLedgerGuid && otherLedgerRows.some(r => r.ledgerOthersGuid === ctLedgerGuid)
@@ -1203,15 +1237,9 @@ export default function PaymentConsolePage() {
     const fee = penaltyFor(ledgerOthersGuid)?.query.data
     if (!fee) return null
     const fmt = (n: number) => n.toLocaleString('en-US')
-    if (fee.maxPayableNow <= 0) return `The student has reached the UGX ${fmt(fee.cap)} cap. No payment is needed.`
     if (fee.unitAmount > 0 && Math.abs(amount / fee.unitAmount - Math.round(amount / fee.unitAmount)) >= 1e-9) return `Enter a multiple of ${fmt(fee.unitAmount)}.`
-    if (amount > fee.maxPayableNow) return `The most you can enter now is ${fmt(fee.maxPayableNow)}.`
     return null
   }
-  const penaltyCapReached = otherLedgerRows.some(r => {
-    const fee = penaltyFor(r.ledgerOthersGuid)?.query.data
-    return !!fee && fee.maxPayableNow <= 0
-  })
 
   function handleSearchClick() {
     const term = search.trim()
@@ -1351,7 +1379,7 @@ export default function PaymentConsolePage() {
       setGrievanceRowError({ rowId: badGrievanceRow.id, msg: `Enter a multiple of ${grievanceUnitFee.toLocaleString('en-US')} (one unit is UGX ${grievanceUnitFee.toLocaleString('en-US')}).` })
       return
     }
-    // Penalty rows: a multiple of unitAmount, at most maxPayableNow.
+    // Penalty rows: a multiple of unitAmount.
     for (const r of validRows) {
       const msg = penaltyAmountError(r.ledgerOthersGuid, parseFloat(r.amount))
       if (msg) { setPenaltyRowError({ rowId: r.id, msg }); return }
@@ -1581,6 +1609,19 @@ export default function PaymentConsolePage() {
             return
           }
           const code = error instanceof AuthError ? error.code : undefined
+          // 400 exchange_rate_missing — a missing rate for the pay date, not
+          // an overpayment. Nothing was saved: show the message and run the
+          // rate check again, which offers Add exchange rate.
+          if (code === 'exchange_rate_missing') {
+            showToast(error.message, 'error')
+            recheckExchangeRates()
+            return
+          }
+          // 400 base_currency_not_configured — a system setup problem.
+          if (code === 'base_currency_not_configured') {
+            showToast(`${error.message} Please contact an administrator.`, 'error')
+            return
+          }
           // A rejection about one field (receipt book exhausted / wrong
           // category, bank, currency, amount over the programme's maximum)
           // goes under that field, so the cashier can fix it and resubmit.
@@ -1936,7 +1977,7 @@ export default function PaymentConsolePage() {
                         {tileRateMissing ? (
                           <>
                             <span className="pcx-figure-val">—</span>
-                            <span className="pcx-figure-note">No exchange rate for today</span>
+                            <span className="pcx-figure-note">No exchange rate for the payment date</span>
                           </>
                         ) : (
                           <>
@@ -2297,8 +2338,9 @@ export default function PaymentConsolePage() {
                         : isGrievanceFeeError ? { text: grievanceFeeErrorMsg, color: 'var(--red)' }
                         : grievanceUnitFee ? { text: `Grievance fee is UGX ${unitFeeText} per unit. Enter a multiple of ${unitFeeText} if paying for more than one unit.`, color: 'var(--g500)' }
                         : null
-                      // Penalty row (step 3b): the rule and the most that can
-                      // be entered now, as returned, or this row's rejection.
+                      // Penalty row (step 3b): the price and what the student
+                      // has paid this intake, as returned, or this row's
+                      // rejection.
                       const penalty = penaltyFor(row.ledgerOthersGuid)
                       const penaltyError = penaltyRowError?.rowId === row.id ? penaltyRowError.msg : null
                       const pf = penalty?.query.data
@@ -2306,8 +2348,7 @@ export default function PaymentConsolePage() {
                       const penaltyNote = !penalty ? null
                         : penaltyError ? { text: penaltyError, color: 'var(--red)' }
                         : penalty.query.error ? { text: penalty.query.error.message, color: 'var(--red)' }
-                        : pf && pf.maxPayableNow <= 0 ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission, up to UGX ${n(pf.cap)}. The student has paid ${n(pf.paidTotal)} and reached the cap: no payment is needed.`, color: 'var(--amber)' }
-                        : pf ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission, up to UGX ${n(pf.cap)}. The student has paid ${n(pf.paidTotal)}; the most you can enter now is ${n(pf.maxPayableNow)}.`, color: 'var(--g500)' }
+                        : pf ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission. The student has paid ${n(pf.paidTotal)} in this intake.`, color: 'var(--g500)' }
                         : null
                       const rowNote = resitNote ?? grievanceNote ?? penaltyNote
                       const rowError = grievanceError ?? penaltyError
@@ -2584,7 +2625,7 @@ export default function PaymentConsolePage() {
                     <button
                       type="button"
                       className="btn btn-primary btn-lg pcx-submit"
-                      disabled={isSavingOtherBatch || penaltyCapReached}
+                      disabled={isSavingOtherBatch}
                       onClick={otherSaveEntry}
                     >
                       <i className="lni lni-save"></i> {isSavingOtherBatch ? 'Saving…' : 'Save Payment'}
@@ -2748,7 +2789,7 @@ export default function PaymentConsolePage() {
                       {hasUnconvertibleLedger && (
                         <div className="warn-box mb-3">
                           <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 15, flexShrink: 0, marginTop: 1 }}></i>
-                          <div>Some ledgers couldn&apos;t be converted to {targetCurrencyName || 'the selected currency'} — no exchange rate is on file for today for that currency. Those rows show <span className="font-mono">—</span> below; the totals only include what could be converted.</div>
+                          <div>Some ledgers can&apos;t be shown in {targetCurrencyName || 'the selected currency'} — no exchange rate is on file for the payment date. Those rows show their own currency below; the totals only include what is shown in {targetCurrencyName || 'the selected currency'}.</div>
                         </div>
                       )}
                       <div className="recgrid pcx-ledgers">
@@ -2821,7 +2862,17 @@ export default function PaymentConsolePage() {
                                   {l.currencyCode && <span className="text-g400" style={{ display: 'block', fontSize: 11, fontWeight: 600 }}>({l.currencyCode})</span>}
                                 </span>
                               </span>
-                              <span data-label="Outstanding" className={isPaid ? 'font-bold text-green' : 'font-bold text-amber'}>{l.convOutstanding != null ? fmtAmt(l.convOutstanding) : '—'}</span>
+                              {/* No amount in the selected currency (no rate
+                                  for the payment date) → the ledger's own
+                                  currency only. */}
+                              <span data-label="Outstanding" className={isPaid ? 'font-bold text-green' : 'font-bold text-amber'}>
+                                {l.convOutstanding != null ? fmtAmt(l.convOutstanding) : (
+                                  <span>
+                                    {fmtAmt(l.outstanding)}
+                                    {l.currencyCode && <span className="text-g400" style={{ display: 'block', fontSize: 11, fontWeight: 600 }}>({l.currencyCode})</span>}
+                                  </span>
+                                )}
+                              </span>
                             </div>
                             </Fragment>
                           )
@@ -3047,15 +3098,69 @@ export default function PaymentConsolePage() {
                             </div>
                           </div>
 
-                          {convertedTotalNetPayable > 0 && (
+                          {/* Missing exchange rate for the payment date: the
+                              server's message, and Add exchange rate for each
+                              missing currency when the user may add one. The
+                              rate is saved for the Payment Date shown here,
+                              which can't be changed in this form. */}
+                          {rateMissing && rateCheck.data && (
+                            <div className="warn-box mb-3" role="alert">
+                              <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 15, flexShrink: 0, marginTop: 1 }}></i>
+                              <div className="min-w-0" style={{ flex: 1 }}>
+                                <div>{rateCheck.data.message}</div>
+                                {rateCheck.data.canAddRate && rateCheck.data.missingCurrencies.map(c => (
+                                  <div key={c.currencyGuid} className="mt-2">
+                                    <div className="lbl">Add exchange rate · {c.currencyCode} for {formatDate(payDate)}</div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span style={{ fontSize: 12.5 }}>1 {c.currencyCode} =</span>
+                                      <input
+                                        className="ctrl"
+                                        style={{ width: 140 }}
+                                        type="number" min={0} step={0.01} inputMode="decimal" placeholder="0.00"
+                                        aria-label={`${c.currencyCode} rate in ${baseCurrency?.currencyCode ?? 'the base currency'}`}
+                                        onKeyDown={e => { if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault() }}
+                                        value={missingRateInputs[c.currencyGuid] ?? ''}
+                                        onChange={e => setMissingRateInputs(prev => ({ ...prev, [c.currencyGuid]: e.target.value }))}
+                                      />
+                                      <span style={{ fontSize: 12.5 }}>{baseCurrency?.currencyCode ?? ''}</span>
+                                      <button
+                                        type="button"
+                                        className="btn btn-neu btn-sm"
+                                        disabled={!!savingRateGuid}
+                                        onClick={() => addMissingRate(c)}
+                                      >
+                                        {savingRateGuid === c.currencyGuid ? 'Saving…' : 'Add exchange rate'}
+                                      </button>
+                                    </div>
+                                    {c.lastRate != null && (
+                                      <div className="text-g500" style={{ fontSize: 11.5, marginTop: 4 }}>
+                                        Last rate {fmtAmt(c.lastRate)}{c.lastRateDate ? ` on ${formatDate(c.lastRateDate)}` : ''} (for reference only)
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Fills the semester's outstanding in the Currency
+                              Received — before discounts — so what's due after
+                              a discount is shown beside it. */}
+                          {fullSemesterBalance != null && fullSemesterBalance > 0 && (
                             <div className="pcx-quick">
                               <button
                                 type="button"
-                                className={`pcx-quick-btn${payAmountNum === Math.round(convertedTotalNetPayable * 100) / 100 ? ' active' : ''}`}
-                                onClick={() => { setAmount(String(Math.round(convertedTotalNetPayable * 100) / 100)); clearPayError('amount') }}
+                                className={`pcx-quick-btn${payAmountNum === fullSemesterBalance ? ' active' : ''}`}
+                                disabled={rateMissing}
+                                onClick={() => { setAmount(String(fullSemesterBalance)); clearPayError('amount') }}
                               >
-                                Full semester balance · {fmtAmt(convertedTotalNetPayable)}
+                                Full semester balance · {currentSemesterPayable?.selectedCurrencyCode ?? payCurrencyCode} {fmtAmt(fullSemesterBalance)}
                               </button>
+                              {availableDiscount > 0 && netPayableInSelected != null && (
+                                <span className="text-g500" style={{ fontSize: 12 }}>
+                                  Due after discount · {payCurrencyCode} {fmtAmt(netPayableInSelected)}
+                                </span>
+                              )}
                             </div>
                           )}
 
@@ -3143,7 +3248,7 @@ export default function PaymentConsolePage() {
                               Cancel
                             </button>
                             {permissions.add && (
-                              <button type="button" className="btn btn-primary btn-lg pcx-submit" disabled={createPayment.isPending} onClick={() => handleSave()}>
+                              <button type="button" className="btn btn-primary btn-lg pcx-submit" disabled={createPayment.isPending || rateMissing} onClick={() => handleSave()}>
                                 <i className="lni lni-printer"></i> {createPayment.isPending ? 'Saving…' : 'Save & Generate Receipt'}
                               </button>
                             )}
