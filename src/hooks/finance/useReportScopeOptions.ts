@@ -20,9 +20,17 @@ export const REPORT_MAX_BATCHES = 50
 // academic.program.get — a finance-only user got a 403 there and an empty
 // Programme / Semester / Batch cascade. Used by the Finance Dashboard student
 // lists and the Outstanding Report; both return programGuid/Code/Name.
-export function useReportScopeOptions(campusGuid: string, programGuid: string, semesterGuids: string[], { programDropdown = false }: { programDropdown?: boolean } = {}) {
+//
+// `sponsors`: false skips the Sponsor list for callers with no Sponsor filter
+// (the Finance Dashboard student lists).
+export function useReportScopeOptions(
+  campusGuid: string,
+  programGuid: string,
+  semesterGuids: string[],
+  { programDropdown = false, sponsors = true }: { programDropdown?: boolean; sponsors?: boolean } = {},
+) {
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
-  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'all'], queryFn: () => getSponsorCategories(1, 100) })
+  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'all'], queryFn: () => getSponsorCategories(1, 100), enabled: sponsors })
   const programsQuery = useQuery<{ programGuid: string; programCode: string; programName: string }[]>({
     queryKey: ['academic', 'program-master', programDropdown ? 'dropdown-by-campus' : 'by-campus', campusGuid],
     queryFn: () => (programDropdown ? getApprovedProgramsByCampus(campusGuid) : getProgramMastersByCampus(campusGuid)),
