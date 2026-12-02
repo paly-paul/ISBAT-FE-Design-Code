@@ -15,6 +15,7 @@ import { getExamRules, ExamRuleDto } from '@/lib/api/assessment/examRule'
 import TimeRangePicker from '@/components/TimeRangePicker'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 // The CW / Class Test / CA / Mock window is held as one "YYYY-MM-DDTHH:mm" string;
@@ -156,6 +157,7 @@ export function BulkScheduleModal({
   // Execution
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   // 1. Fetch Exam Rules once
   useEffect(() => {
@@ -179,6 +181,7 @@ export function BulkScheduleModal({
     setIsPreviewLoading(true)
     setPreviewError(null)
     setSubmitError(null)
+    setSavedInfo(null)
 
     // Set fallback default dates (e.g. tomorrow)
     const tomorrow = new Date()
@@ -308,6 +311,20 @@ export function BulkScheduleModal({
 
   if (!isOpen || !scope) return null
 
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        zIndex={680}
+        onClose={() => {
+          setSavedInfo(null)
+          onClose()
+        }}
+      />
+    )
+  }
+
   // 3. Handle Form Submission
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -436,7 +453,10 @@ export function BulkScheduleModal({
       }
 
       onSuccess(updatedCount, resMessage)
-      onClose()
+      setSavedInfo({
+        title: isEditMode ? `${config.badge} Schedule Updated!` : `${config.badge} Scheduled!`,
+        subtitle: resMessage,
+      })
     } catch (err: any) {
       setSubmitError(extractApiErrorMessage(err, 'Failed to update schedule. Please check inputs and try again.'))
     } finally {

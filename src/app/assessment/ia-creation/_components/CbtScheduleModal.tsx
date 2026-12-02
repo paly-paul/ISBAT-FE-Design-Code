@@ -8,7 +8,7 @@ import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
 import { useIaTestSchedule, useUpdateIaTestSchedule } from '@/hooks/assessment/useIaTestSchedule'
 import { useExamRules } from '@/hooks/assessment/useExamRules'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
@@ -191,7 +191,6 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
         publishStatus,
         examRuleGuid,
       })
-      showToast('CBT Scheduled successfully', 'success')
       setSaved(true)
     } catch (err: any) {
       const errorMsg = extractApiErrorMessage(err, 'Failed to save schedule.')
@@ -203,15 +202,11 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
 
   if (saved) {
     return (
-      <div className="modal-overlay open">
-        <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
-          <SuccessPopup
-            title="Class Test Scheduled!"
-            subtitle="The class test schedule has been saved successfully."
-            onClose={() => { setSaved(false); onClose(); }}
-          />
-        </div>
-      </div>
+      <SuccessPopupModal
+        title="Class Test Scheduled!"
+        subtitle="The class test schedule has been saved successfully."
+        onClose={() => { setSaved(false); onClose() }}
+      />
     )
   }
 

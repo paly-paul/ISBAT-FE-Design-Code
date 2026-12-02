@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import DatePicker from '@/components/DatePicker'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useCreateProjectReview,
   useUpdateProjectReview,
@@ -19,6 +21,7 @@ export function ProjectReviewFormModal({ isOpen, onClose, proposalGuid, reviewGu
   const [recommendations, setRecommendations] = useState('')
   const [currentStatus, setCurrentStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   const isEdit = !!reviewGuid
 
@@ -28,7 +31,9 @@ export function ProjectReviewFormModal({ isOpen, onClose, proposalGuid, reviewGu
   const updateMut = useUpdateProjectReview()
 
   useEffect(() => {
-    if (isOpen && !isEdit) {
+    if (!isOpen) {
+      setSavedInfo(null)
+    } else if (!isEdit) {
       setReviewDate(new Date().toISOString().split('T')[0])
       setRecommendations('')
       setCurrentStatus('')
@@ -66,28 +71,45 @@ export function ProjectReviewFormModal({ isOpen, onClose, proposalGuid, reviewGu
 
     if (isEdit) {
       updateMut.mutate({ reviewGuid: reviewGuid!, req: reqData }, {
-        onSuccess: () => {
+        onSuccess: (res: any) => {
           if (onSuccess) onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Review Updated!',
+            subtitle: res?.message || 'Project review updated successfully.',
+          })
         },
         onError: (err: any) => {
-          setErrorMsg(err?.message || 'Failed to update review.')
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to update review.'))
         }
       })
     } else {
       createMut.mutate({ proposalGuid, req: reqData }, {
-        onSuccess: () => {
+        onSuccess: (res: any) => {
           if (onSuccess) onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Review Added!',
+            subtitle: res?.message || 'Project review added successfully.',
+          })
         },
         onError: (err: any) => {
-          setErrorMsg(err?.message || 'Failed to create review.')
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to create review.'))
         }
       })
     }
   }
 
   if (!isOpen) return null
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        onClose={() => { setSavedInfo(null); onClose() }}
+        zIndex={680}
+      />
+    )
+  }
 
   return (
     <div className="modal-overlay open">

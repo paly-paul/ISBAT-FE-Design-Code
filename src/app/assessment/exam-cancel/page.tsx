@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   SEARCH_MAX_RESULTS,
@@ -35,13 +37,14 @@ const STATUS_BADGE: Record<number, { cls: string; label: string; icon: string }>
 }
 
 function errCode(err: unknown) { return (err as { code?: string } | null)?.code }
-function errMsg(err: unknown, fallback: string) { return (err as { message?: string } | null)?.message || fallback }
+function errMsg(err: unknown, fallback: string) { return extractApiErrorMessage(err, fallback) }
 
 type ConfirmState = { title: string; body: React.ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void } | null
 
 export default function ExamCancelPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4500) }
 
   // ── Student picker ───────────────────────────────────────────────────────
@@ -109,17 +112,13 @@ export default function ExamCancelPage() {
       confirmLabel: 'Delete attempt',
       danger: true,
       onConfirm: () => cancelMut.mutate({ studentGuid, courseUnitGuid, category }, {
-        onSuccess: () => showToast(`${categoryLabel} attempt cancelled. ${student!.studentName ?? 'The student'} can sit it again.`, 'success'),
-        onError: err => {
-          // The legacy "Could not delete.....!" (404) means the delete matched
-          // nothing — no attempt of this kind exists in the current intake.
-          // Other 404s ("No assessment found…") already say what's wrong.
-          if (errCode(err) === 'not_found' && /could not delete/i.test(errMsg(err, ''))) {
-            showToast(`Nothing to cancel: ${student?.studentName ?? 'this student'} has no ${categoryLabel} attempt for ${unit?.courseUnitName ?? 'this unit'} in the current intake.`, 'warn')
-          } else {
-            showToast(errMsg(err, 'Could not cancel the attempt.'), 'error')
-          }
+        onSuccess: (res) => {
+          setSuccessModal({
+            title: 'Attempt Cancelled!',
+            subtitle: (res as { message?: string | null } | null)?.message || `${categoryLabel} attempt cancelled. ${student!.studentName ?? 'The student'} can sit it again.`,
+          })
         },
+        onError: err => showToast(errMsg(err, 'Could not cancel the attempt.'), 'error'),
       }),
     })
   }
@@ -132,7 +131,10 @@ export default function ExamCancelPage() {
       onSuccess: res => {
         setExtraMinutes('')
         const left = Math.floor((res?.balanceTimeSeconds ?? 0) / 60)
-        showToast(`Extra time saved. ${student!.studentName ?? 'The student'} now has ${left} minute${left === 1 ? '' : 's'} on the Class Test, and the test is reopened.`, 'success')
+        setSuccessModal({
+          title: 'Extra Time Saved!',
+          subtitle: (res as { message?: string | null } | null)?.message || `Extra time saved. ${student!.studentName ?? 'The student'} now has ${left} minute${left === 1 ? '' : 's'} on the Class Test, and the test is reopened.`,
+        })
       },
       onError: err => showToast(errMsg(err, 'Could not save the extra time.'), 'error'),
     })
@@ -359,6 +361,13 @@ export default function ExamCancelPage() {
       )}
 
       <Toast toast={toast} />
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
     </>
   )
 }

@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react'
 import Link from 'next/link'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -96,6 +97,7 @@ export default function IaCreationPage() {
   const [selectedCwGuid, setSelectedCwGuid] = useState<string | null>(null)
   const [selectedCbtData, setSelectedCbtData] = useState<{ testGuid: string, unitCode: string, unitName: string } | null>(null)
   const [selectedUeData, setSelectedUeData] = useState<{ examGuid: string, unitCode: string, unitName: string } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Data fetching ─────────────────────────────────
   // Structures are only created/edited for the current academic intake — the
@@ -153,12 +155,15 @@ export default function IaCreationPage() {
       return
     }
     try {
-      await createMut.mutateAsync({
+      const res = await createMut.mutateAsync({
         programGuid: selectedProgramGuid,
         semesterGuid: selectedSemesterGuid,
         intakeGuid: selectedIntakeGuid,
       })
-      showToast('IA Structure created successfully.', 'success')
+      setSuccessModal({
+        title: 'IA Structure Created!',
+        subtitle: (res as { message?: string | null } | null)?.message || 'IA Structure created successfully.',
+      })
     } catch (err: any) {
       // AuthError carries the envelope's code, not the HTTP status.
       if (err?.code === 'conflict') {
@@ -429,6 +434,13 @@ export default function IaCreationPage() {
       </div>
 
       <Toast toast={toast} onClose={() => setToast(null)} />
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
 
       {viewingRow && (
         <IaStructureViewModal

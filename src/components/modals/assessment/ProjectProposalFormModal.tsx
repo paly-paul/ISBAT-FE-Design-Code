@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useProjectProposalUnits,
   useProjectProposalEligibleStudents,
@@ -28,6 +30,7 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
   const [synopsisFile, setSynopsisFile] = useState<File | null>(null)
   const [removeSynopsis, setRemoveSynopsis] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   const isEdit = !!proposalGuid
 
@@ -39,7 +42,9 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
   const updateMut = useUpdateProjectProposal()
 
   useEffect(() => {
-    if (isOpen && !isEdit) {
+    if (!isOpen) {
+      setSavedInfo(null)
+    } else if (!isEdit) {
       setUnitGuid('')
       setStudentGuid('')
       setProjectName('')
@@ -95,28 +100,45 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
 
     if (isEdit) {
       updateMut.mutate({ guid: proposalGuid!, req: formData }, {
-        onSuccess: () => {
+        onSuccess: (res: any) => {
           if (onSuccess) onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Proposal Updated!',
+            subtitle: res?.message || 'Project proposal updated successfully.',
+          })
         },
         onError: (err: any) => {
-          setErrorMsg(err?.message || 'Failed to update proposal.')
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to update proposal.'))
         }
       })
     } else {
       createMut.mutate(formData, {
-        onSuccess: () => {
+        onSuccess: (res: any) => {
           if (onSuccess) onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Proposal Created!',
+            subtitle: res?.message || 'Project proposal created successfully.',
+          })
         },
         onError: (err: any) => {
-          setErrorMsg(err?.message || 'Failed to create proposal.')
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to create proposal.'))
         }
       })
     }
   }
 
   if (!isOpen) return null
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        onClose={() => { setSavedInfo(null); onClose() }}
+        zIndex={680}
+      />
+    )
+  }
 
   return (
     <div className="modal-overlay open">

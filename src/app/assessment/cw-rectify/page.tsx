@@ -3,6 +3,8 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   useCwIntakes,
@@ -71,8 +73,9 @@ const STATUS_CONFIG: Record<
 
 export default function CwRectificationPage() {
   const permissions = usePagePermissions()
-  // ── Toast State ─────────────────────────────────────────────────────────────
+  // ── Toast & Success Modal State ─────────────────────────────────────────────
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const showToast = (msg: string, type: string = 'success') => {
     setToast({ msg, type })
     setTimeout(() => setToast(null), 3500)
@@ -258,16 +261,22 @@ export default function CwRectificationPage() {
           courseworkGuid: selectedCourseworkGuid,
           studentGuid: selectedStudentGuid,
         })
-        showToast(res.message || 'Coursework reopened. Resubmission enabled.', 'success')
+        setSuccessModal({
+          title: 'Coursework Reopened!',
+          subtitle: res.message || 'Coursework reopened. Resubmission enabled.',
+        })
       } else if (confirmAction === 'reevaluate') {
         const res = await reevaluateMutation.mutateAsync({
           courseworkGuid: selectedCourseworkGuid,
           studentGuid: selectedStudentGuid,
         })
-        showToast(res.message || 'Evaluation revoked. Script awaiting re-marking.', 'success')
+        setSuccessModal({
+          title: 'Evaluation Revoked!',
+          subtitle: res.message || 'Evaluation revoked. Script awaiting re-marking.',
+        })
       }
     } catch (err: any) {
-      showToast(err?.message || 'Action failed. Please check network.', 'error')
+      showToast(extractApiErrorMessage(err, 'Action failed. Please check network.'), 'error')
     } finally {
       setConfirmAction(null)
       setReEvalReason('')
@@ -919,6 +928,13 @@ export default function CwRectificationPage() {
       )}
 
       <Toast toast={toast} />
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { useState, useEffect } from 'react'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -113,6 +115,7 @@ export default function ResitMarkUpdatePage() {
   const [pushModalData, setPushModalData] = useState<ResitMarkUpdateItem | null>(null)
   const pushMutation = usePushResitMarkUpdate()
   const [toastMsg, setToastMsg] = useState<{msg: string, type: 'success' | 'error'} | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const showToast = (msg: string, type: 'success' | 'error') => {
     setToastMsg({ msg, type })
@@ -125,13 +128,16 @@ export default function ResitMarkUpdatePage() {
       onSuccess: (res) => {
         const iaMsg = res.ia.status === 3 ? `IA updated to ${res.ia.newMark}.` : res.ia.status === 4 ? `IA not updated — mark not higher.` : `IA stays pending.`
         const ueMsg = res.ue.status === 3 ? `UE updated to ${res.ue.newMark}.` : res.ue.status === 4 ? `UE not updated — mark not higher.` : `UE stays pending.`
-        showToast(`${iaMsg} ${ueMsg}`, 'success')
+        setSuccessModal({
+          title: 'Resit Marks Pushed!',
+          subtitle: (res as { message?: string | null } | null)?.message || `${iaMsg} ${ueMsg}`,
+        })
         setPushModalData(null)
       },
       // 400 / 409: the server's message; 404: the application is gone. Reload
       // the list either way (resit-mark-update-page.md, Error handling).
       onError: (err: any) => {
-        showToast(err?.message || (err?.code === 'not_found' ? 'This application no longer exists.' : 'Error pushing marks'), 'error')
+        showToast(extractApiErrorMessage(err, err?.code === 'not_found' ? 'This application no longer exists.' : 'Error pushing marks'), 'error')
         setPushModalData(null)
         queryClient.invalidateQueries({ queryKey: RESIT_MARK_UPDATES_KEYS.lists() })
       }
@@ -427,6 +433,13 @@ export default function ResitMarkUpdatePage() {
             </div>
           </div>
         </div>
+      )}
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
       )}
     </div>
   )

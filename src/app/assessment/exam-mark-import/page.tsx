@@ -3,6 +3,8 @@
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useMemo, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import {
@@ -38,7 +40,7 @@ const CELL_OF: Record<string, 'student' | 'sem' | 'session' | 'unit' | 'ia' | 'u
 }
 
 function errMsg(err: unknown, fallback: string) {
-  return (err as { message?: string } | null)?.message || fallback
+  return extractApiErrorMessage(err, fallback)
 }
 function fmtMark(n: number | null) {
   if (n === null) return '—'
@@ -69,6 +71,7 @@ export default function ExamMarkImportPage() {
   const [onlyProblems, setOnlyProblems] = useState(false)
   const [page, setPage] = useState(1)
   const [confirmSave, setConfirmSave] = useState(false)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const busy = sheetsMut.isPending || previewMut.isPending || importMut.isPending
 
@@ -123,7 +126,11 @@ export default function ExamMarkImportPage() {
     if (!file || !sheet || !rows) return
     importMut.mutate({ file, sheetName: sheet }, {
       onSuccess: res => {
-        showToast(res.message || `${(res.savedCount || rows.length).toLocaleString()} exam results saved.`, 'success')
+        const savedTotal = res.savedCount || rows.length
+        setSuccessModal({
+          title: 'Exam Results Saved!',
+          subtitle: res.message || `${savedTotal.toLocaleString()} exam results saved.`,
+        })
         clearAll()
       },
       onError: err => {
@@ -317,6 +324,14 @@ export default function ExamMarkImportPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
       )}
 
       <Toast toast={toast} />

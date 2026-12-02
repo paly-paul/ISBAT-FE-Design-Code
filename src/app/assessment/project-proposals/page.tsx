@@ -299,7 +299,6 @@ export default function ProjectProposalsPage() {
           setEditingGuid(null)
         }} 
         proposalGuid={editingGuid}
-        onSuccess={() => showToast(editingGuid ? 'Proposal updated successfully' : 'Proposal created successfully', 'success')}
       />
 
       <ProjectProposalViewModal
@@ -322,7 +321,6 @@ export default function ProjectProposalsPage() {
         }}
         proposalGuid={uploadingGuid}
         initialRow={uploadingRow}
-        onSuccess={() => showToast('Document uploaded successfully', 'success')}
       />
 
       {isConfirmDeleteOpen && deletingGuid && (

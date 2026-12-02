@@ -266,10 +266,8 @@ export default function BulkExamSchedulerPage() {
     })
   }
 
-  // Success handler from modal
-  function handleScheduleSuccess(updatedCount: number, message: string) {
-    showToast(message, 'success')
-
+  // Success handler from modal (BulkScheduleModal swaps to SuccessPopupModal itself)
+  function handleScheduleSuccess() {
     if (!activeModalType || !activeModalScope) return
 
     if (activeModalScope.isBulkAll) {

@@ -12,6 +12,8 @@ import {
 } from '@/hooks/assessment/useResitApply'
 import { ResitEligibleStudentDto, ResitApplicationListItemDto } from '@/lib/api/assessment/resitApply'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { TableSearch } from '@/components/TableSearch'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -23,6 +25,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 export default function ResitApplyPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
   // Toast doesn't dismiss itself; clear each one after 3.5s.
   useEffect(() => {
     if (!toast) return
@@ -125,14 +128,18 @@ export default function ResitApplyPage() {
       studentGuid: selectedStudent.studentGuid,
       data: { courseUnitGuid, cw, ue, ueType }
     }, {
-      onSuccess: () => {
-        setToast({ msg: editingGuid ? 'Application updated.' : 'Resit applied successfully.', type: 'success' })
+      onSuccess: (res) => {
+        const isEdit = !!editingGuid
+        setSuccessModal({
+          title: isEdit ? 'Application Updated!' : 'Resit Applied!',
+          subtitle: (res as { message?: string | null } | null)?.message || (isEdit ? 'Application updated.' : 'Resit applied successfully.'),
+        })
         handleCancelEdit()
       },
       onError: (err) => {
         // AuthError: message = errors[0]; validation_error carries them all.
         const e = err as { code?: string; message?: string; errors?: string[] } | null
-        const msg = e?.code === 'validation_error' && e.errors?.length ? e.errors.join(' ') : e?.message || 'Failed to submit'
+        const msg = e?.code === 'validation_error' && e.errors?.length ? e.errors.join(' ') : extractApiErrorMessage(err, 'Failed to submit')
         setToast({ msg, type: 'error' })
         // bad_request cases (resit-apply-page.md, step 5.5).
         if (/no current intake|no active resit/i.test(msg)) setPeriodClosed(msg)
@@ -527,6 +534,13 @@ export default function ResitApplyPage() {
       )}
 
       <Toast toast={toast} />
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
     </div>
   )
 }

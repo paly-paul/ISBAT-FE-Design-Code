@@ -638,7 +638,7 @@ function HallTicketPageContent() {
             </div>
 
             {/* 4 Clickable Summary KPI Filter Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
               {(
                 [
                   { id: 'all', label: 'All students', dotClass: 'bg-blue-600', count: kpiCounts.all },

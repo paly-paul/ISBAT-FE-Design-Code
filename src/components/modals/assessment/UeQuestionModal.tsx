@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react'
 import { UeQuestionDto, SaveUeQuestionRequest } from '@/lib/api/assessment/ueQuestions'
 import { useCreateUeQuestion, useUpdateUeQuestion } from '@/hooks/assessment/useUeQuestions'
 import { RichTextEditor, isHtmlEmpty, sanitizeRichContent } from '@/components/RichTextEditor'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface UeQuestionModalProps {
   isOpen: boolean
@@ -42,6 +44,7 @@ export function UeQuestionModal({
   const [selectedCorrectOptionIndex, setSelectedCorrectOptionIndex] = useState<number>(0)
   const [descriptiveAnswer, setDescriptiveAnswer] = useState<string>(question?.answerText ?? '')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   const createMut = useCreateUeQuestion()
   const updateMut = useUpdateUeQuestion()
@@ -78,9 +81,24 @@ export function UeQuestionModal({
       setDescriptiveAnswer('')
     }
     setErrorMsg(null)
+    setSavedInfo(null)
   }, [question, defaultLevel, isOpen])
 
   if (!isOpen) return null
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        zIndex={680}
+        onClose={() => {
+          setSavedInfo(null)
+          onClose()
+        }}
+      />
+    )
+  }
 
   const isVerified = Boolean(question?.isVerified)
 
@@ -149,27 +167,29 @@ export function UeQuestionModal({
       updateMut.mutate(
         { guid: question.questionGuid, payload },
         {
-          onSuccess: () => {
-            showToast('Question updated successfully.', 'success')
+          onSuccess: (res) => {
             onSuccess()
-            onClose()
+            setSavedInfo({
+              title: 'Question Updated!',
+              subtitle: (res as { message?: string | null } | null)?.message || 'The UE question has been updated successfully.',
+            })
           },
           onError: (err: any) => {
-            const msg = err?.message || 'Failed to update question.'
-            setErrorMsg(msg)
+            setErrorMsg(extractApiErrorMessage(err, 'Failed to update question.'))
           },
         }
       )
     } else {
       createMut.mutate(payload, {
-        onSuccess: () => {
-          showToast('Question created successfully.', 'success')
+        onSuccess: (res) => {
           onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Question Created!',
+            subtitle: (res as { message?: string | null } | null)?.message || 'The UE question has been created successfully.',
+          })
         },
         onError: (err: any) => {
-          const msg = err?.message || 'Failed to create question.'
-          setErrorMsg(msg)
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to create question.'))
         },
       })
     }
