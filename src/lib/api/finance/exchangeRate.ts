@@ -13,6 +13,9 @@ export interface ExchangeRate {
   currencyName: string
   exRate: number
   exDate: string
+  // true for today's rate or a rate entered today (2026-12-01). Saving can
+  // still be refused if a transaction has used the rate since.
+  canEdit?: boolean
 }
 
 export interface ExchangeRateHistoryResponse {
@@ -137,9 +140,9 @@ export function createExchangeRate(input: CreateExchangeRateInput): Promise<Exch
   return apiPost<ExchangeRate>('/api/v1/finance/exchange-rates', input)
 }
 
-// Only today's row is editable server-side — see put-exchange-rate.md.
-// Callers should expect a 400 ("Only today's exchange rates can be
-// updated.") for anything else and fall back to delete + re-create.
+// Editable only when the rate's canEdit is true (today's rate, or one
+// entered today) — see put-exchange-rate.md. Still refused with a 400 once a
+// transaction has used the rate; show that message as-is.
 export function updateExchangeRate(guid: string, input: UpdateExchangeRateInput): Promise<ExchangeRate> {
   if (MOCK_AUTH) {
     const existing = mockExchangeRates.find(r => r.exchangeRateGuid === guid)

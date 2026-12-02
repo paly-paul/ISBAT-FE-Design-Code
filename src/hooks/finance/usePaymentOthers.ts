@@ -50,7 +50,7 @@ export function useGrievanceFee(enabled: boolean) {
 
 // Penalty fee preview (step 3b) — per student, since it carries what they've
 // already paid. Under PAYMENT_OTHERS_KEY so a new or edited other payment
-// refetches it (paidTotal / maxPayableNow move).
+// refetches it (paidTotal moves).
 export function usePenaltyFee(kind: PenaltyKind, studentGuid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...PAYMENT_OTHERS_KEY, 'penalty-fee', kind, studentGuid],

@@ -105,7 +105,7 @@ export function ViewPaymentReceiptModal({ isOpen, onClose, showToast, entry, aut
             {showConversion && (
               <>
                 <div className="receipt-row"><span className="text-muted">Exchange Rate</span><span>{fmtAmount(entry.rate as number)}</span></div>
-                <div className="receipt-row"><span className="text-muted">UGX Value</span><span className="font-bold">{fmtAmount(entry.ugxValue)}</span></div>
+                <div className="receipt-row"><span className="text-muted">UGX Value</span><span className="font-bold">{entry.ugxValue != null ? fmtAmount(entry.ugxValue) : '—'}</span></div>
               </>
             )}
             <div className="text-center text-g400 mt-3 pt-3 border-t border-dashed border-g300" style={{ fontSize: 10 }}>

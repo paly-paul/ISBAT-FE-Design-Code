@@ -434,7 +434,21 @@ export interface CurrentSemesterPayableLedger {
   discountExcessAmount: number
   // Non-null only when the discount needs the cashier's attention.
   discountWarning: string | null
-  // outstanding - discountAmount, floored at 0.
+  // outstanding - discountAmount, floored at 0. Already rounded to the nearest
+  // 1,000 for a UGX fee that is the last fee of its semester.
+  netPayable: number
+  // The same amounts in the currency sent as currencyGuid (2026-12-01). null
+  // without a currency, or when the rate for payDate is missing. Never
+  // converted on the client.
+  inSelectedCurrency?: CurrentSemesterPayableInCurrency | null
+}
+
+export interface CurrentSemesterPayableInCurrency {
+  ledgerAmount: number
+  paidAmount: number
+  outstanding: number
+  discountAmount: number
+  minimumPaymentForDiscount: number | null
   netPayable: number
 }
 
@@ -486,6 +500,11 @@ export interface CurrentSemesterPayableResult {
   currentSemesterOutstanding: number
   currentSemesterPaidPercentage: number
   currentSemesterRemainingPercentage: number
+  // The semester's outstanding in the selected currency, before discounts and
+  // including the UGX last-fee rounding — the Full semester balance amount.
+  // null without a currency or a needed rate.
+  currentSemesterOutstandingInSelectedCurrency: number | null
+  selectedCurrencyCode: string | null
 }
 
 const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
@@ -499,14 +518,27 @@ const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
   currentSemesterOutstanding: 0,
   currentSemesterPaidPercentage: 0,
   currentSemesterRemainingPercentage: 0,
+  currentSemesterOutstandingInSelectedCurrency: null,
+  selectedCurrencyCode: null,
 }
 
 // studentGuid is optional, same reasoning as getOutstandingLedgers' own —
 // without it the handler can't resolve the student's discount assignment or
 // academic status and falls back to the application's own semester.
-export function getCurrentSemesterPayable(applicationGuid: string, studentGuid?: string | null): Promise<CurrentSemesterPayableResult> {
+// payDate (today when omitted) and currencyGuid (2026-12-01): the figures
+// for that date, plus inSelectedCurrency amounts in that currency.
+export function getCurrentSemesterPayable(
+  applicationGuid: string,
+  studentGuid?: string | null,
+  payDate?: string | null,
+  currencyGuid?: string | null,
+): Promise<CurrentSemesterPayableResult> {
   if (MOCK_AUTH) return Promise.resolve(EMPTY_CURRENT_SEMESTER_PAYABLE)
-  const qs = studentGuid ? `?studentGuid=${encodeURIComponent(studentGuid)}` : ''
+  const params = new URLSearchParams()
+  if (studentGuid) params.set('studentGuid', studentGuid)
+  if (payDate) params.set('payDate', payDate)
+  if (currencyGuid) params.set('currencyGuid', currencyGuid)
+  const qs = params.toString() ? `?${params.toString()}` : ''
   return apiGet<CurrentSemesterPayableResult | CurrentSemesterPayableLedger[] | null>(`/api/v1/finance/payment-console/current-semester-payable/${applicationGuid}${qs}`)
     // Normalizes either the object shape above or a bare ledger array (kept
     // for whichever environment's backend is still on the flat-list version
@@ -528,6 +560,8 @@ export function getCurrentSemesterPayable(applicationGuid: string, studentGuid?:
         currentSemesterOutstanding: data.currentSemesterOutstanding ?? 0,
         currentSemesterPaidPercentage: data.currentSemesterPaidPercentage ?? 0,
         currentSemesterRemainingPercentage: data.currentSemesterRemainingPercentage ?? 0,
+        currentSemesterOutstandingInSelectedCurrency: data.currentSemesterOutstandingInSelectedCurrency ?? null,
+        selectedCurrencyCode: data.selectedCurrencyCode ?? null,
       }
     })
     // Same "empty result surfaces as a 404" behavior as getOutstandingLedgers
@@ -645,9 +679,14 @@ export function getPaymentHistory(applicationGuid: string): Promise<PaymentHisto
 // object) — treat it as genuinely optional, don't assume every row has one.
 // Cancelled receipts stay in the register (and in totalCount) with the
 // CancelledFields set (get-payment-receipts.md, 2026-11-26).
+//
+// One row per ledger line for tuition and other payments, so one receipt can
+// span several rows and paymentGuid is not unique per row (2026-11-30).
 export interface PaymentHistoryListEntry extends CancelledFields {
   paymentGuid: string
+  // 1 Tuition, 2 Other, 3 Nche, 4 Guild, 5 Advance.
   category: number
+  categoryName?: string | null
   // Empty (or null) on NCHE/Guild fee rows, as is currencyCode.
   receiptNo: string | null
   payDate: string
@@ -657,9 +696,39 @@ export interface PaymentHistoryListEntry extends CancelledFields {
   feeType: string
   amount: number
   currencyCode: string | null
-  ugxValue: number
+  // null when the payment is in another currency and no rate was on file.
+  ugxValue: number | null
   rate: number | null
   payType: { value: number; name: string } | null
+}
+
+// Server-side filters on the register (get-payment-receipts.md). All optional,
+// combined with AND; values inside one list combine with OR.
+export interface PaymentHistoryFilters {
+  searchTerm?: string
+  receiptNo?: string
+  fromDate?: string
+  toDate?: string
+  programGuids?: string[]
+  categories?: number[]
+  ledgerGuids?: string[]
+  intCurrencies?: number[]
+  payTypes?: number[]
+  isCancelled?: boolean
+  cancelReason?: string
+  cancelledFrom?: string
+  cancelledTo?: string
+  cancelledByUserIds?: number[]
+}
+
+// Dropdown values for the column filters, returned only with
+// includeFilterOptions=true. Each list ignores its own column's filter.
+export interface PaymentHistoryFilterOptions {
+  categories: { value: number; name: string }[]
+  ledgers: { ledgerGuid: string; ledgerName: string }[]
+  currencies: { intCurrency: number; currencyCode: string; currencyName: string }[]
+  payTypes: { value: number; name: string }[]
+  cancelledBy: { userId: number; userName: string | null }[]
 }
 
 export interface PaymentHistoryListResponse {
@@ -667,13 +736,26 @@ export interface PaymentHistoryListResponse {
   totalCount: number
   pageNumber: number
   pageSize: number
+  filterOptions: PaymentHistoryFilterOptions | null
 }
 
-export function getPaymentHistoryList(pageNumber = 1, pageSize = 20): Promise<PaymentHistoryListResponse> {
-  if (MOCK_AUTH) return Promise.resolve({ items: [], totalCount: 0, pageNumber, pageSize })
-  return apiGet<PaymentHistoryListResponse | null>(
-    `/api/v1/finance/payment-console/payment-history?pageNumber=${pageNumber}&pageSize=${pageSize}`,
-  ).then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
+export function getPaymentHistoryList(
+  filters: PaymentHistoryFilters,
+  pageNumber = 1,
+  pageSize = 20,
+  includeFilterOptions = false,
+): Promise<PaymentHistoryListResponse> {
+  const empty = { items: [], totalCount: 0, pageNumber, pageSize, filterOptions: null }
+  if (MOCK_AUTH) return Promise.resolve(empty)
+  const qs = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) })
+  for (const [key, value] of Object.entries(filters)) {
+    if (value == null || value === '') continue
+    if (Array.isArray(value)) value.forEach(v => qs.append(key, String(v)))
+    else qs.set(key, String(value))
+  }
+  if (includeFilterOptions) qs.set('includeFilterOptions', 'true')
+  return apiGet<PaymentHistoryListResponse | null>(`/api/v1/finance/payment-console/payment-history?${qs.toString()}`)
+    .then(data => data ? { ...data, filterOptions: data.filterOptions ?? null } : empty)
 }
 
 // Confirmed via get-paid-ledgers-by-payment.md — the receipt detail view:
@@ -718,6 +800,45 @@ export function getPaymentReceiptPdf(paymentGuid: string): Promise<{ blob: Blob;
     return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock payment receipt'], { type: 'application/pdf' }), filename: `Receipt_${paymentGuid}.pdf` })
   }
   return apiGetBlob(`/api/v1/finance/payment-console/payments/${encodeURIComponent(paymentGuid)}/receipt`)
+}
+
+// get-exchange-rate-check.md (2026-12-01) — whether a payment in this
+// currency on this date needs a rate that hasn't been entered. Same rule as
+// the preview and submit; called before the preview whenever the date or
+// currency changes. When isRateMissing is false the other fields are [],
+// false and null.
+export interface ExchangeRateCheckParams {
+  applicationGuid: string
+  studentGuid?: string | null
+  currencyGuid: string
+  payDate: string
+}
+
+export interface MissingExchangeRateCurrency {
+  currencyGuid: string
+  currencyCode: string
+  currencyName: string
+  // Latest rate on or before the date, for reference only; null when none.
+  lastRate: number | null
+  lastRateDate: string | null
+}
+
+export interface ExchangeRateCheckResult {
+  isRateMissing: boolean
+  missingCurrencies: MissingExchangeRateCurrency[]
+  // false without finance.exchangerates.add, or for a future date.
+  canAddRate: boolean
+  // Ready to show as-is.
+  message: string | null
+}
+
+export function getExchangeRateCheck(params: ExchangeRateCheckParams): Promise<ExchangeRateCheckResult> {
+  const none: ExchangeRateCheckResult = { isRateMissing: false, missingCurrencies: [], canAddRate: false, message: null }
+  if (MOCK_AUTH) return Promise.resolve(none)
+  const qs = new URLSearchParams({ applicationGuid: params.applicationGuid, currencyGuid: params.currencyGuid, payDate: params.payDate })
+  if (params.studentGuid) qs.set('studentGuid', params.studentGuid)
+  return apiGet<ExchangeRateCheckResult | null>(`/api/v1/finance/payment-console/exchange-rate-check?${qs.toString()}`)
+    .then(data => data ? { ...none, ...data, missingCurrencies: data.missingCurrencies ?? [] } : none)
 }
 
 export function getPayableLedgers(params: PayableLedgersParams): Promise<PayableLedgersResult> {

@@ -93,7 +93,7 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
         onError: (error: Error) => {
           // Business-rule rejections (advance-funded, bank not found,
           // receipt book no longer active, grievances / penalties already
-          // used, penalty multiple or cap, …) all come back as a plain
+          // used, penalty multiple, …) all come back as a plain
           // message on the generic-failure branch — surface it as-is.
           if (isRetryableVerifyError(error.message)) { setRetryError(error.message); return }
           showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')

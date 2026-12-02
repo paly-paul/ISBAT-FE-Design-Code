@@ -155,12 +155,19 @@ export default function Page() {
   const deleteMutation = useDeleteExchangeRate()
   const isSaving = createMutation.isPending || updateMutation.isPending
 
+  // A saved rate can be corrected only when the server says canEdit (today's
+  // rate, or one entered today) and the user holds add or edit.
+  const canEditRates = !!permissions.add || !!permissions.edit
+  function isLocked(existing: ExchangeRate | undefined): boolean {
+    return !!existing && !existing.canEdit
+  }
+
   // A row has unsaved changes when its input holds a valid rate that differs
-  // from what's saved for the date (or nothing is saved yet). Locked rows —
-  // historical and already set — never count.
+  // from what's saved for the date (or nothing is saved yet). Locked rows
+  // never count.
   function isDirty(currencyGuid: string): boolean {
     const existing = existingByCurrency.get(currencyGuid)
-    if (existing && !isToday) return false
+    if (isLocked(existing)) return false
     const num = parseFloat(rateInputs[currencyGuid] ?? '')
     if (!(num > 0)) return false
     return !existing || num !== existing.exRate
@@ -176,16 +183,13 @@ export default function Page() {
     // own exRate convention, see the rateInputs effect above.
     const apiExRate = num
     const existing = existingByCurrency.get(currencyGuid)
-    if (existing && !permissions.edit) { showToast('You do not have permission to update exchange rates.', 'warn'); return }
+    if (existing && !canEditRates) { showToast('You do not have permission to update exchange rates.', 'warn'); return }
     if (!existing && !permissions.add) { showToast('You do not have permission to add exchange rates.', 'warn'); return }
     try {
       if (existing) {
-        // Only today's row can be corrected via PUT (put-exchange-rate.md);
-        // the UI already hides the editable input for a historical row that
-        // already has a rate (see the per-row render below), so reaching
-        // here with existing && !isToday shouldn't normally happen — this
-        // is a last-resort guard against a race (date changed mid-save).
-        if (!isToday) { showToast('Only today’s exchange rates can be updated. Delete the historical rate below and re-enter it instead.', 'warn'); return }
+        // The row's input is hidden when canEdit is false, so this is only a
+        // guard against a race (date changed mid-save).
+        if (isLocked(existing)) { showToast('This exchange rate can no longer be edited.', 'warn'); return }
         await updateMutation.mutateAsync({ guid: existing.exchangeRateGuid, input: { exRate: apiExRate, exDate: rateDate } })
       } else {
         await createMutation.mutateAsync({ currencyGuid, exRate: apiExRate, exDate: rateDate })
@@ -346,7 +350,7 @@ export default function Page() {
                 <div className="er-board">
                   {rateCurrencies.map(c => {
                     const existing = existingByCurrency.get(c.currencyGuid)
-                    const locked = !!existing && !isToday
+                    const locked = !!existing && !existing.canEdit
                     const prevRate = prevRateByCurrency.get(c.currencyGuid) ?? null
                     const dirty = isDirty(c.currencyGuid)
                     const value = rateInputs[c.currencyGuid] ?? ''
@@ -389,7 +393,7 @@ export default function Page() {
                             </div>
                           )}
                           {locked ? (
-                            <span className="er-hint">Past rates can&apos;t be edited — delete it in Rate history to re-enter.</span>
+                            <span className="er-hint">This rate can&apos;t be edited any more — delete it in Rate history to re-enter.</span>
                           ) : market && market !== value ? (
                             <button type="button" className="er-hint er-hint-btn" onClick={() => setRateInputs(prev => ({ ...prev, [c.currencyGuid]: market }))}>
                               Market {fmtRate(parseFloat(market))} · use
@@ -411,7 +415,7 @@ export default function Page() {
                             <button
                               type="button"
                               className="btn btn-neu btn-sm"
-                              disabled={isSaving || !dirty || (existing ? !permissions.edit : !permissions.add)}
+                              disabled={isSaving || !dirty || (existing ? !canEditRates : !permissions.add)}
                               onClick={() => saveRate(c.currencyGuid, c.currencyCode)}
                             >
                               {existing ? 'Update' : 'Save'}
