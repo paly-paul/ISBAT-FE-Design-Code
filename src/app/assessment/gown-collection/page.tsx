@@ -8,6 +8,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useGownCollectionSearch, useRecordGownCollection } from '@/hooks/assessment/useGownCollection'
 import type { GownCollectionRow } from '@/lib/api/assessment/gownCollection'
 
@@ -118,7 +120,6 @@ export default function GownCollectionPage() {
           onClose={() => setRecordingRow(null)}
           onSuccess={() => {
             setRecordingRow(null)
-            showToast('Gown collection recorded successfully.', 'success')
           }}
           onError={(msg) => {
             showToast(msg, 'error')
@@ -143,15 +144,32 @@ function RecordCollectionModal({
   onError: (msg: string) => void
 }) {
   const recordMut = useRecordGownCollection()
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   const handleSubmit = () => {
     if (recordMut.isPending) return
 
     recordMut.mutate(row.studentGuid, {
-      onSuccess: () => onSuccess(),
+      onSuccess: (res: any) => {
+        setSavedInfo({
+          title: 'Gown Collection Recorded!',
+          subtitle: res?.message || 'Gown collection recorded successfully.',
+        })
+      },
       // AuthError's message already holds the server's errors[0].
-      onError: (err: any) => onError(err?.message || 'Failed to record collection.')
+      onError: (err: any) => onError(extractApiErrorMessage(err, 'Failed to record collection.'))
     })
+  }
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        onClose={() => { setSavedInfo(null); onSuccess() }}
+        zIndex={680}
+      />
+    )
   }
 
   return (

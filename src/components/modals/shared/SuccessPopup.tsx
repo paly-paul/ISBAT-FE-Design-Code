@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 const DURATION_S = parseInt(process.env.NEXT_PUBLIC_SUCCESS_POPUP_DURATION ?? '5', 10)
 
@@ -126,4 +127,31 @@ export function SuccessPopup({ title, subtitle, onClose }: Props) {
       </div>
     </div>
   )
+}
+
+interface ModalProps extends Props {
+  zIndex?: number
+  maxWidth?: number
+  portal?: boolean
+}
+
+export function SuccessPopupModal({ title, subtitle, onClose, zIndex = 680, maxWidth = 420, portal = false }: ModalProps) {
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+  const stableClose = useCallback(() => onCloseRef.current(), [])
+
+  const content = (
+    <div className="modal-overlay open" style={{ zIndex }}>
+      <div className="modal" style={{ maxWidth }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <SuccessPopup title={title} subtitle={subtitle} onClose={stableClose} />
+      </div>
+    </div>
+  )
+
+  if (portal && typeof document !== 'undefined') {
+    return createPortal(content, document.body)
+  }
+  return content
 }

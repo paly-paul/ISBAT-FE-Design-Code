@@ -8,7 +8,7 @@ import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
 import { useIaCwSchedule, useUpdateIaCwSchedule } from '@/hooks/assessment/useIaCwSchedule'
 import { useExamRules } from '@/hooks/assessment/useExamRules'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
@@ -175,7 +175,6 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
         publishStatus,
         examRuleGuid,
       })
-      showToast('Coursework Scheduled successfully', 'success')
       setSaved(true)
     } catch (err: any) {
       const errorMsg = extractApiErrorMessage(err, 'Failed to save schedule.')
@@ -187,15 +186,11 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
 
   if (saved) {
     return (
-      <div className="modal-overlay open">
-        <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
-          <SuccessPopup
-            title="Coursework Scheduled!"
-            subtitle="The coursework schedule has been saved successfully."
-            onClose={() => { setSaved(false); onClose(); }}
-          />
-        </div>
-      </div>
+      <SuccessPopupModal
+        title="Coursework Scheduled!"
+        subtitle="The coursework schedule has been saved successfully."
+        onClose={() => { setSaved(false); onClose() }}
+      />
     )
   }
 

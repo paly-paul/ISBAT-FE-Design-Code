@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useProjectProposals,
   useProjectProposal,
@@ -26,6 +28,7 @@ export function ProjectProposalUploadModal({
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isDragOver, setIsDragOver] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   const { data: allProposals, isLoading: isLoadingProposals } = useProjectProposals()
   const activeGuid = propGuid || selectedGuid
@@ -41,10 +44,22 @@ export function ProjectProposalUploadModal({
       setSelectedFile(null)
       setIsDragOver(false)
       setErrorMsg('')
+      setSavedInfo(null)
     }
   }, [isOpen, propGuid])
 
   if (!isOpen) return null
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        onClose={() => { setSavedInfo(null); onClose() }}
+        zIndex={680}
+      />
+    )
+  }
 
   const handleFileChange = (file: File | null) => {
     setErrorMsg('')
@@ -107,12 +122,15 @@ export function ProjectProposalUploadModal({
     uploadMut.mutate(
       { guid: activeGuid, file: selectedFile },
       {
-        onSuccess: () => {
+        onSuccess: (res: any) => {
           if (onSuccess) onSuccess()
-          onClose()
+          setSavedInfo({
+            title: 'Document Uploaded!',
+            subtitle: res?.message || 'Project document uploaded successfully.',
+          })
         },
         onError: (err: any) => {
-          setErrorMsg(err?.message || 'Failed to upload project document. Please try again.')
+          setErrorMsg(extractApiErrorMessage(err, 'Failed to upload project document. Please try again.'))
         }
       }
     )

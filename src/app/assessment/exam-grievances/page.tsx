@@ -9,6 +9,8 @@ import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
   useExamGrievance,
@@ -75,10 +77,11 @@ function fmtDate(iso: string | null | undefined) {
 }
 
 function errCode(err: unknown) { return (err as { code?: string } | null)?.code }
-function errMsg(err: unknown, fallback: string) { return (err as { message?: string } | null)?.message || fallback }
+function errMsg(err: unknown, fallback: string) { return extractApiErrorMessage(err, fallback) }
 
 export default function ExamGrievancesPage() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4000) }
 
   // ── Filters ──────────────────────────────────────────────────────────────
@@ -378,27 +381,37 @@ export default function ExamGrievancesPage() {
       </div>
 
       {openGuid && (
-        <GrievancePanel
+        <GrievanceModal
           grievanceGuid={openGuid}
           statuses={statuses}
           onClose={() => setOpenGuid(null)}
-          onSaved={msg => { setOpenGuid(null); showToast(msg, 'success') }}
+          onSaved={msg => {
+            setOpenGuid(null)
+            setSuccessModal({ title: 'Grievance Updated!', subtitle: msg })
+          }}
           onStale={msg => {
             // 404: the student may have deleted it — close and reload.
             setOpenGuid(null)
             showToast(msg, 'error')
-            ;(isCustomMultiStatus ? multiQuery : singleQuery).refetch()
+              ; (isCustomMultiStatus ? multiQuery : singleQuery).refetch()
           }}
         />
       )}
       <Toast toast={toast} />
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
     </>
   )
 }
 
-// ── Grievance side panel ───────────────────────────────────────────────────
+// ── Grievance modal ────────────────────────────────────────────────────────
 
-interface GrievancePanelProps {
+interface GrievanceModalProps {
   grievanceGuid: string
   statuses: GrievanceStatusOption[]
   onClose: () => void
@@ -406,7 +419,7 @@ interface GrievancePanelProps {
   onStale: (message: string) => void
 }
 
-function GrievancePanel({ grievanceGuid, statuses, onClose, onSaved, onStale }: GrievancePanelProps) {
+function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: GrievanceModalProps) {
   const permissions = usePagePermissions()
   const [localToast, setLocalToast] = useState<{ msg: string; type: string } | null>(null)
   function showLocalToast(msg: string, type = 'error') { setLocalToast({ msg, type }); setTimeout(() => setLocalToast(null), 4000) }
@@ -478,9 +491,10 @@ function GrievancePanel({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
       { grievanceGuid, payload: { status: Number(status), response } },
       {
         onSuccess: res => onSaved(
-          res?.emailQueued === false
+          (res as { message?: string | null } | null)?.message ||
+          (res?.emailQueued === false
             ? `Grievance ${g.grievanceCode} updated. The student has no email address on file, so no email was sent.`
-            : `Grievance ${g.grievanceCode} updated. The student has been emailed.`,
+            : `Grievance ${g.grievanceCode} updated. The student has been emailed.`),
         ),
         onError: err => {
           const e = err as { code?: string; message?: string; errors?: string[] }
@@ -507,27 +521,43 @@ function GrievancePanel({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
   }
 
   return (
-    <div className="drawer-overlay">
-      <div className="drawer" role="dialog" aria-modal="true" aria-label="Exam grievance" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay open">
+      {/* .modal-flex fixes height at 85vh; size to content instead, capped there. */}
+      <div
+        className="modal modal-flex"
+        style={{ maxWidth: 720, borderRadius: 12, height: 'auto', maxHeight: '85vh' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Exam grievance"
+        onClick={e => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="drawer-hdr">
-          <div className="flex items-start gap-3">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <i className="lni lni-files" style={{ fontSize: 18 }}></i>
-                <span className="font-mono font-semibold text-base">{g?.grievanceCode ?? 'Grievance'}</span>
-                {g && <StatusBadge name={g.statusName} />}
-              </div>
-              {g && <div className="text-xs mt-1" style={{ opacity: 0.85 }}>Submitted {fmtDate(g.grievanceDate)}</div>}
+        <div className="modal-hdr modal-hdr-blue" style={{ padding: '16px 20px' }}>
+          <div className="flex-1 min-w-0">
+            <div className="modal-title flex items-center gap-2.5 flex-wrap">
+              <i className="lni lni-files" style={{ fontSize: 18 }}></i>
+              <span className="font-mono">{g?.grievanceCode ?? 'Grievance'}</span>
+              {g && <StatusBadge name={g.statusName} />}
             </div>
-            <button onClick={requestClose} disabled={saving} aria-label="Close" style={{ background: 'transparent', border: 'none', color: 'var(--white)', cursor: 'pointer', padding: 2 }}>
-              <i className="lni lni-close" style={{ fontSize: 18 }}></i>
-            </button>
+            {g && (
+              <div className="text-xs mt-1" style={{ color: 'rgba(255, 255, 255, 0.85)' }}>
+                Submitted {fmtDate(g.grievanceDate)}
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={requestClose}
+            disabled={saving}
+            aria-label="Close"
+          >
+            <i className="lni lni-close"></i>
+          </button>
         </div>
 
         {/* Body */}
-        <div className="drawer-body">
+        <div className="modal-scroll p-6 bg-white flex-1 overflow-y-auto">
           {detailQuery.isLoading ? (
             <div className="flex items-center justify-center text-g400" style={{ minHeight: 200 }}>
               <i className="lni lni-spinner-solid animate-spin text-xl mr-2"></i> Loading grievance…
@@ -644,10 +674,10 @@ function GrievancePanel({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
 
         {/* Footer */}
         {g && (
-          <div className="drawer-ftr">
-            <button className="btn btn-neu" onClick={requestClose} disabled={saving}>Cancel</button>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-neu" onClick={requestClose} disabled={saving}>Cancel</button>
             <span title={forbidden ? 'You do not have permission to update grievances.' : undefined}>
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving || forbidden}>
+              <button type="button" className="btn btn-primary" onClick={handleSave} disabled={saving || forbidden}>
                 <i className="lni lni-envelope"></i> {saving ? 'Saving...' : 'Save & email'}
               </button>
             </span>
