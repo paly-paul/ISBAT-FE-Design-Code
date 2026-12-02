@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, ke
 import {
   createCourseUnit, deleteCourseUnit, getCourseUnitById, getCourseUnits, getCourseUnitWithDetails, updateCourseUnit,
   getCourseUnitDropdown, CourseUnitDropdownItem,
-  CourseUnit, CourseUnitInput, CourseUnitListResponse, CourseUnitWithDetails, CourseUnitOutlineDetail, CourseUnitTopicDetail,
+  CourseUnit, CourseUnitInput, CourseUnitListFilters, CourseUnitListResponse, CourseUnitWithDetails, CourseUnitOutlineDetail, CourseUnitTopicDetail,
 } from '@/lib/api/academic/courseUnit'
 import { upsertCourseUnitOutlines, UpsertCourseUnitOutlineInput } from '@/lib/api/academic/courseUnitOutlines'
 import { getNextPageParam } from '@/lib/pagination'
@@ -24,10 +24,10 @@ const COURSE_UNITS_KEY = ['courseUnits']
 // every click, though — each page is meant to be fetched once and then
 // served from cache (invalidated only by a mutation) rather than re-hit on
 // every Next/Previous, including re-visiting a page already seen.
-export function useCourseUnits(page: number, pageSize: number, search = '') {
+export function useCourseUnits(page: number, pageSize: number, search = '', filters: CourseUnitListFilters = {}) {
   return useQuery({
-    queryKey: [...COURSE_UNITS_KEY, page, pageSize, search],
-    queryFn: () => getCourseUnits(page, pageSize, search),
+    queryKey: [...COURSE_UNITS_KEY, page, pageSize, search, filters],
+    queryFn: () => getCourseUnits(page, pageSize, search, filters),
     placeholderData: keepPreviousData,
     staleTime: Infinity,
     gcTime: Infinity,

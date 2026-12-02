@@ -11,10 +11,10 @@ const PORTAL_ANNOUNCEMENTS_KEY = ['portal-student-announcements']
 // Server-side paged (page/pageSize). keepPreviousData keeps the current rows
 // on screen while the next page loads. Default staleTime (0) on purpose:
 // attachment URLs are short-lived presigns.
-export function useAnnouncements(page: number, pageSize: number) {
+export function useAnnouncements(page: number, pageSize: number, search = '') {
   return useQuery({
-    queryKey: [...ANNOUNCEMENTS_KEY, 'list', page, pageSize],
-    queryFn: () => getAnnouncements(page, pageSize),
+    queryKey: [...ANNOUNCEMENTS_KEY, 'list', page, pageSize, search],
+    queryFn: () => getAnnouncements(page, pageSize, search),
     placeholderData: keepPreviousData,
   })
 }

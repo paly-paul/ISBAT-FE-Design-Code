@@ -9,8 +9,6 @@ import { useEnquiry, useEnquiryGenders } from '@/hooks/admission/useEnquiries'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
-import { useCountriesForPicker } from '@/hooks/config/useCountries'
-import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { AuthError } from '@/lib/api/client'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
@@ -37,15 +35,11 @@ interface EnquiryAssignModalProps extends ModalProps {
 export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, updateEnquiry, canAssign = true, scope = 'enquiries' }: EnquiryAssignModalProps) {
   const { data: enquiry, isLoading, isError, error } = useEnquiry(enquiryGuid, isOpen, scope)
   const { data: campuses = [] }  = useCampusDropdown(isOpen)
-  const { countries } = useCountriesForPicker(isOpen)
-  // No intakeName/intakeCode field exists on the enquiry response itself —
-  // resolve intakeGuid against the intakes dropdown, same client-side
-  // resolution pattern as the enquiry-list page's own resolveProgramName.
-  const { data: intakes = [] } = useIntakesDropdown(isOpen)
-  function resolveIntakeLabel(guid: string | null) {
-    if (!guid) return '—'
-    const intake = intakes.find(i => i.intakeGuid === guid)
-    return intake ? `${intake.intakeCode} — ${intake.description}` : '—'
+  // Intake and the phone's dial code come on the enquiry itself (intakeCode /
+  // intakeName / mobileDialCode, get-enquiry-by-guid.md 2026-12-01), so no
+  // intakes or countries lookup is needed.
+  function intakeLabel(code: string | null | undefined, name: string | null | undefined) {
+    return [code, name].filter(Boolean).join(' — ') || '—'
   }
   // enquiry.campusName is confirmed null on both GET and this modal's own
   // PUT response (a live sample: campusGuid populated, campusName null) —
@@ -224,13 +218,13 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
           {/* Read-only — the update endpoint doesn't accept these fields at all */}
           <div className="g2" style={{ marginBottom: 18 }}>
             <div className="fg m-0"><div className="lbl">Name</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.studentName}</div></div>
-            <div className="fg m-0"><div className="lbl">Phone</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{formatEnquiryPhone(enquiry, countries)}</div></div>
+            <div className="fg m-0"><div className="lbl">Phone</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{formatEnquiryPhone(enquiry)}</div></div>
             <div className="fg m-0"><div className="lbl">Email</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.email || '—'}</div></div>
             <div className="fg m-0"><div className="lbl">Gender</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{resolveGenderName(enquiry.genderLabel, enquiry.gender)}</div></div>
             <div className="fg m-0"><div className="lbl">Enquiry Date</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.enquiryDate.slice(0, 10)}</div></div>
             <div className="fg m-0"><div className="lbl">Source</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.enquirySourceName || enquiry.sourceName || '—'}</div></div>
             {enquiry.isbatSourceName && <div className="fg m-0"><div className="lbl">Isbat Source</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.isbatSourceName}</div></div>}
-            <div className="fg m-0"><div className="lbl">Intake</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{resolveIntakeLabel(enquiry.intakeGuid)}</div></div>
+            <div className="fg m-0"><div className="lbl">Intake</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{intakeLabel(enquiry.intakeCode, enquiry.intakeName)}</div></div>
             <div className="fg m-0"><div className="lbl">Campus</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{resolveCampusName(enquiry.campusGuid)}</div></div>
             <div className="fg m-0"><div className="lbl">Status</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.enquiryStatusName || '—'}</div></div>
             <div className="fg m-0"><div className="lbl">Remarks</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.remarks || '—'}</div></div>

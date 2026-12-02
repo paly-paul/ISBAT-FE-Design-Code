@@ -13,6 +13,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useProgramApprovals, useUpdateProgramApproval } from '@/hooks/academic/useProgramApproval'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
+import { useProgramGroupsDropdown } from '@/hooks/academic/useProgramGroups'
 import { useDeleteProgramMasterComplete } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
@@ -32,6 +33,8 @@ export default function Page() {
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   
   const [levelFilter, setLevelFilter] = useState('')
+  // programGroupGuid, filtered server-side (?programGroupGuid=, 2026-12-01).
+  const [groupFilter, setGroupFilter] = useState('')
   const [search, setSearch] = useState('')
   
   const [viewingProgramGuid, setViewingProgramGuid] = useState<string | null>(null)
@@ -52,12 +55,17 @@ export default function Page() {
   const [page, setPage] = useState(1)
   // levelFilter is a programLevelGuid, filtered server-side (programLevelGuid
   // param, 2026-10-15) so it spans every page, not just the one on screen.
-  const { data: approvalsData, isLoading, isFetching } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter)
+  const { data: approvalsData, isLoading, isFetching, isPlaceholderData } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter, groupFilter)
   const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown()
   const levelDropdownOpts = programLevels.map(l => ({ value: l.guid, label: l.name }))
+  // Group options (GET /program-groups/dropdown), loaded once the filter opens.
+  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(openFilter === 'group' || !!groupFilter)
+  const groupDropdownOpts = programGroups.map(g => ({ value: g.guid, label: g.name }))
   const programs = approvalsData?.items || []
   const searchTrimmed = search.trim()
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
+  // A filter change keeps the old rows as placeholder data until the new
+  // page arrives — show the loading row instead of the stale result.
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)) || (isFetching && isPlaceholderData)
 
   const updateProgramApproval = useUpdateProgramApproval()
   const deleteProgramMasterComplete = useDeleteProgramMasterComplete()
@@ -111,11 +119,9 @@ export default function Page() {
     }
   }).sort((a, b) => new Date(b.dateAccRaw || 0).getTime() - new Date(a.dateAccRaw || 0).getTime())
 
-  // Programme Level is a header GuidColumnFilter bound to levelFilter
-  // (?programLevelGuid=), so it covers every page. The Group filter was
-  // removed for now (2026-12-01, per request): GET /not-approved has no
-  // programGroupGuid param, so it could only filter the rows on this page.
-  // Add it back once it does.
+  // Group and Programme Level are header GuidColumnFilters bound to
+  // groupFilter / levelFilter (?programGroupGuid= / ?programLevelGuid=), so
+  // they cover every page.
 
   // Empty below MIN_SEARCH_CHARS, matching TableSearch's own minChars gate on
   // when the dropdown is even allowed to open.
@@ -135,7 +141,7 @@ export default function Page() {
   // page of the newly-filtered result set.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, levelFilter])
+  }, [debouncedSearch, levelFilter, groupFilter])
 
   const totalCount = approvalsData?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -181,7 +187,18 @@ export default function Page() {
           </div>
           <ScrollTable>
             <table>
-              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th><th>Group</th><GuidColumnFilter
+              <thead><tr><th style={{ width: 48 }}></th><th>Prog. Code</th><th>Programme Name</th><GuidColumnFilter
+                single
+                label="Group"
+                options={groupDropdownOpts}
+                isLoading={programGroupsLoading}
+                isOpen={openFilter === 'group'}
+                activeFilter={groupFilter ? [groupFilter] : []}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === 'group' ? null : 'group') }}
+                onSelect={vals => { setGroupFilter(vals[0] ?? ''); setOpenFilter(null) }}
+                onClear={() => { setGroupFilter(''); setOpenFilter(null) }}
+                onClose={() => setOpenFilter(null)}
+              /><GuidColumnFilter
                 single
                 label="Programme Level"
                 options={levelDropdownOpts}
@@ -197,7 +214,7 @@ export default function Page() {
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || !!levelFilter} onClearFilters={() => { setSearch(''); setLevelFilter('') }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || !!levelFilter || !!groupFilter} onClearFilters={() => { setSearch(''); setLevelFilter(''); setGroupFilter('') }} />
                     : null}
                 {!(isLoading || searchPending) && pageItems.map(r => (
                   <tr key={r.programGuid}>

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueries, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { createRepetitionTag, deleteRepetitionTag, getRepetitionTagById, getRepetitionTagDropdown, getRepetitionTags, getRepetitionTagsPaged, RepetitionTag, RepetitionTagInput, updateRepetitionTag } from '@/lib/api/academic/repetitionTag'
 
 const REPETITION_TAGS_KEY = ['repetitionTags']
@@ -64,41 +64,13 @@ export function useRepetitionTagSearch(search: string) {
 // page's rows stay on screen (isFetching still flips true) until the new
 // page resolves, same UX enquiry-list's own useEnquiries gets from
 // react-query's default placeholderData behavior on a stable queryKey shape.
-export function useRepetitionTagsPaged(page: number, pageSize: number, search: string, programLevelGuid = '', enabled = true) {
+export function useRepetitionTagsPaged(page: number, pageSize: number, search: string, programLevelGuids: string[] = [], enabled = true) {
   return useQuery({
-    queryKey: [...REPETITION_TAGS_KEY, 'paged', page, pageSize, search, programLevelGuid],
-    queryFn: () => getRepetitionTagsPaged(page, pageSize, search, programLevelGuid),
+    queryKey: [...REPETITION_TAGS_KEY, 'paged', page, pageSize, search, programLevelGuids],
+    queryFn: () => getRepetitionTagsPaged(page, pageSize, search, programLevelGuids),
     placeholderData: keepPreviousData,
     enabled,
   })
-}
-
-// Several Programme Levels picked: the endpoint takes one programLevelGuid,
-// so fetch each level's tags (one request each), merge and page here. A tag
-// belongs to exactly one level, so the lists never overlap. Sorted by
-// description, then code, to match the unfiltered list.
-const ALL_FOR_LEVEL = 1000
-
-export function useRepetitionTagsForLevels(levelGuids: string[], page: number, pageSize: number, search: string, enabled: boolean) {
-  const results = useQueries({
-    queries: levelGuids.map(guid => ({
-      queryKey: [...REPETITION_TAGS_KEY, 'paged', 1, ALL_FOR_LEVEL, search, guid],
-      queryFn: () => getRepetitionTagsPaged(1, ALL_FOR_LEVEL, search, guid),
-      enabled,
-    })),
-  })
-  const ready = enabled && results.length > 0 && results.every(r => r.data)
-  const all = ready
-    ? results.flatMap(r => r.data!.items).sort((a, b) =>
-        (a.tagName ?? '').localeCompare(b.tagName ?? '', undefined, { sensitivity: 'base' }) || a.tagCode.localeCompare(b.tagCode))
-    : []
-  const isError = results.some(r => r.isError)
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    totalCount: results.reduce((sum, r) => sum + (r.data?.totalCount ?? 0), 0),
-    isLoading: !isError && !ready,
-    isFetching: results.some(r => r.isFetching),
-  }
 }
 
 

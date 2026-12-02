@@ -80,20 +80,30 @@ interface ProgramFeeStructureListResult {
 // above), paginated. Backs the standalone /academic/fee-structure page's main
 // table, previously still rendering local MOCK_FEES with nothing wired up at
 // all (program_master_frontend_fixes.md, "Fee Structure (Main Menu) - Get All
-// API Not Integrated"). programGuid is an optional filter — the page itself
-// doesn't offer a programme filter yet, but the query param is real and
-// worth exposing now rather than adding it as a second breaking change later.
-// search is forwarded to the endpoint's own ?search= param (same convention
+// API Not Integrated"). search is forwarded to the endpoint's own ?search= param (same convention
 // as getIntakes/getSkills) rather than filtered client-side — not confirmed
 // against a spec, so callers pair it with a client-side re-filter of
 // whatever comes back, keeping results correct even if the backend doesn't
 // actually recognize the param.
-export function getProgramFeeStructures(pageNumber = 1, pageSize = 20, programGuid?: string, search = '', scope: FeeStructureScope = 'fee-structure'): Promise<ProgramFeeStructureListResult> {
+// List filters (get-fees-by-program.md, 2026-12-01). programGuids is sent as
+// a repeated param. status is the approval flag: when omitted the API returns
+// approved (Active) fee structures only, so Inactive ones need status=false.
+export interface FeeStructureListFilters {
+  programGuids?: string[]
+  intakeGuid?: string
+  localOrForeign?: 0 | 1
+  status?: boolean
+}
+
+export function getProgramFeeStructures(pageNumber = 1, pageSize = 20, filters: FeeStructureListFilters = {}, search = '', scope: FeeStructureScope = 'fee-structure'): Promise<ProgramFeeStructureListResult> {
   if (MOCK_AUTH) {
     return Promise.resolve({ items: [], totalCount: 0, pageNumber, pageSize })
   }
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) })
-  if (programGuid) params.set('programGuid', programGuid)
+  for (const guid of filters.programGuids ?? []) params.append('programGuids', guid)
+  if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
+  if (filters.localOrForeign !== undefined) params.set('localOrForeign', String(filters.localOrForeign))
+  if (filters.status !== undefined) params.set('status', String(filters.status))
   const q = search.trim()
   if (q) params.set('search', q)
   return apiGet<ProgramFeeStructureListResult | null>(`${scope === 'programme-master' ? PROGRAMME_FEE_BASE : '/api/v1/academic/Programfee-structure'}?${params.toString()}`)

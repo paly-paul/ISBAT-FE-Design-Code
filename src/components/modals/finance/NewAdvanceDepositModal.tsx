@@ -4,7 +4,8 @@ import { stripLeadingZeros } from '@/lib/errorMessages'
 import { ModalProps } from '../types'
 import DatePicker from '@/components/DatePicker'
 import { SearchSelect } from '@/components/SearchSelect'
-import { useFinanceCurrencies, getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
 import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -58,7 +59,9 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
 
   const [result, setResult] = useState<DepositResult | null>(null)
 
-  const { data: currencies = [] } = useFinanceCurrencies(isOpen)
+  // GET /finance/currencies/dropdown (get-currency-dropdown.md) — the full
+  // unpaged list, shared with the page's Currency column filter.
+  const { data: currencies = [] } = useCurrencyDropdownOptions(isOpen)
   const { data: activeReceiptBooks = [] } = useReceiptBookDropdown(isOpen)
   const receiptBooks = activeReceiptBooks.filter(r => r.category === PAY_TYPE_TO_RECEIPT_CATEGORY[Number(payType)])
   const showBankFields = Number(payType) > 1

@@ -49,11 +49,13 @@ let mockApprovals: ProgramMasterListDto[] = [
 
 // programLevelGuid (2026-10-15): server-side level filter, combined with
 // search/paging; totalCount reflects it. Unknown guid → empty list.
-export function getProgramApprovals(pageNumber = 1, pageSize = 20, search = '', programLevelGuid = ''): Promise<PaginatedProgramApprovals> {
+// programGroupGuid (2026-12-01): same, for the programme group.
+export function getProgramApprovals(pageNumber = 1, pageSize = 20, search = '', programLevelGuid = '', programGroupGuid = ''): Promise<PaginatedProgramApprovals> {
   if (MOCK_AUTH) {
     const filtered = mockApprovals
       .filter(m => !search || `${m.programCode} ${m.programName}`.toLowerCase().includes(search.toLowerCase()))
       .filter(m => !programLevelGuid || m.programLevelGuid === programLevelGuid)
+      .filter(m => !programGroupGuid || m.programGroupGuid === programGroupGuid)
     return Promise.resolve({
       items: filtered,
       totalCount: filtered.length,
@@ -67,6 +69,7 @@ export function getProgramApprovals(pageNumber = 1, pageSize = 20, search = '', 
   query.append('pageSize', String(pageSize))
   if (search) query.append('search', search)
   if (programLevelGuid) query.append('programLevelGuid', programLevelGuid)
+  if (programGroupGuid) query.append('programGroupGuid', programGroupGuid)
 
   return apiGet<PaginatedProgramApprovals>(`/api/v1/academic/program-master/not-approved?${query.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
