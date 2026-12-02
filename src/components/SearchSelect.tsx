@@ -20,6 +20,18 @@ interface SearchSelectProps {
   onLoadMore?: () => void
 }
 
+// Moves focus to the field before/after `from` in tab order, skipping
+// anything inside `from` (e.g. the clear "x") or inside `skip` (the open
+// dropdown, which is portalled to the end of <body>).
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+function focusAdjacent(from: HTMLElement, backwards: boolean, skip: HTMLElement | null) {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(el =>
+    el === from || (el.tabIndex >= 0 && el.offsetParent !== null && !from.contains(el) && !skip?.contains(el)))
+  const i = all.indexOf(from)
+  const next = i < 0 ? undefined : all[i + (backwards ? -1 : 1)]
+  ;(next ?? from).focus()
+}
+
 function normalise(raw: (string | Opt)[]): Opt[] {
   const unique = new Map<string, Opt>()
   raw.forEach(o => {
@@ -77,6 +89,29 @@ export function SearchSelect({
       })
     : normalised
 
+  // Keyboard highlight: index into `visible`, moved with the arrow keys and
+  // picked with Enter (or Tab, once the user has arrowed to it).
+  const [hl, setHl] = useState(-1)
+  const navigatedRef = useRef(false)
+
+  function firstEnabled(list: Opt[]) {
+    return list.findIndex(o => !o.disabled)
+  }
+
+  function moveHl(dir: 1 | -1) {
+    navigatedRef.current = true
+    setHl(prev => {
+      let i = prev
+      for (let step = 0; step < visible.length; step++) {
+        const next = i + dir
+        if (next < 0 || next >= visible.length) return prev
+        i = next
+        if (!visible[i].disabled) return i
+      }
+      return prev
+    })
+  }
+
   function handleOptionsScroll(e: React.UIEvent<HTMLDivElement>) {
     if (!hasNextPage || isFetchingNextPage || !onLoadMore) return
     const el = e.currentTarget
@@ -131,9 +166,31 @@ export function SearchSelect({
 
   function openDrop() {
     calcPos()
+    // Start the highlight on the current value, else the first option.
+    const currentIdx = normalised.findIndex(o => o.value === current && !o.disabled)
+    setHl(currentIdx >= 0 ? currentIdx : firstEnabled(normalised))
+    navigatedRef.current = false
     setOpen(true)
     onOpenChange?.(true)
   }
+
+  function closeDrop() {
+    setOpen(false)
+    onOpenChange?.(false)
+  }
+
+  // Keep the highlighted option in view as the arrows move it. Scrolls only
+  // the list itself, not the page or modal behind it.
+  useEffect(() => {
+    if (!open || hl < 0) return
+    const container = optsRef.current
+    const el = container?.querySelector<HTMLElement>(`[data-idx="${hl}"]`)
+    if (!container || !el) return
+    const c = container.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    if (r.top < c.top) container.scrollTop -= c.top - r.top
+    else if (r.bottom > c.bottom) container.scrollTop += r.bottom - c.bottom
+  }, [hl, open])
 
   useEffect(() => {
     if (open) {
@@ -187,12 +244,36 @@ export function SearchSelect({
     }
   }, [open, onOpenChange])
 
-  function select(val: string) {
+  // Picking returns focus to the field, so the next Tab moves on to the
+  // following field instead of starting over from the top of the page.
+  function select(val: string, refocus = true) {
     setPicked(normalised.find(o => o.value === val) ?? null)
     if (controlled) onChange?.(val)
     else { setInternal(val); onChange?.(val) }
-    setOpen(false)
-    onOpenChange?.(false)
+    closeDrop()
+    if (refocus) triggerRef.current?.focus()
+  }
+
+  function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveHl(1); return }
+    if (e.key === 'ArrowUp') { e.preventDefault(); moveHl(-1); return }
+    if (e.key === 'Escape') { closeDrop(); triggerRef.current?.focus(); return }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      const target = visible[hl] && !visible[hl].disabled ? visible[hl] : visible.find(o => !o.disabled)
+      if (target) select(target.value)
+      return
+    }
+    // The open list lives at the end of <body>, so a plain Tab would leave
+    // the form. Close it and move to the next (or previous) field instead,
+    // keeping an option the user arrowed to.
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const target = navigatedRef.current ? visible[hl] : undefined
+      if (target && !target.disabled) select(target.value, false)
+      else closeDrop()
+      if (triggerRef.current) focusAdjacent(triggerRef.current, e.shiftKey, dropRef.current)
+    }
   }
 
   function clear() {
@@ -218,6 +299,10 @@ export function SearchSelect({
         className="ctrl ss-trigger"
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openDrop())}
+        onKeyDown={e => {
+          // Up / Down on the closed field opens the list, like a native select.
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); openDrop() }
+        }}
       >
         <span className={`ss-label${isEmpty ? ' ss-placeholder' : ''}`} title={selected?.label ?? (displayLabel || undefined)}>{displayLabel}</span>
         {clearable && (
@@ -264,15 +349,11 @@ export function SearchSelect({
                 const val = e.target.value
                 setSearch(val)
                 onSearch?.(val)
+                // New matches: highlight the first one again.
+                setHl(0)
+                navigatedRef.current = false
               }}
-              onKeyDown={e => {
-                if (e.key === 'Escape') { setOpen(false); onOpenChange?.(false) }
-                if (e.key === 'Enter' && visible.length > 0) {
-                  e.preventDefault()
-                  const first = visible.find(o => !o.disabled)
-                  if (first) select(first.value)
-                }
-              }}
+              onKeyDown={handleSearchKeyDown}
               onClick={e => e.stopPropagation()}
             />
           </div>
@@ -281,10 +362,11 @@ export function SearchSelect({
               ? <div className="ss-no-match"><i className="lni lni-spinner-arrow" /> Loading results…</div>
               : visible.length === 0
               ? <div className="ss-no-match">No matches</div>
-              : visible.map(o => (
+              : visible.map((o, i) => (
                   <div
                     key={o.value}
-                    className={`col-filter-opt${current === o.value ? ' fil-active' : ''}${o.disabled ? ' fil-disabled' : ''}`}
+                    data-idx={i}
+                    className={`col-filter-opt${current === o.value ? ' fil-active' : ''}${o.disabled ? ' fil-disabled' : ''}${i === hl ? ' ss-hl' : ''}`}
                     onClick={() => { if (!o.disabled) select(o.value) }}
                     aria-disabled={o.disabled}
                     title={o.label}
