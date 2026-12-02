@@ -8,7 +8,7 @@ import DatePicker from '@/components/DatePicker'
 import TimeRangePicker, { isTimeRangeValid } from '@/components/TimeRangePicker'
 import { useIaUeSchedule, useUpdateIaUeSchedule } from '@/hooks/assessment/useIaUeSchedule'
 import { useExamRules } from '@/hooks/assessment/useExamRules'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
@@ -168,7 +168,6 @@ export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName 
         publishStatus,
         examRuleGuid,
       })
-      showToast('University Exam Scheduled successfully', 'success')
       setSaved(true)
     } catch (err: any) {
       // One line per backend error, so "Question paper does not satisfy the exam rule:"
@@ -183,15 +182,11 @@ export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName 
 
   if (saved) {
     return (
-      <div className="modal-overlay open">
-        <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
-          <SuccessPopup
-            title="University Exam Scheduled!"
-            subtitle="The university exam schedule has been saved successfully."
-            onClose={() => { setSaved(false); onClose(); }}
-          />
-        </div>
-      </div>
+      <SuccessPopupModal
+        title="University Exam Scheduled!"
+        subtitle="The university exam schedule has been saved successfully."
+        onClose={() => { setSaved(false); onClose() }}
+      />
     )
   }
 

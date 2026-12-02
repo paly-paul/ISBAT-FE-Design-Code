@@ -9,6 +9,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -694,7 +695,6 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
           unitsLoading={unitsLoading}
           showToast={showToast}
           onClose={closeModal}
-          onSaved={msg => { closeModal(); showToast(msg) }}
           onStale={msg => {
             closeModal()
             showToast(msg, 'error')
@@ -747,7 +747,7 @@ function validateExam(f: ExamForm, isAdd: boolean): string[] {
   return out
 }
 
-function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason: readOnlyReasonProp, units, unitsLoading, showToast, onClose, onSaved, onStale, onConflict, onForbidden, onDirtyChange }: {
+function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason: readOnlyReasonProp, units, unitsLoading, showToast, onClose, onStale, onConflict, onForbidden, onDirtyChange }: {
   mode: 'add' | 'edit'
   guid: string | null
   readOnly: boolean
@@ -756,7 +756,6 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
   unitsLoading: boolean
   showToast: (msg: string, type?: string) => void
   onClose: () => void
-  onSaved: (msg: string) => void
   onStale: (msg: string) => void
   onConflict: () => void
   onForbidden: () => void
@@ -777,6 +776,7 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
   const [form, setForm] = useState<ExamForm>(EXAM_DEFAULTS)
   const [baseline, setBaseline] = useState<ExamForm>(EXAM_DEFAULTS)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
   // The server's own message(s) from the last failed save, shown on the form
   // as sent (e.g. "No student has applied for the Theory university exam
   // resit of MT01. Choose the exam type the students applied for.") so staff
@@ -812,7 +812,7 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailQuery.isError])
 
-  const dirty = !readOnly && JSON.stringify(form) !== JSON.stringify(baseline)
+  const dirty = !readOnly && !savedInfo && JSON.stringify(form) !== JSON.stringify(baseline)
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
 
   function requestClose() {
@@ -891,15 +891,33 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
     }
     if (isAdd) {
       createMut.mutate({ ...data, courseUnitGuid: form.courseUnitGuid, ueType: form.ueType }, {
-        onSuccess: () => onSaved('Resit schedule created successfully.'),
+        onSuccess: (res) => setSavedInfo({
+          title: 'Resit Schedule Created!',
+          subtitle: (res as { message?: string | null } | null)?.message || 'Resit schedule created successfully.',
+        }),
         onError: handleError,
       })
     } else if (guid) {
       updateMut.mutate({ guid, data }, {
-        onSuccess: () => onSaved('Resit schedule updated successfully.'),
+        onSuccess: (res) => setSavedInfo({
+          title: 'Resit Schedule Updated!',
+          subtitle: (res as { message?: string | null } | null)?.message || 'Resit schedule updated successfully.',
+        }),
         onError: handleError,
       })
     }
+  }
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        portal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        zIndex={680}
+        onClose={onClose}
+      />
+    )
   }
 
   const loadingDetail = !isAdd && detailQuery.isLoading
@@ -1160,7 +1178,7 @@ function validateWindow(f: WindowForm, isCt: boolean, startChanged: boolean): st
 }
 
 // One form for both window tabs (resit-scheduling-page.md, "Tabs 2 and 3").
-function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, showToast, onForbidden, onDirtyChange, onSave }: TabProps & {
+function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, onForbidden, onDirtyChange, onSave }: TabProps & {
   kind: 'ct' | 'cw'
   query: {
     data?: ResitCtScheduleResponse | ResitCwScheduleResponse
@@ -1184,6 +1202,7 @@ function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, sho
   // Cancel goes back to the summary.
   const [editing, setEditing] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [savedPopup, setSavedPopup] = useState<{ title: string; subtitle: string } | null>(null)
   const set = <K extends keyof WindowForm>(k: K, v: WindowForm[K]) => setForm(prev => ({ ...prev, [k]: v }))
 
   // Fill from the last loaded data — also what Reset does. Windows arrive in
@@ -1225,7 +1244,7 @@ function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, sho
     if (invalid.length) { setErrors(invalid); return }
     setErrors([])
     try {
-      await onSave({
+      const res = await onSave({
         startDateTime: localPartsToUtc(form.startDate, form.startTime),
         endDateTime: localPartsToUtc(form.endDate, form.endTime),
         durationMinutes: isCt ? Number(form.duration) : undefined,
@@ -1233,8 +1252,11 @@ function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, sho
         publishStatus: form.publishStatus,
         examRuleGuid: form.examRuleGuid,
       })
-      showToast(`Resit ${label.toLowerCase()} schedule saved successfully.`)
       setEditing(false)
+      setSavedPopup({
+        title: `${label} Schedule Saved!`,
+        subtitle: (res as { message?: string | null } | null)?.message || `Resit ${label.toLowerCase()} schedule saved successfully.`,
+      })
     } catch (err) {
       const code = errCode(err)
       if (code === 'validation_error') { setErrors(errList(err, 'Please correct the highlighted fields.')); return }
@@ -1321,6 +1343,15 @@ function WindowScheduleForm({ kind, query, saving, readOnly, readOnlyReason, sho
               </button>
             )}
           </div>
+        )}
+        {savedPopup && (
+          <SuccessPopupModal
+            portal
+            title={savedPopup.title}
+            subtitle={savedPopup.subtitle}
+            zIndex={680}
+            onClose={() => setSavedPopup(null)}
+          />
         )}
       </div>
     )

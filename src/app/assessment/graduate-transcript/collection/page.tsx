@@ -9,6 +9,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { 
   useGraduateTranscriptCollectionSearch, 
   useRecordGraduateTranscriptCollection 
@@ -47,7 +49,6 @@ export default function GraduateTranscriptCollectionPage() {
           onClose={() => setRecordingRow(null)}
           onSuccess={() => {
             setRecordingRow(null)
-            showToast('Collection recorded successfully', 'success')
           }}
           onError={(msg) => showToast(msg, 'error')}
         />
@@ -147,6 +148,7 @@ function RecordCollectionModal({
   const [collectionMode, setCollectionMode] = useState('SELF')
   const [proxyName, setProxyName] = useState('')
   const [phone, setPhone] = useState('')
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
   
   const recordMut = useRecordGraduateTranscriptCollection()
 
@@ -162,10 +164,26 @@ function RecordCollectionModal({
       collectedByName: isSelf ? 'SELF' : proxyName.trim(),
       phone: isSelf ? null : phone.trim()
     }, {
-      onSuccess: () => onSuccess(),
+      onSuccess: (res: any) => {
+        setSavedInfo({
+          title: 'Collection Recorded!',
+          subtitle: res?.message || 'Collection recorded successfully.',
+        })
+      },
       // AuthError's message already holds the server's errors[0].
-      onError: (err: any) => onError(err?.message || 'Failed to record collection.')
+      onError: (err: any) => onError(extractApiErrorMessage(err, 'Failed to record collection.'))
     })
+  }
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        onClose={() => { setSavedInfo(null); onSuccess() }}
+        zIndex={680}
+      />
+    )
   }
 
   return (

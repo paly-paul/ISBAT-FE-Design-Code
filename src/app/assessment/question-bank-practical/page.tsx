@@ -3,6 +3,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
@@ -26,7 +28,7 @@ const PREVIEW_PAGE_SIZE = 25
 type Busy = null | 'sheets' | 'preview' | 'upload' | 'delete' | 'template'
 
 function errMsg(err: unknown, fallback: string) {
-  return (err as { message?: string } | null)?.message || fallback
+  return extractApiErrorMessage(err, fallback)
 }
 function fmtSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -46,6 +48,7 @@ export default function QuestionBankPracticalPage() {
   const [fileError, setFileError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const { data: currentIntake, isLoading: intakeLoading } = useCurrentAcademicIntake()
 
@@ -135,8 +138,12 @@ export default function QuestionBankPracticalPage() {
 
     setBusy('upload')
     try {
-      await importPracticalQuestionBank(courseUnitGuid, file, sheetName, currentIntake.intakeGuid)
-      showToast(`${previewData.length.toLocaleString()} questions uploaded.`, 'success')
+      const count = previewData.length
+      const res = await importPracticalQuestionBank(courseUnitGuid, file, sheetName, currentIntake.intakeGuid)
+      setSuccessModal({
+        title: 'Questions Uploaded Successfully!',
+        subtitle: (res as { message?: string | null } | undefined)?.message || `${count.toLocaleString()} practical question(s) uploaded to the question bank.`,
+      })
       handleCancel()
     } catch (err) {
       showToast(errMsg(err, 'Failed to save question bank.'), 'error')
@@ -390,6 +397,14 @@ export default function QuestionBankPracticalPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
       )}
 
       <Toast toast={toast} />

@@ -9,6 +9,8 @@ import {
   useDeleteQuestionImage,
 } from '@/hooks/assessment/useQuestions'
 import { RichTextEditor, isHtmlEmpty, sanitizeRichContent, stripHtmlTags } from '@/components/RichTextEditor'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface SingleQuestionModalProps {
   isOpen: boolean
@@ -75,6 +77,7 @@ export function SingleQuestionModal({
   const [selectedCorrectOptionIndex, setSelectedCorrectOptionIndex] = useState<number>(0)
   const [descriptiveAnswer, setDescriptiveAnswer] = useState<string>(question?.questionType === 2 ? (question?.answerText ?? '') : '')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
   // Image upload state
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(question?.imageUrl ?? null)
@@ -140,6 +143,7 @@ export function SingleQuestionModal({
     }
     setImageError(null)
     setErrorMsg(null)
+    setSavedInfo(null)
   }, [question, isOpen])
 
   // Revoke object URLs on unmount/change
@@ -152,6 +156,20 @@ export function SingleQuestionModal({
   }, [previewUrl])
 
   if (!isOpen) return null
+
+  if (savedInfo) {
+    return (
+      <SuccessPopupModal
+        title={savedInfo.title}
+        subtitle={savedInfo.subtitle}
+        zIndex={680}
+        onClose={() => {
+          setSavedInfo(null)
+          onClose()
+        }}
+      />
+    )
+  }
 
   const validateAndSetFile = (file: File) => {
     setImageError(null)
@@ -258,7 +276,7 @@ export function SingleQuestionModal({
 
     if (isEdit && question?.questionGuid) {
       try {
-        await updateMut.mutateAsync({
+        const updated = await updateMut.mutateAsync({
           guid: question.questionGuid,
           payload: {
             questionType,
@@ -282,11 +300,13 @@ export function SingleQuestionModal({
           await deleteImageMut.mutateAsync(question.questionGuid)
         }
 
-        showToast('Question updated successfully!', 'success')
         onSuccess()
-        onClose()
+        setSavedInfo({
+          title: 'Question Updated!',
+          subtitle: (updated as { message?: string | null } | null)?.message || 'The question has been updated successfully.',
+        })
       } catch (err: any) {
-        setErrorMsg(err.message || 'Failed to update question')
+        setErrorMsg(extractApiErrorMessage(err, 'Failed to update question'))
       }
     } else {
       if (!courseUnitGuid || !category || !intakeGuid) {
@@ -323,11 +343,13 @@ export function SingleQuestionModal({
           })
         }
 
-        showToast('Question created and added to bank!', 'success')
         onSuccess()
-        onClose()
+        setSavedInfo({
+          title: 'Question Created!',
+          subtitle: (created as { message?: string | null } | null)?.message || 'The question has been added to the question bank.',
+        })
       } catch (err: any) {
-        setErrorMsg(err.message || 'Failed to create question')
+        setErrorMsg(extractApiErrorMessage(err, 'Failed to create question'))
       }
     }
   }

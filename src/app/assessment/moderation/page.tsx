@@ -4,8 +4,11 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
+import { ActionMenu } from '@/components/ActionMenu'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -480,8 +483,9 @@ export default function ResultModerationPage() {
   const [removeRow, setRemoveRow] = useState<ExamResultRow | null>(null)
   const [isRemovingMod, setIsRemovingMod] = useState(false)
 
-  // Toast notification
+  // Toast & Success modal notifications
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
+  const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
     setTimeout(() => setToast(null), 4000)
@@ -539,10 +543,10 @@ export default function ResultModerationPage() {
           const matchedCount = res?.rowsMatched ?? count
           const skippedCount = res?.rowsSkipped ?? 0
 
-          showToast(`Moderated ${appliedCount} of ${matchedCount} rows.`)
+          const summaryText = (res as { message?: string | null } | null)?.message || `Moderated ${appliedCount} of ${matchedCount} rows.`
           const setMsg = field === 1 ? setIaModMsg : setUeModMsg
           setMsg({
-            text: `Moderated ${appliedCount} of ${matchedCount} rows.`,
+            text: summaryText,
             ok: true,
           })
 
@@ -559,6 +563,11 @@ export default function ResultModerationPage() {
               rowsSkipped: skippedCount,
               items: res.skipped,
             })
+          } else {
+            setSuccessModal({
+              title: 'Moderation Applied!',
+              subtitle: summaryText,
+            })
           }
 
           // Reload grid from page 1
@@ -567,10 +576,11 @@ export default function ResultModerationPage() {
           queryClient.invalidateQueries({ queryKey: GENERATE_RESULT_KEYS.results() })
         },
         onError: (err: any) => {
-          showToast(err?.message || 'Failed to apply moderation', 'error')
+          const errText = extractApiErrorMessage(err, 'Failed to apply moderation')
+          showToast(errText, 'error')
           const setMsg = field === 1 ? setIaModMsg : setUeModMsg
           setMsg({
-            text: err?.message || 'Failed to apply moderation',
+            text: errText,
             ok: false,
           })
           setConfirmBatchMod(null)
@@ -626,27 +636,30 @@ export default function ResultModerationPage() {
         iaMod: newIaDelta,
         ueMod: newUeDelta,
       })
-      showToast('Moderation saved successfully', 'success')
 
       // Update that row in loadedRows in-place per API doc rule
       setLoadedRows((prev) =>
         prev.map((r) =>
           r.examResultGuid === examResultGuid
             ? {
-                ...r,
-                iaMod: res?.iaMod !== undefined && res?.iaMod !== null ? res.iaMod : newIaDelta,
-                iaTotal: res?.iaTotal !== undefined && res?.iaTotal !== null ? res.iaTotal : r.iaTotal,
-                ueMod: res?.ueMod !== undefined && res?.ueMod !== null ? res.ueMod : newUeDelta,
-                ueTotal: res?.ueTotal !== undefined && res?.ueTotal !== null ? res.ueTotal : r.ueTotal,
-              }
+              ...r,
+              iaMod: res?.iaMod !== undefined && res?.iaMod !== null ? res.iaMod : newIaDelta,
+              iaTotal: res?.iaTotal !== undefined && res?.iaTotal !== null ? res.iaTotal : r.iaTotal,
+              ueMod: res?.ueMod !== undefined && res?.ueMod !== null ? res.ueMod : newUeDelta,
+              ueTotal: res?.ueTotal !== undefined && res?.ueTotal !== null ? res.ueTotal : r.ueTotal,
+            }
             : r
         )
       )
       setEditRow(null)
+      setSuccessModal({
+        title: 'Moderation Saved!',
+        subtitle: (res as { message?: string | null } | null)?.message || 'Moderation saved successfully.',
+      })
       return { ok: true }
     } catch (err: any) {
       if (err?.status === 404 || err?.code === 'not_found') {
-        const notFoundMsg = err?.message || 'This exam result was not found. Reloading results...'
+        const notFoundMsg = extractApiErrorMessage(err, 'This exam result was not found. Reloading results...')
         showToast(notFoundMsg, 'error')
         setEditRow(null)
         setPage(1)
@@ -654,7 +667,7 @@ export default function ResultModerationPage() {
         queryClient.invalidateQueries({ queryKey: GENERATE_RESULT_KEYS.results() })
         return { ok: false, error: notFoundMsg }
       }
-      const msg = err?.message || 'Unable to apply this moderation.'
+      const msg = extractApiErrorMessage(err, 'Unable to apply this moderation.')
       return { ok: false, error: msg }
     }
   }
@@ -683,12 +696,12 @@ export default function ResultModerationPage() {
         prev.map((r) =>
           r.examResultGuid === examResultGuid
             ? {
-                ...r,
-                iaMod: 0,
-                iaTotal: res?.iaTotal !== undefined && res?.iaTotal !== null ? res.iaTotal : r.iaTotal,
-                ueMod: 0,
-                ueTotal: res?.ueTotal !== undefined && res?.ueTotal !== null ? res.ueTotal : r.ueTotal,
-              }
+              ...r,
+              iaMod: 0,
+              iaTotal: res?.iaTotal !== undefined && res?.iaTotal !== null ? res.iaTotal : r.iaTotal,
+              ueMod: 0,
+              ueTotal: res?.ueTotal !== undefined && res?.ueTotal !== null ? res.ueTotal : r.ueTotal,
+            }
             : r
         )
       )
@@ -786,11 +799,10 @@ export default function ResultModerationPage() {
           {canModerate && (
             <button
               type="button"
-              className={`btn btn-sm flex items-center gap-1.5 font-medium transition-all ${
-                moderationPanelOpen
-                  ? 'bg-b50 font-semibold shadow-xs'
-                  : 'bg-white hover:bg-b50/60'
-              }`}
+              className={`btn btn-sm flex items-center gap-1.5 font-medium transition-all ${moderationPanelOpen
+                ? 'bg-b50 font-semibold shadow-xs'
+                : 'bg-white hover:bg-b50/60'
+                }`}
               style={{
                 borderColor: 'var(--b600)',
                 borderWidth: '1.5px',
@@ -810,11 +822,10 @@ export default function ResultModerationPage() {
           {/* Filters Button */}
           <button
             type="button"
-            className={`btn btn-sm flex items-center gap-2 font-medium transition-all ${
-              filterPanelOpen || activeChips.length > 0
-                ? 'bg-b50 font-semibold shadow-xs'
-                : 'bg-white hover:bg-b50/60'
-            }`}
+            className={`btn btn-sm flex items-center gap-2 font-medium transition-all ${filterPanelOpen || activeChips.length > 0
+              ? 'bg-b50 font-semibold shadow-xs'
+              : 'bg-white hover:bg-b50/60'
+              }`}
             style={{
               borderColor: 'var(--b600)',
               borderWidth: '1.5px',
@@ -1015,9 +1026,8 @@ export default function ResultModerationPage() {
                 </div>
                 {iaModMsg && (
                   <div
-                    className={`text-xs mt-2 font-medium ${
-                      iaModMsg.ok ? 'text-emerald-700' : 'text-red-600'
-                    }`}
+                    className={`text-xs mt-2 font-medium ${iaModMsg.ok ? 'text-emerald-700' : 'text-red-600'
+                      }`}
                   >
                     {iaModMsg.text}
                   </div>
@@ -1053,9 +1063,8 @@ export default function ResultModerationPage() {
                 </div>
                 {ueModMsg && (
                   <div
-                    className={`text-xs mt-2 font-medium ${
-                      ueModMsg.ok ? 'text-emerald-700' : 'text-red-600'
-                    }`}
+                    className={`text-xs mt-2 font-medium ${ueModMsg.ok ? 'text-emerald-700' : 'text-red-600'
+                      }`}
                   >
                     {ueModMsg.text}
                   </div>
@@ -1077,6 +1086,7 @@ export default function ResultModerationPage() {
           <table>
             <thead>
               <tr>
+                <th style={{ width: 64, textAlign: 'center' }}>ACTION</th>
                 <th style={{ textAlign: 'left', width: 44 }}>#</th>
                 <th style={{ textAlign: 'left', minWidth: 160 }}>STUDENT</th>
                 <GuidColumnFilter
@@ -1125,7 +1135,6 @@ export default function ResultModerationPage() {
                 <th style={{ textAlign: 'right', width: 65 }}>UE PR.</th>
                 <th style={{ textAlign: 'right', width: 75 }}>UE MOD</th>
                 <th style={{ textAlign: 'right', width: 95 }}>UE TOTAL</th>
-                <th style={{ textAlign: 'right', width: 90 }}>MODERATION</th>
               </tr>
             </thead>
             <tbody>
@@ -1169,6 +1178,32 @@ export default function ResultModerationPage() {
                       key={row.examResultGuid || idx}
                       className="hover:bg-slate-50 transition-colors"
                     >
+                      {/* Action */}
+                      <td>
+                        <ActionMenu>
+                          {canEditRow && (
+                            <button
+                              type="button"
+                              className="btn btn-neu btn-sm"
+                              onClick={() => setEditRow(row)}
+                            >
+                              <i className="lni lni-pencil"></i> Edit
+                            </button>
+                          )}
+                          {canEditRow && (
+                            <button
+                              type="button"
+                              className="btn btn-neu btn-sm text-clr-red"
+                              disabled={!hasMod}
+                              title={!hasMod ? 'No moderation marks to remove' : undefined}
+                              onClick={() => setRemoveRow(row)}
+                            >
+                              <i className="lni lni-trash-can"></i> Delete
+                            </button>
+                          )}
+                        </ActionMenu>
+                      </td>
+
                       {/* # */}
                       <td className="text-slate-500 font-mono text-xs" style={{ textAlign: 'left' }}>
                         {(page - 1) * pageSize + idx + 1}
@@ -1297,57 +1332,6 @@ export default function ResultModerationPage() {
                             ></div>
                           </div>
                         </div>
-                      </td>
-
-                      {/* Moderation Actions (Gated by current intake & permission) */}
-                      <td style={{ textAlign: 'right' }}>
-                        {canEditRow ? (
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors border border-transparent hover:border-blue-100"
-                              title="Edit moderation"
-                              aria-label={`Edit moderation for ${row.studentName ?? 'student'}, ${row.unitCode ?? ''}`}
-                              onClick={() => setEditRow(row)}
-                            >
-                              <svg
-                                width="15"
-                                height="15"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:pointer-events-none transition-colors border border-transparent hover:border-red-100"
-                              title="Remove moderation"
-                              aria-label={`Remove moderation for ${row.studentName ?? 'student'}, ${row.unitCode ?? ''}`}
-                              disabled={!hasMod}
-                              onClick={() => setRemoveRow(row)}
-                            >
-                              <svg
-                                width="15"
-                                height="15"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" />
-                              </svg>
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-slate-300 text-xs">—</span>
-                        )}
                       </td>
                     </tr>
                   )
@@ -1490,25 +1474,24 @@ export default function ResultModerationPage() {
       {/* ── Remove Moderation Confirmation Dialog ──────────────── */}
       {removeRow && (
         <div
-          className="modal-overlay open"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setRemoveRow(null)
+          className="perm-delete-overlay"
+          style={{ position: 'fixed', zIndex: 500 }}
+          onClick={() => {
+            if (!isRemovingMod) setRemoveRow(null)
           }}
         >
-          <div className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-[420px]" role="dialog" aria-modal="true">
-            <h2 className="text-[17px] font-bold text-slate-900 mb-1.5">
-              Remove moderation
-            </h2>
-            <p className="text-[13px] text-slate-500 mb-5 leading-normal">
+          <div className="perm-delete-card tab-panel-in" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
+            <div className="perm-delete-title">Delete Moderation?</div>
+            <div className="perm-delete-sub">
               This removes the moderation marks for{' '}
-              <strong className="text-slate-800">{removeRow.studentName || removeRow.studentNum}</strong> in{' '}
-              <strong className="text-slate-800">{removeRow.unitCode}</strong> and restores the original
-              totals.
-            </p>
-            <div className="flex justify-end items-center gap-2">
+              <strong>{removeRow.studentName || removeRow.studentNum}</strong> in{' '}
+              <strong>{removeRow.unitCode}</strong> and restores the original totals.
+            </div>
+            <div className="perm-delete-actions">
               <button
                 type="button"
-                className="btn btn-neu text-xs py-2 px-4 font-medium"
+                className="btn btn-neu"
                 onClick={() => setRemoveRow(null)}
                 disabled={isRemovingMod}
               >
@@ -1516,11 +1499,11 @@ export default function ResultModerationPage() {
               </button>
               <button
                 type="button"
-                className="btn btn-danger text-xs py-2 px-4 font-semibold"
+                className="btn btn-danger"
                 onClick={handleExecuteRemoveMod}
                 disabled={isRemovingMod}
               >
-                {isRemovingMod ? 'Removing...' : 'Remove moderation'}
+                <i className="lni lni-trash-can"></i> {isRemovingMod ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>
@@ -1529,6 +1512,13 @@ export default function ResultModerationPage() {
 
       {/* Toast Alert */}
       {toast && <Toast toast={toast} />}
+      {successModal && (
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
+      )}
     </div>
   )
 }
@@ -1646,116 +1636,130 @@ function EditRowModerationModal({
   const unitDisplay = [row.unitCode, row.unitName].filter(Boolean).join(' ')
 
   return (
-    <div
-      className="modal-overlay open"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-[440px]" role="dialog" aria-modal="true">
-        <h2 className="text-[17px] font-bold text-slate-900 mb-1">
-          Edit moderation
-        </h2>
-        <p className="text-[13px] text-slate-500 mb-3.5 leading-normal">
-          {studentDisplay} {unitDisplay ? `· ${unitDisplay}` : ''}
-        </p>
-
-        {/* Server-side Error Alert */}
-        {serverError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 font-medium mb-3 flex items-start gap-2">
-            <i className="lni lni-warning text-sm shrink-0 mt-0.5"></i>
-            <span>{serverError}</span>
+    <div className="modal-overlay open">
+      <div
+        className="modal modal-md"
+        style={{ maxWidth: 460 }}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-hdr modal-hdr-blue">
+          <div className="modal-title">
+            <i className="lni lni-pencil"></i> Edit Moderation
           </div>
-        )}
+          <button
+            type="button"
+            className="modal-close"
+            onClick={onClose}
+            disabled={isSaving}
+            aria-label="Close"
+          >
+            <i className="lni lni-close"></i>
+          </button>
+        </div>
 
         <form onSubmit={handleSubmit}>
-          {/* IA Moderation Field */}
-          <div className="flex flex-col gap-1 mb-3.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="eia" className="text-xs font-semibold text-slate-800">
-                IA moderation
-              </label>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Max allowed: <strong className="text-slate-700">+{maxAllowedIa}</strong>
-              </span>
+          <div style={{ padding: '18px 22px' }}>
+            <div className="bg-slate-50 rounded-lg p-3 border border-slate-200 mb-4">
+              <div className="text-sm font-semibold text-slate-900">{studentDisplay}</div>
+              {unitDisplay && <div className="text-xs text-slate-500 mt-0.5">{unitDisplay}</div>}
             </div>
-            <input
-              id="eia"
-              type="number"
-              min="0"
-              step="0.01"
-              autoFocus
-              className={`ctrl w-full text-sm h-[38px] px-3 rounded-lg border transition-colors ${
-                iaError
+
+            {/* Server-side Error Alert */}
+            {serverError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 font-medium mb-4 flex items-start gap-2">
+                <i className="lni lni-warning text-sm shrink-0 mt-0.5"></i>
+                <span>{serverError}</span>
+              </div>
+            )}
+
+            {/* IA Moderation Field */}
+            <div className="flex flex-col gap-1 mb-3.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="eia" className="text-xs font-semibold text-slate-800">
+                  IA moderation
+                </label>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Max allowed: <strong className="text-slate-700">+{maxAllowedIa}</strong>
+                </span>
+              </div>
+              <input
+                id="eia"
+                type="number"
+                min="0"
+                step="0.01"
+                autoFocus
+                className={`ctrl w-full text-sm h-[38px] px-3 rounded-lg border transition-colors ${iaError
                   ? 'border-red-400 bg-red-50/20 focus:border-red-500'
                   : 'border-slate-300 focus:border-blue-600'
-              } focus:outline-none`}
-              value={iaVal}
-              onChange={(e) => {
-                setIaVal(e.target.value)
-                setServerError(null)
-              }}
-            />
-            {iaError ? (
-              <span className="text-[11.5px] text-red-600 font-medium mt-0.5">
-                {iaError}
-              </span>
-            ) : !isNaN(iaNum) && iaNum >= 0 ? (
-              <span className="text-[11px] text-slate-500 mt-0.5">
-                New IA total:{' '}
-                <strong className="text-slate-700">
-                  {formatScore(baseIa + iaNum)}
-                </strong>{' '}
-                / {iaMax}
-              </span>
-            ) : null}
-          </div>
-
-          {/* UE Moderation Field */}
-          <div className="flex flex-col gap-1 mb-4">
-            <div className="flex items-center justify-between">
-              <label htmlFor="eue" className="text-xs font-semibold text-slate-800">
-                UE moderation
-              </label>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Max allowed: <strong className="text-slate-700">+{maxAllowedUe}</strong>
-              </span>
+                  } focus:outline-none`}
+                value={iaVal}
+                onChange={(e) => {
+                  setIaVal(e.target.value)
+                  setServerError(null)
+                }}
+              />
+              {iaError ? (
+                <span className="text-[11.5px] text-red-600 font-medium mt-0.5">
+                  {iaError}
+                </span>
+              ) : !isNaN(iaNum) && iaNum >= 0 ? (
+                <span className="text-[11px] text-slate-500 mt-0.5">
+                  New IA total:{' '}
+                  <strong className="text-slate-700">
+                    {formatScore(baseIa + iaNum)}
+                  </strong>{' '}
+                  / {iaMax}
+                </span>
+              ) : null}
             </div>
-            <input
-              id="eue"
-              type="number"
-              min="0"
-              step="0.01"
-              className={`ctrl w-full text-sm h-[38px] px-3 rounded-lg border transition-colors ${
-                ueError
+
+            {/* UE Moderation Field */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label htmlFor="eue" className="text-xs font-semibold text-slate-800">
+                  UE moderation
+                </label>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Max allowed: <strong className="text-slate-700">+{maxAllowedUe}</strong>
+                </span>
+              </div>
+              <input
+                id="eue"
+                type="number"
+                min="0"
+                step="0.01"
+                className={`ctrl w-full text-sm h-[38px] px-3 rounded-lg border transition-colors ${ueError
                   ? 'border-red-400 bg-red-50/20 focus:border-red-500'
                   : 'border-slate-300 focus:border-blue-600'
-              } focus:outline-none`}
-              value={ueVal}
-              onChange={(e) => {
-                setUeVal(e.target.value)
-                setServerError(null)
-              }}
-            />
-            {ueError ? (
-              <span className="text-[11.5px] text-red-600 font-medium mt-0.5">
-                {ueError}
-              </span>
-            ) : !isNaN(ueNum) && ueNum >= 0 ? (
-              <span className="text-[11px] text-slate-500 mt-0.5">
-                New UE total:{' '}
-                <strong className="text-slate-700">
-                  {formatScore(baseUe + ueNum)}
-                </strong>{' '}
-                / {ueMax}
-              </span>
-            ) : null}
+                  } focus:outline-none`}
+                value={ueVal}
+                onChange={(e) => {
+                  setUeVal(e.target.value)
+                  setServerError(null)
+                }}
+              />
+              {ueError ? (
+                <span className="text-[11.5px] text-red-600 font-medium mt-0.5">
+                  {ueError}
+                </span>
+              ) : !isNaN(ueNum) && ueNum >= 0 ? (
+                <span className="text-[11px] text-slate-500 mt-0.5">
+                  New UE total:{' '}
+                  <strong className="text-slate-700">
+                    {formatScore(baseUe + ueNum)}
+                  </strong>{' '}
+                  / {ueMax}
+                </span>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex justify-end items-center gap-2.5 mt-5">
+          <div className="modal-footer">
             <button
               type="button"
-              className="btn btn-neu text-xs py-2 px-4 font-medium"
+              className="btn btn-neu"
               onClick={onClose}
               disabled={isSaving}
             >
@@ -1763,11 +1767,11 @@ function EditRowModerationModal({
             </button>
             <button
               type="submit"
-              className="btn btn-primary text-xs py-2 px-4 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-primary"
               disabled={isSaving || hasErrors}
             >
               {isSaving && <i className="lni lni-reload animate-spin text-xs mr-1.5"></i>}
-              Save changes
+              Save Changes
             </button>
           </div>
         </form>

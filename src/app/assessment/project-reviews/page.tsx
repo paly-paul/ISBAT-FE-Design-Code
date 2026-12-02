@@ -232,7 +232,6 @@ export default function ProjectReviewsPage() {
         }} 
         proposalGuid={proposalGuid}
         reviewGuid={editingGuid}
-        onSuccess={() => showToast(editingGuid ? 'Review updated successfully' : 'Review added successfully', 'success')}
       />
 
       {/* Delete Confirmation Overlay */}
