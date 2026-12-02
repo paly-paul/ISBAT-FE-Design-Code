@@ -19,7 +19,6 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useCountriesForPicker } from '@/hooks/config/useCountries'
 import { formatEnquiryPhone } from '@/lib/api/admission/enquiry'
 
 // Real server-side pagination — only DISPLAY_PAGE_SIZE rows are ever
@@ -93,8 +92,6 @@ export default function EnquiryListPage() {
   })
   const updateEnquiry = useUpdateEnquiry()
   const rows = data?.items ?? []
-  // Dial codes for the Phone column (GET /countries/dropdown, cached).
-  const { countries } = useCountriesForPicker()
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / DISPLAY_PAGE_SIZE))
   const hasActiveFilters = !!search.trim() || !!channel || !!intakeGuid || !!statusGuid || !!campusGuid || !!programGuid
@@ -281,7 +278,7 @@ export default function EnquiryListPage() {
                   </td>
                   <td className="font-mono text-sm">{r.enquiryCode}</td>
                   <td>{r.studentName}</td>
-                  <td className="text-sm text-g600">{formatEnquiryPhone(r, countries)}</td>
+                  <td className="text-sm text-g600">{formatEnquiryPhone(r)}</td>
                   <td className="text-sm text-g600">
                     {r.email}
                     {r.email && r.emailVerified === true && <span className="eq-email-flag ok" title="Email verified" aria-label="Email verified"><i className="lni lni-checkmark-circle" /></span>}

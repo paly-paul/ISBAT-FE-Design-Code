@@ -84,14 +84,14 @@ export interface RepetitionTagListResult {
 // genuinely needs the full unpaginated list. This one keeps the real
 // totalCount/pageNumber/pageSize the endpoint already returns (per the
 // confirmed-live-sample note above) instead of discarding it.
-// programLevelGuid: the list endpoint's own filter (get-course-unit-repetitions.md),
-// one level per request.
-export function getRepetitionTagsPaged(page = 1, pageSize = 10, search = '', programLevelGuid = ''): Promise<RepetitionTagListResult> {
+// programLevelGuids: the list endpoint's own filter (get-course-unit-repetitions.md,
+// 2026-12-01), several levels sent as a repeated param.
+export function getRepetitionTagsPaged(page = 1, pageSize = 10, search = '', programLevelGuids: string[] = []): Promise<RepetitionTagListResult> {
   const q = search.trim()
   if (MOCK_AUTH) {
     const filtered = mockRepetitionTags
       .filter(t => !q || t.tagCode.toLowerCase().includes(q.toLowerCase()) || t.tagName.toLowerCase().includes(q.toLowerCase()))
-      .filter(t => !programLevelGuid || t.programLevelGuid === programLevelGuid)
+      .filter(t => !programLevelGuids.length || (!!t.programLevelGuid && programLevelGuids.includes(t.programLevelGuid)))
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
@@ -100,7 +100,7 @@ export function getRepetitionTagsPaged(page = 1, pageSize = 10, search = '', pro
   // infinite dropdown from receiving page 1 again on every scroll.
   const params = new URLSearchParams({ page: String(page), pageNumber: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
-  if (programLevelGuid) params.set('programLevelGuid', programLevelGuid)
+  for (const guid of programLevelGuids) params.append('programLevelGuids', guid)
   return apiGet<any>(`/api/v1/academic/course-unit-repetitions?${params.toString()}`).then(data => {
     const items: RepetitionTag[] = Array.isArray(data) ? data
       : Array.isArray(data?.items) ? data.items

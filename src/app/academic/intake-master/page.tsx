@@ -8,10 +8,11 @@ import { IntakeFormModal } from '@/components/modals/academic/IntakeFormModal'
 import { ViewIntakeModal } from '@/components/modals/academic/ViewIntakeModal'
 import { Toast } from '@/components/Toast'
 import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useIntakesPaged, useCreateIntake, useUpdateIntake, useDeleteIntake, useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake, Intake } from '@/hooks/academic/useIntakes'
+import { useIntakesPaged, useIntakeFinancialYears, useCreateIntake, useUpdateIntake, useDeleteIntake, useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake, Intake } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
 
@@ -96,12 +97,19 @@ export default function Page() {
   const academicCurrent = (filters.academic ?? []).includes('Current')
   const admissionCurrent = (filters.admission ?? []).includes('Current')
   const bothFlags = academicCurrent && admissionCurrent
-  const { data, isLoading, isFetching } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent })
+  // Fin. Year → ?financialYear= (one start year per request, so the filter is
+  // single-choice). Options come from GET /intakes/financial-years.
+  const finYear = filters.finYear?.[0] ? Number(filters.finYear[0]) : null
+  const { data, isLoading, isFetching, isPlaceholderData } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent, financialYear: finYear })
   const intakes = data?.items ?? []
   const baseRows = bothFlags ? intakes.filter(i => i.currentIntake && i.currentAdmissionIntake) : intakes
   const totalCount = bothFlags ? baseRows.length : data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+  // A filter change keeps the old rows as placeholder data until the new
+  // page arrives — show the loading row instead of the stale result.
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
+  const finYearQuery = useIntakeFinancialYears(openFilter === 'finYear' || finYear !== null)
+  const finYearOptions = (finYearQuery.data ?? []).map(y => ({ value: String(y), label: formatFinancialYear(y) }))
 
   // Used to build a stand-in row key (financialYear + examYear + intakes +
   // examMonth) back when we thought the backend had no real identifier for
@@ -121,10 +129,8 @@ export default function Page() {
     return intake.academicCalendar?.[0]
   }
 
-  // Search and the Academic / Admission filters are all applied by the API
-  // (see useIntakesPaged above). The Fin. Year filter was removed for now
-  // (2026-12-01, per request): GET /intakes has no financialYear param, so
-  // it could only filter the rows on this page. Add it back once it does.
+  // Search and the Fin. Year / Academic / Admission filters are all applied
+  // by the API (see useIntakesPaged above).
   const filteredRows = baseRows
 
   // Live preview shown in the search dropdown as the user types — reads the
@@ -257,7 +263,18 @@ export default function Page() {
           </div>
           <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
             <table>
-              <thead><tr><th style={{ width: 48 }}></th><th>Code</th><th>Description</th><th>Fin. Year</th>{/* <th>Sem Start</th><th>Term1 End</th><th>Term2 End</th> */}<th>Grievance End</th><th>Last Re-registration</th>{fth('Academic', 'academic', ['Current'])}{fth('Admission', 'admission', ['Current'])}</tr></thead>
+              <thead><tr><th style={{ width: 48 }}></th><th>Code</th><th>Description</th><GuidColumnFilter
+                single
+                label="Fin. Year"
+                options={finYearOptions}
+                isLoading={finYearQuery.isLoading}
+                isOpen={openFilter === 'finYear'}
+                activeFilter={filters.finYear ?? []}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === 'finYear' ? null : 'finYear') }}
+                onSelect={vals => { setFilters(f => ({ ...f, finYear: vals })); setOpenFilter(null); setPage(1) }}
+                onClear={() => { setFilters(f => ({ ...f, finYear: [] })); setOpenFilter(null); setPage(1) }}
+                onClose={() => setOpenFilter(null)}
+              />{/* <th>Sem Start</th><th>Term1 End</th><th>Term2 End</th> */}<th>Grievance End</th><th>Last Re-registration</th>{fth('Academic', 'academic', ['Current'])}{fth('Admission', 'admission', ['Current'])}</tr></thead>
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={8} />

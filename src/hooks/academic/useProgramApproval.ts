@@ -7,10 +7,10 @@ import { PROGRAM_APPROVALS_KEY, PROGRAM_MASTERS_KEY } from './useProgramMaster'
 // unless it's actually needed (e.g. the standalone Fee Structure page's rare
 // "attached to a not-yet-approved programme" fallback — see that page) needs
 // to pass enabled explicitly.
-export function useProgramApprovals(pageNumber = 1, pageSize = 20, search = '', enabled = true, programLevelGuid = '') {
+export function useProgramApprovals(pageNumber = 1, pageSize = 20, search = '', enabled = true, programLevelGuid = '', programGroupGuid = '') {
   return useQuery({
-    queryKey: [...PROGRAM_APPROVALS_KEY, pageNumber, pageSize, search, programLevelGuid],
-    queryFn: () => getProgramApprovals(pageNumber, pageSize, search, programLevelGuid),
+    queryKey: [...PROGRAM_APPROVALS_KEY, pageNumber, pageSize, search, programLevelGuid, programGroupGuid],
+    queryFn: () => getProgramApprovals(pageNumber, pageSize, search, programLevelGuid, programGroupGuid),
     placeholderData: keepPreviousData,
     enabled,
   })

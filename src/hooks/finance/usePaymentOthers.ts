@@ -59,5 +59,5 @@ export function usePenaltyFee(kind: PenaltyKind, studentGuid: string | null, ena
   })
 }
 
-export type { GrievanceFee, PenaltyFee, PenaltyKind } from '@/lib/api/finance/paymentOthers'
+export type { GrievanceFee, PenaltyFee, PenaltyKind, PenaltyOverdueItem, PenaltyUsage } from '@/lib/api/finance/paymentOthers'
 export type { PaymentOtherDto, PaymentOtherListResponse, PaymentOtherListParams, ResitFee, ResitFeeUnit, ResitFeeSemester } from '@/lib/api/finance/paymentOthers'

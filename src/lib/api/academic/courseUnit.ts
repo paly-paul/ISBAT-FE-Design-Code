@@ -144,15 +144,30 @@ const mockCourseUnits: CourseUnit[] = [
 // always go through this, not a capped "fetch everything, filter locally"
 // list — a real dataset can run into the thousands of rows, well past any
 // reasonable client-side page-size cap.
-export function getCourseUnits(pageNumber = 1, pageSize = 10, search = ''): Promise<CourseUnitListResponse> {
+// Optional list filters (get-courseunits.md, 2026-12-01): mid / cw / ca match
+// the 0/1 flag, programGuid keeps units linked to that programme.
+export interface CourseUnitListFilters {
+  mid?: 0 | 1
+  cw?: 0 | 1
+  ca?: 0 | 1
+  programGuid?: string
+}
+
+export function getCourseUnits(pageNumber = 1, pageSize = 10, search = '', filters: CourseUnitListFilters = {}): Promise<CourseUnitListResponse> {
   if (MOCK_AUTH) {
-    const items = search.trim()
-      ? mockCourseUnits.filter(u => `${u.courseUnitCode} ${u.courseUnitName}`.toLowerCase().includes(search.trim().toLowerCase()))
-      : mockCourseUnits
+    const items = mockCourseUnits
+      .filter(u => !search.trim() || `${u.courseUnitCode} ${u.courseUnitName}`.toLowerCase().includes(search.trim().toLowerCase()))
+      .filter(u => (filters.mid === undefined || u.mid === filters.mid)
+        && (filters.cw === undefined || u.cw === filters.cw)
+        && (filters.ca === undefined || u.ca === filters.ca))
     return Promise.resolve({ items, totalCount: items.length, pageNumber, pageSize })
   }
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) })
   if (search.trim()) params.set('search', search.trim())
+  if (filters.mid !== undefined) params.set('mid', String(filters.mid))
+  if (filters.cw !== undefined) params.set('cw', String(filters.cw))
+  if (filters.ca !== undefined) params.set('ca', String(filters.ca))
+  if (filters.programGuid) params.set('programGuid', filters.programGuid)
   return apiGet<CourseUnitListResponse | null>(`/api/v1/academic/courseunits?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
 }

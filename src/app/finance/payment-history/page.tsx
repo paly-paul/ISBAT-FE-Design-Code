@@ -15,7 +15,7 @@ import { Toast } from '@/components/Toast'
 import { usePaymentHistoryList } from '@/hooks/finance/usePaymentConsole'
 import type { PaymentHistoryFilters, PaymentHistoryListEntry } from '@/hooks/finance/usePaymentConsole'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
-import { getPaymentReceiptPdf, searchStudents } from '@/lib/api/finance/paymentConsole'
+import { getPaymentReceiptPdf, searchStudents, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
 import { getPaymentOtherReceiptPdf } from '@/lib/api/finance/paymentOthers'
 import { openPdfInNewTab } from '@/lib/openPdf'
 import { formatDate } from '@/lib/date'
@@ -225,7 +225,7 @@ export default function Page() {
       if (match.studentGuid) params.set('studentGuid', match.studentGuid)
       router.push(`/finance/payment-console?${params.toString()}`)
     } catch (err) {
-      showToast(err instanceof Error && err.message ? err.message : 'Could not find the student.', 'error')
+      showToast(studentLookupErrorMessage(err, 'search', 'Could not find the student.'), 'error')
     } finally {
       setOpeningStudentNo(null)
     }

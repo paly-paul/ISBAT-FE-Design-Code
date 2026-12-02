@@ -37,6 +37,11 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
   // own countryGuid is sent as-is; no index/position workaround needed.
   const { data: countries = [] } = useCountryDropdown(isOpen)
   const countryOptions = countries.map(c => ({ value: c.countryGuid, label: c.countryName }))
+  // The saved country, labelled from the detail's countryName, in case the
+  // dropdown doesn't list it.
+  if (refugeeDetail?.countryGuid && refugeeDetail.countryName && !countryOptions.some(o => o.value === refugeeDetail.countryGuid)) {
+    countryOptions.unshift({ value: refugeeDetail.countryGuid, label: refugeeDetail.countryName })
+  }
 
   const [countryGuid, setCountryGuid] = useState('')
   const [refugeeId, setRefugeeId] = useState('')
@@ -77,7 +82,8 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
   }
 
   function startEdit() {
-    setCountryGuid('')
+    // Prefilled from the detail's countryGuid (null when none is saved).
+    setCountryGuid(refugeeDetail?.countryGuid ?? '')
     setRefugeeId(refugeeDetail?.refugeeId ?? '')
     setRemarks(refugeeDetail?.remarks ?? '')
     setDocFile(null)

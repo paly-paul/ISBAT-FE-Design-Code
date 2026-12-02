@@ -175,18 +175,60 @@ export function getGrievanceFee(): Promise<GrievanceFee> {
 // penalty price for the class test (CTL ledger) or coursework (CW1L ledger)
 // penalty, and what this student has already paid towards it. Penalty
 // payments are no longer capped (2026-12-01): cap and maxPayableNow were
-// removed. A 400 means the penalty ledger or price setting is missing (an
-// admin problem).
+// removed. Since 2026-12-02 it also returns `usage` (penalties used / left)
+// and `overdueItems` (the student's overdue, unsubmitted class tests or
+// coursework in the current semester, in the server's order) — both shown
+// exactly as returned, never counted or recalculated here, and both empty
+// without studentGuid. 400s: OVERDUE_ITEMS_UNAVAILABLE is temporary (shown
+// with a retry); the ledger / price / intake ones are admin problems.
 export type PenaltyKind = 'ClassTest' | 'Coursework'
+
+export const OVERDUE_ITEMS_UNAVAILABLE = 'Could not load the overdue items right now.'
+
+export interface PenaltyUsage {
+  courseworkNumber: number | null // 1 or 2 for coursework; null for class tests
+  unitsUsed: number
+  unitsRemaining: number
+}
+
+export interface PenaltyOverdueItem {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  semesterGuid: string
+  semesterName: string
+  courseworkNumber: number | null // null for a class test
+  scheduledStartDateTime: string
+  scheduledEndDateTime: string
+  isExempt: boolean
+}
 
 export interface PenaltyFee {
   unitAmount: number     // price of one late submission (CTP / CW1P)
   paidTotal: number      // already paid in the current academic intake; 0 without studentGuid
+  usage: PenaltyUsage[]  // one line for class tests, two (Coursework 1, 2) for coursework
+  overdueItems: PenaltyOverdueItem[]
 }
 
 export function getPenaltyFee(kind: PenaltyKind, studentGuid: string | null): Promise<PenaltyFee> {
-  if (MOCK_AUTH) return Promise.resolve({ unitAmount: 10000, paidTotal: 40000 })
+  if (MOCK_AUTH) {
+    if (!studentGuid) return Promise.resolve({ unitAmount: 10000, paidTotal: 0, usage: [], overdueItems: [] })
+    return Promise.resolve({
+      unitAmount: 10000,
+      paidTotal: 30000,
+      usage: kind === 'ClassTest'
+        ? [{ courseworkNumber: null, unitsUsed: 1, unitsRemaining: 2 }]
+        : [{ courseworkNumber: 1, unitsUsed: 1, unitsRemaining: 2 }, { courseworkNumber: 2, unitsUsed: 0, unitsRemaining: 3 }],
+      overdueItems: [{
+        courseUnitGuid: 'mock-cu-1', unitCode: 'BNCS1211', unitName: 'Data and Storage Security',
+        semesterGuid: 'mock-sem-1', semesterName: 'Year One - Semester Two',
+        courseworkNumber: kind === 'ClassTest' ? null : 1,
+        scheduledStartDateTime: '2026-09-14T09:00:00', scheduledEndDateTime: '2026-09-21T23:00:00', isExempt: false,
+      }],
+    })
+  }
   const params = new URLSearchParams({ kind })
   if (studentGuid) params.set('studentGuid', studentGuid)
   return apiGet<PenaltyFee>(`/api/v1/finance/other-payment/penalty-fee?${params.toString()}`)
+    .then(data => ({ ...data, usage: data?.usage ?? [], overdueItems: data?.overdueItems ?? [] }))
 }
