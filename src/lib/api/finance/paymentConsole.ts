@@ -317,6 +317,19 @@ const STUDENT_SEARCH_BASE: Record<StudentSearchScope, string> = {
   termination: '/api/v1/students/termination',
 }
 
+// Search and student details accept any one of finance.paymentconsole.get,
+// .discountallocation.get, .advancedpayments.get or .ncheguildpayment.get
+// (search: not NCHE/Guild). Without one they return 403 `forbidden` — shown
+// as a "no access" message instead of the raw error.
+export function studentLookupErrorMessage(error: unknown, kind: 'search' | 'profile', fallback: string): string {
+  if (error instanceof AuthError && error.code === 'forbidden') {
+    return kind === 'search'
+      ? "You don't have access to search students. Please contact an administrator."
+      : "You don't have access to view this student's details. Please contact an administrator."
+  }
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
 export function searchStudents(searchTerm: string, pageNumber = 1, pageSize = 20, scope: StudentSearchScope = 'payment-console'): Promise<ApplicationSummaryListResponse> {
   if (MOCK_AUTH) {
     const items = searchTerm.trim()
@@ -910,6 +923,20 @@ export function updatePayment(paymentGuid: string, input: UpdatePaymentInput): P
     return Promise.resolve(result)
   }
   return apiPut<PaymentResult>(`/api/v1/finance/payment-console/payments/${paymentGuid}`, input)
+}
+
+// Tuition payment date range (post-payment.md / put-payment.md, MR !170):
+// from the earliest payment on record up to today. Used as the date picker's
+// min/max — the server stays the source of truth and still returns a 400.
+export const EARLIEST_PAYMENT_YMD = '2016-10-20'
+export const PAY_DATE_RANGE_MESSAGE = 'Payment date must be between 20-Oct-2016 and today.'
+
+// A payment rejection about the Payment Date, shown beside that field:
+// "Payment date cannot be in the future." / "… before 20-Oct-2016.",
+// "'Request Pay Date' must not be empty." and "Cash payments must be dated
+// today." (payment console, other payment and advance deposit).
+export function isPayDateError(message: string): boolean {
+  return /payment date|pay date|must be dated today/i.test(message)
 }
 
 // Confirmed via CreateAdvanceDeposit.bru / payment-console/post-advance-

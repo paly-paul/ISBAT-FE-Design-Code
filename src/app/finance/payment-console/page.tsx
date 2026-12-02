@@ -11,7 +11,7 @@ import { PaymentSuccessModal } from '@/components/modals/finance/PaymentSuccessM
 import { UpcomingSemestersModal } from '@/components/modals/finance/UpcomingSemestersModal'
 import { ViewPaymentModal } from '@/components/modals/finance/ViewPaymentModal'
 import { ViewOtherPaymentReceiptModal } from '@/components/modals/finance/ViewOtherPaymentReceiptModal'
-import { getPaymentOtherReceiptPdf, type OtherReceiptRef, type PaymentOtherDto } from '@/lib/api/finance/paymentOthers'
+import { getPaymentOtherReceiptPdf, OVERDUE_ITEMS_UNAVAILABLE, type OtherReceiptRef, type PaymentOtherDto } from '@/lib/api/finance/paymentOthers'
 import { EditPaymentModal, EditablePaymentTarget } from '@/components/modals/finance/EditPaymentModal'
 import { EditPaymentOtherModal, EditablePaymentOtherTarget } from '@/components/modals/finance/EditPaymentOtherModal'
 import { CancelPaymentModal } from '@/components/modals/finance/CancelPaymentModal'
@@ -55,8 +55,8 @@ import {
   MissingExchangeRateCurrency,
   PaymentHistoryEntry,
 } from '@/hooks/finance/usePaymentConsole'
-import { useGrievanceFee, usePaymentOthersList, usePenaltyFee, useResitFee, type ResitFee, type ResitFeeSemester } from '@/hooks/finance/usePaymentOthers'
-import { findGrievanceLedger, findPenaltyLedger, getPaymentReceiptPdf, isResitLedger, isSelfPaidStudent, refugeeLabel, sponsorCategoryLabel } from '@/lib/api/finance/paymentConsole'
+import { useGrievanceFee, usePaymentOthersList, usePenaltyFee, useResitFee, type PenaltyKind, type PenaltyOverdueItem, type ResitFee, type ResitFeeSemester } from '@/hooks/finance/usePaymentOthers'
+import { EARLIEST_PAYMENT_YMD, PAY_DATE_RANGE_MESSAGE, findGrievanceLedger, findPenaltyLedger, getPaymentReceiptPdf, isPayDateError, studentLookupErrorMessage, isResitLedger, isSelfPaidStudent, refugeeLabel, sponsorCategoryLabel } from '@/lib/api/finance/paymentConsole'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { formatDate, formatDateTime } from '@/lib/date'
 import { formatTotalAmount } from '@/lib/api/finance/totalPaid'
@@ -193,6 +193,41 @@ function ResitUnitsBreakdown({ fee, isLoading }: { fee: ResitFee | undefined; is
       <div className="pc-total-due">
         <span className="text-muted" style={{ fontSize: 12 }}>Resit fee (UGX)</span>
         <span className="font-bold text-amber" style={{ fontSize: 15 }}>{fmtAmt(fee.amount)}</span>
+      </div>
+    </div>
+  )
+}
+
+// The penalty preview's overdueItems (get-penalty-fee.md): the student's
+// class tests or coursework past their end time and not submitted, in the
+// current semester. Shown in the server's order (end date, then unit name)
+// with nothing counted, filtered or re-sorted here.
+function PenaltyOverdueItems({ kind, items, isLoading }: { kind: PenaltyKind; items: PenaltyOverdueItem[] | undefined; isLoading: boolean }) {
+  const title = kind === 'ClassTest' ? 'Overdue class tests' : 'Overdue coursework'
+  if (isLoading || !items) return <div className="text-g400 text-center" style={{ padding: 12, fontSize: 12.5 }}>Loading overdue items…</div>
+  return (
+    <div className="flex flex-col gap-2" aria-label={title}>
+      <div className="pc-ledger-sub" style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>{title}</div>
+      <div style={{ border: '1.5px solid var(--g200)', borderRadius: 'var(--rsm)', overflow: 'hidden' }}>
+        {items.length === 0 ? (
+          <div className="text-g500" style={{ padding: '10px 12px', fontSize: 13 }}>No overdue items</div>
+        ) : items.map((it, i) => (
+          <div key={`${it.courseUnitGuid}-${it.courseworkNumber ?? 'ct'}-${i}`} className="flex items-center gap-3" style={{ padding: '8px 12px', borderTop: i ? '1px solid var(--g100)' : undefined }}>
+            <div className="flex-1 min-w-0">
+              <div className="truncate text-g900" style={{ fontSize: 13, fontWeight: 500 }} title={it.unitName}>{it.unitName}</div>
+              <div className="text-g500" style={{ fontSize: 11.5 }}>
+                <span className="font-mono">{it.unitCode}</span> · {it.semesterName}
+              </div>
+            </div>
+            {kind === 'Coursework' && it.courseworkNumber != null && (
+              <span className="badge badge-purple shrink-0">Coursework {it.courseworkNumber}</span>
+            )}
+            <span className="tabular-nums text-g700 shrink-0" style={{ fontSize: 12, textAlign: 'right' }}>
+              {formatDateTime(it.scheduledStartDateTime)} – {formatDateTime(it.scheduledEndDateTime)}
+            </span>
+            {it.isExempt && <span className="badge badge-green shrink-0">Exempt</span>}
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -1541,6 +1576,8 @@ export default function PaymentConsolePage() {
   // problem (e.g. a missing exchange rate is a Finance-admin setup issue).
   function payErrorField(code: string | undefined, msg: string): string | null {
     if (code === 'amount_exceeds_program_outstanding') return 'amount'
+    // Out-of-range date, or a past-dated Cash payment.
+    if (isPayDateError(msg)) return 'payDate'
     if (/receipt book/i.test(msg)) return 'receiptBookGuid'
     if (/^bank|bank account/i.test(msg)) return 'procBankGuid'
     if (/^currency not found/i.test(msg)) return 'currencyGuid'
@@ -1842,7 +1879,7 @@ export default function PaymentConsolePage() {
                 {isSearching && matches.length === 0 && <div className="text-g400 px-3 py-2" style={{ fontSize: 12.5 }}>Searching…</div>}
                 {!isSearching && isSearchError && matches.length === 0 && (
                   <div className="text-clr-red px-3 py-2" style={{ fontSize: 12.5 }}>
-                    <i className="lni lni-warning"></i> {searchError instanceof Error ? searchError.message : 'Search failed. Please try again.'}
+                    <i className="lni lni-warning"></i> {studentLookupErrorMessage(searchError, 'search', 'Search failed. Please try again.')}
                   </div>
                 )}
                 {!isSearching && !isSearchError && matches.length === 0 && (
@@ -1876,7 +1913,7 @@ export default function PaymentConsolePage() {
 
           {isProfileError && selectedApplicationGuid && (
             <div className="mt-4 text-clr-red" style={{ fontSize: 12.5 }}>
-              <i className="lni lni-warning"></i> {profileError instanceof Error ? profileError.message : "Couldn't load this applicant's profile."}
+              <i className="lni lni-warning"></i> {studentLookupErrorMessage(profileError, 'profile', "Couldn't load this applicant's profile.")}
             </div>
           )}
         </div>
@@ -2345,12 +2382,23 @@ export default function PaymentConsolePage() {
                       const penaltyError = penaltyRowError?.rowId === row.id ? penaltyRowError.msg : null
                       const pf = penalty?.query.data
                       const n = (v: number) => v.toLocaleString('en-US')
-                      const penaltyNote = !penalty ? null
+                      // "Could not load the overdue items right now." is
+                      // temporary, so it gets a Try again; the other 400s
+                      // (ledger / price / intake not configured) are admin
+                      // problems and are shown as sent.
+                      const penaltyNote: { text: string; color: string; retry?: () => void } | null = !penalty ? null
                         : penaltyError ? { text: penaltyError, color: 'var(--red)' }
-                        : penalty.query.error ? { text: penalty.query.error.message, color: 'var(--red)' }
+                        : penalty.query.error ? {
+                            text: penalty.query.error.message,
+                            color: 'var(--red)',
+                            retry: penalty.query.error.message === OVERDUE_ITEMS_UNAVAILABLE ? () => { penalty.query.refetch() } : undefined,
+                          }
                         : pf ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission. The student has paid ${n(pf.paidTotal)} in this intake.`, color: 'var(--g500)' }
                         : null
-                      const rowNote = resitNote ?? grievanceNote ?? penaltyNote
+                      // One line per usage[] entry, as returned (class test:
+                      // one line, courseworkNumber null; coursework: 1 and 2).
+                      const penaltyUsage = penalty && !penaltyError && !penalty.query.error ? pf?.usage ?? [] : []
+                      const rowNote: { text: string; color: string; retry?: () => void } | null = resitNote ?? grievanceNote ?? penaltyNote
                       const rowError = grievanceError ?? penaltyError
                       return (
                       <div className="recgrid-row recgrid-body" key={row.id}>
@@ -2394,8 +2442,20 @@ export default function PaymentConsolePage() {
                             )}
                           </div>
                           {rowNote && (
-                            <div role={rowError ? 'alert' : undefined} style={{ fontSize: 'var(--fs-xs)', color: rowNote.color, textAlign: 'right', marginTop: 4 }}>{rowNote.text}</div>
+                            <div role={rowError ? 'alert' : undefined} style={{ fontSize: 'var(--fs-xs)', color: rowNote.color, textAlign: 'right', marginTop: 4 }}>
+                              {rowNote.text}
+                              {rowNote.retry && (
+                                <button type="button" className="btn btn-neu btn-sm ml-2" disabled={penalty?.query.isFetching} onClick={rowNote.retry}>
+                                  <i className="lni lni-reload"></i> Try again
+                                </button>
+                              )}
+                            </div>
                           )}
+                          {penaltyUsage.map(u => (
+                            <div key={u.courseworkNumber ?? 'ct'} style={{ fontSize: 'var(--fs-xs)', color: 'var(--g500)', textAlign: 'right', marginTop: 2 }}>
+                              {u.courseworkNumber == null ? 'Class test' : `Coursework ${u.courseworkNumber}`}: {u.unitsUsed} used · {u.unitsRemaining} remaining
+                            </div>
+                          ))}
                         </span>
                       </div>
                       )
@@ -2410,6 +2470,17 @@ export default function PaymentConsolePage() {
                       resit, grouped by semester, each semester capped. */}
                   {hasResitRow && !!studentGuid && !isResitFeeError && (
                     <ResitUnitsBreakdown fee={resitFeeData} isLoading={isResitFeeLoading && !resitFeeData} />
+                  )}
+
+                  {/* Overdue, unsubmitted class tests / coursework for each
+                      penalty ledger picked — listed like the resit units.
+                      Needs the student (the list is empty without one); an
+                      error shows under the ledger row instead. */}
+                  {hasCtRow && !!studentGuid && !ctPenalty.error && (
+                    <PenaltyOverdueItems kind="ClassTest" items={ctPenalty.data?.overdueItems} isLoading={ctPenalty.isLoading} />
+                  )}
+                  {hasCwRow && !!studentGuid && !cwPenalty.error && (
+                    <PenaltyOverdueItems kind="Coursework" items={cwPenalty.data?.overdueItems} isLoading={cwPenalty.isLoading} />
                   )}
 
                   {/* Advance Payment deposit picker — revealed by the
@@ -3179,7 +3250,8 @@ export default function PaymentConsolePage() {
                                     checked={payType === value}
                                     onChange={() => {
                                       setPayType(value); setReceiptBookGuid(''); setProcBankGuid('')
-                                      setPayErrors(prev => ({ ...prev, payType: '', receiptBookGuid: '', procBankGuid: '' }))
+                                      // payDate too: "Cash payments must be dated today" is fixed by another type.
+                                      setPayErrors(prev => ({ ...prev, payType: '', receiptBookGuid: '', procBankGuid: '', payDate: '' }))
                                     }}
                                   />
                                   <i className={`lni ${PAY_TYPE_ICONS[Number(value)] ?? 'lni-wallet'}`} aria-hidden="true"></i>
@@ -3193,7 +3265,7 @@ export default function PaymentConsolePage() {
                           <div className="g2">
                             <div className="fg">
                               <div className="lbl">Payment Date <span className="req">*</span></div>
-                              <DatePicker value={payDate} onChange={v => { setPayDate(v); clearPayError('payDate') }} hasError={!!payErrors.payDate} />
+                              <DatePicker value={payDate} onChange={v => { setPayDate(v); clearPayError('payDate') }} hasError={!!payErrors.payDate} minYmd={EARLIEST_PAYMENT_YMD} maxYmd={todayYmd()} rangeMessage={PAY_DATE_RANGE_MESSAGE} />
                               {payErr('payDate')}
                             </div>
                             <div className="fg">

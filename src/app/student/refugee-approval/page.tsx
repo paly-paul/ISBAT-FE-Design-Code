@@ -25,8 +25,9 @@ import { useActionGuard } from '@/hooks/users/useActionGuard'
 // There is no reject endpoint, so a request can only be approved here.
 // The assign/edit forms redirect here with the student's review open; an
 // approval then continues to Fee Structure Transfer.
-// The detail doesn't return countryGuid — only the list row does — so the
-// country is shown from the picked row (blank when deep-linked).
+// The review's country comes from the approval-view detail's countryName
+// (2026-12-02); the pending list still returns countryGuid only, so its rows
+// (and the review, if the name lookup failed) resolve it from the dropdown.
 
 const PAGE_SIZE = 10
 
@@ -115,7 +116,7 @@ function RefugeeApprovalContent() {
   // Detail is re-fetched on open, so its pre-signed URL is the fresher one.
   const docUrl = detail?.documentUrl ?? selectedRow?.documentUrl ?? null
   const remarks = detail?.remarks ?? selectedRow?.remarks ?? null
-  const country = countryName(selectedRow?.countryGuid)
+  const country = detail?.countryName ?? countryName(detail?.countryGuid ?? selectedRow?.countryGuid)
 
   return (
     <>

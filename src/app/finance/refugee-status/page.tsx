@@ -35,6 +35,11 @@ export default function FinanceRefugeeStatusPage() {
   const [editing, setEditing] = useState(false)
   const { data: countries = [] } = useCountryDropdown(!!studentGuid)
   const countryOptions = countries.map(c => ({ value: c.countryGuid, label: c.countryName }))
+  // The saved country, labelled from the detail's countryName, in case the
+  // dropdown doesn't list it.
+  if (refugeeDetail?.countryGuid && refugeeDetail.countryName && !countryOptions.some(o => o.value === refugeeDetail.countryGuid)) {
+    countryOptions.unshift({ value: refugeeDetail.countryGuid, label: refugeeDetail.countryName })
+  }
   const [countryGuid, setCountryGuid] = useState('')
   const [refugeeId, setRefugeeId] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -70,7 +75,8 @@ export default function FinanceRefugeeStatusPage() {
   }
 
   function startEdit() {
-    setCountryGuid('')
+    // Prefilled from the detail's countryGuid (null when none is saved).
+    setCountryGuid(refugeeDetail?.countryGuid ?? '')
     setRefugeeId(refugeeDetail?.refugeeId ?? '')
     setRemarks(refugeeDetail?.remarks ?? '')
     setDocFile(null)

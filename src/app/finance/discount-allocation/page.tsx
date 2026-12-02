@@ -5,7 +5,7 @@ import { Toast } from '@/components/Toast'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useSearchStudentsInfinite, useStudentProfile } from '@/hooks/finance/usePaymentConsole'
-import { refugeeLabel, sponsorCategoryLabel, searchStudents } from '@/lib/api/finance/paymentConsole'
+import { refugeeLabel, sponsorCategoryLabel, searchStudents, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useProgramMasters } from '@/hooks/academic/useProgramMaster'
 import { useBatch } from '@/hooks/academic/useBatches'
@@ -484,7 +484,7 @@ function DiscountAllocationContent() {
                 {!searchTooShort && isSearching && matches.length === 0 && <div className="text-g400 px-3 py-2" style={{ fontSize: 12.5 }}>Searching…</div>}
                 {!searchTooShort && !isSearching && isSearchError && matches.length === 0 && (
                   <div className="text-clr-red px-3 py-2" style={{ fontSize: 12.5 }}>
-                    <i className="lni lni-warning"></i> {searchError instanceof Error ? searchError.message : 'Search failed. Please try again.'}
+                    <i className="lni lni-warning"></i> {studentLookupErrorMessage(searchError, 'search', 'Search failed. Please try again.')}
                   </div>
                 )}
                 {!searchTooShort && !isSearching && !isSearchError && matches.length === 0 && (
@@ -513,7 +513,7 @@ function DiscountAllocationContent() {
 
           {isProfileError && selectedApplicationGuid && (
             <div className="mt-4 text-clr-red" style={{ fontSize: 12.5 }}>
-              <i className="lni lni-warning"></i> {profileError instanceof Error ? profileError.message : "Couldn't load this applicant's profile."}
+              <i className="lni lni-warning"></i> {studentLookupErrorMessage(profileError, 'profile', "Couldn't load this applicant's profile.")}
             </div>
           )}
         </div>

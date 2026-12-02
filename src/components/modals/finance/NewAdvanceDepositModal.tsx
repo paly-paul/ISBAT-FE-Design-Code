@@ -6,6 +6,7 @@ import DatePicker from '@/components/DatePicker'
 import { SearchSelect } from '@/components/SearchSelect'
 import { getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
 import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
+import { isPayDateError, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
 import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -52,6 +53,8 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
   const [amount, setAmount] = useState('')
   const [currencyGuid, setCurrencyGuid] = useState('')
   const [payDate, setPayDate] = useState(todayYmd)
+  // "Cash payments must be dated today." — shown beside the Deposit Date field.
+  const [payDateError, setPayDateError] = useState<string | null>(null)
   const [payType, setPayType] = useState('1')
   const [receiptBookGuid, setReceiptBookGuid] = useState('')
   const [procBankGuid, setProcBankGuid] = useState('')
@@ -79,7 +82,7 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
     return () => clearTimeout(t)
   }, [search])
   const searchTermLen = committedSearch.trim().length
-  const { data: searchResults, isFetching: isSearching } = useSearchStudents(
+  const { data: searchResults, isFetching: isSearching, isError: isSearchError, error: searchError } = useSearchStudents(
     committedSearch, 1, 20, searchTermLen >= 2,
   )
   const matches = searchResults?.items ?? []
@@ -96,6 +99,7 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
     setAmount('')
     setCurrencyGuid(getDefaultFinanceCurrencyGuid(currencies))
     setPayDate(todayYmd())
+    setPayDateError(null)
     setPayType('1')
     setReceiptBookGuid('')
     setProcBankGuid('')
@@ -143,7 +147,10 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
           setResult({ code: res.advPaymentCode, receipt: res.receipt, balance: res.balance, currencyCode: selectedCurrency.currencyCode })
           showToast(`Deposit saved! Receipt ${res.receipt} generated.`, 'success')
         },
-        onError: (error: Error) => showToast(error.message || 'Failed to save deposit. Please try again.', 'error'),
+        onError: (error: Error) => {
+          if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
+          showToast(error.message || 'Failed to save deposit. Please try again.', 'error')
+        },
       },
     )
   }
@@ -189,7 +196,12 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                     }}
                   >
                     {isSearching && <div className="text-g400 px-3 py-2" style={{ fontSize: 12.5 }}>Searching…</div>}
-                    {!isSearching && matches.length === 0 && (
+                    {!isSearching && isSearchError && matches.length === 0 && (
+                      <div className="text-clr-red px-3 py-2" style={{ fontSize: 12.5 }}>
+                        <i className="lni lni-warning"></i> {studentLookupErrorMessage(searchError, 'search', 'Search failed. Please try again.')}
+                      </div>
+                    )}
+                    {!isSearching && !isSearchError && matches.length === 0 && (
                       <div className="text-g400 px-3 py-2" style={{ fontSize: 12.5 }}>No matching applications found.</div>
                     )}
                     {matches.map(a => (
@@ -232,14 +244,15 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                   <div className="g2 mb-[14px]">
                     <div className="fg">
                       <div className="lbl">Deposit Date <span className="req">*</span></div>
-                      <DatePicker value={payDate} onChange={setPayDate} maxYmd={todayYmd()} />
+                      <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} maxYmd={todayYmd()} hasError={!!payDateError} />
+                      {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
                     </div>
                     <div className="fg">
                       <div className="lbl">Payment Method <span className="req">*</span></div>
                       <SearchSelect
                         options={Object.entries(PAY_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
                         value={payType}
-                        onChange={val => { setPayType(val); setReceiptBookGuid('') }}
+                        onChange={val => { setPayType(val); setReceiptBookGuid(''); setPayDateError(null) }}
                       />
                     </div>
                   </div>
