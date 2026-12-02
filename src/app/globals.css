@@ -4531,6 +4531,15 @@ th:hover .th-fi {
   font-weight: 600
 }
 
+/* SearchSelect's keyboard highlight (arrow keys) — same look as hover. */
+.col-filter-opt.ss-hl {
+  background: var(--g100)
+}
+
+.col-filter-opt.fil-active.ss-hl {
+  background: var(--b100)
+}
+
 /* Per-option disabled state (SearchSelect's Opt.disabled) — visible but not
    selectable, e.g. Copy Fee Code's "this is the record you're already
    editing" entry. */
