@@ -98,7 +98,7 @@ export function StudentListModal({ kind, intakeGuid, intakeLabel, onClose }: {
   const setPage = (p: number) => setPageState({ key: filterKey, page: p })
 
   const { campusesQuery, programsQuery, semestersQuery, batchesQuery, campusOptions, programOptions, semesterOptions, batchOptions } =
-    useReportScopeOptions(filters.campusGuid, filters.programGuid, filters.semesterGuids, { programDropdown: true })
+    useReportScopeOptions(filters.campusGuid, filters.programGuid, filters.semesterGuids, { programDropdown: true, sponsors: false })
 
   // Drop batches that are no longer listed once the semesters change.
   useEffect(() => {

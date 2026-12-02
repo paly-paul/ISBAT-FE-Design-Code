@@ -52,6 +52,16 @@ function formatDateInput(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
 }
 
+// True only for a date that exists on the calendar — rejects a month past 12
+// or a day past the month's end (e.g. "01/20/2001" typed as mm/dd, or
+// "31/02/2001"), which would otherwise go to the API as an invalid date.
+function isRealYmd(ymd: string) {
+  const [y, m, d] = ymd.split('-').map(Number)
+  if (!y || !m || !d) return false
+  const date = new Date(y, m - 1, d)
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+}
+
 function compareYmd(left?: string, right?: string) {
   if (!left || !right) return 0
   const [leftY, leftM, leftD] = left.split('-').map(Number)
@@ -178,6 +188,12 @@ export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy'
     if (m) {
       const [, dd, mm, yyyy] = m
       const ymd = `${yyyy}-${mm}-${dd}`
+      if (!isRealYmd(ymd)) {
+        const msg = 'Enter a valid date as dd/mm/yyyy'
+        setError(msg)
+        onError?.(msg)
+        return
+      }
       const rangeError = outOfRange(ymd)
       if (rangeError) {
         setError(rangeError)
