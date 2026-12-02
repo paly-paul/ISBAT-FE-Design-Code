@@ -10,7 +10,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { NewAdvanceDepositModal } from '@/components/modals/finance/NewAdvanceDepositModal'
 import { usePaymentAdvances, PaymentAdvance } from '@/hooks/finance/usePayments'
-import { getStudentProfile } from '@/lib/api/finance/paymentConsole'
+import { getStudentProfile, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
+import { AuthError } from '@/lib/api/client'
 import { PAY_TYPE_LABELS } from '@/hooks/finance/usePaymentConsole'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
@@ -102,6 +103,10 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applicationGuidsOnPage, profileQueries.map(q => q.dataUpdatedAt).join(',')])
 
+  // Without a permission the student-details API accepts it returns 403
+  // `forbidden` for every row — say so once instead of a column of '—'.
+  const profileForbiddenError = profileQueries.find(q => q.error instanceof AuthError && q.error.code === 'forbidden')?.error ?? null
+
   function studentLabel(r: PaymentAdvance) {
     const p = profileByApplication.get(r.applicationGuid)
     // No raw-guid fallback — an unresolved profile shows '—' rather than
@@ -162,6 +167,12 @@ export default function Page() {
               minChars={MIN_SEARCH_CHARS}
             />
           </div>
+          {profileForbiddenError && (
+            <div className="warn-box mb-3" role="alert">
+              <i className="lni lni-lock" aria-hidden="true" style={{ color: 'var(--amber)', flexShrink: 0 }}></i>
+              <div>{studentLookupErrorMessage(profileForbiddenError, 'profile', '')}</div>
+            </div>
+          )}
           <ScrollTable>
             <table>
               <thead>

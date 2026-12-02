@@ -13,6 +13,8 @@ import {
   PAY_TYPE_TO_RECEIPT_CATEGORY,
 } from '@/hooks/finance/usePaymentConsole'
 import { AuthError } from '@/lib/api/client'
+import { EARLIEST_PAYMENT_YMD, PAY_DATE_RANGE_MESSAGE, isPayDateError } from '@/lib/api/finance/paymentConsole'
+import { todayYmd } from '@/lib/date'
 
 // Deliberately narrower than either PaymentHistoryEntry (Payment Console's
 // own Tuition history table) or PaymentHistoryListEntry (the standalone
@@ -62,6 +64,9 @@ function isoToYmd(iso: string) {
 export function EditPaymentModal({ isOpen, onClose, showToast, target, applicationGuid }: EditPaymentModalProps) {
   const [amount, setAmount] = useState('')
   const [payDate, setPayDate] = useState('')
+  // A server rejection about the date (out of range, or a past-dated Cash
+  // payment), shown beside the Payment Date field.
+  const [payDateError, setPayDateError] = useState<string | null>(null)
   const [remarks, setRemarks] = useState('')
   const [changeAllSemesters, setChangeAllSemesters] = useState(false)
 
@@ -82,6 +87,7 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
     if (isOpen && target) {
       setAmount(String(target.amount))
       setPayDate(isoToYmd(target.payDate))
+      setPayDateError(null)
       setRemarks('')
       setChangeAllSemesters(false)
       setChangeCurrency(false)
@@ -146,6 +152,7 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
             showToast(`${error.message} Please contact an administrator.`, 'error')
             return
           }
+          if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
           showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')
         },
       },
@@ -167,7 +174,8 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
-              <DatePicker value={payDate} onChange={setPayDate} />
+              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} hasError={!!payDateError} minYmd={EARLIEST_PAYMENT_YMD} maxYmd={todayYmd()} rangeMessage={PAY_DATE_RANGE_MESSAGE} />
+              {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
             </div>
           </div>
 
@@ -218,7 +226,7 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
                   <SearchSelect
                     options={Object.entries(PAY_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
                     value={payType}
-                    onChange={v => { setPayType(v); setReceiptBookGuid(''); setProcBankGuid('') }}
+                    onChange={v => { setPayType(v); setReceiptBookGuid(''); setProcBankGuid(''); setPayDateError(null) }}
                   />
                 </div>
                 <div className="fg">

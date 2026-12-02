@@ -44,6 +44,11 @@ export interface RefugeeStudentDetailsDto {
   semesterName: string | null
   programGuid: string | null
   programName: string | null
+  // Country of origin (get-student-refugee-details.md, 2026-12-02) — on the
+  // detail, approval-view, assign, update and approve responses. Both null
+  // when none is saved; countryName can also be null if its lookup failed.
+  countryGuid?: string | null
+  countryName?: string | null
   // Approval workflow (get-student-refugee-details.md, 2026-10-05) — the
   // detail now returns pending (1 Applied) records as well as approved ones.
   refugeeAssignmentStatus?: RefugeeAssignmentStatus | null

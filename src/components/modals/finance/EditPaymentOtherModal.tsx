@@ -7,6 +7,7 @@ import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { useUpdatePaymentOther } from '@/hooks/finance/usePaymentConsole'
 import { AuthError } from '@/lib/api/client'
 import { isRetryableVerifyError } from '@/lib/api/finance/paymentCancel'
+import { isPayDateError } from '@/lib/api/finance/paymentConsole'
 
 // Deliberately much narrower than EditPaymentModal (tuition's own edit) —
 // put-payment-other.md's request body is just amount/payDate/bankGuid/
@@ -47,6 +48,8 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
   // "The usage of this payment could not be verified. Please try again." —
   // shown inline with a Try Again button instead of a toast.
   const [retryError, setRetryError] = useState<string | null>(null)
+  // "Cash payments must be dated today." — shown beside the Payment Date field.
+  const [payDateError, setPayDateError] = useState<string | null>(null)
 
   useEffect(() => {
     if (isOpen && target) {
@@ -55,6 +58,7 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
       setBankGuid(target.bankGuid ?? '')
       setRemarks('')
       setRetryError(null)
+      setPayDateError(null)
     }
   }, [isOpen, target])
 
@@ -96,6 +100,7 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
           // used, penalty multiple, …) all come back as a plain
           // message on the generic-failure branch — surface it as-is.
           if (isRetryableVerifyError(error.message)) { setRetryError(error.message); return }
+          if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
           showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')
         },
       },
@@ -117,7 +122,8 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
-              <DatePicker value={payDate} onChange={setPayDate} />
+              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} hasError={!!payDateError} />
+              {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
             </div>
           </div>
 
