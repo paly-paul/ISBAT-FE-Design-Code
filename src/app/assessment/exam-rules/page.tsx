@@ -6,15 +6,21 @@ import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { usePagination } from '@/hooks/usePagination'
+import { Pagination } from '@/components/Pagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { ExamRuleFormModal } from './_components/ExamRuleFormModal'
 import { ExamRuleViewModal } from './_components/ExamRuleViewModal'
-import { useExamRules, useDeleteExamRule } from '@/hooks/assessment/useExamRules'
+import { EXAM_RULES_KEY, useDeleteExamRule } from '@/hooks/assessment/useExamRules'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { ExamRuleDto } from '@/lib/api/assessment/examRule'
+import { ExamRuleDto, getExamRules } from '@/lib/api/assessment/examRule'
 
-const FETCH_SIZE = 12000
-const DISPLAY_PAGE_SIZE = 10
+const PAGE_SIZE = 10
+
+const SECTION_TYPE_FILTERS: { label: string; value: number | undefined }[] = [
+  { label: 'All Types', value: undefined },
+  { label: 'MCQ', value: 1 },
+  { label: 'Descriptive', value: 2 },
+]
 
 export default function ExamRulesPage() {
   const permissions = usePagePermissions()
@@ -24,15 +30,18 @@ export default function ExamRulesPage() {
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ guid: string; name: string } | null>(null)
-  const [search, setSearch] = useState('')
+  const [sectionType, setSectionType] = useState<number | undefined>(undefined)
 
-  const { data, isLoading: loading } = useExamRules(1, FETCH_SIZE, search)
+  const table = useServerTable({
+    queryKey: [...EXAM_RULES_KEY, sectionType ?? 'all'],
+    fetchPage: (p, ps, s) => getExamRules(p, ps, s, sectionType),
+    pageSize: PAGE_SIZE,
+    minSearch: 1,
+  })
+  const { items: rows, search, setSearch, term, page, setPage, totalPages, totalCount } = table
+  const loading = table.isLoading || table.searchPending
+  const pageItems = table.searchPending ? [] : rows
   const deleteMut = useDeleteExamRule()
-
-  const rows = data?.items ?? []
-
-  // Client-side pagination over the fetched batch
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(rows, DISPLAY_PAGE_SIZE)
 
   // Dynamically calculate max sections across current page items to generate columns (minimum 3: A, B, C)
   const maxSectionsCount = Math.max(3, ...pageItems.map(r => r.sections?.length || 0))
@@ -102,13 +111,26 @@ export default function ExamRulesPage() {
             <h2 className="text-base font-semibold text-g800">Exam Rules</h2>
             <p className="text-xs text-g400 mt-0.5">{totalCount.toLocaleString()} total active rules</p>
           </div>
-          <TableSearch
-            className="w-full sm:w-64"
-            placeholder="Search by code or name…"
-            value={search}
-            onChange={setSearch}
-            results={[]}
-          />
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <div className="flex items-center gap-1" role="group" aria-label="Section type filter">
+              {SECTION_TYPE_FILTERS.map(opt => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={`btn btn-sm ${sectionType === opt.value ? 'btn-primary' : 'btn-neu'}`}
+                  onClick={() => { setSectionType(opt.value); setPage(1) }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <TableSearch
+              className="w-full sm:w-64"
+              placeholder="Search by code or name…"
+              value={search}
+              onChange={setSearch}
+            />
+          </div>
         </div>
 
         <ScrollTable>
@@ -134,7 +156,7 @@ export default function ExamRulesPage() {
               {loading
                 ? <TableLoadingState colSpan={3 + (maxSectionsCount * 3)} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={3 + (maxSectionsCount * 3)} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  ? <EmptyState colSpan={3 + (maxSectionsCount * 3)} hasFilters={!!term || sectionType !== undefined} onClearFilters={() => { setSearch(''); setSectionType(undefined); setPage(1) }} />
                   : null}
               {pageItems.map(r => {
                 const getTypeLabel = (t: number | null | undefined) => {
@@ -181,19 +203,13 @@ export default function ExamRulesPage() {
           </table>
         </ScrollTable>
 
-        {totalCount > 0 && (
-          <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
-            <span>Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                <i className="lni lni-chevron-left" /> Previous
-              </button>
-              <button className="btn btn-neu btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
-                Next <i className="lni lni-chevron-right" />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemLabel="rules"
+          onPageChange={setPage}
+        />
       </div>
 
       <ExamRuleFormModal

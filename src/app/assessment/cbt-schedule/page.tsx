@@ -7,7 +7,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
 import { useIaTestSchedule, useUpdateIaTestSchedule } from '@/hooks/assessment/useIaTestSchedule'
-import { useExamRules } from '@/hooks/assessment/useExamRules'
+import { useExamRulesDropdown } from '@/hooks/assessment/useExamRules'
 import Link from 'next/link'
 import { ExamRuleLookupModal } from '@/app/assessment/ia-creation/_components/ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
@@ -84,9 +84,8 @@ function CbtScheduleContent() {
     }
   }
 
-  // Fetch Exam Rules for the dropdown
-  const { data: rulesData, isLoading: rulesLoading } = useExamRules(1, 100, '')
-  const activeRules = rulesData?.items?.filter(r => r.status === 2) || []
+  // Fetch Exam Rules for the dropdown (auth-only unpaged endpoint)
+  const { data: activeRules = [], isLoading: rulesLoading } = useExamRulesDropdown()
   const ruleOptions = activeRules.map(r => ({
     value: r.examRuleGuid,
     label: `${r.ruleCode} - ${r.ruleName}`

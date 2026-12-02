@@ -1,4 +1,5 @@
 import { apiGet } from '@/lib/api/client'
+import { appendGuidParam } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -8,6 +9,12 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
 // 1 Class Test · 2 Course Work
 export type ResitIaCategory = 1 | 2
+
+export interface ResitIaCourseUnitOption {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+}
 
 export interface ResitIaResultRow {
   studentNum: string | null
@@ -23,6 +30,8 @@ export interface ResitIaResultsParams {
   category: ResitIaCategory
   resitConfigGuid?: string
   campusGuid?: string
+  programGuid?: string
+  courseUnitGuid?: string
   search?: string
   page?: number
   pageSize?: number // 1–100
@@ -52,6 +61,39 @@ const mockRows: (ResitIaResultRow & { category: ResitIaCategory })[] = [
   { category: 1, studentNum: '011240005', studentName: 'LUKKA YOGIN JIGNESHBHAI', programCode: 'BSc.ITS22', unitName: 'Operating Systems', mark: 14, maxMark: 20 },
 ]
 
+export function getResitIaResultCourseUnits(params: {
+  intakeGuid: string
+  category: ResitIaCategory
+  resitConfigGuid?: string
+}): Promise<ResitIaCourseUnitOption[]> {
+  if (MOCK_AUTH) {
+    const seen = new Set<string>()
+    return Promise.resolve(
+      mockRows
+        .filter(r => r.category === params.category && r.unitName)
+        .filter(r => {
+          const k = r.unitName as string
+          if (seen.has(k)) return false
+          seen.add(k)
+          return true
+        })
+        .map((r, i) => ({
+          courseUnitGuid: `mock-cu-${params.category}-${i + 1}`,
+          unitCode: `CU${i + 1}`,
+          unitName: r.unitName as string,
+        }))
+        .sort((a, b) => a.unitCode.localeCompare(b.unitCode)),
+    )
+  }
+  const qs = new URLSearchParams({
+    intakeGuid: params.intakeGuid,
+    category: String(params.category),
+  })
+  appendGuidParam(qs, 'resitConfigGuid', params.resitConfigGuid)
+  return apiGet<ResitIaCourseUnitOption[] | null>(`/api/v1/assessment/resit-ia-results/course-units?${qs}`)
+    .then(data => (Array.isArray(data) ? data : []))
+}
+
 export function getResitIaResults(params: ResitIaResultsParams): Promise<PagedResitIaResults> {
   const page = params.page ?? 1
   const pageSize = params.pageSize ?? 10
@@ -64,8 +106,10 @@ export function getResitIaResults(params: ResitIaResultsParams): Promise<PagedRe
     return new Promise(resolve => setTimeout(() => resolve({ items: items.slice((page - 1) * pageSize, page * pageSize), totalCount: items.length, pageNumber: page, pageSize }), 250))
   }
   const qs = new URLSearchParams({ intakeGuid: params.intakeGuid, category: String(params.category), page: String(page), pageSize: String(pageSize) })
-  if (params.resitConfigGuid) qs.set('resitConfigGuid', params.resitConfigGuid)
-  if (params.campusGuid) qs.set('campusGuid', params.campusGuid)
+  appendGuidParam(qs, 'resitConfigGuid', params.resitConfigGuid)
+  appendGuidParam(qs, 'campusGuid', params.campusGuid)
+  appendGuidParam(qs, 'programGuid', params.programGuid)
+  appendGuidParam(qs, 'courseUnitGuid', params.courseUnitGuid)
   if (params.search?.trim()) qs.set('search', params.search.trim().slice(0, 100))
   return apiGet<PagedResitIaResults | null>(`/api/v1/assessment/resit-ia-results?${qs}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })

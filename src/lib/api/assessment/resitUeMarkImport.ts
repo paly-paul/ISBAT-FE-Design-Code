@@ -1,5 +1,6 @@
 import { apiGet, apiGetBlob, apiPost, apiPut } from '@/lib/api/client'
 import { writeWorkbook, type SheetData } from '@/lib/xlsx'
+import { appendGuidParam } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -322,11 +323,15 @@ const delay = <T,>(v: T) => new Promise<T>(r => setTimeout(() => r(v), 250))
 
 // ── API ────────────────────────────────────────────────────────────────────
 
+export type ResitUeExamLayout = 'Theory' | 'Practical' | 'Project'
+
 export interface ResitUeExamsParams {
   // The Academic Session (intake) whose resit to list: its active resit, or
   // its latest one. Omitted = the active resit of the current intake.
   academicIntakeGuid?: string
   status?: ResitUeExamStatus
+  part?: number
+  layout?: ResitUeExamLayout | number
   search?: string
   page?: number
   pageSize?: number
@@ -340,6 +345,8 @@ export function getResitUeExams(params: ResitUeExamsParams): Promise<ResitUeExam
     const q = params.search?.trim().toLowerCase() ?? ''
     const items = all
       .filter(e => !params.status || e.status === params.status)
+      .filter(e => params.part === undefined || e.part === params.part)
+      .filter(e => params.layout === undefined || e.layout === String(params.layout))
       .filter(e => !q || e.unitCode.toLowerCase().includes(q) || e.unitName.toLowerCase().includes(q))
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (a.examDate ?? '9').localeCompare(b.examDate ?? '9') || a.unitCode.localeCompare(b.unitCode) || a.part - b.part)
     const count = (s: number) => all.filter(e => e.status === s).length
@@ -350,8 +357,10 @@ export function getResitUeExams(params: ResitUeExamsParams): Promise<ResitUeExam
     })
   }
   const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
-  if (params.academicIntakeGuid) qs.set('academicIntakeGuid', params.academicIntakeGuid)
+  appendGuidParam(qs, 'academicIntakeGuid', params.academicIntakeGuid)
   if (params.status) qs.set('status', String(params.status))
+  if (params.part === 0 || params.part === 1) qs.set('part', String(params.part))
+  if (params.layout !== undefined) qs.set('layout', String(params.layout))
   if (params.search?.trim()) qs.set('search', params.search.trim().slice(0, 100))
   return apiGet<ResitUeExamsResponse | null>(`/api/v1/assessment/resit-ue-mark-import/exams?${qs}`)
     .then(data => data ?? { resit: null, summary: { toDo: 0, completed: 0, upcoming: 0, notScheduled: 0 }, exams: { items: [], totalCount: 0, pageNumber: page, pageSize } })

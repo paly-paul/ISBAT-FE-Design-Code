@@ -1,4 +1,5 @@
 import { apiGet } from '@/lib/api/client'
+import { appendGuidParam } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -28,7 +29,12 @@ export function getResitApplicationCourseUnits() {
 }
 
 export interface ResitApplicationQueryParams {
+  programGuid?: string
+  campusGuid?: string
   courseUnitGuid?: string
+  ueType?: number
+  cw?: boolean
+  ue?: boolean
   feeStatus?: number
   search?: string
   page?: number
@@ -110,9 +116,14 @@ export function getResitApplications(params: ResitApplicationQueryParams) {
   }
   
   const query = new URLSearchParams()
-  if (params.courseUnitGuid) query.append('courseUnitGuid', params.courseUnitGuid)
+  appendGuidParam(query, 'programGuid', params.programGuid)
+  appendGuidParam(query, 'campusGuid', params.campusGuid)
+  appendGuidParam(query, 'courseUnitGuid', params.courseUnitGuid)
+  if (params.ueType === 0 || params.ueType === 1) query.append('ueType', String(params.ueType))
+  if (typeof params.cw === 'boolean') query.append('cw', String(params.cw))
+  if (typeof params.ue === 'boolean') query.append('ue', String(params.ue))
   if (params.feeStatus !== undefined) query.append('feeStatus', String(params.feeStatus))
-  if (params.search) query.append('search', params.search)
+  if (params.search?.trim()) query.append('search', params.search.trim())
   if (params.page) query.append('page', String(params.page))
   if (params.pageSize) query.append('pageSize', String(params.pageSize))
 

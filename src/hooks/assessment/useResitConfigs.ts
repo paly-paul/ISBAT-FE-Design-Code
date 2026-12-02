@@ -1,7 +1,6 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  PagedResitConfigResult,
-  ResitConfigDto,
+  ResitConfigsFilterParams,
   SaveResitConfigRequest,
   createResitConfig,
   deleteResitConfig,
@@ -9,45 +8,21 @@ import {
   getResitConfigs,
   updateResitConfig,
 } from '@/lib/api/assessment/resitConfig'
-import { mergePagedResults, multiFetchSize } from '@/hooks/useMultiPagedMerge'
 
-const RESIT_CONFIGS_KEY = ['resit-configs']
+export const RESIT_CONFIGS_KEY = ['resit-configs']
 
-export function useResitConfigs(page: number, pageSize: number, academicIntakeGuid?: string, enabled = true) {
-  return useQuery({
-    queryKey: [...RESIT_CONFIGS_KEY, page, pageSize, academicIntakeGuid],
-    queryFn: () => getResitConfigs(page, pageSize, academicIntakeGuid),
-    placeholderData: keepPreviousData,
-    enabled,
-  })
-}
-
-// Disjoint per-intake queries until GET /resit-configs supports repeated academicIntakeGuids.
-export function useResitConfigsMulti(
-  intakeGuids: string[],
+export function useResitConfigs(
   page: number,
   pageSize: number,
-  enabled: boolean,
+  academicIntakeGuid?: string,
+  enabled = true,
+  filters?: ResitConfigsFilterParams,
 ) {
-  const fetchSize = multiFetchSize(page, pageSize)
-  const results = useQueries({
-    queries: intakeGuids.map(guid => ({
-      queryKey: [...RESIT_CONFIGS_KEY, 1, fetchSize, guid],
-      queryFn: () => getResitConfigs(1, fetchSize, guid),
-      enabled,
-    })),
-  })
-
-  return mergePagedResults<PagedResitConfigResult, ResitConfigDto>({
-    results,
+  return useQuery({
+    queryKey: [...RESIT_CONFIGS_KEY, page, pageSize, academicIntakeGuid, filters],
+    queryFn: () => getResitConfigs(page, pageSize, academicIntakeGuid, filters),
+    placeholderData: keepPreviousData,
     enabled,
-    page,
-    pageSize,
-    getItems: d => d.items,
-    getTotalCount: d => d.totalCount,
-    sort: (a, b) =>
-      (b.startDate ?? '').localeCompare(a.startDate ?? '')
-      || (a.refCode ?? '').localeCompare(b.refCode ?? ''),
   })
 }
 

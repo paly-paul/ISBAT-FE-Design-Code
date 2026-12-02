@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AssessmentTypeDto,
   CreateAssessmentTypeRequest,
@@ -11,13 +11,14 @@ import {
   updateAssessmentTypeFeeClearance
 } from '@/lib/api/assessment/assessmentType'
 
-const ASSESSMENT_TYPES_KEY = ['assessment-types']
+export const ASSESSMENT_TYPES_KEY = ['assessment-types']
 const ASSESSMENT_TYPES_DROPDOWN_KEY = ['assessment-types-dropdown']
 
-export function useAssessmentTypes(page: number, pageSize: number) {
+export function useAssessmentTypes(page: number, pageSize: number, search = '') {
   return useQuery({
-    queryKey: [...ASSESSMENT_TYPES_KEY, page, pageSize],
-    queryFn: () => getAssessmentTypes(page, pageSize),
+    queryKey: [...ASSESSMENT_TYPES_KEY, page, pageSize, search],
+    queryFn: () => getAssessmentTypes(page, pageSize, search),
+    placeholderData: keepPreviousData,
   })
 }
 

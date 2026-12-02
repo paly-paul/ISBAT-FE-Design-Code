@@ -2,17 +2,19 @@
 import { useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
+import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { usePagination } from '@/hooks/usePagination'
+import { Pagination } from '@/components/Pagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { QuestionFaqFormModal } from './_components/QuestionFaqFormModal'
 import { QuestionFaqViewModal } from './_components/QuestionFaqViewModal'
-import { useQuestionFaqs, useDeleteQuestionFaq } from '@/hooks/assessment/useQuestionFaqs'
+import { QUESTION_FAQS_KEY, useDeleteQuestionFaq } from '@/hooks/assessment/useQuestionFaqs'
+import { getQuestionFaqs } from '@/lib/api/assessment/questionFaq'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
-const FETCH_SIZE = 12000
-const DISPLAY_PAGE_SIZE = 10
+const PAGE_SIZE = 10
 
 export default function QuestionFaqsPage() {
   const permissions = usePagePermissions()
@@ -26,11 +28,16 @@ export default function QuestionFaqsPage() {
   
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
-  const { data, isLoading: loading } = useQuestionFaqs(1, FETCH_SIZE)
+  const table = useServerTable({
+    queryKey: QUESTION_FAQS_KEY,
+    fetchPage: getQuestionFaqs,
+    pageSize: PAGE_SIZE,
+    minSearch: 1,
+  })
+  const { items: rows, search, setSearch, term, page, setPage, totalPages, totalCount } = table
+  const loading = table.isLoading || table.searchPending
+  const pageItems = table.searchPending ? [] : rows
   const deleteMut = useDeleteQuestionFaq()
-
-  const rows = data?.items ?? []
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(rows, DISPLAY_PAGE_SIZE)
 
   function showToast(msg: string, type = '') {
     setToast({ msg, type })
@@ -92,6 +99,12 @@ export default function QuestionFaqsPage() {
             <h2 className="text-base font-semibold text-g800">FAQ List</h2>
             <p className="text-xs text-g400 mt-0.5">{totalCount.toLocaleString()} total entries</p>
           </div>
+          <TableSearch
+            className="w-full sm:w-64"
+            placeholder="Search question or answer…"
+            value={search}
+            onChange={setSearch}
+          />
         </div>
 
         <ScrollTable>
@@ -107,7 +120,7 @@ export default function QuestionFaqsPage() {
               {loading
                 ? <TableLoadingState colSpan={3} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={3} hasFilters={false} onClearFilters={() => {}} />
+                  ? <EmptyState colSpan={3} hasFilters={!!term} onClearFilters={() => setSearch('')} />
                   : null}
               {pageItems.map(r => (
                 <tr key={r.questionFaqGuid}>
@@ -144,19 +157,13 @@ export default function QuestionFaqsPage() {
           </table>
         </ScrollTable>
 
-        {totalCount > 0 && (
-          <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
-            <span>Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                <i className="lni lni-chevron-left" /> Previous
-              </button>
-              <button className="btn btn-neu btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
-                Next <i className="lni lni-chevron-right" />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemLabel="FAQs"
+          onPageChange={setPage}
+        />
       </div>
 
       <QuestionFaqFormModal
