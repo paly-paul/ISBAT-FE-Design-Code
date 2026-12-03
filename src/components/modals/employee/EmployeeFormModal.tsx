@@ -12,6 +12,7 @@ import {
   EMPLOYEE_GENDERS,
   EMPLOYEE_MARITAL_STATUSES,
   formatEmployeeGender,
+  getEmployeeStatusInfo,
 } from '@/lib/api/employee/employee'
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '@/lib/api/users/profile'
 import { useEmployee, useCreateEmployee, useUpdateEmployee } from '@/hooks/employee/useEmployees'
@@ -149,6 +150,8 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
   const [natId, setNatId] = useState('')
   const [nationalId, setNationalId] = useState('')
   const [emailId, setEmailId] = useState('')
+  const [phone, setPhone] = useState('')
+  const [esslNo, setEsslNo] = useState('')
   const [religion, setReligion] = useState('')
   const [maritalStatus, setMaritalStatus] = useState('')
   // Real field now (2026-09-15) — campusGuids is confirmed on
@@ -218,6 +221,8 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
     if (natId.trim() === '0' && !nationalId.trim()) e.nationalId = 'National ID cannot be left blank!'
     if (!emailId.trim()) e.emailId = 'Email ID cannot be left blank!'
     else if (!EMAIL_RE.test(emailId.trim())) e.emailId = 'Invalid Email ID!'
+    if (phone.trim().length > 50) e.phone = 'Mobile no. must be 50 characters or fewer.'
+    if (esslNo.trim().length > 20) e.esslNo = 'ESSL no. must be 20 characters or fewer.'
     if (!maritalStatus.trim()) e.maritalStatus = 'Select Marital Status before proceeding!'
     if (!deptGuid) e.department = 'Select Department before proceeding!'
     if (!designationGuid) e.designation = 'Select Designation before proceeding!'
@@ -245,6 +250,8 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       setNatId(employee.natId)
       setNationalId(employee.nationalId ?? '')
       setEmailId(employee.emailId)
+      setPhone(employee.phone ?? '')
+      setEsslNo(employee.esslNo ?? '')
       setReligion(employee.intReligion ? RELIGIONS[employee.intReligion - 1] ?? '' : '')
       setMaritalStatus(
         EMPLOYEE_MARITAL_STATUSES[employee.maritalStatus] ??
@@ -259,7 +266,8 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       setCategory(CATEGORIES[0].label)
       setTitle(''); setFirstName(''); setSurname(''); setOtherName('')
       setSex(''); setBirthDate(''); setPlaceOfBirth(''); setCountryGuid('')
-      setNatId(''); setNationalId(''); setEmailId(''); setReligion(''); setMaritalStatus('')
+      setNatId(''); setNationalId(''); setEmailId(''); setPhone(''); setEsslNo('')
+      setReligion(''); setMaritalStatus('')
       setCampusGuids([])
     }
     setPhoto(null)
@@ -338,6 +346,9 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       natId,
       nationalId: nationalId.trim() || null,
       emailId,
+      // Send trimmed string (including "") so PUT can clear saved values when emptied.
+      phone: phone.trim(),
+      esslNo: esslNo.trim(),
       intReligion: religion ? RELIGIONS.indexOf(religion) + 1 : null,
       maritalStatus: Math.max(0, MARITAL_STATUSES.indexOf(maritalStatus as (typeof EMPLOYEE_MARITAL_STATUSES)[number])),
       campusGuids,
@@ -384,6 +395,24 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
         </div>
 
         <div className="modal-scroll">
+
+          {isEdit && employee && (() => {
+            const statusInfo = getEmployeeStatusInfo(employee.isApproved)
+            return (
+              <div className="flex flex-wrap items-center gap-6 mb-4 p-3 rounded-lg" style={{ background: 'var(--g50)', border: '1px solid var(--g200)' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--g500)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Employee Code</div>
+                  <div className="font-mono text-sm font-semibold text-b700">{employee.shortCode || '—'}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--g500)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Status</div>
+                  <span className={`badge ${statusInfo.badgeClass}`} title={statusInfo.hint}>
+                    <span className="bdot"></span>{statusInfo.label}
+                  </span>
+                </div>
+              </div>
+            )
+          })()}
 
           {/* Personal Details */}
           <div className="sec-divider">Personal Details</div>
@@ -453,6 +482,16 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
               <div className="lbl">Email <span className="req">*</span></div>
               <input className="ctrl" type="email" placeholder={isEdit ? undefined : 'auto-generated'} value={emailId} onChange={e => { setEmailId(e.target.value); clearError('emailId') }} style={errors.emailId ? { borderColor: 'var(--red)' } : undefined} />
               {errors.emailId && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.emailId}</p>}
+            </div>
+            <div className="fg">
+              <div className="lbl">Mobile no.</div>
+              <input className="ctrl" type="tel" maxLength={50} placeholder="e.g. 0772123456" value={phone} onChange={e => { setPhone(e.target.value); clearError('phone') }} style={errors.phone ? { borderColor: 'var(--red)' } : undefined} />
+              {errors.phone && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.phone}</p>}
+            </div>
+            <div className="fg">
+              <div className="lbl">ESSL no.</div>
+              <input className="ctrl" type="text" maxLength={20} placeholder="Biometric attendance no." value={esslNo} onChange={e => { setEsslNo(e.target.value); clearError('esslNo') }} style={errors.esslNo ? { borderColor: 'var(--red)' } : undefined} />
+              {errors.esslNo && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.esslNo}</p>}
             </div>
             <div className="fg">
               <div className="lbl">Sex <span className="req">*</span></div>
