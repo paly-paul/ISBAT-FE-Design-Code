@@ -345,10 +345,6 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     if (firstBadChapter !== -1) setActiveChapterIdx(firstBadChapter)
     scrollToFirstError([...chapErrs, ...Array.from(missingTaughtBy)])
 
-    if (missingTaughtBy.size > 0) {
-      showToast('Enter No of Classes for every topic before saving', 'error')
-    }
-
     return chapErrs.every(err => !err) && missingTaughtBy.size === 0
   }
 
@@ -427,7 +423,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     upsertOutlines.mutate(
       { courseUnitGuid: activeGuid, outlines },
       {
-        onSuccess: () => { setSaved(true); showToast(isEdit ? 'Course unit updated successfully' : 'Course unit added successfully', 'success') },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => {
           const code = error instanceof AuthError ? error.code : undefined
           setFailure(error.message || `Failed to save the course outline${code ? ` (${code})` : ''}. Please try again.`)
@@ -566,7 +562,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
 
   // chapter helpers
   function addChapter() {
-    if (atChapterCap) { showToast(`No. of Chapters is set to ${chapterCap} — remove a chapter or increase that value first`, 'error'); return }
+    // Add Chapter is disabled with an inline hint at the cap; this is just a guard.
+    if (atChapterCap) return
     // New chapter's first topic continues the study sequence on from every
     // topic that already exists, rather than restarting at 1.
     setChapters(p => [...p, blankChapter(p.reduce((sum, c) => sum + c.topics.length, 0) + 1)])

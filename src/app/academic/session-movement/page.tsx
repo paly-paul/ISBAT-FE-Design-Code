@@ -8,6 +8,8 @@ import { Pagination } from '@/components/Pagination'
 import { ConfirmMovementModal, MovementTarget } from '@/components/modals/academic/ConfirmMovementModal'
 import { BulkSessionMovementModal } from '@/components/modals/academic/BulkSessionMovementModal'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { AdmissionIntakeReminderModal } from '@/components/modals/academic/AdmissionIntakeReminderModal'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -22,7 +24,6 @@ import {
   SessionListItemDto,
   BulkMovementStatusDto,
 } from '@/hooks/academic/useSessionManagement'
-import { AuthError } from '@/lib/api/client'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 // Redesigned per the legacy ISMS "Session Management" screen (2026-09-05),
@@ -138,6 +139,9 @@ export default function SessionMovementPage() {
   const [confirmTarget, setConfirmTarget] = useState<MovementTarget | null>(null)
   const [confirmSessionGuid, setConfirmSessionGuid] = useState<string | null>(null)
   const executeMove = useExecuteSessionMove()
+  // Outcome of a movement action, shown as SuccessPopup / FailurePopup like
+  // the rest of the academic module's submits.
+  const [outcome, setOutcome] = useState<{ ok: boolean; title: string; subtitle: string } | null>(null)
 
   async function handleMoveClick(row: SessionListItemDto) {
     setCheckingGuid(row.sessionGuid)
@@ -156,7 +160,7 @@ export default function SessionMovementPage() {
         showToast(status.description, result === 'AlreadyMoved' ? 'success' : 'warn')
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not check movement status. Please try again.', 'error')
+      setOutcome({ ok: false, title: "Couldn't Check Movement Status", subtitle: (err instanceof Error && err.message) || 'Could not check movement status. Please try again.' })
     } finally {
       setCheckingGuid(null)
     }
@@ -172,10 +176,11 @@ export default function SessionMovementPage() {
     const row = rows.find(r => r.sessionGuid === confirmSessionGuid)
     executeMove.mutate(confirmSessionGuid, {
       onSuccess: () => {
-        showToast(row ? `Session movement completed — ${row.programName}, Semester ${row.semesterCode}.` : 'Session movement completed.', 'success')
         closeConfirm()
+        setOutcome({ ok: true, title: 'Session Moved!', subtitle: row ? `${row.programName}, Semester ${row.semesterCode} has been moved to the next semester.` : 'Session movement completed.' })
       },
-      onError: (err: Error) => showToast(err instanceof AuthError ? err.message : (err.message || 'Failed to execute session movement.'), 'error'),
+      // Confirm modal stays open underneath, so Try Again goes straight back to it.
+      onError: (err: Error) => setOutcome({ ok: false, title: "Couldn't Move Session", subtitle: err.message || 'Failed to execute session movement.' }),
     })
   }
 
@@ -201,8 +206,8 @@ export default function SessionMovementPage() {
         setBulkPhase('result')
       },
       onError: (err: Error) => {
-        showToast(err instanceof AuthError ? err.message : (err.message || 'Failed to start bulk session movement.'), 'error')
         setBulkPhase(null)
+        setOutcome({ ok: false, title: "Couldn't Start Bulk Movement", subtitle: err.message || 'Failed to start bulk session movement.' })
       },
     })
   }
@@ -357,6 +362,16 @@ export default function SessionMovementPage() {
         admissionIntake={currentAdmissionIntake}
         sameIntake={!!currentIntake && !!currentAdmissionIntake && currentIntake.intakeGuid === currentAdmissionIntake.intakeGuid}
       />
+      {outcome?.ok && (
+        <SuccessPopupModal title={outcome.title} subtitle={outcome.subtitle} onClose={() => setOutcome(null)} />
+      )}
+      {outcome && !outcome.ok && (
+        <div className="modal-overlay open" style={{ zIndex: 680 }}>
+          <div className="modal" style={{ maxWidth: 420 }} role="dialog" aria-modal="true">
+            <FailurePopup title={outcome.title} subtitle={outcome.subtitle} onClose={() => setOutcome(null)} />
+          </div>
+        </div>
+      )}
       <Toast toast={toast} />
     </>
   )

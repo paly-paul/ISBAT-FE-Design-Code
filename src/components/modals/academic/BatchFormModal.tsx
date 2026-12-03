@@ -330,7 +330,6 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
     const onSuccess = () => {
       setSaved(true)
       if (!isEdit) onCreated?.(intakeGuid)
-      showToast(isEdit ? 'Batch updated successfully' : 'Batch created successfully', 'success')
     }
     const onError = (error: Error) => {
       // A 400 validation_error carries every problem in errors[]; message is
@@ -355,7 +354,6 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
         ? 'A batch already exists for this programme, intake and batch time combination.'
         : unmatched.join(' ') || `Failed to ${isEdit ? 'update' : 'create'} batch. Please try again.`
       setFailure(message)
-      showToast(message, 'danger')
     }
 
     if (isEdit && batchGuid) {

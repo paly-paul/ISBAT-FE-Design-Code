@@ -468,19 +468,23 @@ export function searchProgramDropdown(search = ''): Promise<ProgramDropdownItem[
 // GET /api/v1/academic/program-master/dropdown?campusGuid=…&search=…
 // (get-program-dropdown.md): only APPROVED programmes whose faculty belongs
 // to the campus. Unpaged; search matches name and code; an unknown campus is
-// 200 with []. Items carry only guid/code/name — no applicationFee or
-// programLevelName (by-campus has those). Backs the enquiry create pages,
+// 200 with []. Items now also carry applicationFee, which Application
+// Payment fills into its Amount field. Backs the enquiry create pages,
 // Application Payment and ODeL, so a pending programme can't be picked there.
-export function getApprovedProgramsByCampus(campusGuid: string, search = ''): Promise<ProgramDropdownItem[]> {
+export interface ApprovedProgramDropdownItem extends ProgramDropdownItem {
+  applicationFee?: number | null
+}
+
+export function getApprovedProgramsByCampus(campusGuid: string, search = ''): Promise<ApprovedProgramDropdownItem[]> {
   const q = search.trim().toLowerCase()
   if (MOCK_AUTH) {
     return Promise.resolve(mockProgramMasters
-      .map(p => ({ programGuid: p.programGuid, programCode: p.programCode, programName: p.programName }))
+      .map(p => ({ programGuid: p.programGuid, programCode: p.programCode, programName: p.programName, applicationFee: p.appFee }))
       .filter(p => !q || `${p.programName} ${p.programCode}`.toLowerCase().includes(q)))
   }
   const params = new URLSearchParams({ campusGuid })
   if (q) params.set('search', search.trim())
-  return apiGet<ProgramDropdownItem[] | null>(`/api/v1/academic/program-master/dropdown?${params.toString()}`)
+  return apiGet<ApprovedProgramDropdownItem[] | null>(`/api/v1/academic/program-master/dropdown?${params.toString()}`)
     .then(data => Array.isArray(data) ? data : [])
 }
 

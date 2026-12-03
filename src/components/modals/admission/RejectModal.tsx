@@ -58,7 +58,7 @@ export function RejectModal({ isOpen, onClose, showToast, applicationGuid, vetAp
       // status enum's own numbering (2=Approved, 3=Rejected).
       { applicationGuid, input: { action: 3, justificationReg: `${reason}${SEPARATOR}${remarks.trim()}` } },
       {
-        onSuccess: () => { setSaved(true); showToast('Application rejected successfully.', 'warning') },
+        onSuccess: () => setSaved(true),
         onError: (err: Error) => setFailure(err.message || 'Failed to reject application.'),
       },
     )

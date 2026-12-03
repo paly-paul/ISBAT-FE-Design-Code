@@ -6,6 +6,7 @@ import {
   getRegistrarDeskCounts,
   getRegistrationDetail,
   registerStudent,
+  sendAdmissionLetter,
 } from '@/lib/api/admission/registrarDesk'
 import { getRegistrationTypes } from '@/lib/api/admission/registrationType'
 
@@ -89,7 +90,17 @@ export function useRegisterStudent() {
   })
 }
 
+// Emails the admission letter (queued, not delivered — see registrarDesk.ts).
+// Nothing cached reflects the issued flag yet, so there's nothing to invalidate.
+export function useSendAdmissionLetter() {
+  return useMutation({
+    mutationFn: ({ applicationGuid, entryType }: { applicationGuid: string; entryType: number }) =>
+      sendAdmissionLetter(applicationGuid, entryType),
+  })
+}
+
 export type {
+  AdmissionLetterSendResult,
   RegistrarDeskQueueItem,
   RegistrarDeskQueueFilters,
   RegistrarDeskCounts,

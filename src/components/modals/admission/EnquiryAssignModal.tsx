@@ -50,21 +50,18 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
     if (!guid) return '—'
     return campuses.find(c => c.campusGuid === guid)?.campusName ?? '—'
   }
-  // Prefer the server's genderLabel; fall back to labelling the enum value
-  // from the genders enum only when the label is missing but a value is set
-  // — so the genders call is normally skipped.
-  const { data: genders = [] } = useEnquiryGenders(isOpen && !!enquiry && !enquiry.genderLabel && enquiry.gender != null)
-  function resolveGenderName(label: string | null | undefined, value: number | null | undefined) {
-    if (label) return label
-    if (value == null) return '—'
-    return genders.find(g => g.value === value)?.name ?? '—'
-  }
+  // Gender is an editable, required field since 2026-12-02 (put-enquiry.md).
+  const { data: genders = [] } = useEnquiryGenders(isOpen)
+  const genderOptions = genders.map(g => ({ value: String(g.value), label: g.name }))
 
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [advisorGuid, setAdvisorGuid] = useState('')
   const [programGuid, setProgramGuid] = useState('')
   const [campusGuid, setCampusGuid]   = useState('')
+  // '' when the enquiry has no gender yet (every enquiry created before
+  // 2026-12-02) — the user has to pick one before saving.
+  const [gender, setGender]           = useState('')
   const [errors, setErrors]   = useState<Record<string, string>>({})
 
   // Both from their dropdown APIs (GET /employees/dropdown,
@@ -99,6 +96,7 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
     setAdvisorGuid(enquiry.advisorGuid ?? '')
     setProgramGuid(enquiry.programGuid ?? '')
     setCampusGuid(enquiry.campusGuid)
+    setGender(enquiry.gender != null ? String(enquiry.gender) : '')
     setErrors({})
   }, [isOpen, enquiry])
 
@@ -109,6 +107,7 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
   function validate() {
     const e: Record<string, string> = {}
     if (!campusGuid) e.campusGuid = 'Please select a Campus'
+    if (gender === '') e.gender = 'Gender is required.'
     setErrors(e)
     scrollToFirstError(e)
     return Object.keys(e).length === 0
@@ -117,15 +116,16 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
   function handleSubmit() {
     if (!enquiryGuid || !validate()) return
     updateEnquiry.mutate(
-      { guid: enquiryGuid, input: { advisorGuid: advisorGuid || null, programGuid: programGuid || null, campusGuid } },
+      { guid: enquiryGuid, input: { advisorGuid: advisorGuid || null, programGuid: programGuid || null, campusGuid, gender: +gender } },
       {
-        onSuccess: () => { setSaved(true); showToast('Enquiry updated successfully', 'success') },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => {
           // Campus (validation_error) and advisor (validation_error or 404
           // "Advisor not found.") have fields to point at; the rest go to the popup.
           const code = error instanceof AuthError ? error.code : undefined
           const field =
             code === 'validation_error' && /campus/i.test(error.message) ? 'campusGuid'
+            : code === 'validation_error' && /^gender/i.test(error.message) ? 'gender'
             : (code === 'validation_error' || code === 'not_found') && /advisor/i.test(error.message) ? 'advisorGuid'
             : null
           if (field) {
@@ -220,7 +220,6 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
             <div className="fg m-0"><div className="lbl">Name</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.studentName}</div></div>
             <div className="fg m-0"><div className="lbl">Phone</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{formatEnquiryPhone(enquiry)}</div></div>
             <div className="fg m-0"><div className="lbl">Email</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.email || '—'}</div></div>
-            <div className="fg m-0"><div className="lbl">Gender</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{resolveGenderName(enquiry.genderLabel, enquiry.gender)}</div></div>
             <div className="fg m-0"><div className="lbl">Enquiry Date</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.enquiryDate.slice(0, 10)}</div></div>
             <div className="fg m-0"><div className="lbl">Source</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.enquirySourceName || enquiry.sourceName || '—'}</div></div>
             {enquiry.isbatSourceName && <div className="fg m-0"><div className="lbl">Isbat Source</div><div style={{ fontSize: 13.5, color: 'var(--g700)' }}>{enquiry.isbatSourceName}</div></div>}
@@ -259,6 +258,16 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
                 onChange={val => { setCampusGuid(val); if (errors.campusGuid) setErrors(p => ({ ...p, campusGuid: '' })) }}
               />
               {errors.campusGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.campusGuid}</p>}
+            </div>
+            <div className="fg">
+              <div className="lbl">Gender <span className="req">*</span></div>
+              <SearchSelect
+                placeholder="— select —"
+                options={genderOptions}
+                value={gender}
+                onChange={val => { setGender(val); if (errors.gender) setErrors(p => ({ ...p, gender: '' })) }}
+              />
+              {errors.gender && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.gender}</p>}
             </div>
           </div>
         </fieldset>

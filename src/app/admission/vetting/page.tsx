@@ -20,6 +20,7 @@ import { dropdownAsPage } from '@/lib/pagination'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { formatDate } from '@/lib/date'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { ActionMenu } from '@/components/ActionMenu'
 
 // Intake and Campus filters read their dropdown APIs (GET /intakes/dropdown,
 // /campus/dropdown) — one call per search, no paging.
@@ -113,8 +114,9 @@ export default function VettingPage() {
   const [openColFilter, setOpenColFilter] = useState<ColFilterKey | null>(null)
   const [page, setPage] = useState(1)
   const [selectedApplicationGuid, setSelectedApplicationGuid] = useState<string | null>(null)
-  // Waiting applications are already on hold, so Review hides "Wait" for them.
-  const [reviewFromWaiting, setReviewFromWaiting] = useState(false)
+  // Which tab Review was opened from: waiting applications are already on
+  // hold, so "Wait" is hidden; rejected ones are view-only.
+  const [reviewFrom, setReviewFrom] = useState<'queue' | 'waiting' | 'rejections'>('queue')
   const [revertTarget, setRevertTarget] = useState<VettingRejectionItem | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
@@ -208,9 +210,9 @@ export default function VettingPage() {
     return !!currentAdmissionIntake && !!row.intakeGuid && row.intakeGuid !== currentAdmissionIntake.intakeGuid
   }
 
-  function handleReview(applicationGuid: string, fromWaiting = false) {
+  function handleReview(applicationGuid: string, from: 'queue' | 'waiting' | 'rejections' = 'queue') {
     setSelectedApplicationGuid(applicationGuid)
-    setReviewFromWaiting(fromWaiting)
+    setReviewFrom(from)
     openModal('vetting-review-modal')
   }
 
@@ -254,7 +256,7 @@ export default function VettingPage() {
   // Revert has no server-side permission check either — the action column
   // only shows with edit permission.
   // Revert undoes a rejection, so it follows the menu's `reject` key.
-  const rejColSpan = permissions.reject ? 9 : 8
+  const rejColSpan = 9
   function clearRejFilters() { setRejSearch(''); setRejCommittedSearch(''); setRejIntake(''); setRejCampus(''); setRejProgram(''); setRejType(''); setRejPage(1) }
 
   // ---- Waiting list (GET /admissions/vetting/waiting-list) ----
@@ -463,9 +465,9 @@ export default function VettingPage() {
                       : null}
                   {waitItems.map(w => (
                     <tr key={w.applicationGuid}>
-                      <td><ReviewButton onClick={() => handleReview(w.applicationGuid, true)} name={w.studentName} /></td>
+                      <td><ReviewButton onClick={() => handleReview(w.applicationGuid, 'waiting')} name={w.studentName} /></td>
                       <td className="text-sm tabular-nums">{orDash(w.appRefNo)}</td>
-                      <td><NameButton name={w.studentName} onClick={() => handleReview(w.applicationGuid, true)} /></td>
+                      <td><NameButton name={w.studentName} onClick={() => handleReview(w.applicationGuid, 'waiting')} /></td>
                       <td className="text-sm">
                         <div className="flex flex-col gap-0.5">
                           {w.phone && <a className="text-b700 hover:underline" href={`tel:${w.phone}`}><i className="lni lni-phone" aria-hidden="true" /> {w.phone}</a>}
@@ -522,7 +524,7 @@ export default function VettingPage() {
               <table>
                 <thead>
                   <tr>
-                    {permissions.reject && <th><span className="sr-only">Actions</span></th>}
+                    <th><span className="sr-only">Actions</span></th>
                     <th>App. Ref</th>
                     <th>Applicant</th>
                     <th>Contact</th>
@@ -547,11 +549,16 @@ export default function VettingPage() {
                       : null}
                   {rejItems.map(r => (
                     <tr key={r.applicationGuid}>
-                      {permissions.reject && (
-                        <td><button type="button" className="btn btn-neu btn-sm" onClick={() => handleRevert(r)} aria-label={`Revert rejection of ${orDash(r.studentName)}`}><i className="lni lni-reload" aria-hidden="true" /> Revert</button></td>
-                      )}
+                      <td>
+                        <ActionMenu>
+                          <button type="button" className="btn btn-neu btn-sm" onClick={() => handleReview(r.applicationGuid, 'rejections')} aria-label={`View profile of ${orDash(r.studentName)}`}><i className="lni lni-eye" aria-hidden="true" /> View Profile</button>
+                          {permissions.reject && (
+                            <button type="button" className="btn btn-neu btn-sm" onClick={() => handleRevert(r)} aria-label={`Revert rejection of ${orDash(r.studentName)}`}><i className="lni lni-reload" aria-hidden="true" /> Revert</button>
+                          )}
+                        </ActionMenu>
+                      </td>
                       <td className="text-sm tabular-nums">{orDash(r.appRefNo)}</td>
-                      <td>{orDash(r.studentName)}</td>
+                      <td><NameButton name={r.studentName} onClick={() => handleReview(r.applicationGuid, 'rejections')} /></td>
                       <td className="text-sm">
                         <div className="flex flex-col gap-0.5">
                           {r.phone && <a className="text-b700 hover:underline" href={`tel:${r.phone}`}><i className="lni lni-phone" aria-hidden="true" /> {r.phone}</a>}
@@ -581,10 +588,12 @@ export default function VettingPage() {
         applicationGuid={selectedApplicationGuid}
         vetApplication={vetApplicationMutation}
         onReject={handleReject}
-        canApprove={!!permissions.approve}
-        canReject={!!permissions.reject}
-        canHold={!!permissions.hold}
-        allowWait={!reviewFromWaiting}
+        // Rejected applications are view-only — no vetting actions apply.
+        canApprove={reviewFrom !== 'rejections' && !!permissions.approve}
+        canReject={reviewFrom !== 'rejections' && !!permissions.reject}
+        canHold={reviewFrom !== 'rejections' && !!permissions.hold}
+        allowWait={reviewFrom === 'queue'}
+        viewOnlyNote={reviewFrom === 'rejections' ? 'View only. This application has been rejected — revert the rejection to vet it again.' : undefined}
       />
       <RevertRejectionModal
         isOpen={openModals.has('revert-rejection-modal')}

@@ -1044,6 +1044,10 @@ export default function FilingPage() {
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [photoSaved, setPhotoSaved] = useState(false)
   const [awaitingPhotoBeforeSubmit, setAwaitingPhotoBeforeSubmit] = useState(false)
+  // Submit was tried with something missing — the details/qualification
+  // messages show under the status checklist, the photo one under Photo.
+  const [submitTried, setSubmitTried] = useState(false)
+  const [photoMissing, setPhotoMissing] = useState(false)
   const photoUploadPromiseRef = useRef<Promise<boolean> | null>(null)
   const uploadPhoto = useUploadPhoto()
   const submitApplication = useSubmitApplication()
@@ -1051,6 +1055,7 @@ export default function FilingPage() {
   useEffect(() => {
     setPhotoSaved(!!selectedApplication?.studUserFileName)
     setPhotoFile(null); setPhotoError(null)
+    setSubmitTried(false); setPhotoMissing(false)
     photoUploadPromiseRef.current = null
     setAwaitingPhotoBeforeSubmit(false)
   }, [selectedApplication])
@@ -1111,6 +1116,7 @@ export default function FilingPage() {
     if (!file) return
     if (!PHOTO_EXT_RE.test(file.name)) { setPhotoError(PHOTO_TYPE_MESSAGE); scrollToFirstError({ photo: 'x' }); return }
     setPhotoError(null)
+    setPhotoMissing(false)
     setPhotoFile(file)
     setPhotoSaved(false)
     uploadPhotoFile(file)
@@ -1128,25 +1134,24 @@ export default function FilingPage() {
   }
 
   async function handleSubmitApplication() {
-    if (!selectedApplication || intApplication == null) {
-      showToast('Please save Personal & Programme Details first.', 'error')
-      return
+    // Every missing piece is flagged at once, each under its own section.
+    setSubmitTried(true)
+    const missing = {
+      details: !selectedApplication || intApplication == null,
+      qual: qualifiedCount === 0,
+      photo: !isPhotoReady,
     }
-    if (qualifiedCount === 0) {
-      showToast('Please add and save at least one qualification before submitting.', 'error')
-      return
-    }
-    if (!isPhotoReady) {
-      showToast('Applicant profile photo is required. Please upload the photo before submitting.', 'error')
-      return
-    }
+    setPhotoMissing(missing.photo)
+    if (missing.details || missing.qual || missing.photo) { scrollToFirstError(missing); return }
+    if (!selectedApplication || intApplication == null) return
     if (photoUploadPromiseRef.current) {
       setAwaitingPhotoBeforeSubmit(true)
       const ok = await photoUploadPromiseRef.current
       setAwaitingPhotoBeforeSubmit(false)
       if (!ok) return
     } else if (!hasPhoto) {
-      showToast('Applicant profile photo is required. Please upload the photo before submitting.', 'error')
+      setPhotoMissing(true)
+      scrollToFirstError({ photo: true })
       return
     }
 
@@ -1629,7 +1634,7 @@ export default function FilingPage() {
                   {summaryPanel}
                   <div className="filing-form-col">
                     <div className="sec-divider">Student Photo</div>
-                    <Field label="Photo" req error={photoError ?? undefined}>
+                    <Field label="Photo" req error={photoError ?? (photoMissing && !hasPhoto ? 'Applicant profile photo is required. Please upload the photo before submitting.' : undefined)}>
                       {/* One step: choose or drop a photo and it's saved. */}
                       <div
                         className={`filing-photo${photoDrag ? ' drag-active' : ''}${photoError ? ' has-error' : ''}`}
@@ -1720,6 +1725,12 @@ export default function FilingPage() {
                         <span className="chk-status text-xs">{hasPhoto ? 'Uploaded' : uploadPhoto.isPending ? 'Uploading…' : 'Required — Pending'}</span>
                       </div>
                     </div>
+                    {submitTried && intApplication == null && (
+                      <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 6 }}>Please save Personal &amp; Programme Details first.</p>
+                    )}
+                    {submitTried && qualifiedCount === 0 && (
+                      <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 6 }}>Please add and save at least one qualification before submitting.</p>
+                    )}
 
                     <div className="flex justify-between items-center mt-5">
                       <button className="btn" onClick={() => setActiveTab('qualifications')}><i className="lni lni-arrow-left" /> Qualifications</button>
