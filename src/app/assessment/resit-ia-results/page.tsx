@@ -4,12 +4,16 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
+import { EmptyState } from '@/components/EmptyState'
+import { TableLoadingState } from '@/components/TableLoadingState'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { useResitConfigs } from '@/hooks/assessment/useResitConfigs'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
-import { useResitIaResults } from '@/hooks/assessment/useResitIaResults'
+import { useResitIaResultCourseUnits, useResitIaResults } from '@/hooks/assessment/useResitIaResults'
 import { getAllResitIaResults, type ResitIaCategory } from '@/lib/api/assessment/resitIaResults'
 import { saveBlob, writeWorkbook } from '@/lib/xlsx'
 
@@ -60,10 +64,16 @@ export default function ResitIaResultsPage() {
   const [category, setCategory] = useState<ResitIaCategory>(1)
   const [resitConfigGuid, setResitConfigGuid] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
+  const [programFilter, setProgramFilter] = useState<string[]>([])
+  const [courseUnitFilter, setCourseUnitFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'program' | 'courseUnit' | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+
+  const programGuid = programFilter[0] || undefined
+  const courseUnitGuid = courseUnitFilter[0] || undefined
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   // Preselect the current academic intake (get-intakes-dropdown.md).
@@ -73,22 +83,79 @@ export default function ResitIaResultsPage() {
   }, [intakes, intakeGuid])
   const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode) }))
 
-  const { data: resitConfigsData, isLoading: resitsLoading, refetch: refetchResits } = useResitConfigs(1, 50, intakeGuid || undefined)
+  const { data: resitConfigsData = [], isLoading: resitsLoading, refetch: refetchResits } = useResitConfigsDropdown(
+    { academicIntakeGuid: intakeGuid },
+    Boolean(intakeGuid),
+  )
   const resitOptions = useMemo(() => [
     { value: '', label: 'All resits' },
-    ...(resitConfigsData?.items ?? []).map(r => ({ value: r.resitConfigGuid, label: r.refCode || 'Unnamed resit' })),
+    ...resitConfigsData.map(r => ({ value: r.resitConfigGuid, label: r.refCode || 'Unnamed resit' })),
   ], [resitConfigsData])
 
   const { data: campuses = [] } = useCampusDropdown()
   const campusOptions = [{ value: '', label: 'All campuses' }, ...campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))]
+
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programCode} · ${p.programName}` })),
+    [programs],
+  )
+
+  const { data: unitDropdown = [], isLoading: unitsLoading } = useResitIaResultCourseUnits(
+    { intakeGuid, category, resitConfigGuid: resitConfigGuid || undefined },
+    !!intakeGuid,
+  )
+  const unitOptions = useMemo(
+    () => unitDropdown.map(u => ({ value: u.courseUnitGuid, label: `${u.unitCode} · ${u.unitName}` })),
+    [unitDropdown],
+  )
 
   useEffect(() => {
     const t = setTimeout(() => { if (searchInput.trim() !== search) { setSearch(searchInput.trim()); setPage(1) } }, 400)
     return () => clearTimeout(t)
   }, [searchInput, search])
 
-  function changeIntake(v: string) { setIntakeGuid(v); setResitConfigGuid(''); setPage(1) }
+  function changeIntake(v: string) {
+    setIntakeGuid(v)
+    setResitConfigGuid('')
+    setCourseUnitFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+  function changeResitConfig(v: string) {
+    setResitConfigGuid(v)
+    setCourseUnitFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+  function changeCategory(v: ResitIaCategory) {
+    setCategory(v)
+    setCourseUnitFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
   function changeFilter<T>(set: (v: T) => void) { return (v: T) => { set(v); setPage(1) } }
+
+  function applyColumnFilter(setter: (v: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals)
+      setPage(1)
+      setOpenFilter(null)
+    }
+  }
+
+  function clearColumnFilters() {
+    setProgramFilter([])
+    setCourseUnitFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+
+  function clearAllFilters() {
+    clearColumnFilters()
+    setSearchInput('')
+    setSearch('')
+  }
 
   // ── Data ─────────────────────────────────────────────────────────────────
   const baseParams = {
@@ -96,6 +163,8 @@ export default function ResitIaResultsPage() {
     category,
     resitConfigGuid: resitConfigGuid || undefined,
     campusGuid: campusGuid || undefined,
+    programGuid,
+    courseUnitGuid,
     search: search || undefined,
   }
   const resultsQuery = useResitIaResults({ ...baseParams, page, pageSize }, !!intakeGuid)
@@ -108,6 +177,7 @@ export default function ResitIaResultsPage() {
     showToast(errMsg(resultsQuery.error, 'Resit not found for the selected academic session.'), 'error')
     refetchResits()
     setResitConfigGuid('')
+    setCourseUnitFilter([])
     setPage(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultsNotFound])
@@ -153,7 +223,7 @@ export default function ResitIaResultsPage() {
             </div>
             <div className="fg mb-0">
               <label className="lbl">Resit</label>
-              <SearchSelect options={resitOptions} value={resitConfigGuid} onChange={changeFilter(setResitConfigGuid)} disabled={!intakeGuid || resitsLoading} />
+              <SearchSelect options={resitOptions} value={resitConfigGuid} onChange={changeResitConfig} disabled={!intakeGuid || resitsLoading} />
             </div>
             <div className="fg mb-0">
               <label className="lbl">Campus</label>
@@ -172,7 +242,7 @@ export default function ResitIaResultsPage() {
                   role="tab"
                   aria-selected={String(category) === c.value}
                   className={`tab-btn${String(category) === c.value ? ' active' : ''}`}
-                  onClick={() => changeFilter(setCategory)(Number(c.value) as ResitIaCategory)}
+                  onClick={() => changeCategory(Number(c.value) as ResitIaCategory)}
                 >
                   <i className={`lni ${c.value === '1' ? 'lni-pencil-alt' : 'lni-folder'}`}></i> {c.label}
                 </button>
@@ -198,46 +268,77 @@ export default function ResitIaResultsPage() {
               <div className="empty-sub">{errMsg(resultsQuery.error, 'Please try again.')}</div>
               <button className="btn btn-neu btn-sm mt-3" onClick={() => resultsQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
             </div>
-          ) : !intakeGuid || resultsQuery.isLoading ? (
-            <div className="empty"><div className="empty-sub">Loading results…</div></div>
-          ) : rows.length === 0 ? (
-            <div className="empty">
-              <div className="empty-icon"><i className="lni lni-folder"></i></div>
-              <div className="empty-title">No results</div>
-              <div className="empty-sub">
-                {search
-                  ? 'No students, programmes or units match your search.'
-                  : `No resit ${category === 1 ? 'class test' : 'course work'} marks submitted for this session yet.`}
-              </div>
-            </div>
           ) : (
-            <ScrollTable>
+            <ScrollTable
+              filters={{ programGuid: programFilter, courseUnitGuid: courseUnitFilter }}
+              onResetFilters={clearColumnFilters}
+            >
               <table>
                 <thead>
                   <tr>
                     <th style={{ width: 56 }}>#</th>
                     <th>Student</th>
-                    <th>Programme</th>
-                    <th>Course Unit</th>
+                    <GuidColumnFilter
+                      label="Programme"
+                      options={programOptions}
+                      isLoading={programsLoading}
+                      disabled={!intakeGuid}
+                      single
+                      isOpen={openFilter === 'program'}
+                      activeFilter={programFilter}
+                      onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'program' ? null : 'program')) }}
+                      onSelect={applyColumnFilter(setProgramFilter)}
+                      onClear={() => applyColumnFilter(setProgramFilter)([])}
+                      onClose={() => setOpenFilter(null)}
+                    />
+                    <GuidColumnFilter
+                      label="Course Unit"
+                      options={unitOptions}
+                      isLoading={unitsLoading}
+                      disabled={!intakeGuid}
+                      single
+                      isOpen={openFilter === 'courseUnit'}
+                      activeFilter={courseUnitFilter}
+                      onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'courseUnit' ? null : 'courseUnit')) }}
+                      onSelect={applyColumnFilter(setCourseUnitFilter)}
+                      onClear={() => applyColumnFilter(setCourseUnitFilter)([])}
+                      onClose={() => setOpenFilter(null)}
+                    />
                     <th style={{ textAlign: 'right' }}>Mark</th>
                   </tr>
                 </thead>
-                <tbody style={{ opacity: resultsQuery.isFetching ? 0.6 : 1 }}>
-                  {rows.map((r, i) => (
-                    <tr key={`${r.studentNum}-${r.unitName}-${i}`}>
-                      <td className="text-g500">{firstRow + i + 1}</td>
-                      <td>
-                        <strong>{r.studentName ?? '—'}</strong>
-                        <div className="text-xs text-g500 font-mono">{r.studentNum ?? '—'}</div>
-                      </td>
-                      <td>{r.programCode ?? '—'}</td>
-                      <td><div className="truncate max-w-[280px]" title={r.unitName ?? undefined}>{r.unitName ?? <span className="text-g400">Unit unavailable</span>}</div></td>
-                      <td className="font-mono" style={{ textAlign: 'right', minWidth: 130 }}>
-                        <strong>{fmtMark(r.mark)}</strong> <span className="text-g400">/ {fmtMark(r.maxMark)}</span>
-                        <PercentBar mark={r.mark} max={r.maxMark} />
-                      </td>
-                    </tr>
-                  ))}
+                <tbody style={{ opacity: resultsQuery.isFetching && !resultsQuery.isLoading ? 0.6 : 1 }}>
+                  {!intakeGuid || resultsQuery.isLoading ? (
+                    <TableLoadingState colSpan={5} title="Loading results…" />
+                  ) : rows.length === 0 ? (
+                    <EmptyState
+                      colSpan={5}
+                      title="No results"
+                      subtitle={
+                        Boolean(search) || programFilter.length > 0 || courseUnitFilter.length > 0
+                          ? 'No students, programmes or units match your filters.'
+                          : `No resit ${category === 1 ? 'class test' : 'course work'} marks submitted for this session yet.`
+                      }
+                      hasFilters={Boolean(search) || programFilter.length > 0 || courseUnitFilter.length > 0}
+                      onClearFilters={clearAllFilters}
+                    />
+                  ) : (
+                    rows.map((r, i) => (
+                      <tr key={`${r.studentNum}-${r.unitName}-${i}`}>
+                        <td className="text-g500">{firstRow + i + 1}</td>
+                        <td>
+                          <strong>{r.studentName ?? '—'}</strong>
+                          <div className="text-xs text-g500 font-mono">{r.studentNum ?? '—'}</div>
+                        </td>
+                        <td>{r.programCode ?? '—'}</td>
+                        <td><div className="truncate max-w-[280px]" title={r.unitName ?? undefined}>{r.unitName ?? <span className="text-g400">Unit unavailable</span>}</div></td>
+                        <td className="font-mono" style={{ textAlign: 'right', minWidth: 130 }}>
+                          <strong>{fmtMark(r.mark)}</strong> <span className="text-g400">/ {fmtMark(r.maxMark)}</span>
+                          <PercentBar mark={r.mark} max={r.maxMark} />
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </ScrollTable>

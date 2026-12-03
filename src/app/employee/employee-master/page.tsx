@@ -14,7 +14,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useBlockEmployee, useEmployeesPaged, useUnblockEmployee } from '@/hooks/employee/useEmployees'
 import { AuthError } from '@/lib/api/client'
-import { EMPLOYEE_GENDERS, EmployeeListItem, formatEmployeeGender } from '@/lib/api/employee/employee'
+import { EMPLOYEE_GENDERS, EmployeeListItem, formatEmployeeGender, getEmployeeStatusInfo } from '@/lib/api/employee/employee'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
 import { PhotoZoom } from '@/components/PhotoLightbox'
@@ -196,7 +196,7 @@ function EmployeeMasterContent() {
   const filteredRows = rows.filter(r => Object.entries(filters).every(([k, v]) => {
     if (!v.length) return true
     const cell = k === 'sex' ? (formatEmployeeGender(r.sex, r.genderLabel) || '—')
-      : k === 'status' ? (r.isApproved ? 'Approved' : 'Pending')
+      : k === 'status' ? getEmployeeStatusInfo(r.isApproved).label
       : String((r as unknown as Record<string, unknown>)[k])
     return v.includes(cell)
   }))
@@ -260,6 +260,8 @@ function EmployeeMasterContent() {
                 <th style={{ width: 48 }}></th>
                 <th>Short Code</th>
                 <th>Name</th>
+                <th>Mobile No.</th>
+                <th>ESSL No.</th>
                 {fth('Sex', 'sex', [...EMPLOYEE_GENDERS])}
                 {fth('Status', 'status', ['Approved', 'Pending'])}
               </tr>
@@ -320,15 +322,17 @@ function EmployeeMasterContent() {
                         <strong>{normalizeTitle(r.title)} {r.firstName} {r.surname}</strong>
                       </span>
                     </td>
+                    <td className="whitespace-nowrap">{r.phone || '—'}</td>
+                    <td className="whitespace-nowrap">{r.esslNo || '—'}</td>
                     <td>{formatEmployeeGender(r.sex, r.genderLabel) || '—'}</td>
-                    <td>
-                      <span
-                        className={`badge ${r.isApproved ? 'badge-green' : 'badge-amber'}`}
-                        title={r.isApproved ? undefined : 'Awaiting approval, or blocked. The list can’t tell these apart yet.'}
-                      >
-                        <span className="bdot"></span>{r.isApproved ? 'Approved' : 'Pending'}
-                      </span>
-                    </td>
+                    <td>{(() => {
+                      const statusInfo = getEmployeeStatusInfo(r.isApproved)
+                      return (
+                        <span className={`badge ${statusInfo.badgeClass}`} title={statusInfo.hint}>
+                          <span className="bdot"></span>{statusInfo.label}
+                        </span>
+                      )
+                    })()}</td>
                   </tr>
                 ))
               )}

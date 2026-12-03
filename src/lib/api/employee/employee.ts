@@ -17,6 +17,24 @@ export function formatEmployeeGender(sex: number | null | undefined, genderLabel
   return sex !== null && sex !== undefined ? (EMPLOYEE_GENDERS[sex] ?? '') : ''
 }
 
+export interface EmployeeStatusInfo {
+  label: 'Approved' | 'Pending'
+  badgeClass: string
+  hint?: string
+}
+
+/** Map isApproved flag to shared badge style and status label used across list, view, and edit screens. */
+export function getEmployeeStatusInfo(isApproved?: boolean | null): EmployeeStatusInfo {
+  if (isApproved) {
+    return { label: 'Approved', badgeClass: 'badge-green' }
+  }
+  return {
+    label: 'Pending',
+    badgeClass: 'badge-amber',
+    hint: 'Awaiting approval, or blocked/inactive (the API exposes only isApproved).',
+  }
+}
+
 // Lightweight employee record used by the list view.
 export interface EmployeeListItem {
   employeeGuid: string
@@ -28,6 +46,8 @@ export interface EmployeeListItem {
   sex: number
   genderLabel?: string | null
   isApproved: boolean
+  phone?: string | null
+  esslNo?: string | null
   // Signed photo link (expires after ~1 hour, so it's used straight from the
   // list response, never cached); null when no photo was uploaded.
   photoUrl?: string | null
@@ -74,6 +94,8 @@ export interface Employee {
   natId: string
   nationalId: string | null
   emailId: string
+  phone?: string | null
+  esslNo?: string | null
   // Not in the documented EmployeeDto field table (post-employee.md /
   // get-employee-by-guid.md) — kept optional/unconfirmed rather than
   // dropped, same caution SEXES/MARITAL_STATUSES/RELIGIONS already carry
@@ -114,6 +136,8 @@ export interface CreateEmployeeInput {
   natId: string
   nationalId: string | null
   emailId: string
+  phone?: string | null
+  esslNo?: string | null
   maritalStatus: number
   campusGuids: string[]
   // Not in the documented SaveEmployeeRequest field table — kept optional/
@@ -235,6 +259,8 @@ export function getEmployee(id: string): Promise<Employee> {
       natId: '',
       nationalId: null,
       emailId: '',
+      phone: listItem.phone ?? null,
+      esslNo: listItem.esslNo ?? null,
       maritalStatus: 1,
       countryName: null,
       isApproved: listItem.isApproved,
@@ -293,6 +319,8 @@ export function createEmployee(input: CreateEmployeeInput, photo: File | null = 
       natId: input.natId,
       nationalId: input.nationalId,
       emailId: input.emailId,
+      phone: input.phone?.trim() || null,
+      esslNo: input.esslNo?.trim() || null,
       intReligion: input.intReligion,
       maritalStatus: input.maritalStatus,
       countryName: null,
@@ -311,6 +339,8 @@ export function createEmployee(input: CreateEmployeeInput, photo: File | null = 
       firstName: employee.firstName,
       sex: employee.sex,
       isApproved: employee.isApproved ?? false,
+      phone: employee.phone,
+      esslNo: employee.esslNo,
     })
     return Promise.resolve(employee)
   }
@@ -362,6 +392,8 @@ export function updateEmployee(id: string, input: CreateEmployeeInput): Promise<
     listItem.firstName = input.firstName.toUpperCase()
     listItem.sex = input.sex
     listItem.empName = empName
+    listItem.phone = input.phone?.trim() || null
+    listItem.esslNo = input.esslNo?.trim() || null
     const employee: Employee = {
       employeeGuid: id,
       shortCode: listItem.shortCode,
@@ -378,6 +410,8 @@ export function updateEmployee(id: string, input: CreateEmployeeInput): Promise<
       natId: input.natId,
       nationalId: input.nationalId,
       emailId: input.emailId,
+      phone: listItem.phone,
+      esslNo: listItem.esslNo,
       intReligion: input.intReligion,
       maritalStatus: input.maritalStatus,
       countryName: null,

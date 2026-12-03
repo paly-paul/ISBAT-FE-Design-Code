@@ -1,38 +1,105 @@
 'use client'
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { Pagination } from '@/components/Pagination'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { 
-  useGraduateTranscriptCollectionSearch, 
+  useGraduateTranscriptCollectionList,
   useRecordGraduateTranscriptCollection 
 } from '@/hooks/assessment/useGraduateTranscript'
 import { GraduateTranscriptCollectionRow } from '@/lib/api/assessment/graduateTranscript'
+
+const PAGE_SIZES = [10, 25, 50, 100]
+const COLLECTION_STATUS_OPTS = ['Collected', 'Pending Collection']
 
 export default function GraduateTranscriptCollectionPage() {
   const permissions = usePagePermissions()
   const [searchInput, setSearchInput] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
+  const [programFilter, setProgramFilter] = useState<string[]>([])
+  const [collectedFilter, setCollectedFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'program' | 'collected' | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
   
   const [recordingRow, setRecordingRow] = useState<GraduateTranscriptCollectionRow | null>(null)
+
+  const programGuid = programFilter[0] || undefined
+  const collected: boolean | undefined =
+    collectedFilter.length === 1 ? collectedFilter[0] === 'Collected' : undefined
+
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programCode} · ${p.programName}` })),
+    [programs],
+  )
   
-  const { data: searchResults, isLoading: isSearching, isFetching } = useGraduateTranscriptCollectionSearch(appliedSearch)
+  const {
+    data: listData,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useGraduateTranscriptCollectionList({
+    searchTerm: appliedSearch || undefined,
+    programGuid,
+    collected,
+    page,
+    pageSize,
+  })
+
+  const items = listData?.items ?? []
+  const totalCount = listData?.totalCount ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const hasColumnFilters = programFilter.length > 0 || collectedFilter.length > 0
+  const hasFilters = Boolean(appliedSearch) || hasColumnFilters
+
+  function applySearch(text: string) {
+    const next = text.trim().slice(0, 100)
+    if (next !== appliedSearch) {
+      setAppliedSearch(next)
+      setPage(1)
+    }
+  }
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setAppliedSearch(searchInput.trim())
-    }, 500)
+    const timer = setTimeout(() => applySearch(searchInput), 400)
     return () => clearTimeout(timer)
-  }, [searchInput])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput, appliedSearch])
+
+  useEffect(() => {
+    if (listData && items.length === 0 && totalCount > 0 && page > 1) {
+      setPage(Math.max(1, Math.ceil(totalCount / pageSize)))
+    }
+  }, [listData, items.length, totalCount, page, pageSize])
+
+  const clearColumnFilters = () => {
+    setProgramFilter([])
+    setCollectedFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+
+  const clearAllFilters = () => {
+    clearColumnFilters()
+    setSearchInput('')
+    setAppliedSearch('')
+  }
 
   const showToast = (msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' = 'success') => {
     setToastMessage({ msg, type })
@@ -62,38 +129,77 @@ export default function GraduateTranscriptCollectionPage() {
       </div>
 
       <div className="card mb-5">
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-2 flex-wrap">
           <div className="w-full sm:w-96">
             <TableSearch
               placeholder="Search Student Number or Name..."
               value={searchInput}
-              onChange={setSearchInput}
+              onChange={v => setSearchInput(v.slice(0, 100))}
+              onEnter={() => applySearch(searchInput)}
               results={[]}
               minChars={999}
             />
           </div>
         </div>
 
-        <ScrollTable>
+        <ScrollTable
+          filters={{ programGuid: programFilter, collected: collectedFilter }}
+          onResetFilters={clearColumnFilters}
+        >
           <table className="table w-full">
             <thead>
               <tr>
                 <th className="w-12"></th>
                 <th>Student No</th>
                 <th>Student Name</th>
-                <th>Programme</th>
-                <th>Collection Status</th>
+                <GuidColumnFilter
+                  label="Programme"
+                  options={programOptions}
+                  isLoading={programsLoading}
+                  single
+                  isOpen={openFilter === 'program'}
+                  activeFilter={programFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'program' ? null : 'program')) }}
+                  onSelect={vals => { setProgramFilter(vals); setOpenFilter(null); setPage(1) }}
+                  onClear={() => { setProgramFilter([]); setOpenFilter(null); setPage(1) }}
+                  onClose={() => setOpenFilter(null)}
+                />
+                <FilterTh
+                  label="Collection Status"
+                  opts={COLLECTION_STATUS_OPTS}
+                  isOpen={openFilter === 'collected'}
+                  activeFilter={collectedFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'collected' ? null : 'collected')) }}
+                  onSelect={vals => { setCollectedFilter(vals.length === 2 ? [] : vals); setOpenFilter(null); setPage(1) }}
+                  onClear={() => { setCollectedFilter([]); setOpenFilter(null); setPage(1) }}
+                  onClose={() => setOpenFilter(null)}
+                />
               </tr>
             </thead>
-            <tbody>
-              {!appliedSearch ? (
-                <EmptyState colSpan={5} title="Search for a student to view transcripts available for collection." />
-              ) : isSearching ? (
-                <TableLoadingState colSpan={5} title="Searching transcripts..." />
-              ) : !searchResults || searchResults.length === 0 ? (
-                <EmptyState colSpan={5} title="No printed transcripts found matching this search." />
+            <tbody style={{ opacity: isFetching && !isLoading ? 0.6 : 1 }}>
+              {isLoading ? (
+                <TableLoadingState colSpan={5} title="Loading transcripts..." />
+              ) : isError ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-8 text-sm">
+                    <span style={{ color: 'var(--red)' }}>
+                      {extractApiErrorMessage(error, 'Could not load transcripts.')}
+                    </span>{' '}
+                    <button className="btn btn-neu btn-sm ml-2" onClick={() => refetch()}>
+                      <i className="lni lni-reload"></i> Retry
+                    </button>
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <EmptyState
+                  colSpan={5}
+                  title={hasFilters ? 'No transcripts match your filters.' : 'No printed transcripts found.'}
+                  subtitle={hasFilters ? 'Try clearing your search or column filters.' : 'Generated graduate transcripts ready for collection will appear here.'}
+                  hasFilters={hasFilters}
+                  onClearFilters={hasFilters ? clearAllFilters : undefined}
+                />
               ) : (
-                searchResults.map((row) => (
+                items.map((row) => (
                   <tr key={row.transcriptGuid}>
                     <td className="text-center">
                       <ActionMenu>
@@ -129,6 +235,32 @@ export default function GraduateTranscriptCollectionPage() {
             </tbody>
           </table>
         </ScrollTable>
+
+        {totalCount > 0 && (
+          <div className="flex items-center justify-between flex-wrap gap-3 px-4 pb-4">
+            <label className="flex items-center gap-2 text-sm text-g600 mt-3">
+              Show
+              <select
+                className="ctrl"
+                style={{ width: 80, height: 32 }}
+                value={pageSize}
+                onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}
+              >
+                {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+              entries
+            </label>
+            <div className="min-w-full sm:min-w-[320px] flex-1">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                totalCount={totalCount}
+                itemLabel="transcripts"
+                onPageChange={setPage}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

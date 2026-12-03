@@ -18,6 +18,14 @@ export interface ExamRuleDto {
   status: number | null // 2 = Active, 3 = NotActive
 }
 
+export interface ExamRuleDropdownItem {
+  examRuleGuid: string
+  ruleCode: string | null
+  ruleName: string | null
+  totalMark: number
+  status: number | null
+}
+
 export interface PagedExamRuleResult {
   items: ExamRuleDto[]
   totalCount: number
@@ -54,27 +62,60 @@ function calculateTotal(sections: ExamRuleSectionDto[]): number {
   }, 0)
 }
 
-export function getExamRules(page = 1, pageSize = 10, search = ''): Promise<PagedExamRuleResult> {
+export function getExamRules(
+  page = 1,
+  pageSize = 10,
+  search = '',
+  sectionType?: number,
+  status?: number,
+): Promise<PagedExamRuleResult> {
+  const q = search.trim()
   if (MOCK_AUTH) {
-    let filtered = mockData.filter(d => d.status !== 3)
-    if (search.trim()) {
-      const s = search.toLowerCase()
-      filtered = filtered.filter(d => 
-        (d.ruleCode?.toLowerCase().includes(s)) ||
-        (d.ruleName?.toLowerCase().includes(s))
-      )
+    let filtered = status !== undefined
+      ? mockData.filter(d => d.status === status)
+      : mockData.filter(d => d.status !== 3)
+    if (sectionType !== undefined) {
+      filtered = filtered.filter(d => d.sections?.some(sec => sec?.type === sectionType))
     }
+    if (q) {
+      const s = q.toLowerCase()
+      filtered = filtered.filter(d =>
+        d.ruleCode?.toLowerCase().includes(s)
+        || d.ruleName?.toLowerCase().includes(s))
+    }
+    const start = (page - 1) * pageSize
     return Promise.resolve({
-      items: filtered,
+      items: filtered.slice(start, start + pageSize),
       totalCount: filtered.length,
       pageNumber: page,
       pageSize,
     })
   }
   const query = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() })
-  if (search) query.append('search', search)
+  if (q) query.append('search', q)
+  if (sectionType === 1 || sectionType === 2) query.append('sectionType', String(sectionType))
+  if (status === 2 || status === 3) query.append('status', String(status))
   return apiGet<PagedExamRuleResult | null>(`/api/v1/assessment/exam-rules?${query.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+}
+
+export function getExamRulesDropdown(): Promise<ExamRuleDropdownItem[]> {
+  if (MOCK_AUTH) {
+    return Promise.resolve(
+      mockData
+        .filter(d => d.status !== 3)
+        .sort((a, b) => (a.ruleCode ?? '').localeCompare(b.ruleCode ?? ''))
+        .map(d => ({
+          examRuleGuid: d.examRuleGuid,
+          ruleCode: d.ruleCode,
+          ruleName: d.ruleName,
+          totalMark: d.totalMark,
+          status: d.status,
+        })),
+    )
+  }
+  return apiGet<ExamRuleDropdownItem[] | null>('/api/v1/assessment/exam-rules/dropdown')
+    .then(data => (Array.isArray(data) ? data : []))
 }
 
 export function getExamRuleById(guid: string): Promise<ExamRuleDto> {

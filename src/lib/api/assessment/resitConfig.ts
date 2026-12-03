@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPut, apiDelete } from '../client'
+import { appendGuidParam, isNonEmptyGuid } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -41,23 +42,93 @@ let mockData: ResitConfigDto[] = [
   }
 ]
 
-export function getResitConfigs(page = 1, pageSize = 10, academicIntakeGuid?: string): Promise<PagedResitConfigResult> {
+export interface ResitConfigsFilterParams {
+  isActive?: boolean
+  search?: string
+  academicIntakeGuids?: string[]
+}
+
+export interface ResitConfigDropdownItem {
+  resitConfigGuid: string
+  refCode: string | null
+  academicIntakeGuid: string | null
+  isActive: boolean
+}
+
+export interface ResitConfigsDropdownParams {
+  academicIntakeGuid?: string
+  isActive?: boolean
+}
+
+/** Lightweight unpaged resit dropdown sorted by refCode (auth-only, no master permission required). */
+export function getResitConfigsDropdown(
+  params?: ResitConfigsDropdownParams,
+): Promise<ResitConfigDropdownItem[]> {
   if (MOCK_AUTH) {
     let filtered = [...mockData]
+    if (isNonEmptyGuid(params?.academicIntakeGuid)) {
+      const intake = params.academicIntakeGuid.trim()
+      filtered = filtered.filter(d => d.academicIntakeGuid === intake)
+    }
+    if (params?.isActive !== undefined) {
+      filtered = filtered.filter(d => Boolean(d.isActive) === params.isActive)
+    }
+    filtered.sort((a, b) => (a.refCode ?? '').localeCompare(b.refCode ?? '', undefined, { sensitivity: 'base' }))
+    return Promise.resolve(
+      filtered.map(d => ({
+        resitConfigGuid: d.resitConfigGuid,
+        refCode: d.refCode,
+        academicIntakeGuid: d.academicIntakeGuid,
+        isActive: Boolean(d.isActive),
+      })),
+    )
+  }
+  const qs = new URLSearchParams()
+  appendGuidParam(qs, 'academicIntakeGuid', params?.academicIntakeGuid)
+  if (params?.isActive !== undefined) qs.append('isActive', String(params.isActive))
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiGet<ResitConfigDropdownItem[] | null>(`/api/v1/assessment/resit-configs/dropdown${suffix}`)
+    .then(data => data ?? [])
+}
+
+export function getResitConfigs(
+  page = 1,
+  pageSize = 10,
+  academicIntakeGuid?: string,
+  filters?: ResitConfigsFilterParams,
+): Promise<PagedResitConfigResult> {
+  const intakeGuids = filters?.academicIntakeGuids?.filter(isNonEmptyGuid) ?? []
+  const search = filters?.search?.trim() ?? ''
+  if (MOCK_AUTH) {
+    let filtered = [...mockData]
+    if (intakeGuids.length > 0) {
+      filtered = filtered.filter(d => d.academicIntakeGuid && intakeGuids.includes(d.academicIntakeGuid))
+    }
     if (academicIntakeGuid) {
       filtered = filtered.filter(d => d.academicIntakeGuid === academicIntakeGuid)
     }
+    if (filters?.isActive !== undefined) {
+      filtered = filtered.filter(d => Boolean(d.isActive) === filters.isActive)
+    }
+    if (search) {
+      const q = search.toLowerCase()
+      filtered = filtered.filter(d => d.refCode?.toLowerCase().includes(q))
+    }
     // Sort descending by creation
     filtered.reverse()
+    const start = (page - 1) * pageSize
     return Promise.resolve({
-      items: filtered,
+      items: filtered.slice(start, start + pageSize),
       totalCount: filtered.length,
       pageNumber: page,
       pageSize,
     })
   }
   const query = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() })
-  if (academicIntakeGuid) query.append('academicIntakeGuid', academicIntakeGuid)
+  appendGuidParam(query, 'academicIntakeGuid', academicIntakeGuid)
+  for (const guid of intakeGuids) appendGuidParam(query, 'academicIntakeGuids', guid)
+  if (filters?.isActive !== undefined) query.append('isActive', String(filters.isActive))
+  if (search) query.append('search', search)
   return apiGet<PagedResitConfigResult | null>(`/api/v1/assessment/resit-configs?${query.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

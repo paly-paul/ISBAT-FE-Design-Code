@@ -4,7 +4,7 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
-import { useFinanceCurrencies } from '@/hooks/finance/useFinanceCurrencies'
+import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 import {
   useExchangeRatesByDate,
   useExchangeRateHistory,
@@ -25,6 +25,15 @@ import { getMarketRates, marketRateFor } from '@/lib/api/finance/marketRates'
 // ("Maximum update depth exceeded", confirmed live). A module-level
 // constant has one identity for the app's whole lifetime.
 const EMPTY_RATES: ExchangeRate[] = []
+
+type CurrencyOption = { currencyGuid: string; currencyCode: string; currencyName: string; isDefault: number }
+const EMPTY_CURRENCIES: CurrencyOption[] = []
+
+// Normalize GUID map keys so currency lookups still match across endpoints
+// regardless of UUID casing.
+function guidKey(guid: string): string {
+  return guid.trim().toLowerCase()
+}
 
 function pad(n: number) { return String(n).padStart(2, '0') }
 
@@ -85,7 +94,12 @@ export default function Page() {
   const [rateDate, setRateDate] = useState(today)
   const isToday = rateDate === today
 
-  const { data: allCurrencies = [] } = useFinanceCurrencies()
+  const {
+    data: allCurrencies = EMPTY_CURRENCIES,
+    isLoading: isCurrenciesLoading,
+    isError: isCurrenciesError,
+    error: currenciesError,
+  } = useCurrencyDropdownOptions()
   // Base currency needs no rate against itself — GetExchangeRates has no
   // concept of a "base" row at all, this is purely a display convenience
   // mirrored from the old mock UI.
@@ -101,8 +115,8 @@ export default function Page() {
   // (per request, 2026-09-08) together with Payment Console's own bar, so
   // both pages agree on the same "1 {currency} = ___ UGX" convention.
   // Displayed/saved as-is now, no inversion in either direction.
-  const prevRateByCurrency = new Map(ratesForPrevDate.map(r => [r.currencyGuid, r.exRate]))
-  const existingByCurrency = new Map(ratesForDate.map(r => [r.currencyGuid, r]))
+  const prevRateByCurrency = new Map(ratesForPrevDate.map(r => [guidKey(r.currencyGuid), r.exRate]))
+  const existingByCurrency = new Map(ratesForDate.map(r => [guidKey(r.currencyGuid), r]))
 
   // Local editable values, keyed by currencyGuid — reseeded from the
   // server's rates for rateDate whenever the selected date changes or that
@@ -112,7 +126,7 @@ export default function Page() {
   const [rateInputs, setRateInputs] = useState<Record<string, string>>({})
   useEffect(() => {
     const map: Record<string, string> = {}
-    ratesForDate.forEach(r => { map[r.currencyGuid] = String(r.exRate) })
+    ratesForDate.forEach(r => { map[guidKey(r.currencyGuid)] = String(r.exRate) })
     setRateInputs(map)
   }, [ratesForDate, rateDate])
 
@@ -136,7 +150,7 @@ export default function Page() {
         const rate = marketRateFor(market, c.currencyCode, baseCurrency.currencyCode)
         if (rate == null) { missing.push(c.currencyCode); continue }
         // Two decimals, like the rates finance enters by hand.
-        next[c.currencyGuid] = rate.toFixed(2)
+        next[guidKey(c.currencyGuid)] = rate.toFixed(2)
         filled.push(c.currencyCode)
       }
       setRateInputs(prev => ({ ...prev, ...next }))
@@ -166,23 +180,25 @@ export default function Page() {
   // from what's saved for the date (or nothing is saved yet). Locked rows
   // never count.
   function isDirty(currencyGuid: string): boolean {
-    const existing = existingByCurrency.get(currencyGuid)
+    const key = guidKey(currencyGuid)
+    const existing = existingByCurrency.get(key)
     if (isLocked(existing)) return false
-    const num = parseFloat(rateInputs[currencyGuid] ?? '')
+    const num = parseFloat(rateInputs[key] ?? '')
     if (!(num > 0)) return false
     return !existing || num !== existing.exRate
   }
   const dirtyCount = rateCurrencies.filter(c => isDirty(c.currencyGuid)).length
-  const currencyNameByGuid = new Map(allCurrencies.map(c => [c.currencyGuid, c.currencyName]))
+  const currencyNameByGuid = new Map(allCurrencies.map(c => [guidKey(c.currencyGuid), c.currencyName]))
 
   async function saveRate(currencyGuid: string, currencyCode: string) {
-    const raw = rateInputs[currencyGuid] ?? ''
+    const key = guidKey(currencyGuid)
+    const raw = rateInputs[key] ?? ''
     const num = parseFloat(raw)
     if (!raw || !(num > 0)) { showToast(`Enter a valid rate for ${currencyCode}.`, 'warn'); return }
     // Saved as-is — the "1 {code} = ___ UGX" figure typed here IS the API's
     // own exRate convention, see the rateInputs effect above.
     const apiExRate = num
-    const existing = existingByCurrency.get(currencyGuid)
+    const existing = existingByCurrency.get(key)
     if (existing && !canEditRates) { showToast('You do not have permission to update exchange rates.', 'warn'); return }
     if (!existing && !permissions.add) { showToast('You do not have permission to add exchange rates.', 'warn'); return }
     try {
@@ -211,9 +227,10 @@ export default function Page() {
     let successCount = 0
     const failures: string[] = []
     for (const c of targets) {
+      const key = guidKey(c.currencyGuid)
       // Saved as-is — see saveRate's own note above.
-      const apiExRate = parseFloat(rateInputs[c.currencyGuid])
-      const existing = existingByCurrency.get(c.currencyGuid)
+      const apiExRate = parseFloat(rateInputs[key])
+      const existing = existingByCurrency.get(key)
       try {
         if (existing) await updateMutation.mutateAsync({ guid: existing.exchangeRateGuid, input: { exRate: apiExRate, exDate: rateDate } })
         else await createMutation.mutateAsync({ currencyGuid: c.currencyGuid, exRate: apiExRate, exDate: rateDate })
@@ -263,6 +280,15 @@ export default function Page() {
   }
 
   const baseCode = baseCurrency?.currencyCode ?? 'base'
+  const isBoardLoading = isRatesLoading || isCurrenciesLoading
+  const isBoardError = isRatesError || isCurrenciesError
+  const boardErrorMessage = currenciesError instanceof Error
+    ? currenciesError.message
+    : ratesError instanceof Error
+      ? ratesError.message
+      : isCurrenciesError
+        ? 'Failed to load currencies.'
+        : 'Failed to load rates for this date.'
 
   return (
     <>
@@ -328,19 +354,19 @@ export default function Page() {
               </div>
             )}
 
-            {isRatesLoading && (
+            {isBoardLoading && (
               <div className="er-board" aria-busy="true">
                 {[0, 1].map(i => <div key={i} className="er-row er-row-skel" aria-hidden="true"></div>)}
               </div>
             )}
-            {!isRatesLoading && isRatesError && (
+            {!isBoardLoading && isBoardError && (
               <div className="er-state is-error">
                 <i className="lni lni-warning" aria-hidden="true"></i>
-                <span>{ratesError instanceof Error ? ratesError.message : 'Failed to load rates for this date.'}</span>
+                <span>{boardErrorMessage}</span>
               </div>
             )}
 
-            {!isRatesLoading && !isRatesError && (
+            {!isBoardLoading && !isBoardError && (
               rateCurrencies.length === 0 ? (
                 <div className="er-state">
                   <i className="lni lni-world" aria-hidden="true"></i>
@@ -349,12 +375,13 @@ export default function Page() {
               ) : (
                 <div className="er-board">
                   {rateCurrencies.map(c => {
-                    const existing = existingByCurrency.get(c.currencyGuid)
+                    const key = guidKey(c.currencyGuid)
+                    const existing = existingByCurrency.get(key)
                     const locked = !!existing && !existing.canEdit
-                    const prevRate = prevRateByCurrency.get(c.currencyGuid) ?? null
+                    const prevRate = prevRateByCurrency.get(key) ?? null
                     const dirty = isDirty(c.currencyGuid)
-                    const value = rateInputs[c.currencyGuid] ?? ''
-                    const market = isToday ? marketInfo?.byGuid[c.currencyGuid] : undefined
+                    const value = rateInputs[key] ?? ''
+                    const market = isToday ? marketInfo?.byGuid[key] : undefined
                     const status = locked
                       ? { cls: 'is-locked', icon: 'lni-lock', text: 'Locked' }
                       : dirty
@@ -386,7 +413,7 @@ export default function Page() {
                                 min={0}
                                 placeholder="0.00"
                                 value={value}
-                                onChange={e => setRateInputs(prev => ({ ...prev, [c.currencyGuid]: e.target.value }))}
+                                onChange={e => setRateInputs(prev => ({ ...prev, [key]: e.target.value }))}
                                 onKeyDown={e => { if (e.key === 'Enter' && dirty) saveRate(c.currencyGuid, c.currencyCode) }}
                               />
                               <span className="er-suffix">{baseCode}</span>
@@ -395,7 +422,7 @@ export default function Page() {
                           {locked ? (
                             <span className="er-hint">This rate can&apos;t be edited any more — delete it in Rate history to re-enter.</span>
                           ) : market && market !== value ? (
-                            <button type="button" className="er-hint er-hint-btn" onClick={() => setRateInputs(prev => ({ ...prev, [c.currencyGuid]: market }))}>
+                            <button type="button" className="er-hint er-hint-btn" onClick={() => setRateInputs(prev => ({ ...prev, [key]: market }))}>
                               Market {fmtRate(parseFloat(market))} · use
                             </button>
                           ) : market ? (
@@ -447,6 +474,7 @@ export default function Page() {
                   value={historyCurrencyGuid}
                   onChange={setHistoryCurrencyGuid}
                   placeholder="All currencies"
+                  isLoading={isCurrenciesLoading}
                 />
               </div>
               <div className="fg" style={{ marginBottom: 0 }}>
@@ -477,7 +505,7 @@ export default function Page() {
                     <tbody>
                       {historyItems.map(r => {
                         const ymd = r.exDate.slice(0, 10)
-                        const name = currencyNameByGuid.get(r.currencyGuid)
+                        const name = currencyNameByGuid.get(guidKey(r.currencyGuid))
                         return (
                           <tr key={r.exchangeRateGuid}>
                             <td className="tabular-nums">{toDisplayDate(ymd)}{ymd === today && <span className="er-today-tag">Today</span>}</td>

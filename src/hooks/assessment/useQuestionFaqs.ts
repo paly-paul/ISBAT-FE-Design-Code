@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   SaveQuestionFaqRequest,
   UpdateQuestionFaqRequest,
@@ -9,12 +9,13 @@ import {
   updateQuestionFaq
 } from '@/lib/api/assessment/questionFaq'
 
-const QUESTION_FAQS_KEY = ['question-faqs']
+export const QUESTION_FAQS_KEY = ['question-faqs']
 
-export function useQuestionFaqs(page: number, pageSize: number) {
+export function useQuestionFaqs(page: number, pageSize: number, search = '') {
   return useQuery({
-    queryKey: [...QUESTION_FAQS_KEY, page, pageSize],
-    queryFn: () => getQuestionFaqs(page, pageSize),
+    queryKey: [...QUESTION_FAQS_KEY, page, pageSize, search],
+    queryFn: () => getQuestionFaqs(page, pageSize, search),
+    placeholderData: keepPreviousData,
   })
 }
 

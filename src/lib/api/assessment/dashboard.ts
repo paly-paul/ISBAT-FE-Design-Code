@@ -1,4 +1,5 @@
 import { apiGet } from '../client'
+import { appendGuidParam } from './queryParams'
 
 // Assessment Dashboard endpoints (assessment-dashboard/*.md)
 // 1. GET /api/v1/assessment/assessment-overview
@@ -91,8 +92,38 @@ export interface ResitDashboardDto {
   pendingEvaluations: PendingResitEvaluationItem[]
 }
 
-export function getResitDashboard(page: number = 1, pageSize: number = 10): Promise<ResitDashboardDto> {
-  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+// Allowed dashboard exam categories (3 ClassActivity & 4 Attendance never appear on dashboards).
+// Distinct from resit-schedule's test-mode examType (0 = Online, 1 = Offline).
+export type DashboardExamType = 1 | 2 | 5
+export type DashboardPublishStatus = 0 | 1
+
+export interface DashboardScheduleFilters {
+  courseUnitGuid?: string
+  examType?: DashboardExamType
+  publishStatus?: DashboardPublishStatus
+}
+
+function buildDashboardScheduleParams(
+  filters?: DashboardScheduleFilters,
+  base?: Record<string, string>,
+): URLSearchParams {
+  const params = new URLSearchParams(base)
+  appendGuidParam(params, 'courseUnitGuid', filters?.courseUnitGuid)
+  if (filters?.examType === 1 || filters?.examType === 2 || filters?.examType === 5) {
+    params.append('examType', String(filters.examType))
+  }
+  if (filters?.publishStatus === 0 || filters?.publishStatus === 1) {
+    params.append('publishStatus', String(filters.publishStatus))
+  }
+  return params
+}
+
+export function getResitDashboard(
+  page: number = 1,
+  pageSize: number = 10,
+  filters?: DashboardScheduleFilters,
+): Promise<ResitDashboardDto> {
+  const params = buildDashboardScheduleParams(filters, { page: String(page), pageSize: String(pageSize) })
   return apiGet<ResitDashboardDto>(`/api/v1/assessment/resit-dashboard?${params.toString()}`)
 }
 
@@ -121,6 +152,8 @@ export interface LecturerDashboardDto {
   schedules: LecturerScheduleItem[]
 }
 
-export function getLecturerDashboard(): Promise<LecturerDashboardDto> {
-  return apiGet<LecturerDashboardDto>('/api/v1/assessment/lecturer-dashboard')
+export function getLecturerDashboard(filters?: DashboardScheduleFilters): Promise<LecturerDashboardDto> {
+  const params = buildDashboardScheduleParams(filters)
+  const qs = params.toString()
+  return apiGet<LecturerDashboardDto>(`/api/v1/assessment/lecturer-dashboard${qs ? `?${qs}` : ''}`)
 }

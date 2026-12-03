@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useResitAppCourseUnits, useResitApplications, useResitApplicationsMulti } from '@/hooks/assessment/useResitApplications'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -16,34 +18,67 @@ import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 const PAGE_SIZE = 10
 const NO_RESIT_MSG = 'There is no active resit in this academic intake.'
 const FEE_COL_OPTS = ['Paid', 'Unpaid']
+const TYPE_COL_OPTS = ['Theory', 'Practical']
+const BOOL_COL_OPTS = ['Yes', 'No']
 
 function errMsg(err: unknown, fallback: string) {
   return (err as { message?: string } | null)?.message || fallback
 }
 
 export default function ResitApplicationsListPage() {
+  const [programFilter, setProgramFilter] = useState<string[]>([])
+  const [campusFilter, setCampusFilter] = useState<string[]>([])
   const [unitGuids, setUnitGuids] = useState<string[]>([])
+  const [typeFilter, setTypeFilter] = useState<string[]>([])
+  const [cwFilter, setCwFilter] = useState<string[]>([])
+  const [ueFilter, setUeFilter] = useState<string[]>([])
   const [feeColFilter, setFeeColFilter] = useState<string[]>([])
-  const [openFilter, setOpenFilter] = useState<'unit' | 'fee' | null>(null)
+  const [openFilter, setOpenFilter] = useState<'program' | 'campus' | 'unit' | 'type' | 'cw' | 'ue' | 'fee' | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
+  const programGuid = programFilter[0] || undefined
+  const campusGuid = campusFilter[0] || undefined
+  const ueType: number | undefined =
+    typeFilter.length === 1 ? (typeFilter[0] === 'Practical' ? 1 : 0) : undefined
+  const cw: boolean | undefined =
+    cwFilter.length === 1 ? cwFilter[0] === 'Yes' : undefined
+  const ue: boolean | undefined =
+    ueFilter.length === 1 ? ueFilter[0] === 'Yes' : undefined
   const feeStatus: number | undefined =
     feeColFilter.length === 1 ? (feeColFilter[0] === 'Paid' ? 1 : 0) : undefined
 
+  const { data: programs, isLoading: programsLoading } = useProgramDropdown()
+  const programOptions = useMemo(
+    () => (programs ?? []).map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` })),
+    [programs],
+  )
+  const { data: campuses, isLoading: campusesLoading } = useCampusDropdown()
+  const campusOptions = useMemo(
+    () => (campuses ?? []).map(c => ({ value: c.campusGuid, label: c.campusName })),
+    [campuses],
+  )
   const { data: courseUnits, isLoading: courseUnitsLoading } = useResitAppCourseUnits()
   const unitOptions = useMemo(
     () => (courseUnits ?? []).map(u => ({ value: u.courseUnitGuid, label: `${u.unitName} (${u.unitCode})` })),
     [courseUnits],
   )
 
+  const sharedFilters = {
+    programGuid,
+    campusGuid,
+    ueType,
+    cw,
+    ue,
+    feeStatus,
+    search: search || undefined,
+  }
   const isMultiUnits = unitGuids.length > 1
   const singleQuery = useResitApplications(
     {
+      ...sharedFilters,
       courseUnitGuid: unitGuids[0] || undefined,
-      feeStatus,
-      search: search || undefined,
       page,
       pageSize: PAGE_SIZE,
     },
@@ -51,7 +86,7 @@ export default function ResitApplicationsListPage() {
   )
   const multiQuery = useResitApplicationsMulti(
     unitGuids,
-    { feeStatus, search: search || undefined },
+    sharedFilters,
     page,
     PAGE_SIZE,
     isMultiUnits,
@@ -68,7 +103,15 @@ export default function ResitApplicationsListPage() {
   const queryError = isMultiUnits ? multiQuery.error : singleQuery.error
 
   const noResit = hasLoaded && resit === null
-  const filtered = unitGuids.length > 0 || feeStatus !== undefined || Boolean(search)
+  const filtered =
+    programFilter.length > 0
+    || campusFilter.length > 0
+    || unitGuids.length > 0
+    || typeFilter.length > 0
+    || cwFilter.length > 0
+    || ueFilter.length > 0
+    || feeStatus !== undefined
+    || Boolean(search)
 
   // Page past the end (e.g. rows removed meanwhile) → go back to the last page.
   useEffect(() => {
@@ -77,17 +120,21 @@ export default function ResitApplicationsListPage() {
     }
   }, [hasLoaded, items.length, totalCount, page])
 
-  function applyUnits(next: string[]) {
-    setUnitGuids(next)
-    setPage(1)
-    setOpenFilter(null)
+  function applySingleGuidFilter(setter: (vals: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals)
+      setPage(1)
+      setOpenFilter(null)
+    }
   }
 
-  function applyFeeCol(vals: string[]) {
-    // Selecting both Paid & Unpaid is equivalent to All.
-    setFeeColFilter(vals.length === 2 ? [] : vals)
-    setPage(1)
-    setOpenFilter(null)
+  function applyBinaryFilter(setter: (vals: string[]) => void) {
+    return (vals: string[]) => {
+      // Selecting both options of a two-state column is equivalent to All.
+      setter(vals.length === 2 ? [] : vals)
+      setPage(1)
+      setOpenFilter(null)
+    }
   }
 
   function setFeePill(val: number | undefined) {
@@ -97,10 +144,19 @@ export default function ResitApplicationsListPage() {
 
   function doSearch() { setSearch(searchInput.trim()); setPage(1) }
   function doClear() { setSearchInput(''); setSearch(''); setPage(1) }
-  function clearAllFilters() {
+  function clearColumnFilters() {
+    setProgramFilter([])
+    setCampusFilter([])
     setUnitGuids([])
+    setTypeFilter([])
+    setCwFilter([])
+    setUeFilter([])
     setFeeColFilter([])
     setOpenFilter(null)
+    setPage(1)
+  }
+  function clearAllFilters() {
+    clearColumnFilters()
     doClear()
   }
 
@@ -135,7 +191,7 @@ export default function ResitApplicationsListPage() {
               <SearchSelect
                 placeholder={unitGuids.length > 1 ? `${unitGuids.length} units selected` : 'All units'}
                 value={unitGuids.length === 1 ? unitGuids[0] : ''}
-                onChange={v => applyUnits(v ? [v] : [])}
+                onChange={v => applySingleGuidFilter(setUnitGuids)(v ? [v] : [])}
                 disabled={courseUnitsLoading || noResit}
                 className="w-full mt-1"
                 options={[
@@ -189,16 +245,48 @@ export default function ResitApplicationsListPage() {
         ) : (
           <ScrollTable
             className="no-sticky-col"
-            filters={{ courseUnitGuid: unitGuids, fee: feeColFilter }}
-            onResetFilters={() => { applyUnits([]); applyFeeCol([]) }}
+            filters={{
+              programGuid: programFilter,
+              campusGuid: campusFilter,
+              courseUnitGuid: unitGuids,
+              ueType: typeFilter,
+              cw: cwFilter,
+              ue: ueFilter,
+              fee: feeColFilter,
+            }}
+            onResetFilters={clearColumnFilters}
           >
             <table>
               <thead>
                 <tr>
                   <th style={{ textAlign: 'left' }}>Student No</th>
                   <th>Student Name</th>
-                  <th>Programme</th>
-                  <th>Campus</th>
+                  <GuidColumnFilter
+                    label="Programme"
+                    options={programOptions}
+                    isLoading={programsLoading}
+                    disabled={noResit}
+                    single
+                    isOpen={openFilter === 'program'}
+                    activeFilter={programFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'program' ? null : 'program')) }}
+                    onSelect={applySingleGuidFilter(setProgramFilter)}
+                    onClear={() => applySingleGuidFilter(setProgramFilter)([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
+                  <GuidColumnFilter
+                    label="Campus"
+                    options={campusOptions}
+                    isLoading={campusesLoading}
+                    disabled={noResit}
+                    single
+                    isOpen={openFilter === 'campus'}
+                    activeFilter={campusFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'campus' ? null : 'campus')) }}
+                    onSelect={applySingleGuidFilter(setCampusFilter)}
+                    onClear={() => applySingleGuidFilter(setCampusFilter)([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
                   <th>Code</th>
                   <GuidColumnFilter
                     label="Course Unit"
@@ -208,21 +296,48 @@ export default function ResitApplicationsListPage() {
                     isOpen={openFilter === 'unit'}
                     activeFilter={unitGuids}
                     onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'unit' ? null : 'unit')) }}
-                    onSelect={applyUnits}
-                    onClear={() => applyUnits([])}
+                    onSelect={applySingleGuidFilter(setUnitGuids)}
+                    onClear={() => applySingleGuidFilter(setUnitGuids)([])}
                     onClose={() => setOpenFilter(null)}
                   />
-                  <th>Type</th>
-                  <th className="text-center">CW</th>
-                  <th className="text-center">UE</th>
+                  <FilterTh
+                    label="Type"
+                    opts={TYPE_COL_OPTS}
+                    isOpen={openFilter === 'type'}
+                    activeFilter={typeFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'type' ? null : 'type')) }}
+                    onSelect={applyBinaryFilter(setTypeFilter)}
+                    onClear={() => applyBinaryFilter(setTypeFilter)([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
+                  <FilterTh
+                    label="CW"
+                    opts={BOOL_COL_OPTS}
+                    isOpen={openFilter === 'cw'}
+                    activeFilter={cwFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'cw' ? null : 'cw')) }}
+                    onSelect={applyBinaryFilter(setCwFilter)}
+                    onClear={() => applyBinaryFilter(setCwFilter)([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
+                  <FilterTh
+                    label="UE"
+                    opts={BOOL_COL_OPTS}
+                    isOpen={openFilter === 'ue'}
+                    activeFilter={ueFilter}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'ue' ? null : 'ue')) }}
+                    onSelect={applyBinaryFilter(setUeFilter)}
+                    onClear={() => applyBinaryFilter(setUeFilter)([])}
+                    onClose={() => setOpenFilter(null)}
+                  />
                   <FilterTh
                     label="Fee"
                     opts={FEE_COL_OPTS}
                     isOpen={openFilter === 'fee'}
                     activeFilter={feeColFilter}
                     onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'fee' ? null : 'fee')) }}
-                    onSelect={applyFeeCol}
-                    onClear={() => applyFeeCol([])}
+                    onSelect={applyBinaryFilter(setFeeColFilter)}
+                    onClear={() => applyBinaryFilter(setFeeColFilter)([])}
                     onClose={() => setOpenFilter(null)}
                   />
                   <th>Email</th>
