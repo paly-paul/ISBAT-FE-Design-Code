@@ -64,9 +64,9 @@ export default function EnquiryListPage() {
   const [search, setSearch] = useState('')
   // Server-side filters on GET /enquiries — each narrows the whole dataset
   // and totalCount, so the page count and Next/Previous follow the filtered
-  // set. '' = All (param left out). `channel` holds the enquirySourceGuid
-  // (it doubles as the counts endpoint's sourceGuid); the list gets that
-  // source's name as ?enquirySourceName=.
+  // set. '' = All (param left out). `channel` holds the enquirySourceGuid;
+  // the list and the counts both get that source's name as
+  // ?enquirySourceName=.
   const [channel, setChannel] = useState('')
   const [intakeGuid, setIntakeGuid] = useState('')
   const [statusGuid, setStatusGuid] = useState('')
@@ -96,14 +96,18 @@ export default function EnquiryListPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / DISPLAY_PAGE_SIZE))
   const hasActiveFilters = !!search.trim() || !!channel || !!intakeGuid || !!statusGuid || !!campusGuid || !!programGuid
 
-  // Stats-row summary — GET /api/v1/admissions/enquiries/counts, a separate
-  // endpoint from the paginated list above (its own totalCount only ever
-  // matches this one's totalCount by coincidence, not by being the same
-  // field — both are wired independently). Confirmed to accept
-  // intakeGuid/sourceGuid filters, so the cards track whatever's selected in
-  // the Intake/Channel dropdowns below instead of always showing unfiltered
-  // global totals.
-  const { data: counts } = useEnquiryCounts({ intakeGuid: intakeGuid || undefined, sourceGuid: channel || undefined })
+  // Stats-row summary — GET /api/v1/admissions/enquiries/counts, sent the
+  // same filter values as the list above (get-enquiry-counts.md, 2026-12-03)
+  // so the cards and the table agree. Status is deliberately left out: the
+  // cards are statuses themselves, so with a status picked the Total card is
+  // larger than the table's total. That's expected.
+  const { data: counts } = useEnquiryCounts({
+    intakeGuid: intakeGuid || undefined,
+    search: activeSearch || undefined,
+    programGuid: programGuid || undefined,
+    campusGuid: campusGuid || undefined,
+    enquirySourceName: channelName || undefined,
+  })
 
   // Programme dropdown: resolves programName when a row lacks it, and backs
   // the Programme Interest column filter. Fetched only when either needs it.
@@ -191,15 +195,15 @@ export default function EnquiryListPage() {
 
       {/* Backed by GET /api/v1/admissions/enquiries/counts — a dedicated
           summary endpoint, independent of the paginated list query, and
-          scoped live to the Intake/Channel filters below via
-          intakeGuid/sourceGuid. 5 cards now (Closed added) — overrides the
+          scoped live to the same filters as the table (everything but
+          status). 5 cards now (Closed added) — overrides the
           shared .stats-row's fixed 4-column grid just for this page rather
           than touching the class every other stats-row page relies on
           staying at 4. */}
       <div className="stats-row">
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-1"><i className="lni lni-users text-b500" /><span className="text-sm text-g500">Total Enquiries</span></div>
-          <p className="text-2xl font-semibold text-g900">{(counts?.totalCount ?? totalCount).toLocaleString()}</p>
+          <p className="text-2xl font-semibold text-g900">{counts ? counts.totalCount.toLocaleString() : '—'}</p>
         </div>
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-1"><i className="lni lni-checkmark text-clr-green" /><span className="text-sm text-g500">Converted</span></div>

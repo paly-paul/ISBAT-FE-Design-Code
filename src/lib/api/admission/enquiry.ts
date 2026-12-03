@@ -393,24 +393,28 @@ export function getEnquiries(page = 1, pageSize = 10, search = '', enquiryStatus
 
 const EMPTY_COUNTS: EnquiryCounts = { totalCount: 0, convertedCount: 0, closedCount: 0, pendingFollowUpCount: 0, odelSourceCount: 0 }
 
-export interface EnquiryCountsFilters {
+// The list's own filters, same param names (get-enquiry-counts.md,
+// 2026-12-03) — never the status filter: /counts has no status param by
+// design, since Converted/Closed/Pending are statuses themselves.
+export interface EnquiryCountsFilters extends EnquiryListExtraFilters {
   intakeGuid?: string
-  sourceGuid?: string
+  search?: string
 }
 
 // Backs the enquiry-list page's stats row (Total/Converted/Pending Follow-up/
-// ODL Specific/Closed) — independent of the paginated list query above.
-// Confirmed to accept intakeGuid/sourceGuid query params — same guid fields
-// as the enquiry row's own intakeGuid/enquirySourceGuid, so the stats row
-// can be scoped to whatever the page's Intake/Channel filters currently
-// have selected instead of always showing the unfiltered global totals.
+// ODL Specific/Closed). Sent the same filter values as the list (minus
+// status), so the backend applies the same filter code to both and the cards
+// match the table. Numbers are shown as returned — never adjusted here.
 export function getEnquiryCounts(filters?: EnquiryCountsFilters): Promise<EnquiryCounts> {
   if (MOCK_AUTH) {
     return Promise.resolve({ ...EMPTY_COUNTS, totalCount: mockEnquiries.length })
   }
   const params = new URLSearchParams()
   if (filters?.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
-  if (filters?.sourceGuid) params.set('sourceGuid', filters.sourceGuid)
+  if (filters?.search?.trim()) params.set('search', filters.search.trim())
+  if (filters?.programGuid) params.set('programGuid', filters.programGuid)
+  if (filters?.campusGuid) params.set('campusGuid', filters.campusGuid)
+  if (filters?.enquirySourceName) params.set('enquirySourceName', filters.enquirySourceName)
   const qs = params.toString()
   return apiGet<EnquiryCounts | null>(`/api/v1/admissions/enquiries/counts${qs ? `?${qs}` : ''}`)
     .then(data => data ?? EMPTY_COUNTS)

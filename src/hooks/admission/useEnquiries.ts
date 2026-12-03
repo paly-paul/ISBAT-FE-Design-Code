@@ -45,12 +45,11 @@ export function useEnquiries(page: number, pageSize: number, search = '', enquir
 
 // Stats-row summary (Total/Converted/Pending Follow-up/ODL Specific/Closed) —
 // a separate endpoint from the paginated list above, not derived from it.
-// Accepts the same intakeGuid/sourceGuid filters the page's Intake/Channel
-// dropdowns already narrow the table by, so the cards track the active
-// filters instead of always showing unfiltered global totals.
+// Takes the list's own filters (minus status), so every filter change
+// refetches it alongside the list, in parallel.
 export function useEnquiryCounts(filters?: EnquiryCountsFilters) {
   return useQuery({
-    queryKey: [...ENQUIRY_COUNTS_KEY, filters?.intakeGuid ?? '', filters?.sourceGuid ?? ''],
+    queryKey: [...ENQUIRY_COUNTS_KEY, filters?.intakeGuid ?? '', filters?.search ?? '', filters?.programGuid ?? '', filters?.campusGuid ?? '', filters?.enquirySourceName ?? ''],
     queryFn: () => getEnquiryCounts(filters),
   })
 }
