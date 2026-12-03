@@ -52,16 +52,25 @@ const mockData: AssessmentTypeDto[] = [
   }
 ]
 
-export function getAssessmentTypes(page = 1, pageSize = 10): Promise<PagedAssessmentTypeResult> {
+export function getAssessmentTypes(page = 1, pageSize = 10, search = ''): Promise<PagedAssessmentTypeResult> {
+  const q = search.trim()
   if (MOCK_AUTH) {
+    const filtered = q
+      ? mockData.filter(d =>
+          d.assessmentCode?.toLowerCase().includes(q.toLowerCase())
+          || d.assessmentName?.toLowerCase().includes(q.toLowerCase()))
+      : mockData
+    const start = (page - 1) * pageSize
     return Promise.resolve({
-      items: mockData,
-      totalCount: mockData.length,
+      items: filtered.slice(start, start + pageSize),
+      totalCount: filtered.length,
       pageNumber: page,
       pageSize,
     })
   }
-  return apiGet<PagedAssessmentTypeResult | null>(`/api/v1/assessment/assessment-types?page=${page}&pageSize=${pageSize}`)
+  const query = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() })
+  if (q) query.append('search', q)
+  return apiGet<PagedAssessmentTypeResult | null>(`/api/v1/assessment/assessment-types?${query.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 

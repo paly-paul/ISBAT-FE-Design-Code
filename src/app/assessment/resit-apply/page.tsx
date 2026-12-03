@@ -1,6 +1,6 @@
 'use client'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
   useResitEligibleStudents,
   useResitDropdownUnits,
@@ -10,6 +10,7 @@ import {
   useSubmitResitApplication,
   useDeleteResitApplication
 } from '@/hooks/assessment/useResitApply'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { ResitEligibleStudentDto, ResitApplicationListItemDto } from '@/lib/api/assessment/resitApply'
 import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
@@ -17,6 +18,7 @@ import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { TableSearch } from '@/components/TableSearch'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -41,12 +43,24 @@ export default function ResitApplyPage() {
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [programFilter, setProgramFilter] = useState<string[]>([])
+  const [programFilterOpen, setProgramFilterOpen] = useState(false)
+
+  const programGuid = programFilter[0] || undefined
+  const hasFilters = Boolean(search) || programFilter.length > 0
+
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programCode} · ${p.programName}` })),
+    [programs],
+  )
 
   // Search / Clear buttons (resit-apply-page.md, View 1). Only spaces = no search.
   function doSearch() { setSearch(searchInput.trim()); setPage(1) }
   function doClear() { setSearchInput(''); setSearch(''); setPage(1) }
+  function clearAllFilters() { setSearchInput(''); setSearch(''); setProgramFilter([]); setProgramFilterOpen(false); setPage(1) }
 
-  const { data: listData, isLoading: listLoading, isError: listError, error: listErr, refetch: refetchList } = useResitEligibleStudents({ page, pageSize: 10, search })
+  const { data: listData, isLoading: listLoading, isFetching: listFetching, isError: listError, error: listErr, refetch: refetchList } = useResitEligibleStudents({ page, pageSize: 10, search, programGuid })
 
   // Page beyond the last page → back to the last page.
   useEffect(() => {
@@ -219,25 +233,39 @@ export default function ResitApplyPage() {
               <button className="btn btn-neu" onClick={doClear} disabled={!searchInput && !search}>Clear</button>
             </div>
           
-          <ScrollTable>
+          <ScrollTable
+            filters={{ programGuid: programFilter }}
+            onResetFilters={() => { setProgramFilter([]); setProgramFilterOpen(false); setPage(1) }}
+          >
             <table>
               <thead>
                 <tr>
                   <th>Action</th>
                   <th>Student No</th>
                   <th>Student Name</th>
-                  <th>Program</th>
+                  <GuidColumnFilter
+                    label="Program"
+                    options={programOptions}
+                    isLoading={programsLoading}
+                    single
+                    isOpen={programFilterOpen}
+                    activeFilter={programFilter}
+                    onToggle={e => { e.stopPropagation(); setProgramFilterOpen(o => !o) }}
+                    onSelect={vals => { setProgramFilter(vals); setProgramFilterOpen(false); setPage(1) }}
+                    onClear={() => { setProgramFilter([]); setProgramFilterOpen(false); setPage(1) }}
+                    onClose={() => setProgramFilterOpen(false)}
+                  />
                   <th>Batch</th>
                   <th>Semester</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody style={{ opacity: listFetching && !listLoading ? 0.6 : 1 }}>
                 {listLoading 
                   ? <TableLoadingState colSpan={6} />
                   : listError
                     ? <tr><td colSpan={6} className="text-clr-red text-center" style={{ padding: 24 }}><i className="lni lni-warning"></i> {(listErr as Error)?.message || 'Failed to load eligible students.'}</td></tr>
                   : (!listData?.items || listData.items.length === 0) 
-                    ? <EmptyState colSpan={6} title="No students have pending resit units." hasFilters={!!search} onClearFilters={doClear} />
+                    ? <EmptyState colSpan={6} title={hasFilters ? 'No students match your filters.' : 'No students have pending resit units.'} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
                     : listData.items.map(s => (
                       <tr key={s.studentGuid}>
                         <td>

@@ -20,6 +20,9 @@ export interface StudentDto {
   // 2026-09-30; absent on older responses. GET /students/{guid} instead
   // returns the intake's description here ("Spring 2027"), not the code.
   academicIntake?: number | string | null
+  // Display name of the student's joined intake (T_STUDENT.INTAKEGUID ->
+  // M_INTAKE), e.g. "January 2023" — on /students/filter items (2026-12-02).
+  joinedIntakeName?: string | null
   // Registration status as text ("Registered", "YetToRegister", "DropOut",
   // "YetToClear", "Passout") from the active history row — on
   // /students/filter list items (get-students-filter.md, 2026-09-29).
@@ -162,8 +165,8 @@ export interface StudentColumnFilters {
   // (get-students-filter.md, 2026-11-27) — only meaningful with programGuid.
   semCode?: string
   batchGuid?: string
-  // Joined intake (T_STUDENT.INTAKEGUID) — Student Master's header intake
-  // dropdown. Not the same as academicIntake below.
+  // Joined intake (T_STUDENT.INTAKEGUID) — paired with joinedIntakes dropdown.
+  joinedIntakeGuid?: string
   intakeGuid?: string
   // Intake code (e.g. "20241") from the student's active history row,
   // matching the list items' own academicIntake field — Student Master's
@@ -176,10 +179,10 @@ export interface StudentColumnFilters {
 }
 
 const mockStudents: StudentDto[] = [
-  { studentGuid: 'stu-mock-1', studentNum: 'ISB/2024/BSCS/0142', studentRegNo: '011240104', studentName: 'Aisha Nakamya', programName: 'BSc. Computer Science', semesterName: 'Semester 1', batchCode: 'BSC-IT-S26-DA' },
-  { studentGuid: 'stu-mock-2', studentNum: 'ISB/2024/BBA/0089', studentRegNo: '012221279', studentName: 'Okello James', programName: 'BBA Business Administration', semesterName: 'Semester 2', batchCode: 'BBA-2024-JAN-A' },
-  { studentGuid: 'stu-mock-3', studentNum: 'ISB/2023/BSIT/0201', studentRegNo: '011250093', studentName: 'Grace Nampijja', programName: 'BSc. Information Technology', semesterName: 'Semester 3', batchCode: 'BSIT-2023-SEP-B' },
-  { studentGuid: 'stu-mock-4', studentNum: 'ISB/2021/NUR/0034', studentRegNo: '012240747', studentName: 'Brian Ssemanda', programName: 'Diploma in Nursing', semesterName: 'Semester 4', batchCode: 'NUR-2025-MAY-A' },
+  { studentGuid: 'stu-mock-1', studentNum: 'ISB/2024/BSCS/0142', studentRegNo: '011240104', studentName: 'Aisha Nakamya', programName: 'BSc. Computer Science', semesterName: 'Semester 1', batchCode: 'BSC-IT-S26-DA', joinedIntakeName: 'January 2024' },
+  { studentGuid: 'stu-mock-2', studentNum: 'ISB/2024/BBA/0089', studentRegNo: '012221279', studentName: 'Okello James', programName: 'BBA Business Administration', semesterName: 'Semester 2', batchCode: 'BBA-2024-JAN-A', joinedIntakeName: 'January 2024' },
+  { studentGuid: 'stu-mock-3', studentNum: 'ISB/2023/BSIT/0201', studentRegNo: '011250093', studentName: 'Grace Nampijja', programName: 'BSc. Information Technology', semesterName: 'Semester 3', batchCode: 'BSIT-2023-SEP-B', joinedIntakeName: 'September 2023' },
+  { studentGuid: 'stu-mock-4', studentNum: 'ISB/2021/NUR/0034', studentRegNo: '012240747', studentName: 'Brian Ssemanda', programName: 'Diploma in Nursing', semesterName: 'Semester 4', batchCode: 'NUR-2025-MAY-A', joinedIntakeName: 'September 2021' },
 ]
 
 export function getStudents(page: number, pageSize: number, filters?: StudentListFilters): Promise<PagedResult<StudentDto>> {
@@ -198,10 +201,11 @@ export function getStudents(page: number, pageSize: number, filters?: StudentLis
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
-// get-students-filter.md (2026-11-27): FilteredStudentsResultDto — the paged
+// get-students-filter.md (2026-12-02): FilteredStudentsResultDto — the paged
 // list under `students`, plus the filter columns' options, each populated
-// only once its parent filter is sent (cascade academicIntake → programGuid
-// → semesterGuid/semCode → batchGuid; empty lists otherwise).
+// once its parent filter is sent (cascade academicIntake → programGuid
+// → semesterGuid/semCode → batchGuid; joinedIntakes is always populated for
+// the given academicIntake).
 export interface StudentFilterOption { guid: string; label: string }
 export interface StudentSemesterFilterOption extends StudentFilterOption { semCode: number }
 
@@ -211,12 +215,13 @@ export interface StudentsFilterResult {
   semesters: StudentSemesterFilterOption[] // with programGuid
   semCodes: number[]                    // with programGuid
   batches: StudentFilterOption[]        // with programGuid + semesterGuid/semCode
+  joinedIntakes: StudentFilterOption[]  // with academicIntake
 }
 
 // The students page-number field is named `page` in the response, not
 // `pageNumber` like PagedResult declares — nothing reads it back.
 export function getStudentsFilter(page: number, pageSize: number, filters: StudentColumnFilters): Promise<StudentsFilterResult> {
-  const emptyOptions = { programs: [], semesters: [], semCodes: [], batches: [] }
+  const emptyOptions = { programs: [], semesters: [], semCodes: [], batches: [], joinedIntakes: [] }
   if (MOCK_AUTH) {
     // The mock list's four rows carry no program/semester/batch guids at
     // all — mock mode only honors searchTerm here, same as getStudents.
@@ -226,12 +231,17 @@ export function getStudentsFilter(page: number, pageSize: number, filters: Stude
       : mockStudents
     return Promise.resolve({ students: { items, totalCount: items.length, pageNumber: page, pageSize }, ...emptyOptions })
   }
+  const appendGuid = (key: string, value?: string) => {
+    const trimmed = value?.trim()
+    if (trimmed && trimmed !== '00000000-0000-0000-0000-000000000000') params.set(key, trimmed)
+  }
   const params = new URLSearchParams()
-  if (filters.programGuid) params.set('programGuid', filters.programGuid)
-  if (filters.semesterGuid) params.set('semesterGuid', filters.semesterGuid)
+  appendGuid('programGuid', filters.programGuid)
+  appendGuid('semesterGuid', filters.semesterGuid)
   if (filters.semCode) params.set('semCode', filters.semCode)
-  if (filters.batchGuid) params.set('batchGuid', filters.batchGuid)
-  if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
+  appendGuid('batchGuid', filters.batchGuid)
+  appendGuid('joinedIntakeGuid', filters.joinedIntakeGuid)
+  appendGuid('intakeGuid', filters.intakeGuid)
   if (filters.academicIntake) params.set('academicIntake', filters.academicIntake)
   if (filters.regStatus) params.set('regStatus', filters.regStatus)
   if (filters.searchTerm?.trim()) params.set('searchTerm', filters.searchTerm.trim())
@@ -244,6 +254,7 @@ export function getStudentsFilter(page: number, pageSize: number, filters: Stude
       semesters: data?.semesters ?? [],
       semCodes: data?.semCodes ?? [],
       batches: data?.batches ?? [],
+      joinedIntakes: data?.joinedIntakes ?? [],
     }))
 }
 

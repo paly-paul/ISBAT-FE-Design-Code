@@ -35,17 +35,24 @@ let mockData: QuestionFaqDto[] = [
   }
 ]
 
-export function getQuestionFaqs(page = 1, pageSize = 10): Promise<PagedQuestionFaqResult> {
+export function getQuestionFaqs(page = 1, pageSize = 10, search = ''): Promise<PagedQuestionFaqResult> {
+  const q = search.trim()
   if (MOCK_AUTH) {
-    const validData = mockData.filter(d => d.status === 2)
+    const validData = mockData
+      .filter(d => d.status === 2)
+      .filter(d => !q
+        || d.questionText?.toLowerCase().includes(q.toLowerCase())
+        || d.answerText?.toLowerCase().includes(q.toLowerCase()))
+    const start = (page - 1) * pageSize
     return Promise.resolve({
-      items: validData,
+      items: validData.slice(start, start + pageSize),
       totalCount: validData.length,
       pageNumber: page,
       pageSize,
     })
   }
   const query = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() })
+  if (q) query.append('search', q)
   return apiGet<PagedQuestionFaqResult | null>(`/api/v1/assessment/question-faqs?${query.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

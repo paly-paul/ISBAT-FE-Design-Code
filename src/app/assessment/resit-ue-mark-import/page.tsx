@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
+import { EmptyState } from '@/components/EmptyState'
+import { FilterTh } from '@/components/FilterTh'
 import { Pagination } from '@/components/Pagination'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import { useResitUeExams } from '@/hooks/assessment/useResitUeMarkImport'
-import type { ResitUeExamStatus } from '@/lib/api/assessment/resitUeMarkImport'
+import type { ResitUeExamLayout, ResitUeExamStatus } from '@/lib/api/assessment/resitUeMarkImport'
 import { MarkSheet } from './MarkSheet'
 import { PART_BADGE, errMsg, fmtDate } from './parts'
 
@@ -24,6 +26,11 @@ import { PART_BADGE, errMsg, fmtDate } from './parts'
 // page are kept in the query too, so ‹ Back returns to the same place.
 
 const PAGE_SIZE = 10
+const PART_OPTS: ResitUeExamLayout[] = ['Theory', 'Practical', 'Project']
+
+function parsePart(v: string | null): ResitUeExamLayout | undefined {
+  return PART_OPTS.find(o => o === v)
+}
 
 type TabKey = ResitUeExamStatus | 'all'
 const STATUS_TABS: { key: TabKey; label: string; summaryKey?: 'toDo' | 'completed' | 'upcoming' | 'notScheduled' }[] = [
@@ -60,6 +67,8 @@ function ResitUeMarkImportContent() {
   const tab = parseTab(params.get('tab'))
   const page = Math.max(1, Number(params.get('page')) || 1)
   const search = params.get('q') ?? ''
+  const partFilter = parsePart(params.get('part'))
+  const [partFilterOpen, setPartFilterOpen] = useState(false)
 
   // Defaults (tab 1, page 1, no search, current intake) stay out of the URL.
   function setQuery(patch: Record<string, string | null>, mode: 'push' | 'replace' = 'replace') {
@@ -80,7 +89,7 @@ function ResitUeMarkImportContent() {
   // ── Exam list (also gives resit.isActive to the mark sheet) ───────────────
   const status = tab === 'all' ? undefined : tab
   const examsQuery = useResitUeExams(
-    { academicIntakeGuid, status, search: search || undefined, page, pageSize: PAGE_SIZE },
+    { academicIntakeGuid, status, layout: partFilter, search: search || undefined, page, pageSize: PAGE_SIZE },
     !intakesLoading,
   )
   const data = examsQuery.data
@@ -133,6 +142,7 @@ function ResitUeMarkImportContent() {
   let emptyMsg = 'No resit exams here.'
   let allDone = false // To do is empty and nothing is waiting: a success state
   if (search) emptyMsg = `No course unit matches “${search}”.`
+  else if (partFilter) emptyMsg = `No ${partFilter} resit exams in this tab.`
   else if (tab === 1) {
     if (summary && summary.upcoming > 0) emptyMsg = `No exam is ready yet. ${summary.upcoming} exam(s) open after their exam date.`
     else { emptyMsg = 'All resit exam marks are entered.'; allDone = true }
@@ -158,7 +168,7 @@ function ResitUeMarkImportContent() {
             <SearchSelect
               placeholder="— Select Academic Session —"
               value={academicIntakeGuid ?? ''}
-              onChange={v => { setSearchInput(''); setQuery({ session: v === currentIntake?.intakeGuid ? null : v, tab: null, page: null, q: null }) }}
+              onChange={v => { setSearchInput(''); setQuery({ session: v === currentIntake?.intakeGuid ? null : v, tab: null, page: null, q: null, part: null }) }}
               disabled={intakesLoading}
               options={(intakes ?? []).map(i => ({
                 value: i.intakeGuid,
@@ -205,7 +215,7 @@ function ResitUeMarkImportContent() {
                 </div>
               ) : examsQuery.isLoading || intakesLoading ? (
                 <div className="empty"><div className="empty-sub">Loading resit exams…</div></div>
-              ) : exams.length === 0 ? (
+              ) : exams.length === 0 && !partFilter && !search ? (
                 <div className="empty">
                   <div className="empty-icon" style={allDone ? { color: 'var(--green)' } : undefined}>
                     <i className={`lni ${allDone ? 'lni-checkmark-circle' : 'lni-folder'}`} aria-hidden="true"></i>
@@ -213,18 +223,45 @@ function ResitUeMarkImportContent() {
                   <div className="empty-sub">{emptyMsg}</div>
                 </div>
               ) : (
-                <ScrollTable className="no-sticky-col">
+                <ScrollTable
+                  className="no-sticky-col"
+                  filters={{ part: partFilter ? [partFilter] : [] }}
+                  onResetFilters={() => { setQuery({ part: null, page: null }); setPartFilterOpen(false) }}
+                >
                   <table>
                     <thead>
                       <tr>
                         <th style={{ textAlign: 'left' }}>Course unit</th>
-                        <th>Part</th>
+                        <FilterTh
+                          label="Part"
+                          opts={PART_OPTS}
+                          single
+                          isOpen={partFilterOpen}
+                          activeFilter={partFilter ? [partFilter] : []}
+                          onToggle={e => { e.stopPropagation(); setPartFilterOpen(v => !v) }}
+                          onSelect={vals => { setQuery({ part: vals[0] || null, page: null }); setPartFilterOpen(false) }}
+                          onClear={() => { setQuery({ part: null, page: null }); setPartFilterOpen(false) }}
+                          onClose={() => setPartFilterOpen(false)}
+                        />
                         <th>Exam date</th>
                         <th>Marks entered</th>
                         <th style={{ width: 160 }}><span className="sr-only">Action</span></th>
                       </tr>
                     </thead>
                     <tbody style={{ opacity: examsQuery.isFetching ? 0.6 : 1 }}>
+                      {exams.length === 0 ? (
+                        <EmptyState
+                          colSpan={5}
+                          title="No matching exams"
+                          subtitle={emptyMsg}
+                          hasFilters={Boolean(search || partFilter)}
+                          onClearFilters={() => {
+                            setSearchInput('')
+                            setQuery({ q: null, part: null, page: null })
+                            setPartFilterOpen(false)
+                          }}
+                        />
+                      ) : null}
                       {exams.map((e, i) => {
                         const pct = e.studentCount > 0 ? Math.round((e.importedCount / e.studentCount) * 100) : 0
                         return (

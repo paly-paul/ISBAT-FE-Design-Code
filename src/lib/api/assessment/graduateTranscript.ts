@@ -1,4 +1,5 @@
 import { apiGet, apiGetBlob, apiPost } from '@/lib/api/client'
+import { appendGuidParam } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -123,14 +124,73 @@ export interface GraduateTranscriptCollectionRow {
   phone: string | null
 }
 
+export interface GraduateTranscriptCollectionListParams {
+  searchTerm?: string
+  programGuid?: string
+  collected?: boolean
+  page?: number
+  pageSize?: number // 1–100
+}
+
+export interface PagedGraduateTranscriptCollectionResult {
+  items: GraduateTranscriptCollectionRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+const MOCK_COLLECTION_ROWS: GraduateTranscriptCollectionRow[] = [
+  { transcriptGuid: 'tg-1', studentGuid: 'sg-1', studentNumber: '012221999', studentName: 'JANE DOE SAMPLE', programName: 'BSc IT', collectionDate: null, collectedByName: null, phone: null },
+  { transcriptGuid: 'tg-2', studentGuid: 'sg-2', studentNumber: '012222000', studentName: 'JOHN SMITH', programName: 'BSc CS', collectionDate: '2026-10-01T10:00:00Z', collectedByName: 'SELF', phone: null },
+]
+
+export function getGraduateTranscriptCollectionList(
+  params?: GraduateTranscriptCollectionListParams,
+): Promise<PagedGraduateTranscriptCollectionResult> {
+  const page = Math.max(1, params?.page ?? 1)
+  const pageSize = Math.min(100, Math.max(1, params?.pageSize ?? 10))
+  const searchTerm = params?.searchTerm?.trim().slice(0, 100) ?? ''
+
+  if (MOCK_AUTH) {
+    const q = searchTerm.toLowerCase()
+    const filtered = MOCK_COLLECTION_ROWS
+      .filter(row => {
+        if (params?.collected !== undefined && Boolean(row.collectionDate) !== params.collected) return false
+        if (q && row.studentNumber !== searchTerm && !row.studentName?.toLowerCase().includes(q)) return false
+        return true
+      })
+      .sort((a, b) => (a.studentName ?? '').localeCompare(b.studentName ?? '', undefined, { sensitivity: 'base' }))
+    const start = (page - 1) * pageSize
+    return Promise.resolve({
+      items: filtered.slice(start, start + pageSize),
+      totalCount: filtered.length,
+      pageNumber: page,
+      pageSize,
+    })
+  }
+
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
+  if (searchTerm) qs.set('searchTerm', searchTerm)
+  appendGuidParam(qs, 'programGuid', params?.programGuid)
+  if (params?.collected !== undefined) qs.set('collected', String(params.collected))
+
+  return apiGet<PagedGraduateTranscriptCollectionResult | null>(
+    `/api/v1/assessment/graduate-transcript/collection/list?${qs.toString()}`,
+  ).then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+}
+
 export function searchGraduateTranscriptCollection(searchTerm: string) {
   if (MOCK_AUTH) {
-    return Promise.resolve([
-      { transcriptGuid: 'tg-1', studentGuid: 'sg-1', studentNumber: '012221999', studentName: 'JANE DOE SAMPLE', programName: 'BSc IT', collectionDate: null, collectedByName: null, phone: null },
-      { transcriptGuid: 'tg-2', studentGuid: 'sg-2', studentNumber: '012222000', studentName: 'JOHN SMITH', programName: 'BSc CS', collectionDate: '2026-10-01T10:00:00Z', collectedByName: 'SELF', phone: null }
-    ].filter(x => x.studentNumber?.includes(searchTerm) || x.studentName?.toLowerCase().includes(searchTerm.toLowerCase())) as GraduateTranscriptCollectionRow[])
+    return Promise.resolve(
+      MOCK_COLLECTION_ROWS.filter(
+        x => x.studentNumber?.includes(searchTerm) || x.studentName?.toLowerCase().includes(searchTerm.toLowerCase()),
+      ),
+    )
   }
-  
+
   const qs = new URLSearchParams()
   qs.set('searchTerm', searchTerm)
   return apiGet<GraduateTranscriptCollectionRow[]>(`/api/v1/assessment/graduate-transcript/collection/search?${qs.toString()}`)

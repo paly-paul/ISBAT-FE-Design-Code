@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPut, AuthError } from '@/lib/api/client'
+import { appendGuidParam } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -206,12 +207,28 @@ function toListItem({ marksEntered: _m, ...s }: MockSchedule): ResitScheduleList
 
 // ── API ────────────────────────────────────────────────────────────────────
 
-export function getResitSchedules(params?: { page?: number; pageSize?: number; search?: string }): Promise<ResitSchedulesResponse> {
+export interface ResitScheduleListParams {
+  page?: number
+  pageSize?: number
+  search?: string
+  courseUnitGuid?: string
+  ueType?: number
+  examType?: number
+  publishStatus?: number
+  examRuleGuid?: string
+}
+
+export function getResitSchedules(params?: ResitScheduleListParams): Promise<ResitSchedulesResponse> {
   if (MOCK_AUTH) {
     const page = params?.page ?? 1
     const pageSize = params?.pageSize ?? 10
     const q = params?.search?.trim().toLowerCase() ?? ''
     const rows = mockSchedules
+      .filter(s => !params?.courseUnitGuid || s.courseUnitGuid === params.courseUnitGuid)
+      .filter(s => params?.ueType === undefined || s.ueType === params.ueType)
+      .filter(s => params?.examType === undefined || s.examType === params.examType)
+      .filter(s => params?.publishStatus === undefined || s.publishStatus === params.publishStatus)
+      .filter(s => !params?.examRuleGuid || s.examRuleGuid === params.examRuleGuid)
       .filter(s => !q || s.unitCode.toLowerCase().includes(q) || s.unitName.toLowerCase().includes(q))
       .sort((a, b) => a.unitCode.localeCompare(b.unitCode) || a.ueType - b.ueType)
     return delay({
@@ -222,7 +239,12 @@ export function getResitSchedules(params?: { page?: number; pageSize?: number; s
   const qs = new URLSearchParams()
   if (params?.page) qs.set('page', params.page.toString())
   if (params?.pageSize) qs.set('pageSize', params.pageSize.toString())
-  if (params?.search) qs.set('search', params.search)
+  if (params?.search?.trim()) qs.set('search', params.search.trim())
+  appendGuidParam(qs, 'courseUnitGuid', params?.courseUnitGuid)
+  if (params?.ueType === 0 || params?.ueType === 1) qs.set('ueType', String(params.ueType))
+  if (params?.examType === 0 || params?.examType === 1) qs.set('examType', String(params.examType))
+  if (params?.publishStatus === 0 || params?.publishStatus === 1) qs.set('publishStatus', String(params.publishStatus))
+  appendGuidParam(qs, 'examRuleGuid', params?.examRuleGuid)
   const query = qs.toString() ? `?${qs.toString()}` : ''
   return apiGet<ResitSchedulesResponse>(`/api/v1/assessment/resit-schedule${query}`)
 }

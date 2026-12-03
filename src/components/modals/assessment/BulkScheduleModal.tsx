@@ -11,7 +11,7 @@ import {
   getBulkMockSchedulePreview,
   updateBulkMockSchedule,
 } from '@/lib/api/assessment/iaBulkSchedule'
-import { getExamRules, ExamRuleDto } from '@/lib/api/assessment/examRule'
+import { getExamRulesDropdown, ExamRuleDropdownItem } from '@/lib/api/assessment/examRule'
 import TimeRangePicker from '@/components/TimeRangePicker'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
@@ -138,7 +138,7 @@ export function BulkScheduleModal({
   const [previewError, setPreviewError] = useState<string | null>(null)
 
   // Exam Rules
-  const [examRules, setExamRules] = useState<ExamRuleDto[]>([])
+  const [examRules, setExamRules] = useState<ExamRuleDropdownItem[]>([])
 
   // Common Form States
   const [startDateTime, setStartDateTime] = useState('')
@@ -159,15 +159,13 @@ export function BulkScheduleModal({
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
 
-  // 1. Fetch Exam Rules once
+  // 1. Fetch Exam Rules once via auth-only unpaged dropdown
   useEffect(() => {
     if (!isOpen) return
     let active = true
-    getExamRules(1, 50)
-      .then(res => {
-        if (active && res?.items) {
-          setExamRules(res.items.filter(r => r.status === 2))
-        }
+    getExamRulesDropdown()
+      .then(items => {
+        if (active) setExamRules(items)
       })
       .catch(() => {})
     return () => {

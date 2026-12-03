@@ -1,19 +1,25 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
+import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
+import { Pagination } from '@/components/Pagination'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FilterTh } from '@/components/FilterTh'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { useServerTable } from '@/hooks/useServerTable'
 import { ResitConfigFormModal } from './_components/ResitConfigFormModal'
 import { ResitConfigViewModal } from './_components/ResitConfigViewModal'
-import { useResitConfigs, useResitConfigsMulti, useDeleteResitConfig } from '@/hooks/assessment/useResitConfigs'
+import { RESIT_CONFIGS_KEY, useDeleteResitConfig } from '@/hooks/assessment/useResitConfigs'
+import { getResitConfigs } from '@/lib/api/assessment/resitConfig'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
+const STATUS_COL_OPTS = ['Active Window', 'Inactive']
 
 export default function ResitConfigsPage() {
   const permissions = usePagePermissions()
@@ -27,31 +33,50 @@ export default function ResitConfigsPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [intakeFilterGuids, setIntakeFilterGuids] = useState<string[]>([])
-  const [intakeFilterOpen, setIntakeFilterOpen] = useState(false)
-  const [page, setPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'intake' | 'status' | null>(null)
+
+  const isActive: boolean | undefined =
+    statusFilter.length === 1 ? statusFilter[0] === 'Active Window' : undefined
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: i.description }))
 
-  const isMultiIntakes = intakeFilterGuids.length > 1
-  const singleQuery = useResitConfigs(page, PAGE_SIZE, intakeFilterGuids[0] || undefined, !isMultiIntakes)
-  const multiQuery = useResitConfigsMulti(intakeFilterGuids, page, PAGE_SIZE, isMultiIntakes)
+  const table = useServerTable({
+    queryKey: [...RESIT_CONFIGS_KEY, isActive ?? 'all', intakeFilterGuids],
+    fetchPage: (p, ps, s) => getResitConfigs(p, ps, undefined, {
+      isActive,
+      search: s,
+      academicIntakeGuids: intakeFilterGuids,
+    }),
+    pageSize: PAGE_SIZE,
+    minSearch: 1,
+  })
+  const { items: pageItems, search, setSearch, term, page, setPage, totalPages, totalCount } = table
+  const loading = table.isLoading || table.searchPending
+  const fetching = table.searchPending
   const deleteMut = useDeleteResitConfig()
 
-  const loading = isMultiIntakes ? multiQuery.isLoading : singleQuery.isLoading
-  const fetching = isMultiIntakes ? multiQuery.isFetching : singleQuery.isFetching
-  const pageItems = isMultiIntakes ? multiQuery.items : singleQuery.data?.items ?? []
-  const totalCount = isMultiIntakes ? multiQuery.totalCount : singleQuery.data?.totalCount ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-
-  useEffect(() => {
-    if (!loading && page > totalPages) setPage(totalPages)
-  }, [loading, page, totalPages])
+  const hasFilters = intakeFilterGuids.length > 0 || statusFilter.length > 0 || Boolean(term)
 
   function applyIntakeFilter(vals: string[]) {
     setIntakeFilterGuids(vals)
     setPage(1)
-    setIntakeFilterOpen(false)
+    setOpenFilter(null)
+  }
+
+  function applyStatusFilter(vals: string[]) {
+    setStatusFilter(vals.length === 2 ? [] : vals)
+    setPage(1)
+    setOpenFilter(null)
+  }
+
+  function resetAllFilters() {
+    setIntakeFilterGuids([])
+    setStatusFilter([])
+    setSearch('')
+    setPage(1)
+    setOpenFilter(null)
   }
 
   function showToast(msg: string, type = '') {
@@ -118,7 +143,13 @@ export default function ResitConfigsPage() {
             <p className="text-xs text-g400 mt-0.5">{totalCount.toLocaleString()} total entries</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <TableSearch
+              className="w-full sm:w-60"
+              placeholder="Search reference code…"
+              value={search}
+              onChange={setSearch}
+            />
             <SearchSelect
               options={intakeOptions}
               value={intakeFilterGuids.length === 1 ? intakeFilterGuids[0] : ''}
@@ -130,8 +161,8 @@ export default function ResitConfigsPage() {
         </div>
 
         <ScrollTable
-          filters={{ academicIntakeGuid: intakeFilterGuids }}
-          onResetFilters={() => applyIntakeFilter([])}
+          filters={{ academicIntakeGuid: intakeFilterGuids, status: statusFilter }}
+          onResetFilters={resetAllFilters}
         >
           <table>
             <thead>
@@ -142,23 +173,32 @@ export default function ResitConfigsPage() {
                   label="Academic Intake"
                   options={intakeOptions}
                   isLoading={intakesLoading}
-                  isOpen={intakeFilterOpen}
+                  isOpen={openFilter === 'intake'}
                   activeFilter={intakeFilterGuids}
-                  onToggle={e => { e.stopPropagation(); setIntakeFilterOpen(v => !v) }}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'intake' ? null : 'intake')) }}
                   onSelect={applyIntakeFilter}
                   onClear={() => applyIntakeFilter([])}
-                  onClose={() => setIntakeFilterOpen(false)}
+                  onClose={() => setOpenFilter(null)}
                 />
                 <th>Start Date</th>
                 <th>End Date</th>
-                <th style={{ width: 100 }}>Status</th>
+                <FilterTh
+                  label="Status"
+                  opts={STATUS_COL_OPTS}
+                  isOpen={openFilter === 'status'}
+                  activeFilter={statusFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'status' ? null : 'status')) }}
+                  onSelect={applyStatusFilter}
+                  onClear={() => applyStatusFilter([])}
+                  onClose={() => setOpenFilter(null)}
+                />
               </tr>
             </thead>
             <tbody style={{ opacity: fetching && !loading ? 0.6 : 1 }}>
               {loading
                 ? <TableLoadingState colSpan={6} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={6} hasFilters={intakeFilterGuids.length > 0} onClearFilters={() => applyIntakeFilter([])} />
+                  ? <EmptyState colSpan={6} hasFilters={hasFilters} onClearFilters={resetAllFilters} />
                   : null}
               {pageItems.map(r => {
                 const intakeDesc = intakes.find(i => i.intakeGuid === r.academicIntakeGuid)?.description || 'Unknown'
@@ -197,19 +237,13 @@ export default function ResitConfigsPage() {
           </table>
         </ScrollTable>
 
-        {totalCount > 0 && (
-          <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
-            <span>Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                <i className="lni lni-chevron-left" /> Previous
-              </button>
-              <button className="btn btn-neu btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
-                Next <i className="lni lni-chevron-right" />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemLabel="configurations"
+          onPageChange={setPage}
+        />
       </div>
 
       <ResitConfigFormModal

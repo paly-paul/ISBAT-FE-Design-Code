@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from '@/lib/api/client'
+import { appendGuidParam } from './queryParams'
 export interface PagedResult<T> {
   items: T[]
   totalCount: number
@@ -56,7 +57,7 @@ export interface SubmitResitApplicationCommand {
 }
 
 // 1. Student list
-export function getResitEligibleStudents(params?: { page?: number; pageSize?: number; search?: string }) {
+export function getResitEligibleStudents(params?: { page?: number; pageSize?: number; search?: string; programGuid?: string }) {
   if (MOCK_AUTH) {
     const search = params?.search?.toLowerCase() || ''
     const allStudents = [
@@ -70,6 +71,7 @@ export function getResitEligibleStudents(params?: { page?: number; pageSize?: nu
   if (params?.page) qs.set('page', params.page.toString())
   if (params?.pageSize) qs.set('pageSize', params.pageSize.toString())
   if (params?.search) qs.set('search', params.search)
+  appendGuidParam(qs, 'programGuid', params?.programGuid)
   const query = qs.toString() ? `?${qs.toString()}` : ''
   return apiGet<PagedResult<ResitEligibleStudentDto>>(`/api/v1/assessment/resit-application/students${query}`)
 }

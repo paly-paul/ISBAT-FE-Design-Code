@@ -100,7 +100,10 @@ export function useUpdateEmployee() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: CreateEmployeeInput }) => updateEmployee(id, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY }),
+    onSuccess: (updated, { id }) => {
+      queryClient.setQueryData([...EMPLOYEES_KEY, id], updated)
+      queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY })
+    },
   })
 }
 

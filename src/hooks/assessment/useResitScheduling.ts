@@ -9,6 +9,7 @@ import {
   updateResitCwSchedule,
   getResitCtSchedule,
   updateResitCtSchedule,
+  ResitScheduleListParams,
   ResitScheduleSaveCommand,
   ResitCwScheduleSaveCommand,
   ResitCtScheduleSaveCommand,
@@ -19,14 +20,14 @@ import {
 export const RESIT_SCHEDULING_KEYS = {
   all: ['assessment-attendance-service', 'assessment', 'resit-scheduling'] as const,
   exams: () => [...RESIT_SCHEDULING_KEYS.all, 'exams'] as const,
-  examList: (params: { page: number; pageSize: number; search: string }) => [...RESIT_SCHEDULING_KEYS.exams(), 'list', params] as const,
+  examList: (params: ResitScheduleListParams) => [...RESIT_SCHEDULING_KEYS.exams(), 'list', params] as const,
   exam: (guid: string) => [...RESIT_SCHEDULING_KEYS.exams(), 'detail', guid] as const,
   courseUnits: () => [...RESIT_SCHEDULING_KEYS.all, 'course-units'] as const,
   ct: () => [...RESIT_SCHEDULING_KEYS.all, 'ct'] as const,
   cw: () => [...RESIT_SCHEDULING_KEYS.all, 'cw'] as const,
 }
 
-export function useResitSchedules(params: { page: number; pageSize: number; search: string }, enabled = true) {
+export function useResitSchedules(params: ResitScheduleListParams, enabled = true) {
   return useQuery({
     queryKey: RESIT_SCHEDULING_KEYS.examList(params),
     queryFn: () => getResitSchedules({ ...params, search: params.search || undefined }),

@@ -1,16 +1,34 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Pagination } from '@/components/Pagination'
+import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { EmptyState } from '@/components/EmptyState'
 import { Toast } from '@/components/Toast'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import {
   useAssessmentOverview,
   useHallTicketDashboard,
   useResitDashboard,
   useLecturerDashboard,
+  type DashboardExamType,
+  type DashboardPublishStatus,
+  type DashboardScheduleFilters,
 } from '@/hooks/assessment/useAssessmentDashboard'
 import { formatDate } from '@/lib/date'
+
+// Only Test1 (1), Coursework (2), and UniversityExam (5) appear on dashboard schedule tables.
+// Distinct from resit-schedule's examType (0 = Online, 1 = Offline).
+const DASHBOARD_EXAM_TYPE_MAP: Record<string, DashboardExamType> = {
+  'Class Test': 1,
+  'Coursework': 2,
+  'University Exam': 5,
+}
+const DASHBOARD_EXAM_TYPE_OPTS = Object.keys(DASHBOARD_EXAM_TYPE_MAP)
+const DASHBOARD_PUBLISH_STATUS_OPTS = ['Published', 'Unpublished']
 
 // Parse raw ISO date/time string without client timezone skew
 interface IsoParts {
@@ -130,6 +148,10 @@ export default function AssessmentDashboard() {
   const permissions = usePagePermissions()
   const router = useRouter()
   const [examPage, setExamPage] = useState(1)
+  const [courseUnitFilter, setCourseUnitFilter] = useState<string[]>([])
+  const [examTypeFilter, setExamTypeFilter] = useState<string[]>([])
+  const [publishFilter, setPublishFilter] = useState<string[]>([])
+  const [openScheduleFilter, setOpenScheduleFilter] = useState<'courseUnit' | 'examType' | 'status' | null>(null)
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
 
   const showToast = (msg: string, type: string = 'success') => {
@@ -137,13 +159,66 @@ export default function AssessmentDashboard() {
     setTimeout(() => setToast(null), 3500)
   }
 
+  const courseUnitGuid = courseUnitFilter[0] || undefined
+  const examType = examTypeFilter.length === 1 ? DASHBOARD_EXAM_TYPE_MAP[examTypeFilter[0]] : undefined
+  const publishStatus: DashboardPublishStatus | undefined =
+    publishFilter.length === 1 ? (publishFilter[0] === 'Published' ? 1 : 0) : undefined
+  const hasScheduleFilters = Boolean(courseUnitGuid || examType !== undefined || publishStatus !== undefined)
+  const scheduleFilters: DashboardScheduleFilters = useMemo(
+    () => ({ courseUnitGuid, examType, publishStatus }),
+    [courseUnitGuid, examType, publishStatus],
+  )
+
   // ---------------------------------------------------------------------------
   // 1. Fetch live data from the 4 assessment dashboard APIs
   // ---------------------------------------------------------------------------
   const { data: overview, isLoading: overviewLoading } = useAssessmentOverview()
   const { data: hallTicket, isLoading: hallTicketLoading } = useHallTicketDashboard()
-  const { data: resit, isLoading: resitLoading } = useResitDashboard(examPage, 5)
-  const { data: lecturer, isLoading: lecturerLoading } = useLecturerDashboard()
+  const { data: resit, isLoading: resitLoading, isFetching: resitFetching } = useResitDashboard(examPage, 5, { filters: scheduleFilters })
+  const { data: lecturer, isLoading: lecturerLoading, isFetching: lecturerFetching } = useLecturerDashboard({ filters: scheduleFilters })
+  const { data: courseUnits = [], isLoading: courseUnitsLoading } = useCourseUnitDropdown(
+    undefined,
+    openScheduleFilter === 'courseUnit' || Boolean(courseUnitGuid),
+  )
+  const courseUnitOptions = useMemo(
+    () =>
+      courseUnits.map(u => ({
+        value: u.courseUnitGuid,
+        label:
+          u.courseUnitCode && u.courseUnitName
+            ? `${u.courseUnitCode} · ${u.courseUnitName}`
+            : (u.courseUnitName || u.courseUnitCode || u.courseUnitGuid),
+      })),
+    [courseUnits],
+  )
+
+  const liveScheduledExams = resit?.scheduledExams?.items ?? []
+  const scheduledExamsTotal = resit?.scheduledExams?.totalCount ?? 0
+  const lecturerSchedules = lecturer?.schedules ?? []
+
+  // Preserve source visibility when active column filters temporarily return 0 rows,
+  // so neither the scope toggle nor the Intake/Resit switcher disappears mid-filter.
+  const [hasUnfilteredLecturer, setHasUnfilteredLecturer] = useState(false)
+  const [hasUnfilteredResit, setHasUnfilteredResit] = useState(false)
+
+  useEffect(() => {
+    if (!hasScheduleFilters && lecturer) {
+      setHasUnfilteredLecturer((lecturer.schedules?.length ?? 0) > 0)
+    }
+  }, [hasScheduleFilters, lecturer])
+
+  useEffect(() => {
+    if (!hasScheduleFilters && resit) {
+      setHasUnfilteredResit((resit.scheduledExams?.totalCount ?? 0) > 0)
+    }
+  }, [hasScheduleFilters, resit])
+
+  const effectiveHasLecturer = hasScheduleFilters
+    ? (hasUnfilteredLecturer || lecturerSchedules.length > 0)
+    : lecturerSchedules.length > 0
+  const effectiveHasResit = hasScheduleFilters
+    ? (hasUnfilteredResit || liveScheduledExams.length > 0)
+    : liveScheduledExams.length > 0
 
   const isInitialLoading = overviewLoading && hallTicketLoading && resitLoading && lecturerLoading
 
@@ -153,7 +228,7 @@ export default function AssessmentDashboard() {
   const hasBothViews =
     overview != null &&
     lecturer != null &&
-    (lecturer.schedules?.length > 0 ||
+    (effectiveHasLecturer ||
       lecturer.cwSubmissionPendingCount > 0 ||
       lecturer.cwEvaluationPendingCount > 0)
 
@@ -369,23 +444,51 @@ export default function AssessmentDashboard() {
   // ---------------------------------------------------------------------------
   // 4. Scheduled Exams List (100% Real Live Data Only - No Hardcoded Rows)
   // ---------------------------------------------------------------------------
-  const liveScheduledExams = resit?.scheduledExams?.items ?? []
-  const scheduledExamsTotal = resit?.scheduledExams?.totalCount ?? 0
-
-  const lecturerSchedules = lecturer?.schedules ?? []
   const [scheduleSourceTab, setScheduleSourceTab] = useState<'intake' | 'resit'>('intake')
 
-  const hasBothScheduleSources =
-    !isViewingTeaching && lecturerSchedules.length > 0 && liveScheduledExams.length > 0
+  const hasAnyScheduleSource = effectiveHasLecturer || effectiveHasResit
+  const hasBothScheduleSources = !isViewingTeaching && effectiveHasLecturer && effectiveHasResit
 
   const showingLecturerSchedules =
     isViewingTeaching ||
-    (lecturerSchedules.length > 0 && (!hasBothScheduleSources || scheduleSourceTab === 'intake'))
+    (effectiveHasLecturer && (!hasBothScheduleSources || scheduleSourceTab === 'intake'))
+
+  const scheduleFetching = showingLecturerSchedules ? lecturerFetching : resitFetching
 
   const activeScheduleTotal = showingLecturerSchedules
     ? lecturerSchedules.length
     : scheduledExamsTotal
   const scheduledExamsPages = Math.ceil(activeScheduleTotal / 5) || 1
+
+  useEffect(() => {
+    if (activeScheduleTotal > 0 && examPage > scheduledExamsPages) {
+      setExamPage(scheduledExamsPages)
+    }
+  }, [activeScheduleTotal, examPage, scheduledExamsPages])
+
+  function applyScheduleFilter(setter: (vals: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals)
+      setOpenScheduleFilter(null)
+      setExamPage(1)
+    }
+  }
+
+  function applyBinaryScheduleFilter(setter: (vals: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals.length === 2 ? [] : vals)
+      setOpenScheduleFilter(null)
+      setExamPage(1)
+    }
+  }
+
+  function clearScheduleFilters() {
+    setCourseUnitFilter([])
+    setExamTypeFilter([])
+    setPublishFilter([])
+    setOpenScheduleFilter(null)
+    setExamPage(1)
+  }
 
   // Purely dynamic live data: displays lecturer intake schedules (with real courseUnitCode/Name & publishStatus)
   // or resit scheduled exams when selected / when lecturer schedules are empty
@@ -456,7 +559,7 @@ export default function AssessmentDashboard() {
             <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs mr-1">
               <button
                 type="button"
-                onClick={() => setActiveScope('overview')}
+                onClick={() => { setActiveScope('overview'); setExamPage(1) }}
                 className={`px-3 py-1 rounded-md font-medium transition-all ${
                   activeScope === 'overview'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -467,7 +570,7 @@ export default function AssessmentDashboard() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveScope('teaching')}
+                onClick={() => { setActiveScope('teaching'); setExamPage(1) }}
                 className={`px-3 py-1 rounded-md font-medium transition-all ${
                   activeScope === 'teaching'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -823,88 +926,140 @@ export default function AssessmentDashboard() {
             <div className="flex-1 flex flex-col">
               {resitLoading || lecturerLoading ? (
                 <div className="adm-queue-state flex-1 flex items-center justify-center">Loading scheduled exams…</div>
-              ) : displayExams.length > 0 ? (
-                <div className="overflow-x-auto flex-1">
+              ) : hasAnyScheduleSource || hasScheduleFilters ? (
+                <ScrollTable
+                  className="no-sticky-col"
+                  filters={{
+                    courseUnitGuid: courseUnitFilter,
+                    examType: examTypeFilter,
+                    publishStatus: publishFilter,
+                  }}
+                  onResetFilters={clearScheduleFilters}
+                >
                   <table className="w-full text-left border-collapse text-[13px]">
                     <thead>
-                      <tr className="text-[11px] font-bold text-g600 uppercase tracking-wider bg-g50/80 border-b border-g200">
-                        <th className="py-2.5 px-3">Date</th>
-                        <th className="py-2.5 px-3">Course Unit</th>
-                        <th className="py-2.5 px-3">Exam Type</th>
-                        <th className="py-2.5 px-3">Time & Duration</th>
-                        <th className="py-2.5 px-3 text-center">Status</th>
+                      <tr>
+                        <th>Date</th>
+                        <GuidColumnFilter
+                          label="Course Unit"
+                          options={courseUnitOptions}
+                          isLoading={courseUnitsLoading}
+                          single
+                          isOpen={openScheduleFilter === 'courseUnit'}
+                          activeFilter={courseUnitFilter}
+                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'courseUnit' ? null : 'courseUnit')) }}
+                          onSelect={applyScheduleFilter(setCourseUnitFilter)}
+                          onClear={() => applyScheduleFilter(setCourseUnitFilter)([])}
+                          onClose={() => setOpenScheduleFilter(null)}
+                        />
+                        <FilterTh
+                          label="Exam Type"
+                          opts={DASHBOARD_EXAM_TYPE_OPTS}
+                          single
+                          isOpen={openScheduleFilter === 'examType'}
+                          activeFilter={examTypeFilter}
+                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'examType' ? null : 'examType')) }}
+                          onSelect={applyScheduleFilter(setExamTypeFilter)}
+                          onClear={() => applyScheduleFilter(setExamTypeFilter)([])}
+                          onClose={() => setOpenScheduleFilter(null)}
+                        />
+                        <th>Time & Duration</th>
+                        <FilterTh
+                          label="Status"
+                          opts={DASHBOARD_PUBLISH_STATUS_OPTS}
+                          isOpen={openScheduleFilter === 'status'}
+                          activeFilter={publishFilter}
+                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'status' ? null : 'status')) }}
+                          onSelect={applyBinaryScheduleFilter(setPublishFilter)}
+                          onClear={() => applyBinaryScheduleFilter(setPublishFilter)([])}
+                          onClose={() => setOpenScheduleFilter(null)}
+                        />
                       </tr>
                     </thead>
-                    <tbody>
-                      {displayExams.map((exam, idx) => {
-                        const typeBadge = getExamTypeLabel(exam.examType, exam.number)
-                        const isPublished = exam.publishStatus === 1
-                        const durationStr = formatDuration(exam.startDateTime, exam.endDateTime)
-                        const monthShort = getMonthShort(exam.startDateTime)
-                        const dayNum = getDayDisplay(exam.startDateTime, exam.endDateTime)
+                    <tbody style={{ opacity: scheduleFetching ? 0.6 : 1 }}>
+                      {displayExams.length === 0 ? (
+                        <EmptyState
+                          colSpan={5}
+                          title={hasScheduleFilters ? 'No scheduled exams match your filters' : 'No scheduled exams'}
+                          subtitle={
+                            hasScheduleFilters
+                              ? 'Try clearing a filter to see all upcoming scheduled exams.'
+                              : 'Upcoming UE exams and class tests will appear here once scheduled.'
+                          }
+                          hasFilters={hasScheduleFilters}
+                          onClearFilters={hasScheduleFilters ? clearScheduleFilters : undefined}
+                        />
+                      ) : (
+                        displayExams.map((exam, idx) => {
+                          const typeBadge = getExamTypeLabel(exam.examType, exam.number)
+                          const isPublished = exam.publishStatus === 1
+                          const durationStr = formatDuration(exam.startDateTime, exam.endDateTime)
+                          const monthShort = getMonthShort(exam.startDateTime)
+                          const dayNum = getDayDisplay(exam.startDateTime, exam.endDateTime)
 
-                        return (
-                          <tr
-                            key={exam.scheduleGuid || idx}
-                            className="border-b border-g100 hover:bg-g50/60 transition-colors group"
-                          >
-                            {/* Modern Calendar Date Tile */}
-                            <td className="py-2.5 px-3 align-middle">
-                              <div className="w-11 h-12 rounded-lg bg-b50 border border-b200/60 flex flex-col items-center justify-center text-center shrink-0 shadow-2xs group-hover:border-b400 transition-colors">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-b700 leading-none">
-                                  {monthShort}
-                                </span>
-                                <span className="text-base font-extrabold text-b900 leading-none mt-0.5">
-                                  {dayNum}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 align-middle">
-                              <div className="font-semibold text-g900 text-[13px]">
-                                {exam.courseUnitCode || '—'}
-                              </div>
-                              <div className="text-[11px] text-g500 truncate max-w-[190px]" title={exam.courseUnitName || undefined}>
-                                {exam.courseUnitName || '—'}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 align-middle">
-                              <span className={`badge ${typeBadge.badgeClass}`}>
-                                {typeBadge.label}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 align-middle text-[12px] text-g700">
-                              <div className="font-medium text-g800 flex items-center gap-1">
-                                <i className="lni lni-timer text-g400 text-xs" />
-                                <span className="leading-snug">
-                                  {formatTimeRange(exam.startDateTime, exam.endDateTime)}
-                                </span>
-                              </div>
-                              {durationStr && (
-                                <div className="mt-0.5">
-                                  <span className="badge badge-grey text-[10px] py-0 px-1.5">
-                                    {durationStr}
+                          return (
+                            <tr
+                              key={exam.scheduleGuid || idx}
+                              className="border-b border-g100 hover:bg-g50/60 transition-colors group"
+                            >
+                              {/* Modern Calendar Date Tile */}
+                              <td className="py-2.5 px-3.5 align-middle">
+                                <div className="w-11 h-12 rounded-lg bg-b50 border border-b200/60 flex flex-col items-center justify-center text-center shrink-0 shadow-2xs group-hover:border-b400 transition-colors">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-b700 leading-none">
+                                    {monthShort}
+                                  </span>
+                                  <span className="text-base font-extrabold text-b900 leading-none mt-0.5">
+                                    {dayNum}
                                   </span>
                                 </div>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 align-middle text-center">
-                              <span
-                                className={`badge ${
-                                  isPublished ? 'badge-green' : 'badge-grey'
-                                } inline-flex items-center gap-1.5`}
-                              >
-                                {isPublished && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              </td>
+                              <td className="py-2.5 px-3.5 align-middle">
+                                <div className="font-semibold text-g900 text-[13px]">
+                                  {exam.courseUnitCode || '—'}
+                                </div>
+                                <div className="text-[11px] text-g500 truncate max-w-[190px]" title={exam.courseUnitName || undefined}>
+                                  {exam.courseUnitName || '—'}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3.5 align-middle">
+                                <span className={`badge ${typeBadge.badgeClass}`}>
+                                  {typeBadge.label}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3.5 align-middle text-[12px] text-g700">
+                                <div className="font-medium text-g800 flex items-center gap-1">
+                                  <i className="lni lni-timer text-g400 text-xs" />
+                                  <span className="leading-snug">
+                                    {formatTimeRange(exam.startDateTime, exam.endDateTime)}
+                                  </span>
+                                </div>
+                                {durationStr && (
+                                  <div className="mt-0.5">
+                                    <span className="badge badge-grey text-[10px] py-0 px-1.5">
+                                      {durationStr}
+                                    </span>
+                                  </div>
                                 )}
-                                {isPublished ? 'Published' : 'Draft'}
-                              </span>
-                            </td>
-                          </tr>
-                        )
-                      })}
+                              </td>
+                              <td className="py-2.5 px-3.5 align-middle">
+                                <span
+                                  className={`badge ${
+                                    isPublished ? 'badge-green' : 'badge-grey'
+                                  } inline-flex items-center gap-1.5`}
+                                >
+                                  {isPublished && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  )}
+                                  {isPublished ? 'Published' : 'Unpublished'}
+                                </span>
+                              </td>
+                            </tr>
+                          )
+                        })
+                      )}
                     </tbody>
                   </table>
-                </div>
+                </ScrollTable>
               ) : (
                 <div className="adm-queue-state flex-1 flex flex-col items-center justify-center py-8">
                   <div className="w-10 h-10 rounded-full bg-g50 border border-g200 flex items-center justify-center text-g400 mb-2 text-lg">

@@ -14,9 +14,12 @@ interface FilterThProps {
   onSelect: (vals: string[]) => void
   onClear: () => void
   onClose: () => void
+  // One value at a time (radio buttons, no Select All) — for binary/small
+  // server-filtered enums that accept a single value per request.
+  single?: boolean
 }
 
-export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect, onClear, onClose }: FilterThProps) {
+export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect, onClear, onClose, single }: FilterThProps) {
   const [search, setSearch]   = useState('')
   const [pending, setPending] = useState<string[]>([])
   const [pos, setPos]         = useState<{ top?: number; bottom?: number; left: number; minWidth: number; maxHeight?: number }>({ top: 0, left: 0, minWidth: 0 })
@@ -87,6 +90,7 @@ export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect
   const allVisibleChecked = visible.length > 0 && visible.every(o => pending.includes(o))
 
   function toggleOne(o: string) {
+    if (single) { setPending([o]); return }
     setPending(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])
   }
 
@@ -134,17 +138,19 @@ export function FilterTh({ label, opts, isOpen, activeFilter, onToggle, onSelect
               />
             </div>
 
-            <label className="col-filter-select-all">
-              <input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} />
-              Select All
-            </label>
+            {!single && (
+              <label className="col-filter-select-all">
+                <input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} />
+                Select All
+              </label>
+            )}
 
             {/* Only the option list scrolls when height is capped — the
                 search box and Reset/Cancel/OK footer always stay visible. */}
             <div className="col-filter-opts" style={{ flex: '1 1 auto', minHeight: 60, overflowY: 'auto' }}>
               {visible.map(o => (
                 <label key={o} className={`col-filter-opt-row${pending.includes(o) ? ' fil-active' : ''}`}>
-                  <input type="checkbox" checked={pending.includes(o)} onChange={() => toggleOne(o)} />
+                  <input type={single ? 'radio' : 'checkbox'} name={single ? `col-filter-${label}` : undefined} checked={pending.includes(o)} onChange={() => toggleOne(o)} />
                   {o}
                 </label>
               ))}

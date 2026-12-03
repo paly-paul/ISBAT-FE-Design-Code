@@ -13,9 +13,11 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
-import { useExamRules } from '@/hooks/assessment/useExamRules'
+import { useExamRulesDropdown } from '@/hooks/assessment/useExamRules'
 import { ExamRuleLookupModal } from '@/app/assessment/ia-creation/_components/ExamRuleLookupModal'
 import {
   RESIT_SCHEDULING_KEYS,
@@ -92,11 +94,10 @@ function errList(err: unknown, fallback: string): string[] {
   return all?.length ? all : [errMsg(err, fallback)]
 }
 
-// GET /exam-rules is paged ({ items, ... }); the picker lists active rules only
-// (status 3 = NotActive), same as the IA schedule modals.
+// GET /exam-rules/dropdown returns unpaged active rules ordered by ruleCode (auth-only).
 function useActiveExamRules() {
-  const { data } = useExamRules(1, 100, '')
-  return (data?.items ?? []).filter(r => r.status !== 3)
+  const { data } = useExamRulesDropdown()
+  return data ?? []
 }
 
 function ymd(d: Date) {
@@ -560,6 +561,10 @@ interface TabProps {
   onDirtyChange: (dirty: boolean) => void
 }
 
+const PART_FILTER_OPTS = ['Theory', 'Practical']
+const TEST_TYPE_FILTER_OPTS = ['Online', 'Offline']
+const PUBLISH_FILTER_OPTS = ['Published', 'Not published']
+
 function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units, unitsLoading, showToast, onForbidden, onDirtyChange }: TabProps & {
   canAdd: boolean
   canEdit: boolean
@@ -570,14 +575,84 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const listQuery = useResitSchedules({ page, pageSize: PAGE_SIZE, search })
+  const [unitFilter, setUnitFilter] = useState<string[]>([])
+  const [partFilter, setPartFilter] = useState<string[]>([])
+  const [testTypeFilter, setTestTypeFilter] = useState<string[]>([])
+  const [publishFilter, setPublishFilter] = useState<string[]>([])
+  const [ruleFilter, setRuleFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'unit' | 'part' | 'testType' | 'published' | 'rule' | null>(null)
+
+  const courseUnitGuid = unitFilter[0] || undefined
+  const ueType = partFilter.length === 1 ? (partFilter[0] === 'Practical' ? 1 : 0) : undefined
+  const examType = testTypeFilter.length === 1 ? (testTypeFilter[0] === 'Offline' ? 1 : 0) : undefined
+  const publishStatus = publishFilter.length === 1 ? (publishFilter[0] === 'Published' ? 1 : 0) : undefined
+  const examRuleGuid = ruleFilter[0] || undefined
+
+  const { data: ruleDropdown = [], isLoading: rulesLoading } = useExamRulesDropdown()
+  const unitOptions = useMemo(
+    () => (units ?? []).map(u => ({ value: u.courseUnitGuid, label: `${u.unitCode} · ${u.unitName}` })),
+    [units],
+  )
+  const ruleOptions = useMemo(
+    () => ruleDropdown.map(r => ({ value: r.examRuleGuid, label: `${r.ruleCode} · ${r.ruleName}` })),
+    [ruleDropdown],
+  )
+
+  const listQuery = useResitSchedules({
+    page,
+    pageSize: PAGE_SIZE,
+    search,
+    courseUnitGuid,
+    ueType,
+    examType,
+    publishStatus,
+    examRuleGuid,
+  })
   const items = listQuery.data?.schedules.items ?? []
   const totalCount = listQuery.data?.schedules.totalCount ?? 0
 
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; guid: string | null; viewOnly?: boolean } | null>(null)
 
+  const hasFilters =
+    Boolean(search)
+    || unitFilter.length > 0
+    || partFilter.length > 0
+    || testTypeFilter.length > 0
+    || publishFilter.length > 0
+    || ruleFilter.length > 0
+
+  function applyGuidColFilter(setter: (v: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals)
+      setPage(1)
+      setOpenFilter(null)
+    }
+  }
+
+  function applyBinaryColFilter(setter: (v: string[]) => void) {
+    return (vals: string[]) => {
+      setter(vals.length === 2 ? [] : vals)
+      setPage(1)
+      setOpenFilter(null)
+    }
+  }
+
+  function clearColumnFilters() {
+    setUnitFilter([])
+    setPartFilter([])
+    setTestTypeFilter([])
+    setPublishFilter([])
+    setRuleFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+
   function doSearch() { setSearch(searchInput.trim()); setPage(1) }
   function doClear() { setSearchInput(''); setSearch(''); setPage(1) }
+  function clearAllFilters() {
+    clearColumnFilters()
+    doClear()
+  }
 
   function closeModal() { setModal(null); onDirtyChange(false) }
 
@@ -606,21 +681,79 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
         )}
       </div>
 
-      <ScrollTable>
+      <ScrollTable
+        filters={{
+          unit: unitFilter,
+          part: partFilter,
+          testType: testTypeFilter,
+          published: publishFilter,
+          rule: ruleFilter,
+        }}
+        onResetFilters={clearColumnFilters}
+      >
         <table>
           <thead>
             <tr>
               <th style={{ width: 48 }}></th>
               <th>Code</th>
-              <th>Unit</th>
-              <th>Part</th>
+              <GuidColumnFilter
+                label="Unit"
+                options={unitOptions}
+                isLoading={unitsLoading}
+                single
+                isOpen={openFilter === 'unit'}
+                activeFilter={unitFilter}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'unit' ? null : 'unit')) }}
+                onSelect={applyGuidColFilter(setUnitFilter)}
+                onClear={() => applyGuidColFilter(setUnitFilter)([])}
+                onClose={() => setOpenFilter(null)}
+              />
+              <FilterTh
+                label="Part"
+                opts={PART_FILTER_OPTS}
+                isOpen={openFilter === 'part'}
+                activeFilter={partFilter}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'part' ? null : 'part')) }}
+                onSelect={applyBinaryColFilter(setPartFilter)}
+                onClear={() => applyBinaryColFilter(setPartFilter)([])}
+                onClose={() => setOpenFilter(null)}
+              />
               <th>Exam Date</th>
               <th>Start</th>
               <th>End</th>
               <th style={{ textAlign: 'right' }}>Max Mark</th>
-              <th>Test Type</th>
-              <th>Published</th>
-              <th>Exam Rule</th>
+              <FilterTh
+                label="Test Type"
+                opts={TEST_TYPE_FILTER_OPTS}
+                isOpen={openFilter === 'testType'}
+                activeFilter={testTypeFilter}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'testType' ? null : 'testType')) }}
+                onSelect={applyBinaryColFilter(setTestTypeFilter)}
+                onClear={() => applyBinaryColFilter(setTestTypeFilter)([])}
+                onClose={() => setOpenFilter(null)}
+              />
+              <FilterTh
+                label="Published"
+                opts={PUBLISH_FILTER_OPTS}
+                isOpen={openFilter === 'published'}
+                activeFilter={publishFilter}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'published' ? null : 'published')) }}
+                onSelect={applyBinaryColFilter(setPublishFilter)}
+                onClear={() => applyBinaryColFilter(setPublishFilter)([])}
+                onClose={() => setOpenFilter(null)}
+              />
+              <GuidColumnFilter
+                label="Exam Rule"
+                options={ruleOptions}
+                isLoading={rulesLoading}
+                single
+                isOpen={openFilter === 'rule'}
+                activeFilter={ruleFilter}
+                onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'rule' ? null : 'rule')) }}
+                onSelect={applyGuidColFilter(setRuleFilter)}
+                onClear={() => applyGuidColFilter(setRuleFilter)([])}
+                onClose={() => setOpenFilter(null)}
+              />
             </tr>
           </thead>
           <tbody>
@@ -632,7 +765,7 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
                 <button className="btn btn-neu btn-sm ml-2" onClick={() => listQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
               </td></tr>
             ) : items.length === 0 ? (
-              <EmptyState colSpan={11} hasFilters={!!search} onClearFilters={doClear} />
+              <EmptyState colSpan={11} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
             ) : (
               items.map(s => {
                 const started = resitExamStarted(s.examDate, s.startTime)

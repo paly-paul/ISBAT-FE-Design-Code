@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { useResitConfigs } from '@/hooks/assessment/useResitConfigs'
+import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
 import {
   RESIT_EVALUATION_KEYS,
   useResitEvaluationQuestions,
@@ -94,13 +94,21 @@ export default function ResitEvaluationPage() {
     }
   }, [intakes, intakeGuid])
 
-  const { data: resitConfigsData, isLoading: configsLoading } = useResitConfigs(1, 50, intakeGuid || undefined)
-  const resitConfigs = useMemo(() => resitConfigsData?.items ?? [], [resitConfigsData])
-  // Academic Session change → select that intake's active resit (or the first).
+  const { data: resitConfigsData, isLoading: configsLoading } = useResitConfigsDropdown(
+    { academicIntakeGuid: intakeGuid },
+    Boolean(intakeGuid),
+  )
+  const resitConfigs = useMemo(() => resitConfigsData ?? [], [resitConfigsData])
+  // Academic Session change → select that intake's active resit (or the first),
+  // preserving the user's current choice if it is still valid for this intake.
   useEffect(() => {
     if (!intakeGuid || !resitConfigsData) return
     const active = resitConfigs.find(r => r.isActive) || resitConfigs[0]
-    setResitConfigGuid(active?.resitConfigGuid ?? '')
+    setResitConfigGuid(prev =>
+      prev && resitConfigs.some(r => r.resitConfigGuid === prev)
+        ? prev
+        : (active?.resitConfigGuid ?? ''),
+    )
   }, [resitConfigsData, resitConfigs, intakeGuid])
   const noResit = !!intakeGuid && !configsLoading && !!resitConfigsData && resitConfigs.length === 0
 

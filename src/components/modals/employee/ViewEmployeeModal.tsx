@@ -4,7 +4,7 @@ import { ModalProps } from '../types'
 import { useEmployee } from '@/hooks/employee/useEmployees'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { formatDate } from '@/lib/date'
-import { EMPLOYEE_MARITAL_STATUSES, formatEmployeeGender } from '@/lib/api/employee/employee'
+import { EMPLOYEE_MARITAL_STATUSES, formatEmployeeGender, getEmployeeStatusInfo } from '@/lib/api/employee/employee'
 import { normalizeTitle, findCategory } from './EmployeeFormModal'
 
 interface ViewEmployeeModalProps extends ModalProps {
@@ -81,6 +81,8 @@ export function ViewEmployeeModal({ isOpen, onClose, employeeGuid, onEdit, canEd
             <Field label="Surname" value={employee.surname} />
             <Field label="Other Name" value={employee.otherName || '—'} />
             <Field label="Email" value={employee.emailId} />
+            <Field label="Mobile No." value={employee.phone || '—'} />
+            <Field label="ESSL No." value={employee.esslNo || '—'} />
             <Field label="Sex" value={formatEmployeeGender(employee.sex, employee.genderLabel) || '—'} />
             <Field label="Date of Birth" value={formatDate(employee.birthDate)} />
             <Field label="Place of Birth" value={employee.placeOfBirth} />
@@ -91,11 +93,14 @@ export function ViewEmployeeModal({ isOpen, onClose, employeeGuid, onEdit, canEd
             <Field label="Department" value={deptName} />
             <Field label="Designation" value={designationName} />
             <Field label="Campus" value={campusDisplay} />
-            <Field label="Approval Status" value={
-              employee.isApproved
-                ? <span className="badge badge-green"><span className="bdot"></span>Approved</span>
-                : <span className="badge badge-amber"><span className="bdot"></span>Pending</span>
-            } />
+            <Field label="Approval Status" value={(() => {
+              const statusInfo = getEmployeeStatusInfo(employee.isApproved)
+              return (
+                <span className={`badge ${statusInfo.badgeClass}`} title={statusInfo.hint}>
+                  <span className="bdot"></span>{statusInfo.label}
+                </span>
+              )
+            })()} />
           </div>
         </div>
 

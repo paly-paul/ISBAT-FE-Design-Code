@@ -20,7 +20,7 @@ export function ExamRuleLookupModal({
   selectedGuid,
   highlightSectionA,
 }: ExamRuleLookupModalProps) {
-  const { data, isLoading } = useExamRules(1, 100, '', isOpen)
+  const { data, isLoading, isError, error } = useExamRules(1, 100, '', isOpen)
   const rules = data?.items?.filter(r => r.status !== 3) || []
 
   const secAHead = highlightSectionA ? { background: 'var(--b700)' } : undefined
@@ -123,6 +123,12 @@ export function ExamRuleLookupModal({
                   <tr>
                     <td colSpan={14} className="text-center py-8 text-slate-500">
                       Loading rules...
+                    </td>
+                  </tr>
+                ) : isError ? (
+                  <tr>
+                    <td colSpan={14} className="text-center py-8 text-red-600 text-xs">
+                      {(error as { message?: string } | null)?.message || 'Unable to load detailed exam rule sections. Use the dropdown list to pick a rule.'}
                     </td>
                   </tr>
                 ) : rules.length === 0 ? (
