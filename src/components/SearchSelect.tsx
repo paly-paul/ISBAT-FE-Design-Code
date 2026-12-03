@@ -1,8 +1,8 @@
 'use client'
-import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { Fragment, useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 
-type Opt = { value: string; label: string; selectedLabel?: string; disabled?: boolean }
+type Opt = { value: string; label: string; selectedLabel?: string; disabled?: boolean; group?: string }
 
 interface SearchSelectProps {
   options: (string | Opt)[]
@@ -85,7 +85,8 @@ export function SearchSelect({
     ? normalised.filter(o => {
         const labelLower = (o.label ?? '').toLowerCase()
         const valueLower = (o.value ?? '').toLowerCase()
-        return searchTokens.every(token => labelLower.includes(token) || valueLower.includes(token))
+        const groupLower = (o.group ?? '').toLowerCase()
+        return searchTokens.every(token => labelLower.includes(token) || valueLower.includes(token) || groupLower.includes(token))
       })
     : normalised
 
@@ -362,18 +363,42 @@ export function SearchSelect({
               ? <div className="ss-no-match"><i className="lni lni-spinner-arrow" /> Loading results…</div>
               : visible.length === 0
               ? <div className="ss-no-match">No matches</div>
-              : visible.map((o, i) => (
-                  <div
-                    key={o.value}
-                    data-idx={i}
-                    className={`col-filter-opt${current === o.value ? ' fil-active' : ''}${o.disabled ? ' fil-disabled' : ''}${i === hl ? ' ss-hl' : ''}`}
-                    onClick={() => { if (!o.disabled) select(o.value) }}
-                    aria-disabled={o.disabled}
-                    title={o.label}
-                  >
-                    {o.label}
-                  </div>
-                ))
+              : visible.map((o, i) => {
+                  const showGroup = !!o.group && o.group !== visible[i - 1]?.group
+                  return (
+                    <Fragment key={o.value}>
+                      {showGroup && (
+                        <div
+                          role="presentation"
+                          style={{
+                            padding: '6px 10px 4px',
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em',
+                            color: 'var(--g500)',
+                            background: 'var(--g50)',
+                            borderTop: i > 0 ? '1px solid var(--g100)' : undefined,
+                            borderBottom: '1px solid var(--g100)',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                          }}
+                        >
+                          {o.group}
+                        </div>
+                      )}
+                      <div
+                        data-idx={i}
+                        className={`col-filter-opt${current === o.value ? ' fil-active' : ''}${o.disabled ? ' fil-disabled' : ''}${i === hl ? ' ss-hl' : ''}`}
+                        onClick={() => { if (!o.disabled) select(o.value) }}
+                        aria-disabled={o.disabled}
+                        title={o.label}
+                      >
+                        {o.label}
+                      </div>
+                    </Fragment>
+                  )
+                })
             }
           </div>
           {isFetchingNextPage && (
