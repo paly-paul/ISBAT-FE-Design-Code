@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '../client'
+import { apiGet, apiPostWithMessage } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -180,7 +180,9 @@ export function getIaCreationStructure(
 }
 
 /** Called on Create button — creates the IA skeleton for a Programme/Semester/Intake */
-export function createIaStructure(input: CreateIaStructureRequest): Promise<IaStructureRowDto[]> {
-  if (MOCK_AUTH) return Promise.resolve(mockStructure)
-  return apiPost<IaStructureRowDto[]>('/api/v1/assessment/ia-creation/structure', input)
+export function createIaStructure(input: CreateIaStructureRequest): Promise<{ rows: IaStructureRowDto[]; message: string | null }> {
+  if (MOCK_AUTH) return Promise.resolve({ rows: mockStructure, message: 'IA Structure created successfully.' })
+  return apiPostWithMessage<IaStructureRowDto[] | null>('/api/v1/assessment/ia-creation/structure', input).then(
+    ({ data, message }) => ({ rows: data ?? [], message })
+  )
 }

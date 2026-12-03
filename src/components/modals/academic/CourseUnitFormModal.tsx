@@ -188,7 +188,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       setCredits(String(courseUnit.maxCredits))
       setIncludeMid(!!courseUnit.mid)
       setIncludeCW(!!courseUnit.cw)
-      setIncludeCBT(!!courseUnit.ca)
+      // `mid` is the authoritative CBT (Class Test) tick per backend contract.
+      setIncludeCBT(!!courseUnit.mid)
       // Was never prefilled at all — these three silently stayed on their
       // hardcoded '15'/'15'/'70' useState defaults regardless of what the
       // record actually had, so every Edit-mode save was overwriting the
@@ -207,7 +208,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         repetitionTagGuid: courseUnit.courseUnitRepetitionGuid ?? '',
         includeMid: !!courseUnit.mid,
         includeCW: !!courseUnit.cw,
-        includeCBT: !!courseUnit.ca,
+        includeCBT: !!courseUnit.mid,
         cwFinal: String(courseUnit.cwWeightage),
         cbtFinal: String(courseUnit.cbtWeightage),
         ueFinal: String(courseUnit.ueWeightage),
@@ -320,6 +321,31 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       setErrors(p => ({ ...p, ...fieldErr }))
       scrollToFirstError(fieldErr)
       return
+    }
+    // Restore the blocked untick checkbox (and its redistributed weights) when
+    // PUT rejects an untick because CW or CBT is already scheduled (`400 conflict`).
+    const snap = step1SnapshotRef.current
+    if (isEdit && snap) {
+      if (/cw\s+cannot\s+be\s+unticked/i.test(msg)) {
+        setIncludeCW(snap.includeCW || true)
+        setIncludeCBT(snap.includeCBT || true)
+        setIncludeMid(snap.includeMid || true)
+        setCwFinal(snap.cwFinal)
+        setCbtFinal(snap.cbtFinal)
+        setUeFinal(snap.ueFinal)
+      } else if (/cbt\s+cannot\s+be\s+unticked/i.test(msg)) {
+        setIncludeCBT(snap.includeCBT || true)
+        setIncludeMid(snap.includeMid || true)
+        if (!includeCW && snap.includeCW) {
+          const next = redistributeFinalWeights(false, true, true, { cbt: +snap.cbtFinal || 20 })
+          setCbtFinal(String(next.cbt))
+          setUeFinal(String(next.ue))
+        } else {
+          setCwFinal(snap.cwFinal)
+          setCbtFinal(snap.cbtFinal)
+          setUeFinal(snap.ueFinal)
+        }
+      }
     }
     setFailure(msg || `Failed to save unit details${code ? ` (${code})` : ''}. Please try again.`)
   }
@@ -509,9 +535,9 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
             maxCredits: +credits || 0,
             chapterCount: +numChapters || 0,
             courseUnitRepetitionGuid: repetitionTagGuid || null,
-            mid: includeMid ? 1 : 0,
+            mid: (includeCW || includeCBT || includeMid) ? 1 : 0,
             cw: includeCW ? 1 : 0,
-            ca: includeCBT ? 1 : 0,
+            ca: (includeCW || includeCBT) ? 1 : 0,
             // Confirmed part of the GET .../details response (see
             // CourseUnitDetailFields.approved) — preserve the loaded
             // record's own value rather than forcing it.
@@ -542,9 +568,9 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         // declaration, which the outlines upsert later enforces as a cap.
         chapterCount: +numChapters || 0,
         courseUnitRepetitionGuid: repetitionTagGuid || null,
-        mid: includeMid ? 1 : 0,
+        mid: (includeCW || includeCBT || includeMid) ? 1 : 0,
         cw: includeCW ? 1 : 0,
-        ca: includeCBT ? 1 : 0,
+        ca: (includeCW || includeCBT) ? 1 : 0,
         // No UI control yet — leave the backend's approval/default handling
         // untouched rather than forcing a hardcoded status on create.
         approved: null,
@@ -777,14 +803,27 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
             </div>
             <div className="fg span3">
               <div className="lbl">Include In</div>
-              <div style={{ display: 'flex', gap: 28, marginTop: 8 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', color: 'var(--g700)' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, marginTop: 8 }}>
+                <label
+                  title={includeCW && includeCBT ? 'While Course Work is ticked, Class Test (CBT) stays enabled. Untick Course Work first to untick Class Test.' : undefined}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 13,
+                    cursor: includeCW && includeCBT ? 'not-allowed' : 'pointer',
+                    color: 'var(--g700)',
+                    opacity: includeCW && includeCBT ? 0.78 : 1,
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={includeCBT}
+                    disabled={includeCW && includeCBT}
                     onChange={e => {
                       const checked = e.target.checked
                       setIncludeCBT(checked)
+                      setIncludeMid(checked)
                       if (!checked) {
                         const next = redistributeFinalWeights(includeCW, false, true)
                         setCbtFinal('0')
@@ -797,7 +836,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                         setUeFinal(String(next.ue))
                       }
                     }}
-                    style={{ width: 15, height: 15, accentColor: 'var(--b500)', cursor: 'pointer' }}
+                    style={{ width: 15, height: 15, accentColor: 'var(--b500)', cursor: includeCW && includeCBT ? 'not-allowed' : 'pointer' }}
                   />
                   Class Test
                 </label>
@@ -814,13 +853,21 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                         setCbtFinal(String(next.cbt))
                         setUeFinal(String(next.ue))
                       } else {
-                        if (+cwFinal === 0) {
-                          const next = redistributeFinalWeights(true, includeCBT, true, { cw: 15 })
+                        // CW forces CBT (`mid = 1`): ensure Class Test is ticked too.
+                        const nextCbt = true
+                        setIncludeCBT(nextCbt)
+                        setIncludeMid(nextCbt)
+                        const needCw = +cwFinal === 0
+                        const needCbt = !includeCBT && +cbtFinal === 0
+                        if (needCw || needCbt) {
+                          const fixed: Partial<Record<'cw' | 'cbt', number>> = {}
+                          if (needCw) fixed.cw = 15
+                          if (needCbt) fixed.cbt = 15
+                          const next = redistributeFinalWeights(true, nextCbt, true, fixed)
                           setCwFinal(String(next.cw))
                           setCbtFinal(String(next.cbt))
                           setUeFinal(String(next.ue))
                         }
-                        setIncludeMid(true)
                       }
                     }}
                     style={{ width: 15, height: 15, accentColor: 'var(--b500)', cursor: 'pointer' }}
@@ -828,6 +875,11 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                   Course Work
                 </label>
               </div>
+              {includeCW && includeCBT && (
+                <div className="field-hint" style={{ marginTop: 6 }}>
+                  Class Test (CBT) stays enabled while Course Work is ticked &mdash; untick Course Work first to untick Class Test.
+                </div>
+              )}
             </div>
           </div>
 

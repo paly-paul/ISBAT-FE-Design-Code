@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef } from 'react'
 import Link from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -16,6 +17,7 @@ import { UeScheduleModal } from './_components/UeScheduleModal'
 import { type IaStructureRowDto } from '@/lib/api/assessment/iaCreation'
 import { useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { COURSE_UNITS_KEY, useCourseUnitsByGuids } from '@/hooks/academic/useCourseUnits'
 import {
   useIaCreationSemesters,
   useIaCreationStructure,
@@ -78,12 +80,24 @@ function ScheduleCell({ label, range, rowEditable, canAdd, canEditPerm, addText,
   )
 }
 
+function NotApplicableCell({ tooltip }: { tooltip: string }) {
+  return (
+    <span
+      title={tooltip}
+      className="inline-flex items-center px-2 py-0.5 rounded bg-[var(--g100)] text-g400 text-xs italic select-none cursor-not-allowed"
+    >
+      Not applicable
+    </span>
+  )
+}
+
 function formatDate(dateString: string | null) {
   if (!dateString) return <span className="text-g300">—</span>
   return <span>{new Date(dateString).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' })}</span>
 }
 
 export default function IaCreationPage() {
+  const queryClient = useQueryClient()
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null)
@@ -119,6 +133,7 @@ export default function IaCreationPage() {
     selectedSemesterGuid || null,
     selectedIntakeGuid || null
   )
+  const courseUnitsByGuid = useCourseUnitsByGuids((structureRows ?? []).map(r => r.courseUnitGuid))
   const createMut = useCreateIaStructure()
 
 
@@ -146,6 +161,10 @@ export default function IaCreationPage() {
       showToast(selectedIntakeGuid ? 'Please select Programme and Semester first.' : 'No current academic intake is set.', 'error')
       return
     }
+    // Re-fetch cached course unit CW/CBT flags alongside the IA structure grid.
+    queryClient.invalidateQueries({
+      predicate: q => q.queryKey[0] === COURSE_UNITS_KEY[0] && q.queryKey[2] === 'by-id',
+    })
     refetchStructure()
   }
 
@@ -161,8 +180,8 @@ export default function IaCreationPage() {
         intakeGuid: selectedIntakeGuid,
       })
       setSuccessModal({
-        title: 'IA Structure Created!',
-        subtitle: (res as { message?: string | null } | null)?.message || 'IA Structure created successfully.',
+        title: /already exists/i.test(res.message || '') ? 'IA Structure Already Exists' : 'IA Structure Created!',
+        subtitle: res.message || 'IA Structure created successfully.',
       })
     } catch (err: any) {
       // AuthError carries the envelope's code, not the HTTP status.
@@ -332,7 +351,13 @@ export default function IaCreationPage() {
                     subtitle="No structure created yet. Click Create Structure to generate it."
                   />
                 ) : (
-                  structureRows?.map((row, idx) => (
+                  structureRows?.map((row, idx) => {
+                    const unitFlags = courseUnitsByGuid.get(row.courseUnitGuid)
+                    // Prefer live CW (`cw === 1`) & CBT (`mid === 1`) ticks when loaded so
+                    // pre-cutoff structures with stale component GUIDs still grey out cleanly.
+                    const cbtEnabled = Boolean(row.classTestGuid) && (unitFlags ? unitFlags.mid === 1 : true)
+                    const cwEnabled = Boolean(row.courseworkGuid) && (unitFlags ? unitFlags.cw === 1 : true)
+                    return (
                     <tr key={row.internalAssessmentGuid} className={`text-[13px] ${idx % 2 === 0 ? 'bg-white' : 'bg-[#e7f1f9]'}`}>
                       <td className="text-center">
                         <ActionMenu>
@@ -349,7 +374,7 @@ export default function IaCreationPage() {
 
                       {/* Class Test */}
                       <td className="border-r border-slate-200 px-4 py-3 text-left">
-                        {row.classTestGuid ? (
+                        {cbtEnabled ? (
                           <ScheduleCell
                             range={formatDateRange(row.classTestStartDateTime, row.classTestEndDateTime)}
                             rowEditable={row.canEdit}
@@ -359,13 +384,13 @@ export default function IaCreationPage() {
                             onOpen={() => setSelectedCbtData({ testGuid: row.classTestGuid!, unitCode: row.unitCode ?? '', unitName: row.unitName ?? '' })}
                           />
                         ) : (
-                          <span className="text-g400 text-xs">—</span>
+                          <NotApplicableCell tooltip="Class Test (CBT) is not enabled for this course unit" />
                         )}
                       </td>
 
                       {/* Course Work */}
                       <td className="border-r border-slate-200 px-4 py-3 text-left">
-                        {row.courseworkGuid ? (
+                        {cwEnabled ? (
                           <ScheduleCell
                             range={formatDateRange(row.courseworkStartDateTime, row.courseworkEndDateTime)}
                             rowEditable={row.canEdit}
@@ -375,7 +400,7 @@ export default function IaCreationPage() {
                             onOpen={() => setSelectedCwGuid(row.courseworkGuid)}
                           />
                         ) : (
-                          <span className="text-g400 text-xs">—</span>
+                          <NotApplicableCell tooltip="Course Work is not enabled for this course unit" />
                         )}
                       </td>
 
@@ -425,7 +450,8 @@ export default function IaCreationPage() {
                         )}
                       </td>
                     </tr>
-                  ))
+                    )
+                  })
                 )}
               </tbody>
             </table>
@@ -442,14 +468,20 @@ export default function IaCreationPage() {
         />
       )}
 
-      {viewingRow && (
+      {viewingRow && (() => {
+        const viewFlags = courseUnitsByGuid.get(viewingRow.courseUnitGuid)
+        const viewCbtEnabled = viewFlags ? viewFlags.mid === 1 : true
+        const viewCwEnabled = viewFlags ? viewFlags.cw === 1 : true
+        return (
         <IaStructureViewModal
           row={viewingRow}
           progName={programs?.find(p => p.programGuid === selectedProgramGuid)?.programName || ''}
           semName={semesters?.find(s => s.semesterGuid === selectedSemesterGuid)?.semName || ''}
+          cbtEnabled={viewCbtEnabled}
+          cwEnabled={viewCwEnabled}
           onClose={() => setViewingRow(null)}
-          onEditCw={permissions.edit ? (guid) => setSelectedCwGuid(guid) : undefined}
-          onEditCt={permissions.edit ? (guid) => setSelectedCbtData({
+          onEditCw={permissions.edit && viewCwEnabled ? (guid) => setSelectedCwGuid(guid) : undefined}
+          onEditCt={permissions.edit && viewCbtEnabled ? (guid) => setSelectedCbtData({
             testGuid: guid,
             unitCode: viewingRow.unitCode ?? '',
             unitName: viewingRow.unitName ?? ''
@@ -460,7 +492,8 @@ export default function IaCreationPage() {
             unitName: viewingRow.unitName ?? ''
           }) : undefined}
         />
-      )}
+        )
+      })()}
 
       <CwScheduleModal
         isOpen={!!selectedCwGuid}

@@ -127,9 +127,9 @@ export function ViewCourseUnitModal({ isOpen, onClose, showToast, courseUnitGuid
   const totalTopics = outlines.reduce((sum, o) => sum + (o.topics?.length ?? 0), 0)
 
   const weights = [
-    { key: 'cw',  label: 'Course Work',     short: 'CW',  value: courseUnit.cwWeightage ?? 0,  on: !!courseUnit.cw, color: 'var(--b400)' },
-    { key: 'cbt', label: 'Class Test',      short: 'CBT', value: courseUnit.cbtWeightage ?? 0, on: !!courseUnit.ca, color: 'var(--amber)' },
-    { key: 'ue',  label: 'University Exam', short: 'UE',  value: courseUnit.ueWeightage ?? 0,  on: true,            color: 'var(--green)' },
+    { key: 'cw',  label: 'Course Work',     short: 'CW',  value: courseUnit.cwWeightage ?? 0,  on: !!courseUnit.cw,  color: 'var(--b400)' },
+    { key: 'cbt', label: 'Class Test',      short: 'CBT', value: courseUnit.cbtWeightage ?? 0, on: !!courseUnit.mid, color: 'var(--amber)' },
+    { key: 'ue',  label: 'University Exam', short: 'UE',  value: courseUnit.ueWeightage ?? 0,  on: true,             color: 'var(--green)' },
   ]
   const weightTotal = weights.reduce((sum, w) => sum + w.value, 0)
 
@@ -182,9 +182,8 @@ export function ViewCourseUnitModal({ isOpen, onClose, showToast, courseUnitGuid
 
               <SectionTitle>Assessment Components</SectionTitle>
               <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <IncludedChip label="Mid Term" on={!!courseUnit.mid} />
                 <IncludedChip label="Course Work" on={!!courseUnit.cw} />
-                <IncludedChip label="Class Test (CBT)" on={!!courseUnit.ca} />
+                <IncludedChip label="Class Test (CBT)" on={!!courseUnit.mid} />
               </div>
 
               <SectionTitle>Final Weighting</SectionTitle>
