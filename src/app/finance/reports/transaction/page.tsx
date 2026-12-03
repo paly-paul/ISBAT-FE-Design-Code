@@ -11,7 +11,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { REPORT_MAX_BATCHES, REPORT_MAX_SEMESTERS, useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { getReceiptBookDropdown } from '@/lib/api/finance/receiptBook'
-import { useLedgers } from '@/hooks/finance/useLedgers'
+import { getLedgerDropdown } from '@/lib/api/finance/ledger'
 import { searchVettedRegisteredApplications } from '@/lib/api/admission/applicationFiling'
 import {
   DISCOUNT_LEDGER_CODE, TRANSACTION_REPORT_MAX_LEDGERS, TRANSACTION_REPORT_MAX_OTHER_LEDGERS, TRANSACTION_REPORT_MAX_RECEIPT_BOOKS, TXN_SOURCE,
@@ -120,13 +120,15 @@ export default function TransactionReportPage() {
   // Step 1: the dropdowns load in parallel on page open.
   const intakesQuery = useIntakesDropdown()
   const booksQuery = useQuery({ queryKey: ['finance', 'receipt-books', 'dropdown', 'all'], queryFn: () => getReceiptBookDropdown(true) })
-  const ledgersQuery = useLedgers()
+  // The dropdown endpoint, not GET /ledgers: that one needs the Ledger
+  // master's permission and 403s for users who only run reports.
+  const ledgersQuery = useQuery({ queryKey: ['finance', 'ledgers', 'dropdown'], queryFn: () => getLedgerDropdown() })
   const otherLedgersQuery = useQuery({ queryKey: ['finance', 'ledger-others', 'dropdown'], queryFn: () => getLedgerOthersDropdown() })
   const payTypesQuery = useQuery({ queryKey: ['finance', 'enums', 'payment-types'], queryFn: getFinancePaymentTypes })
   const {
     campusesQuery, sponsorsQuery, programsQuery, semestersQuery, batchesQuery,
     campusOptions, programOptions, semesterOptions, batchOptions, sponsorOptions,
-  } = useReportScopeOptions(form.campusGuid, form.programGuid, form.semesterGuids)
+  } = useReportScopeOptions(form.campusGuid, form.programGuid, form.semesterGuids, { programDropdown: true })
 
   const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` })), [intakesQuery.data])
   // Used-up books are kept (most past receipts came from them), labelled.

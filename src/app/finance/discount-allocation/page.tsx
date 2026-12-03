@@ -7,11 +7,11 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { useSearchStudentsInfinite, useStudentProfile } from '@/hooks/finance/usePaymentConsole'
 import { refugeeLabel, sponsorCategoryLabel, searchStudents, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
-import { useProgramMasters } from '@/hooks/academic/useProgramMaster'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useBatch } from '@/hooks/academic/useBatches'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import { useDiscountsDropdown } from '@/hooks/finance/useDiscounts'
-import { useCooperates } from '@/hooks/finance/useCooperates'
+import { useCooperatesDropdown } from '@/hooks/finance/useCooperates'
 import {
   useStudentDiscount,
   useAssignStudentDiscount,
@@ -189,7 +189,9 @@ function DiscountAllocationContent() {
   // pattern as Payment Console (prefer the server-resolved name, fall back
   // to the client-side lookup only when the server sends null).
   const { data: campuses = [] } = useCampusDropdown(!!profile)
-  const { data: programs = [] } = useProgramMasters(!profile?.programName && !!profile)
+  // Programme dropdown (login only), not the full programme master list,
+  // which needs academic.program.get.
+  const { data: programs = [] } = useProgramDropdown(undefined, !profile?.programName && !!profile)
   // The student's own batch by guid — the /batches list only covers one
   // intake (the current one by default), so an older student's batch
   // wouldn't be in it.
@@ -209,8 +211,9 @@ function DiscountAllocationContent() {
   // Corporate is a dropdown sourced from Finance's own Cooperates catalogue
   // (/finance/cooperates) rather than free text — the value stored/sent as
   // `cop` is the cooperate's GUID (confirmed 2026-09-02 — a cooperate NAME
-  // sent as `cop` 400'd on assign; the field wants cooperateGuid).
-  const { data: cooperates = [] } = useCooperates(!!selectedApplicationGuid)
+  // sent as `cop` 400'd on assign; the field wants cooperateGuid). The list
+  // itself is loaded further down, once it's known whether a corporate
+  // discount is involved.
 
   const [editing, setEditing] = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
@@ -434,6 +437,10 @@ function DiscountAllocationContent() {
   const showCorporateForChoice = discountWantsCorporate(chosenDiscount)
   const assignedDiscount = discountDetail ? discountCatalogue.find(d => d.discountGuid === discountDetail.discountGuid) : undefined
   const showCorporateForAssigned = discountWantsCorporate(assignedDiscount)
+  // Fetched only when a Corporate field or row is actually on screen —
+  // most discounts aren't corporate ones. From the dropdown endpoint: the
+  // paged list needs the Cooperates master's permission and 403'd here.
+  const { data: cooperates = [] } = useCooperatesDropdown(!!selectedApplicationGuid && (showCorporateForChoice || showCorporateForAssigned))
 
   return (
     <>

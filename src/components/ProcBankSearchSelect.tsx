@@ -1,14 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { useProcBank, useProcBanksInfinite } from '@/hooks/finance/useProcBanks'
-import { ProcBank, STATUS_VALUES } from '@/lib/api/finance/procBank'
-import { flattenUniquePages } from '@/lib/pagination'
-
-const PROC_BANK_PAGE_SIZE = 20
-// The list has no status filter, so a page can hold few active banks. Below
-// this many options the dropdown can't scroll, and scrolling is what loads more.
-const MIN_SCROLLABLE_OPTIONS = 8
+import { useActiveProcBankDropdown, useAllProcBankDropdown } from '@/hooks/finance/useProcBanks'
+import type { ProcBankDropdownItem } from '@/lib/api/finance/procBank'
 
 interface Props {
   value: string
@@ -18,29 +11,22 @@ interface Props {
   showAccountCode?: boolean
 }
 
-// Active bank-account picker that loads a page at a time as the list is
-// scrolled. The value is a ProcBank guid, not a generic Banks master row.
+// Active bank-account picker. The value is a ProcBank guid, not a generic
+// Banks master row. Loads GET /proc-banks/dropdown?activeOnly=true (login
+// only, unpaged) — not the paged /proc-banks list, which needs the Proc Bank
+// master's permission and 403'd on Payment Console and the payment edit
+// popups. SearchSelect filters the full list as you type.
 export function ProcBankSearchSelect({ value, onChange, disabled, placeholder = 'Select bank', showAccountCode = false }: Props) {
-  const query = useProcBanksInfinite(PROC_BANK_PAGE_SIZE)
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query
-  const toOption = (b: ProcBank) => ({ value: b.procBankGuid, label: showAccountCode ? `${b.bankName} — ${b.accountCode}` : b.bankName })
-  const options = flattenUniquePages(query.data?.pages ?? [], b => b.procBankGuid)
-    .filter(b => b.status === STATUS_VALUES.Active)
-    .map(toOption)
+  const query = useActiveProcBankDropdown()
+  const toOption = (b: ProcBankDropdownItem) => ({ value: b.procBankGuid, label: showAccountCode ? `${b.bankName} — ${b.accountCode}` : b.bankName })
+  const options = (query.data ?? []).map(toOption)
 
-  // A record's existing bank may be on a page not loaded yet, or no longer
-  // active, so look it up to keep its name showing.
+  // A record's existing bank may no longer be Active — look it up in the
+  // full dropdown (inactive included) so its name still shows.
   const selectedMissing = !!value && !query.isLoading && !options.some(o => o.value === value)
-  const { data: selectedBank } = useProcBank(value || null, selectedMissing)
-  if (selectedMissing && selectedBank) options.unshift(toOption(selectedBank))
-
-  // SearchSelect filters only what's loaded, so searching pulls in the rest to
-  // search all of it. Stops on a failed page: scrolling or retyping tries again.
-  const [search, setSearch] = useState('')
-  const needsMore = !!search.trim() || options.length < MIN_SCROLLABLE_OPTIONS
-  useEffect(() => {
-    if (needsMore && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) fetchNextPage()
-  }, [needsMore, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+  const { data: allBanks } = useAllProcBankDropdown(selectedMissing)
+  const selectedBank = selectedMissing ? allBanks?.find(b => b.procBankGuid.toLowerCase() === value.toLowerCase()) : undefined
+  if (selectedBank) options.unshift(toOption(selectedBank))
 
   return (
     <SearchSelect
@@ -48,12 +34,8 @@ export function ProcBankSearchSelect({ value, onChange, disabled, placeholder = 
       options={options}
       value={value}
       onChange={onChange}
-      onSearch={setSearch}
       disabled={disabled}
       isLoading={query.isLoading}
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      onLoadMore={() => fetchNextPage()}
     />
   )
 }

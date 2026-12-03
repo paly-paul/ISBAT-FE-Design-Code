@@ -52,21 +52,16 @@ export interface ProcBankDropdownItem {
   accountCode: string
 }
 
-// GET /api/v1/finance/proc-banks/dropdown?activeOnly=true
-// (get-proc-bank-dropdown.md): unpaged, sorted by name, any signed-in user.
-export function getActiveProcBankDropdown(): Promise<ProcBankDropdownItem[]> {
-  if (MOCK_AUTH) return Promise.resolve(mockProcBanks.filter(b => b.status === STATUS_VALUES.Active))
-  return apiGet<ProcBankDropdownItem[] | null>('/api/v1/finance/proc-banks/dropdown?activeOnly=true').then(data => data ?? [])
+// GET /api/v1/finance/proc-banks/dropdown (get-proc-bank-dropdown.md):
+// unpaged, sorted by name, any signed-in user. activeOnly=true returns only
+// Active banks; without it, inactive and blocked banks come back too.
+export function getProcBankDropdown(activeOnly: boolean): Promise<ProcBankDropdownItem[]> {
+  if (MOCK_AUTH) return Promise.resolve(activeOnly ? mockProcBanks.filter(b => b.status === STATUS_VALUES.Active) : mockProcBanks)
+  return apiGet<ProcBankDropdownItem[] | null>(`/api/v1/finance/proc-banks/dropdown${activeOnly ? '?activeOnly=true' : ''}`).then(data => data ?? [])
 }
 
-// One page at a time, for scrolling pickers.
-export function getProcBanksPaged(page: number, pageSize: number): Promise<ProcBankListResponse> {
-  if (MOCK_AUTH) {
-    const start = (page - 1) * pageSize
-    return Promise.resolve({ items: mockProcBanks.slice(start, start + pageSize), totalCount: mockProcBanks.length, pageNumber: page, pageSize })
-  }
-  return apiGet<ProcBankListResponse | null>(`/api/v1/finance/proc-banks?page=${page}&pageSize=${pageSize}`)
-    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+export function getActiveProcBankDropdown(): Promise<ProcBankDropdownItem[]> {
+  return getProcBankDropdown(true)
 }
 
 export function createProcBank(input: ProcBankInput): Promise<ProcBank> {

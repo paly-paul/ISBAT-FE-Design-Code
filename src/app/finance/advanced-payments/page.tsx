@@ -17,6 +17,7 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
 import { ActionMenu } from '@/components/ActionMenu'
 import { CancelPaymentModal } from '@/components/modals/finance/CancelPaymentModal'
+import { EditAdvanceDepositModal, EditableAdvanceDeposit } from '@/components/modals/finance/EditAdvanceDepositModal'
 import { CancelledBadge } from '@/components/finance/CancelledBadge'
 import { useCancelPayment, useCancelPermissions } from '@/hooks/finance/usePaymentCancel'
 import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
@@ -61,6 +62,10 @@ export default function Page() {
   const cancelPerms = useCancelPermissions()
   const cancelPayment = useCancelPayment()
   const [cancelTarget, setCancelTarget] = useState<PaymentAdvance | null>(null)
+
+  // Edit a deposit (put-advance-deposit.md). Not tied to a permission yet,
+  // per request (2026-12-03) — shown on every deposit that isn't cancelled.
+  const [editTarget, setEditTarget] = useState<EditableAdvanceDeposit | null>(null)
 
   // Currency column filter → ?currencyGuid= on the list (single value).
   // Options from GET /finance/currencies/dropdown, fetched once the filter is
@@ -177,10 +182,9 @@ export default function Page() {
             <table>
               <thead>
                 <tr>
-                  {cancelPerms.advance && <th style={{ width: 48 }}></th>}
+                  <th style={{ width: 48 }}><span className="sr-only">Actions</span></th>
                   {/* Left-aligned explicitly: globals.css centres the first
-                      column for the usual Actions column, which this table
-                      only has when the user may cancel deposits. */}
+                      column for the usual Actions column. */}
                   <th style={{ textAlign: 'left' }}>Student</th><th>Deposit Code</th><th>Deposit Date</th>
                   <th>Deposited</th>
                   <GuidColumnFilter
@@ -224,17 +228,30 @@ export default function Page() {
                   const status = depositStatus(r.balance, r.amount)
                   return (
                     <tr key={r.paymentAdvanceGuid}>
-                      {cancelPerms.advance && (
-                        <td>
-                          {!r.isCancelled && (
-                            <ActionMenu>
+                      <td>
+                        {!r.isCancelled && (
+                          <ActionMenu>
+                            <button className="btn btn-neu btn-sm" onClick={() => setEditTarget({
+                              paymentAdvanceGuid: r.paymentAdvanceGuid,
+                              advPaymentCode: r.advPaymentCode,
+                              amount: r.amount,
+                              balance: r.balance,
+                              payDate: r.payDate,
+                              bankGuid: r.bank?.bankGuid ?? null,
+                              remarks: r.remarks,
+                              currencyCode: r.currency?.currencyCode ?? null,
+                              studentLabel: `${s.name} · ${s.ref}`,
+                            })}>
+                              <i className="lni lni-pencil-alt"></i> Edit
+                            </button>
+                            {cancelPerms.advance && (
                               <button className="btn btn-neu btn-sm" onClick={() => setCancelTarget(r)}>
                                 <i className="lni lni-ban"></i> Cancel
                               </button>
-                            </ActionMenu>
-                          )}
-                        </td>
-                      )}
+                            )}
+                          </ActionMenu>
+                        )}
+                      </td>
                       <td style={{ textAlign: 'left' }}>
                         <strong>{s.name}</strong>
                         <div className="font-mono text-blue" style={{ fontSize: 11 }}>{s.ref}</div>
@@ -271,6 +288,7 @@ export default function Page() {
         </div>
       </div>
       <NewAdvanceDepositModal isOpen={showNewDeposit} onClose={() => setShowNewDeposit(false)} showToast={showToast} />
+      <EditAdvanceDepositModal isOpen={!!editTarget} onClose={() => setEditTarget(null)} showToast={showToast} target={editTarget} />
       <CancelPaymentModal
         target={cancelTarget && {
           label: `Advance deposit ${cancelTarget.advPaymentCode} · ${cancelTarget.receipt ?? 'no receipt'} · ${fmtAmount(cancelTarget.amount)} ${cancelTarget.currency?.currencyCode ?? ''} · ${studentLabel(cancelTarget).name}`,

@@ -1,6 +1,5 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createLedger, deleteLedger, getLedgerById, getLedgers, getLedgersPaged, Ledger, LedgerInput, updateLedger } from '@/lib/api/finance/ledger'
-import { getNextPageParam } from '@/lib/pagination'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createLedger, deleteLedger, getLedgerById, getLedgers, Ledger, LedgerInput, updateLedger } from '@/lib/api/finance/ledger'
 
 const LEDGERS_KEY = ['ledgers']
 
@@ -17,17 +16,6 @@ export function useLedgers(enabled = true) {
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,
-  })
-}
-
-export function useLedgersInfinite(pageSize: number) {
-  return useInfiniteQuery({
-    queryKey: [...LEDGERS_KEY, 'infinite', pageSize],
-    queryFn: ({ pageParam }) => getLedgersPaged(pageParam, pageSize),
-    initialPageParam: 1,
-    getNextPageParam,
-    staleTime: Infinity,
-    gcTime: Infinity,
   })
 }
 

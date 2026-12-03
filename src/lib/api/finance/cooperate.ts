@@ -35,6 +35,23 @@ export function getCooperates(): Promise<Cooperate[]> {
   return apiGet<CooperateListResponse | null>(`/api/v1/finance/cooperates?page=1&pageSize=${ALL_COOPERATES_PAGE_SIZE}`).then(data => data?.items ?? [])
 }
 
+// GET /cooperates/dropdown?search= — login only, for pickers outside the
+// Cooperates master (the paged list above needs that page's permission and
+// 403'd on Discount Allocation). Requested from the backend 2026-12-03, not
+// in erp-docs yet, so fields are read under either naming the other
+// dropdowns use: the entity's own names, or guid / code / name.
+export function getCooperatesDropdown(search = ''): Promise<Cooperate[]> {
+  const q = search.trim()
+  if (MOCK_AUTH) return Promise.resolve(mockCooperates.filter(c => `${c.cooperateCode} ${c.cooperateName}`.toLowerCase().includes(q.toLowerCase())))
+  type Raw = { cooperateGuid?: string; guid?: string; cooperateCode?: string | null; code?: string | null; cooperateName?: string | null; name?: string | null }
+  return apiGet<Raw[] | null>(`/api/v1/finance/cooperates/dropdown${q ? `?search=${encodeURIComponent(q)}` : ''}`)
+    .then(rows => (rows ?? []).map(r => ({
+      cooperateGuid: r.cooperateGuid ?? r.guid ?? '',
+      cooperateCode: r.cooperateCode ?? r.code ?? '',
+      cooperateName: r.cooperateName ?? r.name ?? '',
+    })).filter(r => r.cooperateGuid))
+}
+
 export function createCooperate(input: CooperateInput): Promise<Cooperate> {
   if (MOCK_AUTH) {
     const cooperate: Cooperate = { cooperateGuid: crypto.randomUUID(), ...input }

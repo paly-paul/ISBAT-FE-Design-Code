@@ -9,8 +9,8 @@ import { searchCampusDropdown } from '@/lib/api/academic/campus'
 import { getCountriesDropdown } from '@/lib/api/academic/country'
 import { searchIntakesDropdown } from '@/lib/api/academic/intake'
 import { dropdownAsPage } from '@/lib/pagination'
-import { getProgramMastersByCampusPaged, getProgramMastersPage } from '@/lib/api/academic/programMaster'
-import { getSponsorCategories } from '@/lib/api/student/sponsor'
+import { getApprovedProgramsByCampus, searchProgramDropdown, type ProgramDropdownItem } from '@/lib/api/academic/programMaster'
+import { getSponsorCategoriesDropdown } from '@/lib/api/student/sponsor'
 import { useFacultyDropdown } from '@/hooks/config/useFaculties'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
@@ -34,6 +34,9 @@ import { StudentSearchFilters } from '@/lib/api/student/studentSearch'
 const campusDropdownPage = dropdownAsPage(searchCampusDropdown)
 const intakeDropdownPage = dropdownAsPage(searchIntakesDropdown)
 const countryDropdownPage = dropdownAsPage(getCountriesDropdown)
+// The dropdown endpoint (login only), not the paged master list, which needs
+// the Sponsor Category master's permission.
+const sponsorDropdownPage = dropdownAsPage(getSponsorCategoriesDropdown)
 
 const STUDENT_PAGE_SIZE = 25
 // The search API's maximum page size — used for "Select all matching".
@@ -303,10 +306,12 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
               <SearchSelect options={[...opt('All programmes'), ...schoolPrograms.map(p => ({ value: p.programGuid, label: p.programName || p.programCode }))]} value={form.programGuid} onChange={setProgram} isLoading={programsLoading} />
             ) : (
               // Scoped to the campus when one is picked, otherwise all programmes.
+              // From the programme dropdown (login only, approved programmes),
+              // not the paged programme master, which needs academic.program.get.
               <InfiniteSearchSelect
                 key={form.campusGuid || 'all'}
-                queryKey={['program-masters', 'bulk-email', form.campusGuid]}
-                fetchPage={(page, size, search) => form.campusGuid ? getProgramMastersByCampusPaged(form.campusGuid, page, size, search) : getProgramMastersPage(page, size, search)}
+                queryKey={['program-dropdown', 'bulk-email', form.campusGuid]}
+                fetchPage={dropdownAsPage<ProgramDropdownItem>(search => form.campusGuid ? getApprovedProgramsByCampus(form.campusGuid, search) : searchProgramDropdown(search))}
                 toOption={p => ({ value: p.programGuid, label: p.programName || p.programCode })}
                 allLabel="All programmes"
                 value={form.programGuid}
@@ -332,11 +337,9 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
             />
           </div>
           <div className="fg"><label className="lbl">Sponsor Category</label>
-            {/* The sponsor-categories list takes page/pageSize only — typed
-                text filters the pages already loaded. */}
             <InfiniteSearchSelect
-              queryKey={['sponsor-categories', 'bulk-email']}
-              fetchPage={page => getSponsorCategories(page, 20)}
+              queryKey={['sponsor-categories', 'dropdown', 'bulk-email']}
+              fetchPage={sponsorDropdownPage}
               toOption={s => ({ value: s.sponsorCategoryGuid, label: s.category })}
               allLabel="All sponsor categories"
               value={form.sponsorCategoryGuid}
