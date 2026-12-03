@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '../client'
+import { apiGet, apiGetBlob, apiPost } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -236,4 +236,38 @@ export function registerStudent(applicationGuid: string, input: RegisterStudentI
     })
   }
   return apiPost<RegisterStudentResponse>(`/api/v1/admissions/registrar-desk/applications/${applicationGuid}/register`, input)
+}
+
+// Admission letter (AdmissionLetterFrontendNote.md). Both endpoints need
+// admission.registration.print and the same entryType: 1 Regular,
+// 2 Lateral Entry, 3 Credit Transfer. The backend doesn't look the type up,
+// so it comes from the registration type chosen at registration — 1, 2 and 3
+// map straight across, 4 (Existing Students) has no letter of its own and
+// uses Regular.
+export function admissionLetterEntryType(registrationTypeId: number): number {
+  return registrationTypeId === 2 || registrationTypeId === 3 ? registrationTypeId : 1
+}
+
+// GET — the PDF itself (AdmissionLetter_{StudentNumber}.pdf), regenerated on
+// every call. Read-only: previewing does not mark the letter issued.
+export function getAdmissionLetterPdf(applicationGuid: string, entryType: number): Promise<{ blob: Blob; filename: string | null }> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock admission letter'], { type: 'application/pdf' }), filename: `AdmissionLetter_${applicationGuid}.pdf` })
+  }
+  return apiGetBlob(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/admission-letter?entryType=${entryType}`)
+}
+
+export interface AdmissionLetterSendResult {
+  applicationGuid: string
+  // UTC. Success means the mail was queued, not delivered.
+  sentOn: string
+}
+
+// POST — emails the letter and marks it issued. No "already sent" block on
+// the server: calling it again sends another mail.
+export function sendAdmissionLetter(applicationGuid: string, entryType: number): Promise<AdmissionLetterSendResult> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ applicationGuid, sentOn: new Date().toISOString() })
+  }
+  return apiPost<AdmissionLetterSendResult>(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/admission-letter/send?entryType=${entryType}`, {})
 }

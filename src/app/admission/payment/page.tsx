@@ -448,6 +448,20 @@ function PaymentPageContent() {
   const noOpenIntake = !intakesLoading && currentIntakeQuery.isSuccess && admissionIntakeQuery.isSuccess && intakes.length === 0
   // Placeholder rows belong to the previous campus.
   const programsByCampus = programQuery.isPlaceholderData ? [] : programQuery.data ?? []
+
+  // Amount = the picked programme's applicationFee (from the by-campus
+  // dropdown). Filled once per programme pick, whether picked here or from
+  // an enquiry, so a refetch never overwrites a manual edit; still editable.
+  const feeFilledForRef = useRef<string | null>(null)
+  const selectedProgram = programsByCampus.find(p => p.programGuid === form.programGuid)
+  const selectedProgramFee = selectedProgram ? (selectedProgram.applicationFee ?? null) : undefined
+  useEffect(() => {
+    if (!form.programGuid) { feeFilledForRef.current = null; return }
+    // undefined = programme list still loading; wait for it.
+    if (selectedProgramFee === undefined || feeFilledForRef.current === form.programGuid) return
+    feeFilledForRef.current = form.programGuid
+    setForm(prev => ({ ...prev, feeAmount: selectedProgramFee != null ? String(selectedProgramFee) : '' }))
+  }, [form.programGuid, selectedProgramFee])
   const { data: semesters = [] } = useSemestersForProgram(form.programGuid, !!form.programGuid)
   const { data: batchTimes = [] } = useBatchTimesDropdown()
   // Active batches of the current admission intake; fetched once programme,
@@ -826,15 +840,12 @@ function PaymentPageContent() {
     setFieldErrors(e)
     setErrorSnapshot({ ...form })
     if (Object.keys(e).length) {
-      showToast('Please fix the highlighted fields', 'error')
       scrollToFirstError(e)
       return
     }
-    // Submit is disabled in this state too; this covers Enter/any other path.
-    if (payDateRateMissing) {
-      showToast('No exchange rate for this currency on this date. Pick another date, or ask Finance to add the rate.', 'error')
-      return
-    }
+    // Submit is disabled in this state, with the message shown under the
+    // amount; this just covers Enter/any other path.
+    if (payDateRateMissing) return
 
     const payload = {
       enquiryGuid: form.enquiryGuid || null,
@@ -1462,7 +1473,7 @@ function PaymentPageContent() {
         initialCurrencyGuid={rateModalCurrencyGuid}
         baseCode={baseCurrency?.currencyCode ?? 'UGX'}
         date={today}
-        onSaved={(code, rate) => { closeModal('exchange-rate'); showToast(`Today's ${code} rate saved: 1 ${code} = ${rate} ${baseCurrency?.currencyCode ?? 'UGX'}.`, 'success') }}
+        onSaved={() => closeModal('exchange-rate')}
       />
       <Toast toast={toast} />
 

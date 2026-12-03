@@ -41,6 +41,7 @@ export default function RegistrationPage() {
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [selectedApplicationGuid, setSelectedApplicationGuid] = useState<string | null>(null)
   const [registeredResult, setRegisteredResult] = useState<RegisterStudentResponse | null>(null)
+  const [registeredLetter, setRegisteredLetter] = useState<{ registrationTypeId: number; documentsVerified: boolean } | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
@@ -214,8 +215,9 @@ export default function RegistrationPage() {
         onClose={() => closeModal('complete-registration-modal')}
         showToast={showToast}
         applicationGuid={selectedApplicationGuid}
-        onRegistered={result => {
+        onRegistered={(result, letter) => {
           setRegisteredResult(result)
+          setRegisteredLetter(letter)
           closeModal('complete-registration-modal')
           openModal('onboard-modal')
         }}
@@ -225,6 +227,8 @@ export default function RegistrationPage() {
         onClose={() => closeModal('onboard-modal')}
         showToast={showToast}
         result={registeredResult}
+        letter={registeredLetter}
+        canPrintLetter={permissions.print}
         nav={id => router.push('/admission/' + id)}
       />
       <Toast toast={toast} />

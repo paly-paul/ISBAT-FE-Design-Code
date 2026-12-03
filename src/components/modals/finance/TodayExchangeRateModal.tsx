@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { useCreateExchangeRate, useExchangeRateExists } from '@/hooks/finance/useExchangeRates'
 import { getMarketRates, marketRateFor } from '@/lib/api/finance/marketRates'
 
@@ -26,6 +27,17 @@ export function TodayExchangeRateModal({ isOpen, onClose, currencies, initialCur
   const [currencyGuid, setCurrencyGuid] = useState('')
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
+  // Set once the rate is saved — the modal swaps to SuccessPopup, and
+  // onSaved fires when that popup closes.
+  const [saved, setSaved] = useState<{ code: string; rate: number } | null>(null)
+  // Stable close for SuccessPopup (its auto-close timer restarts whenever
+  // onClose changes, and parents pass onSaved inline).
+  const savedRef = useRef({ saved, onSaved })
+  useEffect(() => { savedRef.current = { saved, onSaved } })
+  const closeSaved = useCallback(() => {
+    const { saved: s, onSaved: cb } = savedRef.current
+    if (s) cb(s.code, s.rate)
+  }, [])
   const create = useCreateExchangeRate()
   const existing = useExchangeRateExists(currencyGuid || null, date, isOpen)
   const [fetching, setFetching] = useState(false)
@@ -40,11 +52,25 @@ export function TodayExchangeRateModal({ isOpen, onClose, currencies, initialCur
     setFetching(false)
     if (!isOpen) return
     setCurrencyGuid(initialCurrencyGuid ?? currencies[0]?.currencyGuid ?? '')
-    setValue(''); setError(''); setMarket(null)
+    setValue(''); setError(''); setMarket(null); setSaved(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
 
   if (!isOpen) return null
+
+  if (saved) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 400 }}>
+          <SuccessPopup
+            title="Exchange Rate Saved!"
+            subtitle={`Today's rate: 1 ${saved.code} = ${fmtRate(saved.rate)} ${baseCode}.`}
+            onClose={closeSaved}
+          />
+        </div>
+      </div>
+    )
+  }
 
   const currencyCode = currencies.find(c => c.currencyGuid === currencyGuid)?.currencyCode ?? ''
   const alreadySet = !!existing.data?.exists
@@ -81,7 +107,7 @@ export function TodayExchangeRateModal({ isOpen, onClose, currencies, initialCur
     create.mutate(
       { currencyGuid, exRate: rate, exDate: date },
       {
-        onSuccess: () => onSaved(currencyCode, rate),
+        onSuccess: () => setSaved({ code: currencyCode, rate }),
         onError: (e: Error) => setError(e.message || 'Could not save the exchange rate.'),
       },
     )

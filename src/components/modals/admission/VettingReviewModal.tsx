@@ -42,11 +42,14 @@ interface Props extends ModalProps {
   // False when opened from the Waiting List — the application is already
   // waiting, so only Approve/Reject are offered. Defaults to true.
   allowWait?: boolean
+  // Replaces the default "no permission" note when the modal is view-only
+  // for another reason (e.g. opened from Rejected Applications).
+  viewOnlyNote?: string
 }
 
 const WAIT_REMARKS_MAX = 500
 
-export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid, vetApplication, onReject, canApprove = true, canReject = true, canHold = true, allowWait: allowWaitProp = true }: Props) {
+export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid, vetApplication, onReject, canApprove = true, canReject = true, canHold = true, allowWait: allowWaitProp = true, viewOnlyNote }: Props) {
   const allowWait = allowWaitProp && canHold
   const canVet = canApprove || canReject || allowWait
   const { data: detail, isLoading, isError, error } = useVettingApplicationDetail(applicationGuid, isOpen)
@@ -95,7 +98,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
     waitApplication.mutate(
       { applicationGuid, remarks: remarks.trim() || null },
       {
-        onSuccess: () => { setWaited(true); showToast('Applicant placed on hold — waiting for original documents', 'amber') },
+        onSuccess: () => setWaited(true),
         onError: (err: Error) => setFailure(err.message || 'Failed to place application on hold.'),
       },
     )
@@ -373,7 +376,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
           {!canVet ? (
             <div className="info-box" role="note" style={{ fontSize: 13 }}>
               <i className="lni lni-eye" aria-hidden="true"></i>
-              <span>View only. You don&apos;t have permission to approve, reject or hold applications.</span>
+              <span>{viewOnlyNote ?? <>View only. You don&apos;t have permission to approve, reject or hold applications.</>}</span>
             </div>
           ) : (
             // Reject sits apart on the left; Approve is the one primary action.

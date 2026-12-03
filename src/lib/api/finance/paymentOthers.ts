@@ -206,16 +206,22 @@ export interface PenaltyOverdueItem {
 export interface PenaltyFee {
   unitAmount: number     // price of one late submission (CTP / CW1P)
   paidTotal: number      // already paid in the current academic intake; 0 without studentGuid
+  // Suggested amount (2026-12-02): what the student still owes for overdue,
+  // non-exempt items after unused paid credit — worked out by the server, a
+  // multiple of unitAmount, never below 0; 0 without studentGuid. Prefills
+  // the row's amount; only a suggestion, never checked on submit.
+  totalAmount: number
   usage: PenaltyUsage[]  // one line for class tests, two (Coursework 1, 2) for coursework
   overdueItems: PenaltyOverdueItem[]
 }
 
 export function getPenaltyFee(kind: PenaltyKind, studentGuid: string | null): Promise<PenaltyFee> {
   if (MOCK_AUTH) {
-    if (!studentGuid) return Promise.resolve({ unitAmount: 10000, paidTotal: 0, usage: [], overdueItems: [] })
+    if (!studentGuid) return Promise.resolve({ unitAmount: 10000, paidTotal: 0, totalAmount: 0, usage: [], overdueItems: [] })
     return Promise.resolve({
       unitAmount: 10000,
       paidTotal: 30000,
+      totalAmount: 10000,
       usage: kind === 'ClassTest'
         ? [{ courseworkNumber: null, unitsUsed: 1, unitsRemaining: 2 }]
         : [{ courseworkNumber: 1, unitsUsed: 1, unitsRemaining: 2 }, { courseworkNumber: 2, unitsUsed: 0, unitsRemaining: 3 }],
@@ -230,5 +236,5 @@ export function getPenaltyFee(kind: PenaltyKind, studentGuid: string | null): Pr
   const params = new URLSearchParams({ kind })
   if (studentGuid) params.set('studentGuid', studentGuid)
   return apiGet<PenaltyFee>(`/api/v1/finance/other-payment/penalty-fee?${params.toString()}`)
-    .then(data => ({ ...data, usage: data?.usage ?? [], overdueItems: data?.overdueItems ?? [] }))
+    .then(data => ({ ...data, totalAmount: data?.totalAmount ?? 0, usage: data?.usage ?? [], overdueItems: data?.overdueItems ?? [] }))
 }

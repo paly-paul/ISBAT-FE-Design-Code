@@ -13,7 +13,9 @@ import { formatDate } from '@/lib/date'
 
 interface Props extends ModalProps {
   applicationGuid: string | null
-  onRegistered: (result: RegisterStudentResponse) => void
+  // registrationTypeId and documentsVerified go along for the admission
+  // letter: the register response carries neither.
+  onRegistered: (result: RegisterStudentResponse, letter: { registrationTypeId: number; documentsVerified: boolean }) => void
 }
 
 // "—" for null, blank, or the literal string "null" some admission endpoints send.
@@ -97,7 +99,10 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
         },
       },
       {
-        onSuccess: result => onRegistered(result),
+        onSuccess: result => onRegistered(result, {
+          registrationTypeId: +registrationTypeId,
+          documentsVerified: !!detail?.academicDocumentsVerified,
+        }),
         onError: (err: Error) => {
           const code = err instanceof AuthError ? err.code : undefined
           setFailure(err.message || `Failed to register student${code ? ` (${code})` : ''}. Please try again.`)

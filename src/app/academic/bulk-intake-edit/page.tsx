@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { useCalendarBatch, useBulkUpdateCalendarBatch } from '@/hooks/academic/useCalendarBatch'
 import { AcademicCalendarBatchEntryDto } from '@/lib/api/academic/intake'
 import { formatDate } from '@/lib/date'
@@ -161,6 +162,9 @@ export default function Page() {
   // same modal from the diff/confirm view over to SuccessPopup, same as
   // EditIntakeModal/NewIntakeModal etc. do elsewhere in the academic module.
   const [successInfo, setSuccessInfo] = useState<{ title: string; subtitle: string } | null>(null)
+  // Set when that PATCH fails — swaps the modal to FailurePopup; Try Again
+  // returns to the diff view so the same edits can be resubmitted.
+  const [failureMsg, setFailureMsg] = useState<string | null>(null)
 
   // The edit panel always tracks the first selected row in table order — if
   // that row gets unchecked, this naturally falls through to whichever
@@ -318,17 +322,16 @@ export default function Page() {
   // Save Changes button uses, just with a single-entry array. The popup
   // stays open on success too — it swaps from the diff view to SuccessPopup
   // (see the modal render below) rather than closing outright, same as the
-  // rest of the academic module's Edit/New modals. On failure it stays on
-  // the diff view with an error toast so it's still visible to retry against.
+  // rest of the academic module's Edit/New modals. On failure it swaps to
+  // FailurePopup, whose Try Again returns to the diff view to retry.
   async function confirmRowSave(row: AcademicCalendarBatchEntryDto, entry: AcademicCalendarBatchEntryDto) {
     setRowSaving(prev => new Set(prev).add(row.academicCalendarGuid))
     try {
       await bulkUpdate.mutateAsync([entry])
-      showToast(`Updated Intake ${row.intakeCode} Sem ${row.semCode}`)
       setEditingGuids(prev => { const next = new Set(prev); next.delete(row.academicCalendarGuid); return next })
       setSuccessInfo({ title: 'Calendar Updated!', subtitle: `Intake ${row.intakeCode} · Sem ${row.semCode} has been updated successfully.` })
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Save failed — please retry', 'error')
+      setFailureMsg((err instanceof Error && err.message) || 'Save failed. Please try again.')
     } finally {
       setRowSaving(prev => { const next = new Set(prev); next.delete(row.academicCalendarGuid); return next })
     }
@@ -370,11 +373,10 @@ export default function Page() {
     setSaving(true)
     try {
       await bulkUpdate.mutateAsync(entries)
-      showToast(`Updated ${entries.length} calendar entr${entries.length === 1 ? 'y' : 'ies'} successfully`, 'success')
       setSelectedGuids(new Set())
       setSuccessInfo({ title: 'Calendar Updated!', subtitle: `Updated ${entries.length} calendar entr${entries.length === 1 ? 'y' : 'ies'} successfully.` })
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Save failed — please retry', 'error')
+      setFailureMsg((err instanceof Error && err.message) || 'Save failed. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -625,6 +627,8 @@ export default function Page() {
               // the rest of the academic module (EditIntakeModal, NewIntakeModal,
               // etc.) rather than a bespoke success state just for this page.
               <SuccessPopup title={successInfo.title} subtitle={successInfo.subtitle} onClose={closeSuccess} />
+            ) : failureMsg ? (
+              <FailurePopup title="Couldn't Update Calendar" subtitle={failureMsg} onClose={() => setFailureMsg(null)} />
             ) : (
               <>
                 <div className="modal-hdr modal-hdr-blue">

@@ -22,7 +22,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { ProcBankSearchSelect } from '@/components/ProcBankSearchSelect'
 import { useReceiptBookDropdown } from '@/hooks/finance/useReceiptBooks'
 import { useCurrenciesDropdown } from '@/hooks/finance/useCurrencies'
-import { findFinanceCurrency, getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
+import { getDefaultFinanceCurrencyGuid } from '@/hooks/finance/useFinanceCurrencies'
 import { useExchangeRatesByDate, useCreateExchangeRate, ExchangeRate } from '@/hooks/finance/useExchangeRates'
 import { TodayExchangeRateModal } from '@/components/modals/finance/TodayExchangeRateModal'
 import { RatesAlreadySetNote } from '@/components/finance/RatesAlreadySetNote'
@@ -284,6 +284,19 @@ interface ReceiptData {
   advanceMessage: string | null; reRegistrationWarning: string | null
 }
 
+// Other Payment's receipt card — same layout as the tuition one above. The
+// page POSTs each ledger row separately (its own choice — the API accepts
+// several `lines` in one call), so a card can hold several payments, each
+// with its own receipt number and code.
+interface OtherReceiptLine {
+  paymentOtherGuid: string; paymentCode: string; receipt: string | null
+  ledgerName: string; amount: string // display string, "UGX 1,558"
+}
+interface OtherReceiptData {
+  name: string; refNo: string; prog: string; method: string; source: string | null; date: string
+  total: string; lines: OtherReceiptLine[]
+}
+
 function fmtMoney(code: string, n: number) {
   return `${code} ${fmtAmt(n)}`.trim()
 }
@@ -495,7 +508,18 @@ export default function PaymentConsolePage() {
         grievanceDefaultPendingRef.current.add(r.id) // filled once the fee loads
         return { ...r, ledgerOthersGuid: value, amount: '' }
       }
-      return { ...r, ledgerOthersGuid: value, amount: touchesResit || offGrievance ? '' : r.amount }
+      // Penalty: onto it, prefill the preview's totalAmount (editable; 0
+      // leaves it empty); off it, clear that suggestion, same as grievance.
+      const ontoPenalty = penaltyFor(value)
+      const offPenalty = !ontoPenalty && !!penaltyFor(r.ledgerOthersGuid)
+      penaltyDefaultPendingRef.current.delete(r.id)
+      if (ontoPenalty) {
+        const total = ontoPenalty.query.data?.totalAmount
+        if (total !== undefined) return { ...r, ledgerOthersGuid: value, amount: total > 0 ? String(total) : '' }
+        penaltyDefaultPendingRef.current.set(r.id, value) // filled once the preview loads
+        return { ...r, ledgerOthersGuid: value, amount: '' }
+      }
+      return { ...r, ledgerOthersGuid: value, amount: touchesResit || offGrievance || offPenalty ? '' : r.amount }
     }))
     setGrievanceRowError(null)
     setPenaltyRowError(null)
@@ -553,6 +577,14 @@ export default function PaymentConsolePage() {
     const raf = requestAnimationFrame(() => receiptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     return () => cancelAnimationFrame(raf)
   }, [receipt])
+  // Same for an Other Payment save.
+  const [otherReceiptCard, setOtherReceiptCard] = useState<OtherReceiptData | null>(null)
+  const otherReceiptRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!otherReceiptCard) return
+    const raf = requestAnimationFrame(() => otherReceiptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    return () => cancelAnimationFrame(raf)
+  }, [otherReceiptCard])
 
   // ── Apply Advance (tuitionMode === 'adjustment') ────────────────────────
   // Draws down one of this application's own advance deposits against its
@@ -830,19 +862,15 @@ export default function PaymentConsolePage() {
   useEffect(() => {
     if (currencies.length === 0) return
     if (currencyGuid && currencies.some(c => c.currencyGuid === currencyGuid)) return
-    // Defaults to whichever currency the student's own ledgers are actually
-    // billed in, when that's one of the configured ones — falls back to
-    // Finance's own default currency (UGX) otherwise, same as the Other
-    // Payment tab's otherCurrencyGuid default below, rather than whatever
-    // happened to be first in the API's own currency list order. Only runs
-    // when the current selection is missing/no longer valid, so it doesn't
-    // fight a cashier's own pick once one's been made.
-    // Matched case-insensitively against the currency dropdown API's list,
-    // and set to that list's own guid so the picker shows it.
-    const preferred = ledgerTotals.map(t => findFinanceCurrency(currencies, t.currencyGuid)).find(Boolean)
-    setCurrencyGuid(preferred?.currencyGuid ?? getDefaultFinanceCurrencyGuid(currencies))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currencies, ledgerTotals])
+    // Always Finance's default currency (UGX) on a fresh form — the first
+    // payment, after a payment, and after New Payment alike — same as the
+    // Other Payment tab's otherCurrencyGuid default below. It used to prefer
+    // the currency the student's ledgers are billed in, which only ever won
+    // after New Payment (by then the ledgers had loaded), so a USD-billed
+    // student's second payment silently started on USD. Only runs when the
+    // selection is empty/no longer valid, so it never fights the cashier's pick.
+    setCurrencyGuid(getDefaultFinanceCurrencyGuid(currencies))
+  }, [currencies, currencyGuid])
   // Converts Scheduled Bill/Outstanding (regardless of a given ledger's own
   // original currency) into whichever currency is picked above — per
   // request (2026-09-04). Scheduled Amt and Paid deliberately do NOT
@@ -1261,6 +1289,28 @@ export default function PaymentConsolePage() {
   // A rejected penalty amount, shown under that row (client check or the
   // server's 400). Cleared on any edit to the ledger rows.
   const [penaltyRowError, setPenaltyRowError] = useState<{ rowId: number; msg: string } | null>(null)
+  // Rows switched onto a penalty ledger before its preview had loaded (row id
+  // → ledger): they get totalAmount once, when it arrives — never refilled
+  // after the cashier clears the field to type their own amount.
+  const penaltyDefaultPendingRef = useRef<Map<number, string>>(new Map())
+  const ctTotal = ctPenalty.data?.totalAmount
+  const cwTotal = cwPenalty.data?.totalAmount
+  useEffect(() => {
+    const pending = penaltyDefaultPendingRef.current
+    if (pending.size === 0) return
+    const totals = new Map<string, number>()
+    if (ctLedgerGuid && ctTotal !== undefined) totals.set(ctLedgerGuid, ctTotal)
+    if (cwLedgerGuid && cwTotal !== undefined) totals.set(cwLedgerGuid, cwTotal)
+    const ready = [...pending].filter(([, ledger]) => totals.has(ledger))
+    if (ready.length === 0) return
+    ready.forEach(([id]) => pending.delete(id))
+    setOtherLedgerRows(prev => prev.map(r => {
+      const ledger = ready.find(([id]) => id === r.id)?.[1]
+      if (!ledger || r.ledgerOthersGuid !== ledger || r.amount !== '') return r
+      const total = totals.get(ledger) ?? 0
+      return total > 0 ? { ...r, amount: String(total) } : r
+    }))
+  }, [ctTotal, cwTotal, ctLedgerGuid, cwLedgerGuid])
   function penaltyFor(ledgerOthersGuid: string) {
     if (ctLedgerGuid && ledgerOthersGuid === ctLedgerGuid) return { label: 'Class test', query: ctPenalty }
     if (cwLedgerGuid && ledgerOthersGuid === cwLedgerGuid) return { label: 'Coursework', query: cwPenalty }
@@ -1443,8 +1493,12 @@ export default function PaymentConsolePage() {
     setIsSavingOtherBatch(true)
     setGrievanceRowError(null)
     setPenaltyRowError(null)
-    const successRows: [string, string][] = []
-    const otherReceipts: OtherReceiptRef[] = []
+    setOtherReceiptCard(null)
+    // Captured before resetOtherForm clears them — the receipt card shows them.
+    const methodLabel = otherIsAdvance ? 'Advance draw-down' : (PAY_TYPE_LABELS[payTypeNum] ?? `Type ${payTypeNum}`)
+    const sourceLabel = otherIsAdvance && selectedAdvance ? `Advance deposit ${selectedAdvance.advPaymentCode}` : null
+    const receiptLines: OtherReceiptLine[] = []
+    let receiptTotal = 0
     const succeededIds: number[] = []
     let currentRowId: number | null = null
     try {
@@ -1470,14 +1524,26 @@ export default function PaymentConsolePage() {
           receiptNo: result.receipt,
           payDate: otherPayDate, ledgerName, amount: String(result.amount), currencyCode,
         }])
-        successRows.push([ledgerName, `${result.amount.toLocaleString()} ${currencyCode} — Receipt ${result.receipt ?? '—'}`])
-        // No receipt when drawn from an advance deposit — nothing to download.
-        if (result.receipt) otherReceipts.push(result)
+        // receipt is null when drawn from an advance deposit — nothing to print.
+        receiptLines.push({
+          paymentOtherGuid: result.paymentOtherGuid,
+          paymentCode: result.paymentCode,
+          receipt: result.receipt ?? null,
+          ledgerName,
+          amount: fmtMoney(currencyCode, result.amount),
+        })
+        receiptTotal += result.amount
       }
-      setSuccessModal({
-        title: validRows.length > 1 ? `${validRows.length} Other Payments Recorded` : 'Other Payment Recorded',
-        rows: successRows,
-        otherReceipts,
+      // Inline receipt card, same as a tuition payment (no success popup).
+      setOtherReceiptCard({
+        name: profile ? applicantName(profile) : '—',
+        refNo: profile?.appRefNo ?? '—',
+        prog: programName ?? '—',
+        method: methodLabel,
+        source: sourceLabel,
+        date: formatDateTime(new Date()),
+        total: fmtMoney(currencyCode, receiptTotal),
+        lines: receiptLines,
       })
       resetOtherForm()
     } catch (error) {
@@ -1501,6 +1567,33 @@ export default function PaymentConsolePage() {
     }
   }
 
+  // Same jump as the header's Change Student button.
+  function focusStudentSearch() {
+    searchBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const input = searchBoxRef.current?.querySelector('input')
+    input?.focus({ preventScroll: true })
+    input?.select()
+  }
+  // Receipt cards' "Search Another Student": unload the student — details,
+  // receipt card and forms, the same state selectStudent resets — then jump
+  // to an empty search box.
+  function searchAnotherStudent() {
+    setSelectedApplicationGuid(null)
+    setSelectedStudentGuidHint(null)
+    setSearch('')
+    setCommittedSearch('')
+    setActivePayTab('tuition')
+    setTuitionMode('payment')
+    resetPaymentForm()
+    resetAdjustmentForm()
+    setOtherPayments([])
+    resetOtherForm()
+    setOtherReceiptCard(null)
+    setSuccessModal(null)
+    // After the student's sections unmount, so the scroll lands on the box.
+    requestAnimationFrame(focusStudentSearch)
+  }
+
   function selectStudent(applicationGuid: string, name: string, studentGuidHint: string | null) {
     setSelectedApplicationGuid(applicationGuid)
     setSelectedStudentGuidHint(studentGuidHint)
@@ -1513,6 +1606,7 @@ export default function PaymentConsolePage() {
     resetAdjustmentForm()
     setOtherPayments([])
     resetOtherForm()
+    setOtherReceiptCard(null)
     setSuccessModal(null)
     if (name) showToast(`Loaded: ${name}`, 'success')
   }
@@ -1745,10 +1839,7 @@ export default function PaymentConsolePage() {
                 </button>
                 <button
                   className="btn btn-neu btn-sm"
-                  onClick={() => {
-                    searchBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    searchBoxRef.current?.querySelector('input')?.focus({ preventScroll: true })
-                  }}
+                  onClick={focusStudentSearch}
                 >
                   <i className="lni lni-search-alt"></i> Change Student
                 </button>
@@ -2393,7 +2484,7 @@ export default function PaymentConsolePage() {
                             color: 'var(--red)',
                             retry: penalty.query.error.message === OVERDUE_ITEMS_UNAVAILABLE ? () => { penalty.query.refetch() } : undefined,
                           }
-                        : pf ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission. The student has paid ${n(pf.paidTotal)} in this intake.`, color: 'var(--g500)' }
+                        : pf ? { text: `${penalty.label} penalty is UGX ${n(pf.unitAmount)} per late submission. The student has paid ${n(pf.paidTotal)} in this intake.${studentGuid && pf.totalAmount === 0 ? ' Already covered by the student’s paid credit.' : ''}`, color: 'var(--g500)' }
                         : null
                       // One line per usage[] entry, as returned (class test:
                       // one line, courseworkNumber null; coursework: 1 and 2).
@@ -3618,11 +3709,84 @@ export default function PaymentConsolePage() {
                       <i className="lni lni-files"></i> Student Statement
                     </button>
                   )}
-                  {/* Same student, blank form — Change Student moves on to someone else. */}
+                  <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
+                    <i className="lni lni-search-alt"></i> Search Another Student
+                  </button>
+                  {/* Same student, blank form. */}
                   <button className="btn btn-primary flex-1 justify-center" onClick={resetPaymentForm}>← New Payment</button>
                 </div>
               </div>
             )}
+
+            {/* Other Payment receipt — same card as the tuition one above. */}
+            {activePayTab === 'other' && otherReceiptCard && (() => {
+              const printable = otherReceiptCard.lines.filter(l => l.receipt)
+              const receiptNos = printable.map(l => l.receipt as string)
+              return (
+              <div className="card pcx-receipt" ref={otherReceiptRef}>
+                <div className="receipt-print-area border border-g200 rounded-xl p-5 bg-g50">
+                  <div className="text-center mb-4 pb-3 border-b border-g200">
+                    <div className="pc-receipt-check"><i className="lni lni-checkmark-circle"></i></div>
+                    <h3 className="font-bold text-g900" style={{ fontSize: 'var(--fs-lg)' }}>ISBAT University</h3>
+                    <p className="text-g500" style={{ fontSize: 'var(--fs-xs)' }}>Institute of Skill Development And Training</p>
+                    <p className="text-g400" style={{ fontSize: 11 }}><i className="lni lni-map-marker"></i> Kampala, Uganda · erp.isbatuniversity.ac.ug</p>
+                    <div className="font-mono font-bold text-blue mt-2" style={{ fontSize: 14 }}>
+                      {receiptNos.length > 0 ? receiptNos.join(' · ') : otherReceiptCard.lines.map(l => l.paymentCode).join(' · ')}
+                    </div>
+                    <div className="text-g400 uppercase font-bold mt-1" style={{ fontSize: 10, letterSpacing: '.06em' }}>Official Other Payment Receipt</div>
+                  </div>
+                  <div className="pcx-receipt-grid">
+                    <div>
+                      <div className="receipt-row"><span className="text-muted">Student Name</span><span className="font-bold">{otherReceiptCard.name}</span></div>
+                      <div className="receipt-row"><span className="text-muted">App. Ref</span><span className="font-mono text-blue">{otherReceiptCard.refNo}</span></div>
+                      <div className="receipt-row"><span className="text-muted">Programme</span><span>{otherReceiptCard.prog}</span></div>
+                      <div className="receipt-row"><span className="text-muted">Payment Method</span><span>{otherReceiptCard.method}</span></div>
+                      {otherReceiptCard.source && (
+                        <div className="receipt-row"><span className="text-muted">Drawn From</span><span>{otherReceiptCard.source}</span></div>
+                      )}
+                      <div className="receipt-row"><span className="text-muted">Date &amp; Time</span><span>{otherReceiptCard.date}</span></div>
+                    </div>
+                    <div className="pcx-receipt-money">
+                      <div className="pcx-receipt-paid">
+                        <span>Amount Paid</span>
+                        <strong>{otherReceiptCard.total}</strong>
+                      </div>
+                      {/* One row per ledger paid — each was its own payment. */}
+                      {otherReceiptCard.lines.map(l => (
+                        <div key={l.paymentOtherGuid} className="receipt-row">
+                          <span className="text-muted">{l.ledgerName}{l.receipt ? <> · Receipt <span className="font-mono">{l.receipt}</span></> : null}</span>
+                          <span className="font-bold text-green">{l.amount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="text-center text-g400 mt-3 pt-3 border-t border-dashed border-g300" style={{ fontSize: 10 }}>
+                    Received by: Finance Office · ISBAT University<br />
+                    System-generated receipt. Unique code: <span className="font-mono">{otherReceiptCard.lines.map(l => l.paymentCode).join(', ')}</span>
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-3 flex-wrap no-print">
+                  {/* Opens the official server-rendered receipt PDF, one per
+                      receipt; none when drawn from an advance deposit. */}
+                  {printable.map(l => (
+                    <button key={l.paymentOtherGuid} className="btn btn-neu flex-1 justify-center" disabled={printingGuid === l.paymentOtherGuid}
+                      onClick={() => guard('print', () => printReceipt(l.paymentOtherGuid, l.receipt as string, getPaymentOtherReceiptPdf), 'receipts')}>
+                      <i className="lni lni-printer"></i> {printingGuid === l.paymentOtherGuid ? 'Loading receipt…' : printable.length > 1 ? `Print Receipt ${l.receipt}` : 'Print Receipt'}
+                    </button>
+                  ))}
+                  {studentGuid && (
+                    <button className="btn btn-neu flex-1 justify-center" onClick={openStudentStatement}>
+                      <i className="lni lni-files"></i> Student Statement
+                    </button>
+                  )}
+                  <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
+                    <i className="lni lni-search-alt"></i> Search Another Student
+                  </button>
+                  <button className="btn btn-primary flex-1 justify-center" onClick={() => { resetOtherForm(); setOtherReceiptCard(null) }}>← New Payment</button>
+                </div>
+              </div>
+              )
+            })()}
           </div>
         </>
         )}
@@ -3729,7 +3893,7 @@ export default function PaymentConsolePage() {
         initialCurrencyGuid={rateModal.currencyGuid}
         baseCode={baseCurrency?.currencyCode ?? 'UGX'}
         date={todayYmd()}
-        onSaved={(code, rate) => { setRateModal({ open: false }); showToast(`Today's ${code} rate saved: 1 ${code} = ${rate} ${baseCurrency?.currencyCode ?? 'UGX'}.`, 'success') }}
+        onSaved={() => setRateModal({ open: false })}
       />
       <Toast toast={toast} />
     </>

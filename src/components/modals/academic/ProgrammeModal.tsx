@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCourseUnitById } from '@/lib/api/academic/courseUnit'
 import { DocumentPreviewModal } from '../shared/DocumentPreviewModal'
@@ -286,6 +286,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   const [copySourceId, setCopySourceId] = useState('')
   // Index of the semester awaiting delete confirmation (Step 2), or null.
   const [semToRemove, setSemToRemove] = useState<number | null>(null)
+  // Semester whose delete was refused (not the last one) — explained inline under its row.
+  const [semRemoveBlocked, setSemRemoveBlocked] = useState<number | null>(null)
   const [copySearch, setCopySearch] = useState('')
   const [committedCopySearch, setCommittedCopySearch] = useState('')
   const [copyPickerOpen, setCopyPickerOpen] = useState(false)
@@ -938,7 +940,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     setStep1Errors(prev => ({ ...prev, ...e }))
     setStep(1)
     scrollToFirstError(e)
-    showToast(msg, 'error')
     return true
   }
 
@@ -967,13 +968,9 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
   // Step 1's Update Basic Details in Edit mode — calls PUT /api/v1/academic/program-master/{programGuid}
   async function handleStep1Update() {
-    if (!validateStep1()) {
-      showToast('Please check the form for required fields', 'error')
-      return
-    }
+    if (!validateStep1()) return
     if (!programGuid) {
       setFailure('Programme GUID is missing.')
-      showToast('Programme GUID is missing.', 'error')
       return
     }
     if (step1Unchanged) { setStep(2); return }
@@ -1010,7 +1007,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           ? (err.message || `Failed to update basic details${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update basic details. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
     }
   }
 
@@ -1019,7 +1015,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (!validateStep2()) return
     if (!programGuid) {
       setFailure('Programme GUID is missing.')
-      showToast('Programme GUID is missing.', 'error')
       return
     }
     if (step2Unchanged) { setStep(3); return }
@@ -1041,7 +1036,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (unitsPayload.some(u => !u.semesterGuid)) {
       const msg = 'Some course units could not resolve their semester ID. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
       return
     }
 
@@ -1063,7 +1057,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           ? (err.message || `Failed to update course units${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update course units. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
     }
   }
 
@@ -1071,13 +1064,10 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   async function handleStep3Update() {
     if (!programGuid) {
       setFailure('Programme GUID is missing.')
-      showToast('Programme GUID is missing.', 'error')
       return
     }
-    if (!allFeeComplete) {
-      showToast('Please complete required fee structure details', 'error')
-      return
-    }
+    // The Update button is disabled until this holds; this is just a guard.
+    if (!allFeeComplete) return
     if (step3Unchanged) {
       handleClose()
       router.push('/academic/programme-master')
@@ -1107,7 +1097,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
         if (feeLines.some(l => !l.semesterGuid)) {
           const msg = 'Some fee lines could not resolve their semester ID. Please ensure each semester is configured.'
           setFailure(msg)
-          showToast(msg, 'error')
           return
         }
 
@@ -1167,7 +1156,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           ? (err.message || `Failed to update fee structure${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update fee structure. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
     }
   }
 
@@ -1199,7 +1187,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       const code = err instanceof AuthError ? err.code : undefined
       const msg = err instanceof Error ? (err.message || `Failed to save programme details${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save programme details. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
     }
   }
 
@@ -1213,7 +1200,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (!createdProgramGuid) {
       const msg = 'Programme details have not been saved yet — go back to Step 1.'
       setFailure(msg)
-      showToast(msg, 'error')
       return
     }
 
@@ -1236,7 +1222,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (units.some(u => !u.semesterGuid)) {
       const msg = 'Course units can\'t be saved yet — the server hasn\'t provided a semester ID for this programme. This is a known backend gap, not something fixable from this form.'
       setFailure(msg)
-      showToast(msg, 'error')
       return
     }
 
@@ -1249,7 +1234,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       const code = err instanceof AuthError ? err.code : undefined
       const msg = err instanceof Error ? (err.message || `Failed to save course units${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save course units. Please try again.'
       setFailure(msg)
-      showToast(msg, 'error')
     }
   }
 
@@ -1380,13 +1364,12 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       updateProgramMasterComplete.mutate(
         { programGuid, input: updateInput },
         {
-          onSuccess: () => { setSaved(true); showToast('Programme updated successfully', 'success') },
+          onSuccess: () => setSaved(true),
           onError: (error: Error) => {
             if (applyStep1ServerError(error)) return
             const code = error instanceof AuthError ? error.code : undefined
             const msg = error.message || `Failed to update programme${code ? ` (${code})` : ''}. Please try again.`
             setFailure(msg)
-            showToast(msg, 'error')
           },
         },
       )
@@ -1406,7 +1389,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (!createdProgramGuid) {
       const msg = 'Programme details have not been saved yet — go back to Step 1.'
       setFailure(msg)
-      showToast(msg, 'error')
       return
     }
 
@@ -1450,7 +1432,6 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     if (feeStructuresPayload.some(s => s.feeLines.some(l => !l.semesterGuid))) {
       const msg = 'Fee structure can\'t be saved yet — the server hasn\'t provided a semester ID for this programme. This is a known backend gap, not something fixable from this form.'
       setFailure(msg)
-      showToast(msg, 'error')
       return
     }
 
@@ -1460,12 +1441,10 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           await saveFeeStructureComplete.mutateAsync(payload)
         }
         setSaved(true)
-        showToast('Programme saved successfully', 'success')
       } catch (err) {
         const code = err instanceof AuthError ? err.code : undefined
         const msg = err instanceof Error ? (err.message || `Failed to save fee structure${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save fee structure. Please try again.'
         setFailure(msg)
-        showToast(msg, 'error')
       }
     })()
   }
@@ -1642,6 +1621,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     setFeeAccordion(a => Math.min(a, n - 1))
   }
   function addSemester() {
+    setSemRemoveBlocked(null)
     setSemUnits(prev => [...prev, []])
     setSemLabels(prev => [...prev, `Semester ${prev.length + 1}`])
     setSemGuids(prev => [...prev, ''])
@@ -1656,13 +1636,15 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   function requestRemoveSemester(index: number) {
     const last = semUnits.length - 1
     if (index !== last) {
-      showToast(`Remove ${semLabels[last] ?? `Semester ${last + 1}`} first — semesters can only be removed from the end.`, 'warning')
+      setSemRemoveBlocked(index)
       return
     }
+    setSemRemoveBlocked(null)
     setSemToRemove(index)
   }
   function removeSemester(index: number) {
     if (semUnits.length <= 1 || index !== semUnits.length - 1) return
+    setSemRemoveBlocked(null)
     setSemUnits(prev => prev.filter((_, i) => i !== index))
     setSemLabels(prev => prev.filter((_, i) => i !== index))
     setSemGuids(prev => prev.filter((_, i) => i !== index))
@@ -1683,11 +1665,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     return semUnits.slice(0, si).findIndex(units => units.length === 0)
   }
   function addUnit(si: number, opt: CourseUnitPickOption) {
-    const gap = firstEmptySemesterBefore(si)
-    if (gap >= 0) {
-      showToast(`Add course units to ${semLabels[gap] ?? `Semester ${gap + 1}`} first — semesters must be filled in order.`, 'error')
-      return
-    }
+    // The picker is disabled with an inline warning while this holds; this is just a guard.
+    if (firstEmptySemesterBefore(si) >= 0) return
     setSemUnits(prev => prev.map((units, i) =>
       i === si ? [...units, { id: nextCUId++, guid: opt.value, code: opt.code, name: opt.name, credits: opt.credits, unitType: '', unitCat: '', streamGuid: '' }] : units
     ))
@@ -2353,8 +2332,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                     // Only when every unit's credits are known (see CUItem.credits).
                     const totalCredits = semUnitsForSem.every(u => u.credits != null) ? semUnitsForSem.reduce((s, u) => s + (u.credits ?? 0), 0) : null
                     return (
+                      <Fragment key={i}>
                       <div
-                        key={i}
                         onClick={() => { setActiveAcc(i); setExpandedUnitId(null) }}
                         style={{
                           display: 'flex', alignItems: 'center', gap: 8,
@@ -2381,6 +2360,12 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                           ><i className="lni lni-trash-can" style={{ fontSize: 12 }}></i></button>
                         )}
                       </div>
+                      {semRemoveBlocked === i && (
+                        <p className="field-err" role="alert" style={{ color: 'var(--red)', fontSize: 12, margin: '2px 10px 6px' }}>
+                          Remove {semLabels[semUnits.length - 1] ?? `Semester ${semUnits.length}`} first — semesters can only be removed from the end.
+                        </p>
+                      )}
+                      </Fragment>
                     )
                   })}
                 </div>

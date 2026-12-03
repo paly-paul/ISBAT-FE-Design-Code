@@ -8,6 +8,8 @@ import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { ViewProgrammeModal } from '@/components/modals/academic/ViewProgrammeModal'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -39,6 +41,8 @@ export default function Page() {
   
   const [viewingProgramGuid, setViewingProgramGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ programGuid: string; progName: string } | null>(null)
+  // Approve outcome — SuccessPopup / FailurePopup, like the module's other submits.
+  const [outcome, setOutcome] = useState<{ ok: boolean; title: string; subtitle: string } | null>(null)
 
   // Debounced so the backend's ?search= isn't hit on every keystroke, and
   // held at '' (falling back to the unfiltered list) until MIN_SEARCH_CHARS
@@ -80,10 +84,18 @@ export default function Page() {
     setSearch('')
   }
 
-  function handleApprove(programGuid: string, isApproved: boolean) {
+  function handleApprove(programGuid: string, progName: string, isApproved: boolean) {
     updateProgramApproval.mutate({ programGuid, isApproved }, {
-      onSuccess: () => showToast(`Programme ${isApproved ? 'approved' : 'rejected'} successfully`, 'success'),
-      onError: (error: Error) => showToast(error.message || 'Failed to update approval', 'error'),
+      onSuccess: () => setOutcome({
+        ok: true,
+        title: isApproved ? 'Programme Approved!' : 'Programme Rejected',
+        subtitle: `${progName} has been ${isApproved ? 'approved' : 'rejected'} successfully.`,
+      }),
+      onError: (error: Error) => setOutcome({
+        ok: false,
+        title: isApproved ? "Couldn't Approve Programme" : "Couldn't Reject Programme",
+        subtitle: error.message || 'Failed to update approval. Please try again.',
+      }),
     })
   }
 
@@ -221,7 +233,7 @@ export default function Page() {
                     <td>
                       <ActionMenu>
                         <button className="btn btn-neu btn-sm" onClick={() => openViewModal(r.programGuid)}><i className="lni lni-eye"></i> View</button>
-                        {permissions.approve && <button className="btn btn-neu btn-sm" style={{ color: 'var(--green, #10b981)' }} onClick={() => handleApprove(r.programGuid, true)}><i className="lni lni-checkmark"></i> Approve</button>}
+                        {permissions.approve && <button className="btn btn-neu btn-sm" style={{ color: 'var(--green, #10b981)' }} onClick={() => handleApprove(r.programGuid, r.progName, true)}><i className="lni lni-checkmark"></i> Approve</button>}
                         {permissions.delete && <button className="btn btn-neu btn-sm" style={{ color: 'var(--danger, #ef4444)' }} onClick={() => setDeleteTarget({ programGuid: r.programGuid, progName: r.progName })}><i className="lni lni-trash-can"></i> Delete</button>}
                       </ActionMenu>
                     </td>
@@ -253,6 +265,16 @@ export default function Page() {
         programGuid={viewingProgramGuid}
       />
 
+      {outcome?.ok && (
+        <SuccessPopupModal title={outcome.title} subtitle={outcome.subtitle} onClose={() => setOutcome(null)} />
+      )}
+      {outcome && !outcome.ok && (
+        <div className="modal-overlay open" style={{ zIndex: 680 }}>
+          <div className="modal" style={{ maxWidth: 420 }} role="dialog" aria-modal="true">
+            <FailurePopup title={outcome.title} subtitle={outcome.subtitle} onClose={() => setOutcome(null)} />
+          </div>
+        </div>
+      )}
       <Toast toast={toast} />
 
       {deleteTarget && (
