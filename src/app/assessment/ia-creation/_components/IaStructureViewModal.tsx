@@ -11,6 +11,8 @@ interface Props {
   row: IaStructureRowDto | null
   progName: string
   semName: string
+  cbtEnabled?: boolean
+  cwEnabled?: boolean
   onClose: () => void
   onEditCw?: (courseworkGuid: string) => void
   onEditCt?: (classTestGuid: string) => void
@@ -131,7 +133,7 @@ function UeSection({ examGuid }: { examGuid: string }) {
   )
 }
 
-export function IaStructureViewModal({ row, progName, semName, onClose, onEditCw, onEditCt, onEditUe }: Props) {
+export function IaStructureViewModal({ row, progName, semName, cbtEnabled = true, cwEnabled = true, onClose, onEditCw, onEditCt, onEditUe }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>('CT')
   // Combined units: which of the two university exams the UE tab shows.
   const [ueKind, setUeKind] = useState<UeKind>('theory')
@@ -144,8 +146,11 @@ export function IaStructureViewModal({ row, progName, semName, onClose, onEditCw
     }
   }, [row])
 
-  const { data: ct, isLoading: ctLoading, isError: ctError, error: ctErr } = useIaTestSchedule(row?.classTestGuid || null)
-  const { data: cw, isLoading: cwLoading, isError: cwError, error: cwErr } = useIaCwSchedule(row?.courseworkGuid || null)
+  const hasCbt = Boolean(row?.classTestGuid) && cbtEnabled
+  const hasCw = Boolean(row?.courseworkGuid) && cwEnabled
+
+  const { data: ct, isLoading: ctLoading, isError: ctError, error: ctErr } = useIaTestSchedule(hasCbt ? row!.classTestGuid : null)
+  const { data: cw, isLoading: cwLoading, isError: cwError, error: cwErr } = useIaCwSchedule(hasCw ? row!.courseworkGuid : null)
 
   // Same sliding underline as the Academic view modals.
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement>>>({})
@@ -189,8 +194,8 @@ export function IaStructureViewModal({ row, progName, semName, onClose, onEditCw
 
   const footerEdit =
     !editable ? null
-      : activeTab === 'CT' && row.classTestGuid && onEditCt ? () => { onClose(); onEditCt(row.classTestGuid!) }
-      : activeTab === 'CW' && row.courseworkGuid && onEditCw ? () => { onClose(); onEditCw(row.courseworkGuid!) }
+      : activeTab === 'CT' && hasCbt && onEditCt ? () => { onClose(); onEditCt(row.classTestGuid!) }
+      : activeTab === 'CW' && hasCw && onEditCw ? () => { onClose(); onEditCw(row.courseworkGuid!) }
       : activeTab === 'UE' && ueGuid && onEditUe ? () => { onClose(); onEditUe(ueGuid) }
       : null
 
@@ -231,8 +236,8 @@ export function IaStructureViewModal({ row, progName, semName, onClose, onEditCw
             <Grid>
               {context}
               <SectionTitle>Class Test Schedule</SectionTitle>
-              {!row.classTestGuid ? (
-                <EmptyBox icon="lni-pencil">This unit has no class test.</EmptyBox>
+              {!hasCbt ? (
+                <EmptyBox icon="lni-pencil">Not applicable &mdash; Class Test (CBT) is not enabled for this course unit.</EmptyBox>
               ) : ctLoading ? (
                 <LoadingBox>Loading class test details…</LoadingBox>
               ) : ctError || !ct ? (
@@ -258,8 +263,8 @@ export function IaStructureViewModal({ row, progName, semName, onClose, onEditCw
             <Grid>
               {context}
               <SectionTitle>Course Work Schedule</SectionTitle>
-              {!row.courseworkGuid ? (
-                <EmptyBox icon="lni-book">This unit has no course work.</EmptyBox>
+              {!hasCw ? (
+                <EmptyBox icon="lni-book">Not applicable &mdash; Course Work is not enabled for this course unit.</EmptyBox>
               ) : cwLoading ? (
                 <LoadingBox>Loading course work details…</LoadingBox>
               ) : cwError || !cw ? (

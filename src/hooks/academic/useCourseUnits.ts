@@ -7,7 +7,7 @@ import {
 import { upsertCourseUnitOutlines, UpsertCourseUnitOutlineInput } from '@/lib/api/academic/courseUnitOutlines'
 import { getNextPageParam } from '@/lib/pagination'
 
-const COURSE_UNITS_KEY = ['courseUnits']
+export const COURSE_UNITS_KEY = ['courseUnits']
 
 // Real server-side pagination, page/pageSize/search as part of the query
 // key so each combination is cached independently — same convention as

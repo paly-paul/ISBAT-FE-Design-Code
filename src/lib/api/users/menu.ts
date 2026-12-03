@@ -285,6 +285,7 @@ const mockMenu: MenuNode[] = [
       leaf('Specialization Management', 'graduation', '/student/specialization'),
       leaf('Termination Reason Master', 'shield', '/student/termination-reasons'),
       leaf('Feedback Master', 'comments', '/student/feedback-master'),
+      leaf('Exit Survey Master', 'clipboard', '/student/exit-survey-master'),
       leaf('Student Category Master', 'users', '/config/student-category-master'),
       leaf('Service Category Master', 'list', '/config/service-category-master'),
     ]),
