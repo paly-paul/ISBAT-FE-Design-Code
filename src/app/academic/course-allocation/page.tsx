@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -196,6 +197,9 @@ export default function CourseAllocationPage() {
   // action. Delete stays toast-only, matching how the other pages in this
   // module treat deletes vs. saves differently too.
   const [saved, setSaved] = useState<{ title: string; subtitle: string } | null>(null)
+  // Save failed — FailurePopup over the still-open form, so Try Again goes
+  // straight back to the filled-in fields.
+  const [failure, setFailure] = useState<{ title: string; subtitle: string } | null>(null)
 
   const totalCount = list.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -304,7 +308,7 @@ export default function CourseAllocationPage() {
         onError: (error: Error) => {
           const fieldErr = serverFieldError(error)
           if (fieldErr) { setErrors(p => ({ ...p, ...fieldErr })); scrollToFirstError(fieldErr); return }
-          showToast(error.message || 'Failed to update the allocation. Please try again.', 'error')
+          setFailure({ title: "Couldn't Update Allocation", subtitle: error.message || 'Failed to update the allocation. Please try again.' })
         },
       },
     )
@@ -343,7 +347,7 @@ export default function CourseAllocationPage() {
             scrollToFirstError(fieldErr)
             return
           }
-          showToast(error.message || 'Failed to allocate course unit. Please try again.', 'error')
+          setFailure({ title: "Couldn't Allocate Course Unit", subtitle: error.message || 'Failed to allocate course unit. Please try again.' })
         },
       },
     )
@@ -731,6 +735,14 @@ export default function CourseAllocationPage() {
         <div className="modal-overlay open">
           <div className="modal" style={{ maxWidth: 400 }}>
             <SuccessPopup title={saved.title} subtitle={saved.subtitle} onClose={() => setSaved(null)} />
+          </div>
+        </div>
+      )}
+
+      {failure && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 400 }}>
+            <FailurePopup title={failure.title} subtitle={failure.subtitle} onClose={() => setFailure(null)} />
           </div>
         </div>
       )}

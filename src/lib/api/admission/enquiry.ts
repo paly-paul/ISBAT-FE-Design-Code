@@ -32,8 +32,9 @@ export interface EnquiryInput {
   // (which has no guid at all).
   countryGuid: string
   dob: string
-  // Optional per post-enquiry.md: 0 = Male, 1 = Female, 2 = Other.
-  gender: number | null
+  // Required since 2026-12-02 (post-enquiry.md): 0 = Male, 1 = Female,
+  // 2 = Other. 400 validation_error "Gender is required." / "Gender is invalid.".
+  gender: number
   remarks: string | null
   programGuid: string | null
   // Isbat Enquiry Source guid (enquirySource.ts's isbatSourceGuid) — a
@@ -179,11 +180,14 @@ export interface EnquiryCounts {
 // 404 "Advisor not found." for an unknown guid (nothing saved). The PUT
 // response still has null advisorName/campusName/programName — refetch GET
 // /enquiries/{guid} for names (useUpdateEnquiry invalidates it).
+// gender is required since 2026-12-02 (0 Male, 1 Female, 2 Other) — every
+// update without it is a 400 "Gender is required.".
 export interface EnquiryUpdateInput {
   advisorGuid?: string | null
   enquiryStatusGuid?: string | null
   programGuid?: string | null
   campusGuid: string
+  gender: number
 }
 
 let mockEnquirySeq = 1
@@ -439,6 +443,7 @@ export function updateEnquiry(guid: string, input: EnquiryUpdateInput, scope: En
     if (input.advisorGuid !== undefined) existing.advisorGuid = input.advisorGuid
     if (input.programGuid !== undefined) existing.programGuid = input.programGuid
     existing.campusGuid = input.campusGuid
+    existing.gender = input.gender
     return Promise.resolve(existing)
   }
   return apiPut<Enquiry>(enquiryPath(guid, scope), input)

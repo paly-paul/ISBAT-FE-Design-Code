@@ -81,7 +81,10 @@ export default function SchedulePage() {
   function changeLecturer(v: string) { setLecturerGuid(v); setCourseUnitGuid(''); setChecked(new Set()) }
   function changeUnit(v: string) { setCourseUnitGuid(v); setChecked(new Set()) }
   function changeBatchTime(v: string) { setBatchTimeGuid(v); setChecked(new Set()) }
-  function resetContext() { setLecturerGuid(''); setCourseUnitGuid(''); setChecked(new Set()) }
+  function resetContext() { setLecturerGuid(''); setCourseUnitGuid(''); setChecked(new Set()); setCtxSubmitted(false) }
+  // Set when a slot is clicked before the context is complete — shows the
+  // missing fields' messages under them; each clears once its field is filled.
+  const [ctxSubmitted, setCtxSubmitted] = useState(false)
   function toggleBatch(k: string) { setChecked(prev => { const s = new Set(prev); if (s.has(k)) s.delete(k); else s.add(k); return s }) }
 
   const isEditable = !!intakeGuid && !!ttIntakes?.editableIntakeGuids.includes(intakeGuid)
@@ -133,8 +136,9 @@ export default function SchedulePage() {
   const del = useDeleteTimetable()
 
   function openAdd(day: Weekday, slot: TimeSlotDropdownItem) {
-    if (!isEditable) { showToast('This intake is view-only — pick the current or next intake to schedule.', 'error'); return }
-    if (!contextReady) { showToast('Set the lecturer, course unit and at least one batch first.', 'error'); return }
+    // View-only is already explained by the info box above the scheduler.
+    if (!isEditable) return
+    if (!contextReady) { setCtxSubmitted(true); return }
     setModal({
       mode: 'add',
       lecturerGuid, lecturerName,
@@ -149,7 +153,7 @@ export default function SchedulePage() {
 
   // Edit pre-fills from the entry itself — it carries every GUID and name.
   function openEdit(e: TimetableEntry) {
-    if (!isEditable) { showToast('This intake is view-only.', 'error'); return }
+    if (!isEditable) return
     const u = entryUnits(e)
     setModal({
       mode: 'edit',
@@ -327,6 +331,7 @@ export default function SchedulePage() {
                   disabled={!intakeGuid}
                   isLoading={lecturersLoading}
                 />
+                {ctxSubmitted && !lecturerGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>Select a lecturer</p>}
               </div>
 
               <div className="g2" style={{ gap: 8, alignItems: 'end' }}>
@@ -340,6 +345,7 @@ export default function SchedulePage() {
                     disabled={!lecturerGuid}
                     isLoading={unitsLoading}
                   />
+                  {ctxSubmitted && !courseUnitGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>Select a course unit</p>}
                 </div>
                 <div className="fg">
                   <label className="lbl" htmlFor="tt-load">Load (hrs)</label>
@@ -386,6 +392,7 @@ export default function SchedulePage() {
                     )
                   })}
                 </div>
+                {ctxSubmitted && selectedBatches.length === 0 && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>Select at least one batch</p>}
               </div>
 
               <div className="tt-unavailable" title="Needs a batch coverage API">

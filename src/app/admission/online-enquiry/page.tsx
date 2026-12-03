@@ -177,6 +177,7 @@ export default function OnlineEnquiryPage() {
     if (!email.trim())     e.email     = 'Email is required'
     else if (!isValidEnquiryEmail(email)) e.email = 'Enter a valid email'
     else if (!isVerifiedFor(verifiedEmail, email)) e.email = 'Verify the email before saving'
+    if (gender === '')      e.gender    = 'Gender is required.'
     if (!dob)               e.dob       = 'Date of Birth is required'
     else if (dob > yearsAgoYmd(MIN_AGE_YEARS)) e.dob = dobRangeMessage()
     if (notes.trim().length > REMARKS_MAX) e.notes = `Notes must be ${REMARKS_MAX} characters or fewer`
@@ -217,7 +218,7 @@ export default function OnlineEnquiryPage() {
         emailVerificationToken: verifiedEmail?.token ?? '',
         countryGuid,
         dob: `${dob}T00:00:00`,
-        gender: gender === '' ? null : +gender,
+        gender: +gender,
         remarks: notes.trim() || null,
         programGuid,
         isbatSourceGuid: isbatSourceGuid || null,
@@ -255,6 +256,7 @@ export default function OnlineEnquiryPage() {
             : code === 'not_found' && /^mobile country/i.test(msg) ? 'phone'
             :
             code === 'validation_error' && /mobile/i.test(msg) ? 'phone'
+            : code === 'validation_error' && /^gender/i.test(msg) ? 'gender'
             : code === 'validation_error' && /age must be|dob|birth/i.test(msg) ? 'dob'
             : code === 'validation_error' && /remarks/i.test(msg) ? 'notes'
             : code === 'validation_error' && /email/i.test(msg) ? 'email'
@@ -306,8 +308,9 @@ export default function OnlineEnquiryPage() {
             {errors.lastName && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.lastName}</p>}
           </div>
           <div className="fg">
-            <label className="lbl">Gender</label>
-            <SearchSelect placeholder="— select —" options={genderOptions} value={gender} onChange={setGender} />
+            <label className="lbl">Gender <span className="text-clr-red">*</span></label>
+            <SearchSelect placeholder="— select —" options={genderOptions} value={gender} onChange={v => { setGender(v); clearError('gender') }} />
+            {errors.gender && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.gender}</p>}
           </div>
           <div className="fg">
             <label className="lbl">Phone <span className="text-clr-red">*</span></label>

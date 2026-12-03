@@ -330,7 +330,7 @@ export default function OdelApplicationPage() {
     setLookupRef(''); setLookupEmail(''); setLookupErrors({}); setLookupFailed(null)
     setQualForm(EMPTY_QUAL); setQualErrors({})
     setPhotoLocal(null); setPhotoError(null)
-    setSlipLocal(null); setSlipError(null)
+    setSlipLocal(null); setSlipError(null); setQualMissing(false)
   }
 
   function switchMode(next: 'new' | 'existing') {
@@ -706,6 +706,8 @@ export default function OdelApplicationPage() {
   const [slipLocal, setSlipLocal] = useState<File | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [slipError, setSlipError] = useState<string | null>(null)
+  // Submit was tried with no qualifications — message shows under the status checklist.
+  const [qualMissing, setQualMissing] = useState(false)
   const [photoDrag, setPhotoDrag] = useState(false)
   const [slipDrag, setSlipDrag] = useState(false)
   const photoLocalUrl = useObjectUrl(photoLocal)
@@ -772,34 +774,23 @@ export default function OdelApplicationPage() {
 
   function handleSubmitApplication() {
     if (!odelGuid) return
-    if (!hasSlip) {
-      showToast('Please upload the payment slip before submitting.', 'error')
-      return
+    // Every missing piece is flagged at once, each under its own section.
+    const e = {
+      slip: !hasSlip ? 'Please upload the payment slip before submitting.' : null,
+      qual: qualifications.length === 0 ? 'Please add at least one Educational Qualification before submitting.' : null,
+      declaration: !declarationAccepted ? 'You must accept the declaration to submit your application.' : null,
     }
-    if (qualifications.length === 0) {
-      showToast('Please add at least one Educational Qualification before submitting.', 'error')
-      return
-    }
-    if (!declarationAccepted) {
-      setDeclarationError('You must accept the declaration to submit your application.')
-      showToast('You must accept the declaration to submit your application.', 'error')
-      return
-    }
-    setDeclarationError(null)
+    if (e.slip) setSlipError(e.slip)
+    setQualMissing(!!e.qual)
+    setDeclarationError(e.declaration)
+    if (e.slip || e.qual || e.declaration) { scrollToFirstError(e); return }
     submitApplication.mutate(
       { odelApplicationGuid: odelGuid, declarationAccepted: true },
       {
-        onSuccess: () => {
-          setIsSubmitted(true)
-          showToast('Application registration successfully done!', 'success')
-        },
+        onSuccess: () => setIsSubmitted(true),
         onError: (err: any) => {
           const msg = extractApiErrorMessage(err, 'Failed to submit application.')
-          if (BLOCKING_ERROR_RE.test(msg)) {
-            setFailure({ title: 'Application Locked', message: msg })
-          } else {
-            showToast(msg, 'error')
-          }
+          setFailure({ title: BLOCKING_ERROR_RE.test(msg) ? 'Application Locked' : "Couldn't Submit Application", message: msg })
         },
       }
     )
@@ -1460,6 +1451,11 @@ export default function OdelApplicationPage() {
                         </div>
                       ))}
                     </div>
+                    {qualMissing && qualifications.length === 0 && (
+                      <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 6 }}>
+                        Please add at least one Educational Qualification before submitting.
+                      </p>
+                    )}
 
                     {isSubmitted ? (
                       <div className="applicant-profile-strip mt-4" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
@@ -1491,7 +1487,7 @@ export default function OdelApplicationPage() {
                             </div>
                           </label>
                           {declarationError && (
-                            <div className="mt-2 text-xs text-red-600 flex items-center gap-1 font-medium">
+                            <div className="field-err mt-2 text-xs text-red-600 flex items-center gap-1 font-medium">
                               <i className="lni lni-warning" /> {declarationError}
                             </div>
                           )}

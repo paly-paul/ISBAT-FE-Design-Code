@@ -30,7 +30,7 @@ export function RevertRejectionModal({ isOpen, onClose, showToast, rejection }: 
   function handleConfirm() {
     if (!rejection) return
     revert.mutate(rejection.applicationGuid, {
-      onSuccess: () => { setSaved(true); showToast('Rejection reverted — application is back in the vetting queue.', 'success') },
+      onSuccess: () => setSaved(true),
       onError: (err: Error) => setFailure(err.message || 'Failed to revert the rejection.'),
     })
   }
