@@ -1,6 +1,5 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createProcBank, deleteProcBank, getActiveProcBankDropdown, getProcBankById, getProcBanks, getProcBanksPaged, ProcBank, ProcBankInput, updateProcBank } from '@/lib/api/finance/procBank'
-import { getNextPageParam } from '@/lib/pagination'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createProcBank, deleteProcBank, getActiveProcBankDropdown, getProcBankById, getProcBankDropdown, getProcBanks, ProcBank, ProcBankInput, updateProcBank } from '@/lib/api/finance/procBank'
 
 const PROC_BANKS_KEY = ['proc-banks']
 
@@ -13,14 +12,13 @@ export function useActiveProcBankDropdown(enabled = true) {
   })
 }
 
-export function useProcBanksInfinite(pageSize: number) {
-  return useInfiniteQuery({
-    queryKey: [...PROC_BANKS_KEY, 'infinite', pageSize],
-    queryFn: ({ pageParam }) => getProcBanksPaged(pageParam, pageSize),
-    initialPageParam: 1,
-    getNextPageParam,
-    staleTime: Infinity,
-    gcTime: Infinity,
+// Every bank account, inactive and blocked included — only for showing the
+// name of a bank a record already holds that's no longer Active.
+export function useAllProcBankDropdown(enabled = true) {
+  return useQuery({
+    queryKey: [...PROC_BANKS_KEY, 'dropdown', 'all'],
+    queryFn: () => getProcBankDropdown(false),
+    enabled,
   })
 }
 

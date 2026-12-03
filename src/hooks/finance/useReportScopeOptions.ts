@@ -4,7 +4,7 @@ import { getCampusDropdown } from '@/lib/api/academic/campus'
 import { getApprovedProgramsByCampus, getProgramMastersByCampus } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getBatchDropdownForSemesters } from '@/lib/api/academic/batch'
-import { getSponsorCategories } from '@/lib/api/student/sponsor'
+import { getSponsorCategoriesDropdown } from '@/lib/api/student/sponsor'
 
 // Limits on the Semesters and Batches filters of the Transaction and
 // Outstanding reports (400 validation_error past these).
@@ -22,7 +22,9 @@ export const REPORT_MAX_BATCHES = 50
 // lists and the Outstanding Report; both return programGuid/Code/Name.
 //
 // `sponsors`: false skips the Sponsor list for callers with no Sponsor filter
-// (the Finance Dashboard student lists).
+// (the Finance Dashboard student lists). Sponsor options come from
+// /sponsor-categories/dropdown (login only): the paged list needs the Sponsor
+// Category master's permission and 403'd for finance-only users.
 export function useReportScopeOptions(
   campusGuid: string,
   programGuid: string,
@@ -30,7 +32,7 @@ export function useReportScopeOptions(
   { programDropdown = false, sponsors = true }: { programDropdown?: boolean; sponsors?: boolean } = {},
 ) {
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
-  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'all'], queryFn: () => getSponsorCategories(1, 100), enabled: sponsors })
+  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'dropdown', 'report'], queryFn: () => getSponsorCategoriesDropdown(), enabled: sponsors })
   const programsQuery = useQuery<{ programGuid: string; programCode: string; programName: string }[]>({
     queryKey: ['academic', 'program-master', programDropdown ? 'dropdown-by-campus' : 'by-campus', campusGuid],
     queryFn: () => (programDropdown ? getApprovedProgramsByCampus(campusGuid) : getProgramMastersByCampus(campusGuid)),
@@ -52,7 +54,7 @@ export function useReportScopeOptions(
   const programOptions = useMemo(() => (programsQuery.data ?? []).map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` })), [programsQuery.data])
   const semesterOptions = useMemo(() => (semestersQuery.data ?? []).map(s => ({ value: s.semesterGuid, label: s.semName })), [semestersQuery.data])
   const batchOptions = useMemo(() => (batchesQuery.data ?? []).map(b => ({ value: b.batchGuid, label: b.batchCode })), [batchesQuery.data])
-  const sponsorOptions = useMemo(() => (sponsorsQuery.data?.items ?? []).map(s => ({ value: s.sponsorCategoryGuid, label: s.category })), [sponsorsQuery.data])
+  const sponsorOptions = useMemo(() => (sponsorsQuery.data ?? []).map(s => ({ value: s.sponsorCategoryGuid, label: s.category })), [sponsorsQuery.data])
 
   return { campusesQuery, sponsorsQuery, programsQuery, semestersQuery, batchesQuery, campusOptions, programOptions, semesterOptions, batchOptions, sponsorOptions }
 }

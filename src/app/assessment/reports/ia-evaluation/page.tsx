@@ -8,10 +8,10 @@ import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
-import { getProgramMastersByCampus } from '@/lib/api/academic/programMaster'
+import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getBatchDropdownForSemesters } from '@/lib/api/academic/batch'
-import { getSponsorCategories } from '@/lib/api/student/sponsor'
+import { getSponsorCategoriesDropdown } from '@/lib/api/student/sponsor'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { fmtReportCount, reportChipValue, reportErrorMessage } from '@/lib/reportFormat'
 import {
@@ -202,14 +202,18 @@ export default function IaEvaluationReportPage() {
   }, [currentIntakeGuid])
 
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
-  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'all'], queryFn: () => getSponsorCategories(1, 100) })
+  // Dropdown endpoint (login only) — the paged master list needs the Sponsor
+  // Category master's permission.
+  const sponsorsQuery = useQuery({ queryKey: ['students', 'sponsor-categories', 'dropdown', 'report'], queryFn: () => getSponsorCategoriesDropdown() })
 
   // Campus → Programme → Semester → Batch, each list merged across every
-  // chosen parent (one call per parent).
+  // chosen parent (one call per parent). Programmes from the dropdown
+  // endpoint (login only, approved programmes): /by-campus needs
+  // academic.program.get and 403'd for users without it.
   const programQueries = useQueries({
     queries: form.campusGuids.map(g => ({
-      queryKey: ['academic', 'program-master', 'by-campus', g],
-      queryFn: () => getProgramMastersByCampus(g),
+      queryKey: ['academic', 'program-master', 'dropdown-by-campus', g],
+      queryFn: () => getApprovedProgramsByCampus(g),
       staleTime: 5 * 60_000,
     })),
   })
@@ -245,7 +249,7 @@ export default function IaEvaluationReportPage() {
 
   const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}${i.currentIntake ? ' (current)' : ''}` })), [intakesQuery.data])
   const campusOptions = useMemo(() => (campusesQuery.data ?? []).map(c => ({ value: c.campusGuid, label: c.campusName })), [campusesQuery.data])
-  const sponsorOptions = useMemo(() => (sponsorsQuery.data?.items ?? []).map(s => ({ value: s.sponsorCategoryGuid, label: s.category })), [sponsorsQuery.data])
+  const sponsorOptions = useMemo(() => (sponsorsQuery.data ?? []).map(s => ({ value: s.sponsorCategoryGuid, label: s.category })), [sponsorsQuery.data])
 
   const programCodes = new Map<string, string>()
   const programOptions = (() => {

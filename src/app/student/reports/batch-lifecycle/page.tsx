@@ -7,7 +7,7 @@ import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
-import { getProgramMastersByCampus } from '@/lib/api/academic/programMaster'
+import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getBatchDropdownForSemesters } from '@/lib/api/academic/batch'
 import {
@@ -66,9 +66,11 @@ export default function BatchLifecycleReportPage() {
   // Intake and Campus on page open; each other list waits for its parent.
   const intakesQuery = useIntakesDropdown()
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
+  // Dropdown endpoint (login only, approved programmes): /by-campus needs
+  // academic.program.get and 403'd for users without it.
   const programsQuery = useQuery({
-    queryKey: ['academic', 'program-master', 'by-campus', form.campusGuid],
-    queryFn: () => getProgramMastersByCampus(form.campusGuid),
+    queryKey: ['academic', 'program-master', 'dropdown-by-campus', form.campusGuid],
+    queryFn: () => getApprovedProgramsByCampus(form.campusGuid),
     enabled: !!form.campusGuid,
   })
   const semestersQuery = useQuery({

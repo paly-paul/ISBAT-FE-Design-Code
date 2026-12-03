@@ -13,6 +13,7 @@ import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { StudentFinancialRecord } from '@/components/student/StudentFinancialRecord'
 import { StudentAcademicRecord } from '@/components/student/StudentAcademicRecord'
 import { StudentDto } from '@/lib/api/student/student'
+import type { DropoutStudentDto } from '@/lib/api/student/dropoutRejoin'
 import { useDropoutStudents, useRejoinCandidate, useRejoinBatches, useRejoinStudent } from '@/hooks/student/useDropoutRejoin'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -85,6 +86,10 @@ const REJOIN_TABS: { id: RejoinTab; label: string; icon: string }[] = [
   { id: 'rejoin', label: 'Rejoin', icon: 'reload' },
 ]
 
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase()
+}
+
 function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: string) => void }) {
   const permissions = usePagePermissions()
   const router = useRouter()
@@ -125,6 +130,14 @@ function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: str
   const searchMatches = searchPending ? [] : paginatedDropouts.slice(0, 8)
   const rejoin = useRejoinStudent()
 
+  // The dropout-list row the student was picked from — the candidate has no
+  // batch or fee-status of its own. A student reached via ?studentGuid= from
+  // Student Profile only has one if they're on the list page on screen.
+  const [pickedRow, setPickedRow] = useState<DropoutStudentDto | null>(null)
+  const dropoutRow = pickedRow?.studentGuid === selectedGuid
+    ? pickedRow
+    : paginatedDropouts.find(d => d.studentGuid === selectedGuid) ?? null
+
   const [targetSemester, setTargetSemester] = useState('')
   const [targetBatchTime, setTargetBatchTime] = useState('')
   const [targetBatch, setTargetBatch] = useState('')
@@ -162,9 +175,12 @@ function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: str
   // Transfer's own semester→batch chain uses.
   useEffect(() => { setTargetBatch('') }, [targetSemester, targetBatchTime])
 
-  function handlePick(studentGuid: string) { setSelectedGuid(studentGuid); setRemarks(''); setActiveTab('academic') }
+  function handlePick(studentGuid: string) {
+    setPickedRow(paginatedDropouts.find(d => d.studentGuid === studentGuid) ?? null)
+    setSelectedGuid(studentGuid); setRemarks(''); setActiveTab('academic')
+  }
   function handleClear() {
-    setSelectedGuid(null); setRemarks(''); setConfirmOpen(false)
+    setSelectedGuid(null); setPickedRow(null); setRemarks(''); setConfirmOpen(false)
     // Drop ?studentGuid= so a page revisit doesn't reseed the same guid.
     if (searchParams.get('studentGuid')) router.replace('/student/intake-transfer')
   }
@@ -266,16 +282,40 @@ function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: str
 
       {candidate && (
         <>
-          <BaselinePanel
-            label="Current Standing (Read-Only)"
-            items={[
-              { label: 'Student', value: candidate.studentName },
-              { label: 'Reg No.', value: candidate.studentRegNo, accent: true },
-              { label: 'Programme', value: candidate.currentProgramName || '—' },
-              { label: 'Current Semester', value: candidate.currentSemesterName || '—' },
-              { label: 'Status', value: <span style={{ color: 'var(--red)' }}>Dropped Out</span> },
-            ]}
-          />
+          {/* Current standing — the same .mp-hero banner as Student Profile
+              (inside .sp-body for its layout rules): avatar, name, reg no. ·
+              programme, status pills, then a facts row. Built only from the
+              candidate and its dropout-list row; no extra lookups. */}
+          <div className="sp-body">
+            <section className="mp-hero" aria-label="Student summary">
+              <div className="mp-hero-top">
+                <div className="mp-avatar sp-hero-av" aria-hidden="true">
+                  <span>{initials(candidate.studentName) || <i className="lni lni-user"></i>}</span>
+                </div>
+                <div className="mp-hero-id">
+                  <h1 className="mp-hero-name" title={candidate.studentName}>{candidate.studentName}</h1>
+                  <div className="mp-hero-sub">
+                    <span className="font-mono">{candidate.studentRegNo || '—'}</span> · {candidate.currentProgramName || '—'}
+                  </div>
+                  <div className="mp-hero-pills">
+                    <span className="mp-pill is-bad"><i className="lni lni-ban"></i> Dropped Out</span>
+                    {dropoutRow && (
+                      dropoutRow.canRejoin
+                        ? <span className="mp-pill is-live"><i className="lni lni-checkmark-circle"></i> Fees Cleared</span>
+                        : <span className="mp-pill is-warn"><i className="lni lni-warning"></i> Fees Pending</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <dl className="mp-meta">
+                <div className="mp-meta-item"><dt><i className="lni lni-bookmark"></i> Registration No.</dt><dd title={candidate.studentRegNo}>{candidate.studentRegNo || '—'}</dd></div>
+                <div className="mp-meta-item"><dt><i className="lni lni-graduation"></i> Programme</dt><dd title={candidate.currentProgramName}>{candidate.currentProgramName || '—'}</dd></div>
+                <div className="mp-meta-item"><dt><i className="lni lni-graduation"></i> Current Semester</dt><dd title={candidate.currentSemesterName}>{candidate.currentSemesterName || '—'}</dd></div>
+                <div className="mp-meta-item"><dt><i className="lni lni-users"></i> Batch</dt><dd title={dropoutRow?.batchCode || '—'}>{dropoutRow?.batchCode || '—'}</dd></div>
+                <div className="mp-meta-item"><dt><i className="lni lni-flag"></i> Status</dt><dd style={{ color: 'var(--red)' }}>Dropped Out</dd></div>
+              </dl>
+            </section>
+          </div>
 
           {/* Tabs — same horizontal tab strip as Programme Master's View
               modal: review the student's academic and financial record

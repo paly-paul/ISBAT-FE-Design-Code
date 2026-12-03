@@ -6,35 +6,36 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // (the /config/currency-master list), which has no real guid. This one carries
 // a genuine currencyGuid, which is what ProcBank.currencyGuid actually expects.
 export interface FinanceCurrency {
-  intCurrency: number
   currencyGuid: string
   currencyCode: string
   currencyName: string
+  // 1 = the base currency, 0 otherwise.
   isDefault: number
 }
 
-interface FinanceCurrencyListResponse {
-  items: FinanceCurrency[]
-  totalCount: number
-  pageNumber: number
-  pageSize: number
-}
-
 // Backing store used only when NEXT_PUBLIC_AUTH_MOCK is on — GET is wired to
-// the real endpoint otherwise. Read-only for now (dropdown lookup only, no
-// Currency Master page under Finance yet).
+// the real endpoint otherwise.
 const mockFinanceCurrencies: FinanceCurrency[] = [
-  { intCurrency: 1, currencyGuid: 'cc6cfbae-d66a-46d3-8f31-95eacd0cdbf6', currencyCode: 'IND', currencyName: 'IND', isDefault: 1 },
+  { currencyGuid: 'cc6cfbae-d66a-46d3-8f31-95eacd0cdbf6', currencyCode: 'IND', currencyName: 'IND', isDefault: 1 },
 ]
 
-// GET /currencies is paged (get-currencies.md: pageSize defaults to 10, no
-// upper bound). Every currency dropdown wants the full list, so ask for it
-// in one page — otherwise any currency past the 10th can't be picked.
-const ALL_CURRENCIES_PAGE_SIZE = 1000
-
+// GET /currencies/dropdown (get-currency-dropdown.md) — unpaged, login only.
+// Not the paged GET /currencies: that one needs the Currency Master's
+// permission and 403'd on Exchange Rates and the other pickers built on
+// this list. The dropdown sends isDefault as a boolean; it's normalised to
+// 1/0 here so callers comparing `isDefault === 1` keep working.
 export function getFinanceCurrencies(): Promise<FinanceCurrency[]> {
   if (MOCK_AUTH) return Promise.resolve(mockFinanceCurrencies)
-  return apiGet<FinanceCurrencyListResponse | null>(`/api/v1/finance/currencies?page=1&pageSize=${ALL_CURRENCIES_PAGE_SIZE}`).then(data => data?.items ?? [])
+  type Raw = { currencyGuid?: string | null; currencyCode?: string | null; currencyName?: string | null; isDefault?: boolean | number | null }
+  return apiGet<Raw[] | null>('/api/v1/finance/currencies/dropdown')
+    .then(rows => (rows ?? [])
+      .filter(r => r.currencyGuid)
+      .map(r => ({
+        currencyGuid: r.currencyGuid as string,
+        currencyCode: r.currencyCode ?? '',
+        currencyName: r.currencyName ?? '',
+        isDefault: r.isDefault === true || r.isDefault === 1 ? 1 : 0,
+      })))
 }
 
 // Shared "what should a blank currency picker start on" default across
