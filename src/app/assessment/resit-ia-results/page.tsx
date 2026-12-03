@@ -11,7 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
-import { useResitConfigs } from '@/hooks/assessment/useResitConfigs'
+import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useResitIaResultCourseUnits, useResitIaResults } from '@/hooks/assessment/useResitIaResults'
 import { getAllResitIaResults, type ResitIaCategory } from '@/lib/api/assessment/resitIaResults'
@@ -83,10 +83,13 @@ export default function ResitIaResultsPage() {
   }, [intakes, intakeGuid])
   const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode) }))
 
-  const { data: resitConfigsData, isLoading: resitsLoading, refetch: refetchResits } = useResitConfigs(1, 50, intakeGuid || undefined)
+  const { data: resitConfigsData = [], isLoading: resitsLoading, refetch: refetchResits } = useResitConfigsDropdown(
+    { academicIntakeGuid: intakeGuid },
+    Boolean(intakeGuid),
+  )
   const resitOptions = useMemo(() => [
     { value: '', label: 'All resits' },
-    ...(resitConfigsData?.items ?? []).map(r => ({ value: r.resitConfigGuid, label: r.refCode || 'Unnamed resit' })),
+    ...resitConfigsData.map(r => ({ value: r.resitConfigGuid, label: r.refCode || 'Unnamed resit' })),
   ], [resitConfigsData])
 
   const { data: campuses = [] } = useCampusDropdown()

@@ -33,7 +33,21 @@ export function useStudents(page: number, pageSize: number, filters?: StudentLis
 // hook to cover both. `enabled` lets the page skip this one entirely while
 // useStudentsFilterMulti below is the active path instead.
 function studentsFilterKey(page: number, pageSize: number, f: StudentColumnFilters) {
-  return [...STUDENTS_LIST_KEY, 'filter', page, pageSize, f.programGuid ?? '', f.semesterGuid ?? '', f.semCode ?? '', f.batchGuid ?? '', f.intakeGuid ?? '', f.academicIntake ?? '', f.regStatus ?? '', f.searchTerm ?? '']
+  return [
+    ...STUDENTS_LIST_KEY,
+    'filter',
+    page,
+    pageSize,
+    f.programGuid ?? '',
+    f.semesterGuid ?? '',
+    f.semCode ?? '',
+    f.batchGuid ?? '',
+    f.joinedIntakeGuid ?? '',
+    f.intakeGuid ?? '',
+    f.academicIntake ?? '',
+    f.regStatus ?? '',
+    f.searchTerm ?? '',
+  ]
 }
 
 export function useStudentsFilter(page: number, pageSize: number, filters: StudentColumnFilters, enabled = true) {
@@ -65,7 +79,7 @@ export function useStudentsFilter(page: number, pageSize: number, filters: Stude
 //   A code whose rows haven't loaded, or that has none, yields no
 //   combination — the page treats that as "no results".
 export function getStudentsFilterCombinations(
-  colFilters: { programGuid: string[]; semCode: string[]; batchGuid: string[]; intakeGuid: string[]; academicIntake: string[]; regStatus: string[] },
+  colFilters: { programGuid: string[]; semCode: string[]; batchGuid: string[]; joinedIntakeGuid: string[]; academicIntake: string[]; regStatus: string[] },
   semesterRowsByCode: Map<string, { semesterGuid: string }[]>,
   searchTerm?: string,
 ): StudentColumnFilters[] {
@@ -80,9 +94,9 @@ export function getStudentsFilterCombinations(
   for (const academicIntake of each(colFilters.academicIntake)) {
     for (const progSem of progSems) {
       for (const batchGuid of each(colFilters.batchGuid)) {
-        for (const intakeGuid of each(colFilters.intakeGuid)) {
+        for (const joinedIntakeGuid of each(colFilters.joinedIntakeGuid)) {
           for (const regStatus of each(colFilters.regStatus)) {
-            combos.push({ academicIntake, ...progSem, batchGuid, intakeGuid, regStatus, searchTerm })
+            combos.push({ academicIntake, ...progSem, batchGuid, joinedIntakeGuid, regStatus, searchTerm })
           }
         }
       }
@@ -92,14 +106,15 @@ export function getStudentsFilterCombinations(
 }
 
 // Filter column options, merged across every combination's response: each
-// one carries the programmes of its own academicIntake, the semesters of its
-// own programme and the batches of its own programme + semester, so the
-// union is exactly the options for everything picked. Semesters are keyed by
-// semCode (that's what the Semester column filters on).
+// one carries the programmes and joined intakes of its own academicIntake,
+// the semesters of its own programme and the batches of its own programme
+// + semester, so the union is exactly the options for everything picked.
+// Semesters are keyed by semCode (that's what the Semester column filters on).
 export interface StudentFilterOptions {
   programs: { value: string; label: string }[]
   semesters: { value: string; label: string }[]
   batches: { value: string; label: string }[]
+  joinedIntakes: { value: string; label: string }[]
 }
 
 const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
@@ -108,17 +123,20 @@ export function mergeStudentFilterOptions(results: (StudentsFilterResult | undef
   const programs = new Map<string, string>()
   const semesters = new Map<number, string>()
   const batches = new Map<string, string>()
+  const joinedIntakes = new Map<string, string>()
   for (const r of results) {
     if (!r) continue
-    r.programs.forEach(p => { if (!programs.has(p.guid)) programs.set(p.guid, p.label.trim()) })
-    r.semesters.forEach(s => { if (!semesters.has(s.semCode)) semesters.set(s.semCode, s.label.trim()) })
-    r.semCodes.forEach(code => { if (!semesters.has(code)) semesters.set(code, `Semester ${code}`) })
-    r.batches.forEach(b => { if (!batches.has(b.guid)) batches.set(b.guid, b.label.trim()) })
+    ;(r.programs ?? []).forEach(p => { if (p?.guid && !programs.has(p.guid)) programs.set(p.guid, (p.label ?? '').trim() || p.guid) })
+    ;(r.semesters ?? []).forEach(s => { if (s?.semCode !== undefined && !semesters.has(s.semCode)) semesters.set(s.semCode, (s.label ?? '').trim() || `Semester ${s.semCode}`) })
+    ;(r.semCodes ?? []).forEach(code => { if (!semesters.has(code)) semesters.set(code, `Semester ${code}`) })
+    ;(r.batches ?? []).forEach(b => { if (b?.guid && !batches.has(b.guid)) batches.set(b.guid, (b.label ?? '').trim() || b.guid) })
+    ;(r.joinedIntakes ?? []).forEach(j => { if (j?.guid && !joinedIntakes.has(j.guid)) joinedIntakes.set(j.guid, (j.label ?? '').trim() || j.guid) })
   }
   return {
     programs: Array.from(programs, ([value, label]) => ({ value, label })).sort(byLabel),
     semesters: Array.from(semesters).sort(([a], [b]) => a - b).map(([code, label]) => ({ value: String(code), label })),
     batches: Array.from(batches, ([value, label]) => ({ value, label })).sort(byLabel),
+    joinedIntakes: Array.from(joinedIntakes, ([value, label]) => ({ value, label })).sort(byLabel),
   }
 }
 

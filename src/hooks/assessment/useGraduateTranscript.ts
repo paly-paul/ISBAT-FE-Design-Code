@@ -1,4 +1,4 @@
-import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { 
   getGraduateTranscriptPending,
   GraduateTranscriptPendingRow,
@@ -7,6 +7,8 @@ import {
   getHecProgramsDropdown,
   getProgramGroupsDropdown,
   getGraduateTranscriptPdf,
+  getGraduateTranscriptCollectionList,
+  GraduateTranscriptCollectionListParams,
   GraduateTranscriptGenerateRequest,
   searchGraduateTranscriptCollection,
   recordGraduateTranscriptCollection,
@@ -95,6 +97,18 @@ export function useGenerateGraduateTranscripts() {
   })
 }
 
+export function useGraduateTranscriptCollectionList(
+  params?: GraduateTranscriptCollectionListParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['graduate-transcript-collection-list', params ?? null],
+    queryFn: () => getGraduateTranscriptCollectionList(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
 export function useGraduateTranscriptCollectionSearch(searchTerm: string) {
   return useQuery({
     queryKey: ['graduate-transcript-collection-search', searchTerm],
@@ -112,7 +126,8 @@ export function useRecordGraduateTranscriptCollection() {
   return useMutation({
     mutationFn: (req: RecordCollectionRequest) => recordGraduateTranscriptCollection(req),
     onSuccess: () => {
-      // Invalidate the search results to reflect the updated collection status
+      // Invalidate both the browse list and legacy search results to reflect the updated collection status
+      queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-list'] })
       queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-search'] })
     }
   })

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getResitEligibleStudents,
   getResitDropdownUnits,
@@ -10,10 +10,11 @@ import {
   SubmitResitApplicationCommand
 } from '@/lib/api/assessment/resitApply'
 
-export function useResitEligibleStudents(params?: { page?: number; pageSize?: number; search?: string }) {
+export function useResitEligibleStudents(params?: { page?: number; pageSize?: number; search?: string; programGuid?: string }) {
   return useQuery({
     queryKey: ['resit-eligible-students', params],
     queryFn: () => getResitEligibleStudents(params),
+    placeholderData: keepPreviousData,
     retry: false,
   })
 }

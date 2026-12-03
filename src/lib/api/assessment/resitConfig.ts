@@ -48,6 +48,49 @@ export interface ResitConfigsFilterParams {
   academicIntakeGuids?: string[]
 }
 
+export interface ResitConfigDropdownItem {
+  resitConfigGuid: string
+  refCode: string | null
+  academicIntakeGuid: string | null
+  isActive: boolean
+}
+
+export interface ResitConfigsDropdownParams {
+  academicIntakeGuid?: string
+  isActive?: boolean
+}
+
+/** Lightweight unpaged resit dropdown sorted by refCode (auth-only, no master permission required). */
+export function getResitConfigsDropdown(
+  params?: ResitConfigsDropdownParams,
+): Promise<ResitConfigDropdownItem[]> {
+  if (MOCK_AUTH) {
+    let filtered = [...mockData]
+    if (isNonEmptyGuid(params?.academicIntakeGuid)) {
+      const intake = params.academicIntakeGuid.trim()
+      filtered = filtered.filter(d => d.academicIntakeGuid === intake)
+    }
+    if (params?.isActive !== undefined) {
+      filtered = filtered.filter(d => Boolean(d.isActive) === params.isActive)
+    }
+    filtered.sort((a, b) => (a.refCode ?? '').localeCompare(b.refCode ?? '', undefined, { sensitivity: 'base' }))
+    return Promise.resolve(
+      filtered.map(d => ({
+        resitConfigGuid: d.resitConfigGuid,
+        refCode: d.refCode,
+        academicIntakeGuid: d.academicIntakeGuid,
+        isActive: Boolean(d.isActive),
+      })),
+    )
+  }
+  const qs = new URLSearchParams()
+  appendGuidParam(qs, 'academicIntakeGuid', params?.academicIntakeGuid)
+  if (params?.isActive !== undefined) qs.append('isActive', String(params.isActive))
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiGet<ResitConfigDropdownItem[] | null>(`/api/v1/assessment/resit-configs/dropdown${suffix}`)
+    .then(data => data ?? [])
+}
+
 export function getResitConfigs(
   page = 1,
   pageSize = 10,

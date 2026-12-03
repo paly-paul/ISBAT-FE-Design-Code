@@ -1,22 +1,28 @@
 'use client'
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { useResitConfigs } from '@/hooks/assessment/useResitConfigs'
-import { useResitMarkUpdates, usePushResitMarkUpdate } from '@/hooks/assessment/useResitMarkUpdates'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
+import {
+  RESIT_MARK_UPDATES_KEYS,
+  usePushResitMarkUpdate,
+  useResitMarkUpdateCourseUnits,
+  useResitMarkUpdates,
+} from '@/hooks/assessment/useResitMarkUpdates'
 import type { ResitMarkUpdateItem, ResitMarkUpdatePart } from '@/lib/api/assessment/resitMarkUpdates'
 import { useQueryClient } from '@tanstack/react-query'
-import { RESIT_MARK_UPDATES_KEYS } from '@/hooks/assessment/useResitMarkUpdates'
 
 // Marks show up to 2 decimals ("30", "13.30"); null (no exam result) shows —.
 function fmtMark(n: number | null | undefined) {
@@ -36,10 +42,16 @@ export default function ResitMarkUpdatePage() {
   const [intakeGuid, setIntakeGuid] = useState<string>('')
   const [resitConfigGuid, setResitConfigGuid] = useState<string>('')
   const [statusTab, setStatusTab] = useState<number>(0)
+  const [programFilter, setProgramFilter] = useState<string[]>([])
+  const [courseUnitFilter, setCourseUnitFilter] = useState<string[]>([])
+  const [openFilter, setOpenFilter] = useState<'program' | 'courseUnit' | null>(null)
   const [search, setSearch] = useState<string>('')
   const [searchInput, setSearchInput] = useState<string>('')
   const [page, setPage] = useState<number>(1)
   const pageSize = 10
+
+  const programGuid = programFilter[0] || undefined
+  const courseUnitGuid = courseUnitFilter[0] || undefined
 
   const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
 
@@ -50,25 +62,53 @@ export default function ResitMarkUpdatePage() {
     }
   }, [intakes, intakeGuid])
 
-  const { data: resitConfigsData, isLoading: configsLoading, refetch: refetchConfigs } = useResitConfigs(1, 50, intakeGuid || undefined)
+  const { data: resitConfigsData, isLoading: configsLoading, refetch: refetchConfigs } = useResitConfigsDropdown(
+    { academicIntakeGuid: intakeGuid },
+    Boolean(intakeGuid),
+  )
+  const resitConfigs = useMemo(() => resitConfigsData ?? [], [resitConfigsData])
 
   useEffect(() => {
-    if (resitConfigsData && resitConfigsData.items.length > 0 && intakeGuid) {
-      const active = resitConfigsData.items.find(r => r.isActive) || resitConfigsData.items[0]
-      if (active) setResitConfigGuid(active.resitConfigGuid)
-    } else if (resitConfigsData && resitConfigsData.items.length === 0) {
+    if (resitConfigs.length > 0 && intakeGuid) {
+      const active = resitConfigs.find(r => r.isActive) || resitConfigs[0]
+      setResitConfigGuid(prev =>
+        prev && resitConfigs.some(r => r.resitConfigGuid === prev)
+          ? prev
+          : (active?.resitConfigGuid ?? ''),
+      )
+    } else if (resitConfigsData && resitConfigs.length === 0) {
       setResitConfigGuid('')
     }
-  }, [resitConfigsData, intakeGuid])
+  }, [resitConfigsData, resitConfigs, intakeGuid])
 
-  const { data: markUpdatesData, isLoading: updatesLoading, isError: updatesFailed, error: updatesError, refetch: refetchUpdates } = useResitMarkUpdates({
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programCode} · ${p.programName}` })),
+    [programs],
+  )
+
+  const { data: unitDropdown = [], isLoading: unitsLoading } = useResitMarkUpdateCourseUnits(intakeGuid, resitConfigGuid)
+  const unitOptions = useMemo(
+    () => unitDropdown.map(u => ({ value: u.courseUnitGuid, label: `${u.unitCode} · ${u.unitName}` })),
+    [unitDropdown],
+  )
+
+  const { data: markUpdatesData, isLoading: updatesLoading, isFetching: updatesFetching, isError: updatesFailed, error: updatesError, refetch: refetchUpdates } = useResitMarkUpdates({
     intakeGuid,
     resitConfigGuid,
+    courseUnitGuid,
+    programGuid,
     status: statusTab,
     search: search || undefined,
     page,
     pageSize
   }, !!intakeGuid && !!resitConfigGuid)
+
+  useEffect(() => {
+    if (markUpdatesData && markUpdatesData.rows.items.length === 0 && markUpdatesData.rows.totalCount > 0 && page > 1) {
+      setPage(Math.max(1, Math.ceil(markUpdatesData.rows.totalCount / pageSize)))
+    }
+  }, [markUpdatesData, page, pageSize])
 
   // Server-side search (max 100 chars, per the spec): debounced, or at once on Enter.
   function applySearch(text: string) {
@@ -84,32 +124,60 @@ export default function ResitMarkUpdatePage() {
 
   // Push only exists on the Ready tab (resit-mark-update-page.md, Columns).
   const showAction = statusTab === 0 && permissions.push
-  const colCount = showAction ? 5 : 4
+  const colCount = showAction ? 6 : 5
   const firstColStyle = showAction ? undefined : { textAlign: 'left' as const }
 
   const summary = markUpdatesData?.summary || { ready: 0, pending: 0, pushed: 0 }
-  const noResit = !!resitConfigsData && resitConfigsData.items.length === 0
+  const noResit = !!intakeGuid && !configsLoading && !!resitConfigsData && resitConfigs.length === 0
   const listNotFound = updatesFailed && (updatesError as { code?: string } | null)?.code === 'not_found'
+  const hasColumnFilters = programFilter.length > 0 || courseUnitFilter.length > 0
+  const hasFilters = Boolean(search) || hasColumnFilters
 
   // 404 on the list = the resit doesn't belong to this session any more:
   // reload the Resit dropdown (its effect re-selects the active one).
   useEffect(() => {
-    if (listNotFound) refetchConfigs()
+    if (listNotFound) {
+      setCourseUnitFilter([])
+      refetchConfigs()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listNotFound])
 
-  // Clear the resit too: until the new intake's resits load, the list would
-  // otherwise query the new intake with the old intake's resit (→ 404). The
-  // effect above selects the new intake's active resit once they arrive.
+  // Clear the resit and its scoped course-unit filter when session changes:
+  // until the new intake's resits load, the list would otherwise query the
+  // new intake with the old intake's resit (→ 404).
   const handleIntakeChange = (val: string) => {
     setIntakeGuid(val)
     setResitConfigGuid('')
+    setCourseUnitFilter([])
+    setOpenFilter(null)
     setPage(1)
   }
 
   const handleResitChange = (val: string) => {
     setResitConfigGuid(val)
+    setCourseUnitFilter([])
+    setOpenFilter(null)
     setPage(1)
+  }
+
+  const applyColumnFilter = (setter: (vals: string[]) => void) => (vals: string[]) => {
+    setter(vals)
+    setOpenFilter(null)
+    setPage(1)
+  }
+
+  const clearColumnFilters = () => {
+    setProgramFilter([])
+    setCourseUnitFilter([])
+    setOpenFilter(null)
+    setPage(1)
+  }
+
+  const clearAllFilters = () => {
+    clearColumnFilters()
+    setSearchInput('')
+    setSearch('')
   }
 
   const [pushModalData, setPushModalData] = useState<ResitMarkUpdateItem | null>(null)
@@ -191,13 +259,13 @@ export default function ResitMarkUpdatePage() {
   return (
     <div className="page active">
       <Toast toast={toastMsg} />
-      <div className="pg-hdr flex justify-between items-end">
+      <div className="pg-hdr flex flex-wrap justify-between items-end gap-4">
         <div>
           <h1 className="pg-title">Resit Mark Update</h1>
           <p className="pg-sub">Copy resit marks into exam results</p>
         </div>
-        <div className="flex gap-4 items-center">
-          <div className="w-64">
+        <div className="flex flex-wrap gap-4 items-center w-full lg:w-auto">
+          <div className="w-full sm:w-64">
             <label className="block text-xs font-medium text-gray-600 mb-1">Academic Session</label>
             <SearchSelect
               placeholder="Select Intake..."
@@ -210,14 +278,14 @@ export default function ResitMarkUpdatePage() {
               }))}
             />
           </div>
-          <div className="w-64">
+          <div className="w-full sm:w-64">
             <label className="block text-xs font-medium text-gray-600 mb-1">Resit</label>
             <SearchSelect
-              placeholder={configsLoading ? "Loading..." : (resitConfigsData?.items.length === 0 ? "No resit found" : "Select Resit...")}
+              placeholder={configsLoading ? "Loading..." : (resitConfigs.length === 0 ? "No resit found" : "Select Resit...")}
               value={resitConfigGuid}
               onChange={handleResitChange}
-              disabled={configsLoading || !resitConfigsData?.items.length}
-              options={(resitConfigsData?.items || []).map(r => ({
+              disabled={configsLoading || resitConfigs.length === 0}
+              options={resitConfigs.map(r => ({
                 value: r.resitConfigGuid,
                 label: r.refCode || 'Unnamed Resit'
               }))}
@@ -261,18 +329,47 @@ export default function ResitMarkUpdatePage() {
 
         {/* Without the Action column, Student is the first column: opt out of the
             global sticky + centred action-column styling (.tbl-wrap td:first-child). */}
-        <ScrollTable className={showAction ? undefined : 'no-sticky-col'}>
+        <ScrollTable
+          className={showAction ? undefined : 'no-sticky-col'}
+          filters={{ programGuid: programFilter, courseUnitGuid: courseUnitFilter }}
+          onResetFilters={clearColumnFilters}
+        >
           <table>
             <thead>
               <tr>
                 {showAction && <th className="w-24">Action</th>}
                 <th style={firstColStyle}>Student</th>
-                <th>Course unit</th>
+                <GuidColumnFilter
+                  label="Programme"
+                  options={programOptions}
+                  isLoading={programsLoading}
+                  disabled={noResit || !resitConfigGuid}
+                  single
+                  isOpen={openFilter === 'program'}
+                  activeFilter={programFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'program' ? null : 'program')) }}
+                  onSelect={applyColumnFilter(setProgramFilter)}
+                  onClear={() => applyColumnFilter(setProgramFilter)([])}
+                  onClose={() => setOpenFilter(null)}
+                />
+                <GuidColumnFilter
+                  label="Course Unit"
+                  options={unitOptions}
+                  isLoading={unitsLoading}
+                  disabled={noResit || !resitConfigGuid}
+                  single
+                  isOpen={openFilter === 'courseUnit'}
+                  activeFilter={courseUnitFilter}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(p => (p === 'courseUnit' ? null : 'courseUnit')) }}
+                  onSelect={applyColumnFilter(setCourseUnitFilter)}
+                  onClear={() => applyColumnFilter(setCourseUnitFilter)([])}
+                  onClose={() => setOpenFilter(null)}
+                />
                 <th>IA</th>
                 <th>UE</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody style={{ opacity: updatesFetching && !updatesLoading ? 0.6 : 1 }}>
               {noResit ? (
                 <EmptyState colSpan={colCount} title="No resit found for this academic session." hasFilters={false} />
               ) : updatesFailed ? (
@@ -287,16 +384,16 @@ export default function ResitMarkUpdatePage() {
               ) : !markUpdatesData || markUpdatesData.rows.items.length === 0 ? (
                 <EmptyState
                   colSpan={colCount}
-                  title={search ? 'No results found' : 'No data yet'}
+                  title={hasFilters ? 'No results found' : 'No data yet'}
                   subtitle={
-                    search ? 'No students or units match your search.' :
+                    hasFilters ? 'No students, programmes, or units match your filters.' :
                     statusTab === 0 ? 'Nothing to push — no new resit marks yet.' :
                     statusTab === 1 ? 'No students waiting for resit marks.' :
                     statusTab === 2 ? 'No marks pushed yet for this resit.' :
                     'There are no records to display at the moment.'
                   }
-                  hasFilters={!!search}
-                  onClearFilters={search ? () => { setSearchInput(''); setSearch(''); setPage(1); } : undefined}
+                  hasFilters={hasFilters}
+                  onClearFilters={hasFilters ? clearAllFilters : undefined}
                 />
               ) : (
                 markUpdatesData?.rows.items.map((row) => (
@@ -316,13 +413,13 @@ export default function ResitMarkUpdatePage() {
                     <td style={firstColStyle}>
                       <div className="font-semibold text-gray-800">{row.studentName}</div>
                       <div className="text-xs text-gray-500">{row.studentNum || row.studentRegNo}</div>
-                      <div className="text-xs text-gray-500">{row.programmeName}</div>
                       {row.warning && (
                         <div className="text-xs text-amber-600 mt-1 flex items-center gap-1">
                           <i className="lni lni-warning"></i> {row.warning}
                         </div>
                       )}
                     </td>
+                    <td>{row.programmeName || '—'}</td>
                     <td>
                       <div className="font-medium text-gray-800">{row.unitCode} · {row.unitTypeName}</div>
                       <div className="text-sm text-gray-600">{row.unitName}</div>
