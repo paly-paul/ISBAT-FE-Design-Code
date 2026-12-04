@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto } from '@/lib/api/employee/employee'
+import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployeeGuids, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto } from '@/lib/api/employee/employee'
 import { MENU_KEY } from '@/hooks/users/useMenu'
 import { getNextPageParam } from '@/lib/pagination'
 
@@ -72,6 +72,15 @@ export function usePendingEmployees(pageNumber = 1, pageSize = 10) {
     queryKey: [...EMPLOYEES_KEY, 'pending', pageNumber, pageSize],
     queryFn: () => getPendingEmployees(pageNumber, pageSize),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function usePendingEmployeeGuids(search = '', enabled = true) {
+  const q = search.trim()
+  return useQuery({
+    queryKey: [...EMPLOYEES_KEY, 'pending-guids', q],
+    queryFn: () => getPendingEmployeeGuids(q),
+    enabled,
   })
 }
 

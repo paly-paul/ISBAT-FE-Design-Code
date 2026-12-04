@@ -18,13 +18,27 @@ export function formatEmployeeGender(sex: number | null | undefined, genderLabel
 }
 
 export interface EmployeeStatusInfo {
-  label: 'Approved' | 'Pending'
+  label: string
   badgeClass: string
   hint?: string
 }
 
-/** Map isApproved flag to shared badge style and status label used across list, view, and edit screens. */
-export function getEmployeeStatusInfo(isApproved?: boolean | null): EmployeeStatusInfo {
+/** Map backend statusName (or fallback isApproved flag) to shared badge style and label. */
+export function getEmployeeStatusInfo(isApproved?: boolean | null, statusName?: string | null): EmployeeStatusInfo {
+  const raw = statusName?.trim()
+  if (raw) {
+    const lower = raw.toLowerCase()
+    if (lower === 'active' || lower === 'approved') {
+      return { label: raw, badgeClass: 'badge-green' }
+    }
+    if (lower === 'pending') {
+      return { label: raw, badgeClass: 'badge-amber' }
+    }
+    if (lower === 'blocked' || lower === 'locked') {
+      return { label: raw, badgeClass: 'badge-red' }
+    }
+    return { label: raw, badgeClass: 'badge-grey' }
+  }
   if (isApproved) {
     return { label: 'Approved', badgeClass: 'badge-green' }
   }
@@ -46,6 +60,7 @@ export interface EmployeeListItem {
   sex: number
   genderLabel?: string | null
   isApproved: boolean
+  statusName?: string | null
   phone?: string | null
   esslNo?: string | null
   // Signed photo link (expires after ~1 hour, so it's used straight from the
@@ -105,6 +120,7 @@ export interface Employee {
   maritalStatusLabel?: string | null
   countryName: string | null
   isApproved?: boolean
+  statusName?: string | null
   deptGuid?: string | null
   departmentName?: string | null
   designationGuid?: string | null
@@ -148,16 +164,16 @@ export interface CreateEmployeeInput {
 
 // In-memory employee list used while mock auth is enabled.
 const mockEmployees: EmployeeListItem[] = [
-  { employeeGuid: '487c8f38-9db6-45ee-897b-32e2942e8e21', shortCode: 'AD/00111', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'b48bd2c6-6db1-4860-9e2e-0572cf92c079', shortCode: 'AD/00103', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'e07dc913-e0c4-45c8-839e-64f93250b35e', shortCode: 'AD/00102', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'ada0ced2-f3ca-4fd6-af9e-35cfc3f88415', shortCode: 'AD/00101', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'e9c923f8-6abe-49e3-a3f9-2dcc6e1578ca', shortCode: 'AD/00091', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'b2664414-50d6-4c5e-9bc6-6aed0737513b', shortCode: 'AD/00081', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: '0f8cbe96-579d-42d2-b94d-9aee22edcdbf', shortCode: 'AD/00071', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: '33703b3c-7e87-42e1-8726-8a9caf354bdd', shortCode: 'AD/00062', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: 'e2945c12-b66f-4acc-84db-3dbf90ab1fa1', shortCode: 'AD/00061', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
-  { employeeGuid: '4c9649c7-b0b2-4637-b7e8-ffd1cffa6b29', shortCode: 'AD/00051', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true },
+  { employeeGuid: '487c8f38-9db6-45ee-897b-32e2942e8e21', shortCode: 'AD/00111', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'b48bd2c6-6db1-4860-9e2e-0572cf92c079', shortCode: 'AD/00103', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'e07dc913-e0c4-45c8-839e-64f93250b35e', shortCode: 'AD/00102', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'ada0ced2-f3ca-4fd6-af9e-35cfc3f88415', shortCode: 'AD/00101', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'e9c923f8-6abe-49e3-a3f9-2dcc6e1578ca', shortCode: 'AD/00091', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'b2664414-50d6-4c5e-9bc6-6aed0737513b', shortCode: 'AD/00081', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: '0f8cbe96-579d-42d2-b94d-9aee22edcdbf', shortCode: 'AD/00071', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: '33703b3c-7e87-42e1-8726-8a9caf354bdd', shortCode: 'AD/00062', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: 'e2945c12-b66f-4acc-84db-3dbf90ab1fa1', shortCode: 'AD/00061', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
+  { employeeGuid: '4c9649c7-b0b2-4637-b7e8-ffd1cffa6b29', shortCode: 'AD/00051', empName: 'DOE JOHN', title: 'Mr', surname: 'DOE', firstName: 'JOHN', sex: 1, isApproved: true, statusName: 'Active' },
 ]
 let mockEmployeeSeq = 121
 
@@ -238,6 +254,59 @@ export function getPendingEmployees(pageNumber = 1, pageSize = 10): Promise<Empl
     .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
 }
 
+/**
+ * Resolves GUIDs of genuinely Pending employees via `?isApproved=false` (which returns
+ * Pending only, whereas unfiltered lists return isApproved=false for Pending, Blocked, and Locked).
+ */
+export async function getPendingEmployeeGuids(search = ''): Promise<string[]> {
+  const q = search.trim()
+  if (MOCK_AUTH) {
+    const lower = q.toLowerCase()
+    return mockEmployees
+      .filter(e => {
+        const isPending = e.statusName ? e.statusName.trim().toLowerCase() === 'pending' : !e.isApproved
+        return isPending && (!lower || e.empName.toLowerCase().includes(lower) || e.shortCode.toLowerCase().includes(lower))
+      })
+      .map(e => e.employeeGuid)
+  }
+  const pageSize = 100
+  const MAX_PAGES = 50
+  const CONCURRENCY = 4
+
+  const fetchPage = (pageNumber: number) => {
+    const params = new URLSearchParams({
+      page: String(pageNumber),
+      pageNumber: String(pageNumber),
+      pageSize: String(pageSize),
+      isApproved: 'false',
+    })
+    if (q) params.set('search', q)
+    return apiGet<EmployeeListResponse | null>(`/api/v1/users/employees?${params}`)
+      .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
+  }
+
+  const first = await fetchPage(1)
+  const guids = new Set(first.items.map(e => e.employeeGuid))
+  const effectivePageSize = first.pageSize > 0 ? first.pageSize : pageSize
+  const totalCount = typeof first.totalCount === 'number' ? first.totalCount : first.items.length
+  const totalPages = Math.min(Math.max(1, Math.ceil(totalCount / effectivePageSize)), MAX_PAGES)
+  if (totalCount / effectivePageSize > MAX_PAGES) {
+    console.warn(`[employees] pending totalPages exceeds cap (${MAX_PAGES}); truncating`)
+  }
+  if (first.items.length === 0 || totalPages <= 1) return Array.from(guids)
+
+  const remaining: number[] = []
+  for (let p = 2; p <= totalPages; p++) remaining.push(p)
+  for (let i = 0; i < remaining.length; i += CONCURRENCY) {
+    const chunk = remaining.slice(i, i + CONCURRENCY)
+    const pages = await Promise.all(chunk.map(fetchPage))
+    for (const res of pages) {
+      for (const item of res.items) guids.add(item.employeeGuid)
+    }
+  }
+  return Array.from(guids)
+}
+
 // Fetch the full employee record for the edit form.
 export function getEmployee(id: string): Promise<Employee> {
   if (MOCK_AUTH) {
@@ -264,6 +333,7 @@ export function getEmployee(id: string): Promise<Employee> {
       maritalStatus: 1,
       countryName: null,
       isApproved: listItem.isApproved,
+      statusName: listItem.statusName ?? (listItem.isApproved ? 'Active' : 'Pending'),
       deptGuid: null,
       designationGuid: null,
       campusGuids: [],
@@ -325,6 +395,7 @@ export function createEmployee(input: CreateEmployeeInput, photo: File | null = 
       maritalStatus: input.maritalStatus,
       countryName: null,
       isApproved: false,
+      statusName: 'Pending',
       deptGuid: input.deptGuid,
       designationGuid: input.designationGuid,
       campusGuids: input.campusGuids,
@@ -339,6 +410,7 @@ export function createEmployee(input: CreateEmployeeInput, photo: File | null = 
       firstName: employee.firstName,
       sex: employee.sex,
       isApproved: employee.isApproved ?? false,
+      statusName: employee.statusName ?? 'Pending',
       phone: employee.phone,
       esslNo: employee.esslNo,
     })
@@ -416,6 +488,7 @@ export function updateEmployee(id: string, input: CreateEmployeeInput): Promise<
       maritalStatus: input.maritalStatus,
       countryName: null,
       isApproved: listItem.isApproved,
+      statusName: listItem.statusName ?? (listItem.isApproved ? 'Active' : 'Pending'),
       deptGuid: input.deptGuid,
       designationGuid: input.designationGuid,
       campusGuids: input.campusGuids,
@@ -434,6 +507,7 @@ export function approveEmployee(employeeGuid: string): Promise<void> {
     const listItem = mockEmployees.find(e => e.employeeGuid === employeeGuid)
     if (!listItem) return Promise.reject(new Error('Employee not found'))
     listItem.isApproved = true
+    listItem.statusName = 'Active'
     return Promise.resolve()
   }
   return apiPost<void>(`/api/v1/users/employees/${employeeGuid}/approve`, {})
@@ -446,7 +520,10 @@ export function approveEmployee(employeeGuid: string): Promise<void> {
 export function blockEmployee(employeeGuid: string): Promise<boolean> {
   if (MOCK_AUTH) {
     const listItem = mockEmployees.find(e => e.employeeGuid === employeeGuid)
-    if (listItem) listItem.isApproved = false
+    if (listItem) {
+      listItem.isApproved = false
+      listItem.statusName = 'Blocked'
+    }
     return Promise.resolve(true)
   }
   return apiPut<boolean>(`/api/v1/users/employees/${employeeGuid}/block`, undefined)
@@ -459,7 +536,10 @@ export function blockEmployee(employeeGuid: string): Promise<boolean> {
 export function unblockEmployee(employeeGuid: string): Promise<boolean> {
   if (MOCK_AUTH) {
     const listItem = mockEmployees.find(e => e.employeeGuid === employeeGuid)
-    if (listItem) listItem.isApproved = true
+    if (listItem) {
+      listItem.isApproved = true
+      listItem.statusName = 'Active'
+    }
     return Promise.resolve(true)
   }
   // undefined → JSON.stringify gives undefined → the request has no body.

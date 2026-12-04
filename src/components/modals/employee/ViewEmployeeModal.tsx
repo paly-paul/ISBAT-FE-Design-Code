@@ -88,13 +88,15 @@ export function ViewEmployeeModal({ isOpen, onClose, employeeGuid, onEdit, canEd
             <Field label="Place of Birth" value={employee.placeOfBirth} />
             <Field label="Country" value={employee.countryName || '—'} />
             <Field label="Has National ID?" value={employee.natId === '0' ? 'Yes' : employee.natId === '1' ? 'No' : '—'} />
-            <Field label="National ID Number" value={employee.nationalId || '—'} />
+            {employee.natId?.trim() !== '1' && (
+              <Field label="National ID Number" value={employee.nationalId || '—'} />
+            )}
             <Field label="Marital Status" value={employee.maritalStatusLabel || EMPLOYEE_MARITAL_STATUSES[employee.maritalStatus] || '—'} />
             <Field label="Department" value={deptName} />
             <Field label="Designation" value={designationName} />
             <Field label="Campus" value={campusDisplay} />
             <Field label="Approval Status" value={(() => {
-              const statusInfo = getEmployeeStatusInfo(employee.isApproved)
+              const statusInfo = getEmployeeStatusInfo(employee.isApproved, employee.statusName)
               return (
                 <span className={`badge ${statusInfo.badgeClass}`} title={statusInfo.hint}>
                   <span className="bdot"></span>{statusInfo.label}
