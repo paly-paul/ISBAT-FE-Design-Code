@@ -121,9 +121,8 @@ export default function EnquiryFollowupMasterPage() {
           <h1 className="text-xl font-semibold text-g900">Enquiry Followup Master</h1>
           <p className="text-sm text-g500 mt-0.5">Follow-up status &amp; next contact date across all enquiries</p>
         </div>
-        <div className="flex gap-2">
-          <button className="btn btn-ghost" onClick={() => router.push('/admission/enquiry-list')}><i className="lni lni-arrow-left" /> Back</button>
-          {permissions.add && (
+        {permissions.add && (
+          <div className="flex gap-2">
             <button
               className="btn btn-primary"
               onClick={() => {
@@ -133,8 +132,8 @@ export default function EnquiryFollowupMasterPage() {
             >
               <i className="lni lni-plus" /> Add Follow-up
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Only Total Enquiries is wired to real data (totalCount) — the old
