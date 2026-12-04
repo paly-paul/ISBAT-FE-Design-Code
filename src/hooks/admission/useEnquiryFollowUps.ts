@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { createEnquiryFollowUp, EnquiryFollowUpInput, EnquiryFollowUpListItem, FollowUpScope, getEnquiryFollowUps, getEnquiryFollowUpsByAdvisor } from '@/lib/api/admission/enquiryFollowUp'
+import { createEnquiryFollowUp, EnquiryFollowUpInput, EnquiryFollowUpListItem, FollowUpScope, getAllEnquiryFollowUps, getEnquiryFollowUps, getEnquiryFollowUpsByAdvisor } from '@/lib/api/admission/enquiryFollowUp'
 
 const ENQUIRY_FOLLOW_UPS_KEY = ['enquiryFollowUps']
 const ENQUIRY_FOLLOW_UPS_BY_ADVISOR_KEY = ['enquiryFollowUpsByAdvisor']
@@ -14,11 +14,23 @@ const ENQUIRY_FOLLOW_UPS_BY_ADVISOR_KEY = ['enquiryFollowUpsByAdvisor']
 // hit at 1000-of-1500 rows (826 rows in the sample here, already close).
 // keepPreviousData avoids a loading flash between pages/searches by leaving
 // the previous result on screen while the next one is in flight.
-export function useEnquiryFollowUps(page: number, pageSize: number, search = '', enabled = true) {
+export function useEnquiryFollowUps(page: number, pageSize: number, search = '', programGuid = '', enabled = true) {
   return useQuery({
-    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, page, pageSize, search],
-    queryFn: () => getEnquiryFollowUps(page, pageSize, search),
+    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, page, pageSize, search, programGuid],
+    queryFn: () => getEnquiryFollowUps(page, pageSize, search, programGuid),
     placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
+  })
+}
+
+// Full-list fallback enabled only when column filters without backend params
+// (Enquiry Status, Follow-up Status, Source) are opened or active.
+export function useAllEnquiryFollowUps(search = '', programGuid = '', enabled = false) {
+  return useQuery({
+    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, 'all', search, programGuid],
+    queryFn: () => getAllEnquiryFollowUps(search, programGuid),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,

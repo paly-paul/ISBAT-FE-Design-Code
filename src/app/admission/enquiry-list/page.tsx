@@ -72,7 +72,7 @@ export default function EnquiryListPage() {
   const [statusGuid, setStatusGuid] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
   const [programGuid, setProgramGuid] = useState('')
-  const [openColFilter, setOpenColFilter] = useState<'programme' | 'channel' | null>(null)
+  const [openColFilter, setOpenColFilter] = useState<'programme' | 'channel' | 'status' | null>(null)
   const [page, setPage] = useState(1)
 
   const searchTrimmed = search.trim()
@@ -129,14 +129,15 @@ export default function EnquiryListPage() {
     ...intakes.map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` })),
   ]
 
-  const { data: enquiryStatuses = [] } = useEnquiryStatusesDropdown()
+  const { data: enquiryStatuses = [], isLoading: statusesLoading } = useEnquiryStatusesDropdown()
   function resolveStatusName(enquiryStatusGuid: string | null) {
     if (!enquiryStatusGuid) return undefined
     return enquiryStatuses.find(s => s.enquiryStatusGuid === enquiryStatusGuid)?.enquiryStatusName
   }
+  const statusColOptions = enquiryStatuses.map(s => ({ value: s.enquiryStatusGuid, label: s.enquiryStatusName }))
   const statusOptions = [
     { value: '', label: 'All Statuses' },
-    ...enquiryStatuses.map(s => ({ value: s.enquiryStatusGuid, label: s.enquiryStatusName })),
+    ...statusColOptions,
   ]
 
   const channelOptions = enquirySources.map(s => ({ value: s.enquirySourceGuid, label: s.enquirySourceName }))
@@ -149,7 +150,7 @@ export default function EnquiryListPage() {
   function clearFilters() { setSearch(''); setChannel(''); setIntakeGuid(''); setStatusGuid(''); setCampusGuid(''); setProgramGuid(''); setPage(1) }
 
   // Single-select header filter — the API takes one value per param.
-  function colFilter(key: 'programme' | 'channel', label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, loading: boolean) {
+  function colFilter(key: 'programme' | 'channel' | 'status', label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, loading: boolean) {
     return (
       <GuidColumnFilter
         single
@@ -252,12 +253,12 @@ export default function EnquiryListPage() {
               onChange={v => { setIntakeGuid(v); setPage(1) }}
               isLoading={intakesLoading}
             />
-            <SearchSelect className="w-40" options={statusOptions} value={statusGuid} onChange={v => { setStatusGuid(v); setPage(1) }} />
+            <SearchSelect className="w-40" options={statusOptions} value={statusGuid} onChange={v => { setStatusGuid(v); setPage(1) }} isLoading={statusesLoading} />
           </div>
         </div>
         <ScrollTable>
           <table>
-            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Name</th><th>Phone</th><th>Email</th>{colFilter('programme', 'Programme Interest', programOptions, programGuid, setProgramGuid, programsLoading)}{colFilter('channel', 'Channel', channelOptions, channel, setChannel, sourcesLoading)}<th>Date</th><th>Status</th></tr></thead>
+            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Name</th><th>Phone</th><th>Email</th>{colFilter('programme', 'Programme Interest', programOptions, programGuid, setProgramGuid, programsLoading)}{colFilter('channel', 'Channel', channelOptions, channel, setChannel, sourcesLoading)}<th>Date</th>{colFilter('status', 'Status', statusColOptions, statusGuid, setStatusGuid, statusesLoading)}</tr></thead>
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={999} />
