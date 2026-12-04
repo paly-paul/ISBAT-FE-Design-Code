@@ -5,8 +5,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { IntakeSearchPicker } from '@/components/IntakeSearchPicker'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { compareIntakeLabels } from '@/lib/intakeOrder'
 import { StudentRefugeeModal } from '@/components/modals/student/StudentRefugeeModal'
 import { StudentLearningModeModal } from '@/components/modals/student/StudentLearningModeModal'
 import { StudentSponsorModal } from '@/components/modals/student/StudentSponsorModal'
@@ -214,13 +214,10 @@ function StudentMasterContent() {
   function updateColFilters(patch: Partial<ColumnFilterState>) { setColFilters(prev => cascadeFilters({ ...prev, ...patch }, prev)); setPage(1); setOpenColFilter(null) }
   function clearColFilters() { setColFilters(EMPTY_COLUMN_FILTERS); setPage(1); setOpenColFilter(null) }
 
-  // Academic Intake column funnel options (by intake code), and the label
-  // lookup for the header joined-intake dropdown's trigger (by joinedIntakeGuid).
+  // Academic Intake column funnel options (by intake code).
   const intakeLabel = (i: { intakeCode: string | number; description?: string | null }) => i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode)
   const intakeOptions = intakes.map(i => ({ value: String(i.intakeCode), label: intakeLabel(i) }))
-  const joinedIntakeGuid = colFilters.joinedIntakeGuid.length === 1 ? colFilters.joinedIntakeGuid[0] : undefined
-  const joinedIntake = joinedIntakeGuid ? intakes.find(i => i.intakeGuid === joinedIntakeGuid) : undefined
-  const [joinedIntakeLabel, setJoinedIntakeLabel] = useState<string | null>(null)
+  const intakeCodeByGuid = new Map(intakes.map(i => [i.intakeGuid, i.intakeCode]))
 
   const hasColFilters = colFilters.programGuid.length > 0 || colFilters.semCode.length > 0 || colFilters.batchGuid.length > 0 || colFilters.joinedIntakeGuid.length > 0 || colFilters.academicIntake.length > 0 || colFilters.regStatus.length > 0
 
@@ -271,19 +268,11 @@ function StudentMasterContent() {
   const programOptions = colFilters.academicIntake.length
     ? cascadeOptions.programs
     : allPrograms.map(p => ({ value: p.programGuid, label: p.programName.trim() }))
-  const joinedIntakeOptions = colFilters.academicIntake.length
-    ? cascadeOptions.joinedIntakes
-    : intakes.map(i => ({ value: i.intakeGuid, label: intakeLabel(i) }))
-  const selectedJoinedOption = joinedIntakeGuid
-    ? cascadeOptions.joinedIntakes.find(j => j.value === joinedIntakeGuid)
-    : undefined
-  const selectedIntakeLabel = colFilters.joinedIntakeGuid.length > 1
-    ? `${colFilters.joinedIntakeGuid.length} joined intakes`
-    : !joinedIntakeGuid
-      ? null
-      : joinedIntake
-        ? intakeLabel(joinedIntake)
-        : selectedJoinedOption?.label ?? joinedIntakeLabel ?? joinedIntakeGuid
+  const joinedIntakeOptions = [
+    ...(colFilters.academicIntake.length
+      ? cascadeOptions.joinedIntakes
+      : intakes.map(i => ({ value: i.intakeGuid, label: intakeLabel(i) }))),
+  ].sort((a, b) => compareIntakeLabels(a.label, b.label, intakeCodeByGuid.get(a.value), intakeCodeByGuid.get(b.value)))
   const semesterOptions = hasProgramme
     ? cascadeOptions.semesters
     : semCodeGroups.map(g => ({ value: g.semCode, label: g.semName }))
@@ -322,13 +311,6 @@ function StudentMasterContent() {
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-graduation"></i></span> Students</div>
             <div className="flex gap-2 w-full sm:w-auto" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <IntakeSearchPicker
-                className="w-full sm:w-56"
-                placeholder="All joined intakes"
-                selectedLabel={selectedIntakeLabel}
-                onSelect={i => { setJoinedIntakeLabel(intakeLabel(i)); updateColFilters({ joinedIntakeGuid: [i.intakeGuid] }) }}
-                onClear={() => { setJoinedIntakeLabel(null); updateColFilters({ joinedIntakeGuid: [] }) }}
-              />
               <TableSearch
                 className="w-full sm:w-56"
                 placeholder="Search by Student No., Reg No. or name…"
