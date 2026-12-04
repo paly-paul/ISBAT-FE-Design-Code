@@ -1574,7 +1574,7 @@ export default function PaymentConsolePage() {
     input?.focus({ preventScroll: true })
     input?.select()
   }
-  // Receipt cards' "Search Another Student": unload the student — details,
+  // Receipt cards' "Close and Search Another Student": unload the student — details,
   // receipt card and forms, the same state selectStudent resets — then jump
   // to an empty search box.
   function searchAnotherStudent() {
@@ -3710,7 +3710,7 @@ export default function PaymentConsolePage() {
                     </button>
                   )}
                   <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
-                    <i className="lni lni-search-alt"></i> Search Another Student
+                    <i className="lni lni-search-alt"></i> Close and Search Another Student
                   </button>
                   {/* Same student, blank form. */}
                   <button className="btn btn-primary flex-1 justify-center" onClick={resetPaymentForm}>← New Payment</button>
@@ -3780,7 +3780,7 @@ export default function PaymentConsolePage() {
                     </button>
                   )}
                   <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
-                    <i className="lni lni-search-alt"></i> Search Another Student
+                    <i className="lni lni-search-alt"></i> Close and Search Another Student
                   </button>
                   <button className="btn btn-primary flex-1 justify-center" onClick={() => { resetOtherForm(); setOtherReceiptCard(null) }}>← New Payment</button>
                 </div>

@@ -35,6 +35,14 @@ function initialsFor(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '—'
 }
 
+function regStatusTone(status: string): string {
+  const s = status.toLowerCase()
+  if (/drop\s*out|terminat|cancel|reject|block/.test(s)) return 'badge-red'
+  if (/yet|pending|not|hold/.test(s)) return 'badge-amber'
+  if (/pass\s*out|graduat|complet/.test(s)) return 'badge-blue'
+  return 'badge-green'
+}
+
 export default function TerminateStudentPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
@@ -93,10 +101,7 @@ export default function TerminateStudentPage() {
   // profile exposes an active flag, a reload shows the student as Active.
   const [terminatedGuids, setTerminatedGuids] = useState<Set<string>>(new Set())
   const alreadyTerminated = !!studentGuid && terminatedGuids.has(studentGuid)
-  // Status badge: Terminated once terminated (here or already on the
-  // server), otherwise Active — per request, 2026-10-01. Reg status itself
-  // is shown separately in the facts grid below.
-  const statusLabel = alreadyTerminated ? 'Terminated' : 'Active'
+  const heroRegStatus = profile?.regStatusName?.trim() || null
 
   const { data: reasons = [], isLoading: isReasonsLoading } = useTerminationReasonsDropdown('', true)
   const [terminationReasonGuid, setTerminationReasonGuid] = useState('')
@@ -164,8 +169,8 @@ export default function TerminateStudentPage() {
   }
 
   function closeConfirm() {
-    // The terminated student stays on screen (badge flips to Terminated via
-    // terminatedGuids) — "New Search" in the header clears the page.
+    // The terminated student stays on screen (refetch updates regStatusName)
+    // — "New Search" in the header clears the page.
     setConfirmOpen(false)
     setSuccessInfo(null)
   }
@@ -258,9 +263,9 @@ export default function TerminateStudentPage() {
                       <div className="pc-hero-sub truncate">{profile.programName ?? '—'}</div>
                       <span className="pc-hero-badge"><i className="lni lni-bookmark"></i> {profile.appRefNo}</span>
                     </div>
-                    {studentGuid && (
+                    {studentGuid && heroRegStatus && (
                       <div className="pc-hero-actions pc-hero-actions-top">
-                        <span className={`badge ${alreadyTerminated ? 'badge-red' : 'badge-green'}`}>{statusLabel}</span>
+                        <span className={`badge ${regStatusTone(heroRegStatus)}`}>{heroRegStatus}</span>
                       </div>
                     )}
                   </div>
