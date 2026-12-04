@@ -2,6 +2,7 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/re
 import {
   RegisterStudentInput,
   RegistrarDeskQueueFilters,
+  getAllRegistrarDeskApplications,
   getRegistrarDeskApplications,
   getRegistrarDeskCounts,
   getRegistrationDetail,
@@ -25,7 +26,7 @@ export function invalidateRegistrarDesk(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: REGISTRAR_DETAIL_KEY })
 }
 
-export function useRegistrarDeskApplications(page: number, pageSize: number, filters?: RegistrarDeskQueueFilters) {
+export function useRegistrarDeskApplications(page: number, pageSize: number, filters?: RegistrarDeskQueueFilters, enabled = true) {
   return useQuery({
     queryKey: [
       ...REGISTRAR_QUEUE_KEY,
@@ -33,12 +34,32 @@ export function useRegistrarDeskApplications(page: number, pageSize: number, fil
       pageSize,
       filters?.appRefNo ?? '',
       filters?.studentName ?? '',
+      filters?.programGuid ?? '',
       filters?.intakeGuid ?? '',
       filters?.status ?? null,
     ],
     queryFn: () => getRegistrarDeskApplications(page, pageSize, filters),
     staleTime: Infinity,
     gcTime: Infinity,
+    enabled,
+  })
+}
+
+export function useAllRegistrarDeskApplications(filters?: RegistrarDeskQueueFilters, enabled = false) {
+  return useQuery({
+    queryKey: [
+      ...REGISTRAR_QUEUE_KEY,
+      'all',
+      filters?.appRefNo ?? '',
+      filters?.studentName ?? '',
+      filters?.programGuid ?? '',
+      filters?.intakeGuid ?? '',
+      filters?.status ?? null,
+    ],
+    queryFn: () => getAllRegistrarDeskApplications(filters),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
   })
 }
 

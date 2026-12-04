@@ -1,19 +1,29 @@
 'use client'
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { OnboardModal } from '@/components/modals/admission/OnboardModal'
 import { CompleteRegistrationModal } from '@/components/modals/admission/CompleteRegistrationModal'
 import { Pagination } from '@/components/Pagination'
-import { useRegistrarDeskApplications, useRegistrarDeskCounts, RegisterStudentResponse } from '@/hooks/admission/useRegistrarDesk'
+import { useAllRegistrarDeskApplications, useRegistrarDeskApplications, useRegistrarDeskCounts, RegisterStudentResponse } from '@/hooks/admission/useRegistrarDesk'
 import { useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
+
+type ColKey = 'programme' | 'regFee'
+type RegFeeFilter = '' | 'paid' | 'not-paid'
+
+const REG_FEE_OPTIONS = [
+  { value: 'paid', label: 'Paid' },
+  { value: 'not-paid', label: 'Not Paid' },
+]
 
 // Not part of registrar-desk-api-docs.html — these earlier pipeline stages
 // (App. Payment/Filing/Vetting counts) have no confirmed endpoint of their
@@ -44,6 +54,9 @@ export default function RegistrationPage() {
   const [registeredLetter, setRegisteredLetter] = useState<{ registrationTypeId: number; documentsVerified: boolean } | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [openColFilter, setOpenColFilter] = useState<ColKey | null>(null)
+  const [programGuid, setProgramGuid] = useState('')
+  const [regFeeFilter, setRegFeeFilter] = useState<RegFeeFilter>('')
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
@@ -58,6 +71,12 @@ export default function RegistrationPage() {
   const currentIntake = useCurrentAdmissionIntake()
   const noCurrentIntake = currentIntake.isSuccess && !currentIntake.data
 
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid)
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` })),
+    [programs],
+  )
+
   const searchTrimmed = search.trim()
   // An App Ref No starts with "APP", "ADM", contains "/", or is digits (e.g. APP20261/7117, ADM-26-0019, 7117).
   const looksLikeAppRefNo = /^app/i.test(searchTrimmed) || /^adm/i.test(searchTrimmed) || searchTrimmed.includes('/') || /^\d+$/.test(searchTrimmed)
@@ -65,17 +84,54 @@ export default function RegistrationPage() {
   // Route search by shape: a term that looks like an App Ref No goes to
   // appRefNo, everything else to studentName (same convention as /admission/vetting).
   // Sending both would cause the backend to AND them (and fail).
-  const { data, isLoading } = useRegistrarDeskApplications(page, PAGE_SIZE, {
+  const serverFilters = {
     appRefNo: looksLikeAppRefNo ? (searchTrimmed || undefined) : undefined,
     studentName: !looksLikeAppRefNo ? (searchTrimmed || undefined) : undefined,
+    programGuid: programGuid || undefined,
     // No intakeGuid/intakeName — the server scopes to the current admission
     // intake itself (and returns an empty list for any other).
-  })
+  }
+  const hasRegFeeFilter = !!regFeeFilter
+  const { data, isLoading } = useRegistrarDeskApplications(page, PAGE_SIZE, serverFilters, !hasRegFeeFilter)
+  const { data: allItems = [], isLoading: allLoading } = useAllRegistrarDeskApplications(serverFilters, hasRegFeeFilter)
   const { data: counts } = useRegistrarDeskCounts()
 
-  const items = data?.items ?? []
-  const totalCount = data?.totalCount ?? 0
+  const filteredAllItems = useMemo(
+    () => hasRegFeeFilter ? allItems.filter(r => r.regPaid === (regFeeFilter === 'paid')) : [],
+    [hasRegFeeFilter, allItems, regFeeFilter],
+  )
+  const totalCount = hasRegFeeFilter ? filteredAllItems.length : (data?.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const items = hasRegFeeFilter
+    ? filteredAllItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+    : (data?.items ?? [])
+  const tableLoading = hasRegFeeFilter ? allLoading : isLoading
+  const hasFilters = !!searchTrimmed || !!programGuid || hasRegFeeFilter
+
+  function clearFilters() {
+    setSearch('')
+    setProgramGuid('')
+    setRegFeeFilter('')
+    setPage(1)
+  }
+
+  function colFilter(key: ColKey, label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, loading = false) {
+    return (
+      <GuidColumnFilter
+        single
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openColFilter === key}
+        activeFilter={value ? [value] : []}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => { set(vals[0] ?? ''); setPage(1); setOpenColFilter(null) }}
+        onClear={() => { set(''); setPage(1); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
 
   const searchMatches = search.trim() ? items.slice(0, 8) : []
   const colSpan = permissions.register ? 5 : 4
@@ -164,20 +220,20 @@ export default function RegistrationPage() {
                 {permissions.register && <th><span className="sr-only">Actions</span></th>}
                 <th>App. Ref</th>
                 <th>Student Name</th>
-                <th>Programme</th>
-                <th>Reg. Fee</th>
+                {colFilter('programme', 'Programme', programOptions, programGuid, setProgramGuid, programsLoading)}
+                {colFilter('regFee', 'Reg. Fee', REG_FEE_OPTIONS, regFeeFilter, v => setRegFeeFilter(v as RegFeeFilter))}
               </tr>
             </thead>
             <tbody>
-              {isLoading
+              {tableLoading
                 ? <TableLoadingState colSpan={colSpan} />
                 : items.length === 0
                   ? <EmptyState
                       colSpan={colSpan}
-                      title={search.trim() ? undefined : 'No one waiting to register'}
-                      subtitle={search.trim() ? undefined : 'Applicants approved at vetting for this intake will show here.'}
-                      hasFilters={!!search.trim()}
-                      onClearFilters={() => { setSearch(''); setPage(1) }}
+                      title={hasFilters ? undefined : 'No one waiting to register'}
+                      subtitle={hasFilters ? undefined : 'Applicants approved at vetting for this intake will show here.'}
+                      hasFilters={hasFilters}
+                      onClearFilters={clearFilters}
                     />
                   : null}
               {items.map(r => (
@@ -207,7 +263,7 @@ export default function RegistrationPage() {
             </tbody>
           </table>
         </ScrollTable>
-        <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel="applicants" onPageChange={setPage} />
+        <Pagination page={safePage} totalPages={totalPages} totalCount={totalCount} itemLabel="applicants" onPageChange={setPage} />
       </div>
 
       <CompleteRegistrationModal

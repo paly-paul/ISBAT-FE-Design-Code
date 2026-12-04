@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from '../client'
+import { fetchAllPages } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -46,19 +47,35 @@ const mockEnquiryFollowUps: EnquiryFollowUpListItem[] = [
 // against the real backend (search=<name substring> narrows totalCount from
 // 826 down to an exact match; a nonsense query returns totalCount: 0), same
 // convention as getEmployees/getSkills/getBatches.
-export function getEnquiryFollowUps(page = 1, pageSize = 10, search = ''): Promise<EnquiryFollowUpListResult> {
+// programGuid (get-enquiry-followup-master.md) narrows to one programme
+// server-side, exact match.
+export function getEnquiryFollowUps(page = 1, pageSize = 10, search = '', programGuid = ''): Promise<EnquiryFollowUpListResult> {
   if (MOCK_AUTH) {
     const q = search.trim().toLowerCase()
-    const items = q
-      ? mockEnquiryFollowUps.filter(r => `${r.enquiryCode} ${r.studentName}`.toLowerCase().includes(q))
-      : mockEnquiryFollowUps
-    return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
+    const filtered = mockEnquiryFollowUps.filter(r =>
+      (!q || `${r.enquiryCode} ${r.studentName}`.toLowerCase().includes(q)) &&
+      (!programGuid || r.programGuid === programGuid))
+    const start = (page - 1) * pageSize
+    return Promise.resolve({
+      items: filtered.slice(start, start + pageSize),
+      totalCount: filtered.length,
+      pageNumber: page,
+      pageSize,
+    })
   }
   const q = search.trim()
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
+  if (programGuid) params.set('programGuid', programGuid)
   return apiGet<EnquiryFollowUpListResult | null>(`/api/v1/admissions/enquiry-followup-master?${params}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+}
+
+// Fetches across pages when column filters without backend query params
+// (Enquiry Status, Follow-up Status, Source) are active so matching rows on
+// later pages are never missed.
+export function getAllEnquiryFollowUps(search = '', programGuid = ''): Promise<EnquiryFollowUpListItem[]> {
+  return fetchAllPages((page, pageSize) => getEnquiryFollowUps(page, pageSize, search, programGuid))
 }
 
 // Confirmed via GetByAdvisor.bru: same PagedResult<EnquiryFollowUpListDto>

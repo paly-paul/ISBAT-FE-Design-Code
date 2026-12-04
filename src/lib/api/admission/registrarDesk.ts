@@ -1,4 +1,5 @@
 import { apiGet, apiGetBlob, apiPost } from '../client'
+import { fetchAllPages } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -179,7 +180,8 @@ export function getRegistrarDeskApplications(page = 1, pageSize = 10, filters?: 
     let items = mockQueue
     if (filters?.appRefNo) items = items.filter(i => i.appRefNo.toLowerCase().includes(filters.appRefNo!.toLowerCase()))
     if (filters?.studentName) items = items.filter(i => i.studentName.toLowerCase().includes(filters.studentName!.toLowerCase()))
-    return Promise.resolve({ items, totalCount: items.length, pageNumber: page, pageSize })
+    const start = (page - 1) * pageSize
+    return Promise.resolve({ items: items.slice(start, start + pageSize), totalCount: items.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (filters?.appRefNo) params.set('appRefNo', filters.appRefNo)
@@ -192,6 +194,12 @@ export function getRegistrarDeskApplications(page = 1, pageSize = 10, filters?: 
   if (filters?.status != null) params.set('status', String(filters.status))
   return apiGet<RegistrarDeskQueueResult | null>(`/api/v1/admissions/registrar-desk/applications?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+}
+
+// Fetches across pages when filtering on Reg. Fee (no server query param exists yet)
+// so Paid / Not Paid filtering covers the full queue rather than just the current page.
+export function getAllRegistrarDeskApplications(filters?: RegistrarDeskQueueFilters): Promise<RegistrarDeskQueueItem[]> {
+  return fetchAllPages((page, pageSize) => getRegistrarDeskApplications(page, pageSize, filters))
 }
 
 export function getRegistrarDeskCounts(): Promise<RegistrarDeskCounts> {
