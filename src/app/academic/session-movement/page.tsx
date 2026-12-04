@@ -1,7 +1,8 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
+import { FilterTh } from '@/components/FilterTh'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { Pagination } from '@/components/Pagination'
@@ -12,10 +13,12 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { AdmissionIntakeReminderModal } from '@/components/modals/academic/AdmissionIntakeReminderModal'
+import { usePagination } from '@/hooks/usePagination'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
+import { compareIntakeLabels } from '@/lib/intakeOrder'
 import {
-  useSessions,
+  useAllSessions,
   useExecuteSessionMove,
   useMoveAllSessions,
   useBulkMovementStatus,
@@ -69,6 +72,43 @@ function toTarget(row: SessionListItemDto): MovementTarget {
   return { intake: row.intakeText, programme: programmeLabel(row), semester: row.semesterCode }
 }
 
+type SessionFilterKey = 'intake' | 'programme' | 'batch' | 'semester'
+type SessionFilters = Record<SessionFilterKey, string[]>
+const EMPTY_FILTERS: SessionFilters = { intake: [], programme: [], batch: [], semester: [] }
+
+function rowIntake(row: SessionListItemDto): string {
+  return row.intakeText?.trim() ?? ''
+}
+
+function rowBatches(row: SessionListItemDto): string[] {
+  return (row.batchCodes ?? []).map(c => c?.trim() ?? '').filter(Boolean)
+}
+
+function rowSemester(row: SessionListItemDto): string {
+  return row.semesterCode?.trim() ?? ''
+}
+
+function matchesSessionFilters(
+  row: SessionListItemDto,
+  filters: SessionFilters,
+  exclude?: SessionFilterKey,
+): boolean {
+  if (exclude !== 'intake' && filters.intake.length > 0 && !filters.intake.includes(rowIntake(row))) {
+    return false
+  }
+  if (exclude !== 'programme' && filters.programme.length > 0 && !filters.programme.includes(programmeLabel(row))) {
+    return false
+  }
+  if (exclude !== 'batch' && filters.batch.length > 0) {
+    const batches = rowBatches(row)
+    if (!batches.some(b => filters.batch.includes(b))) return false
+  }
+  if (exclude !== 'semester' && filters.semester.length > 0 && !filters.semester.includes(rowSemester(row))) {
+    return false
+  }
+  return true
+}
+
 export default function SessionMovementPage() {
   const permissions = usePagePermissions()
   const router = useRouter()
@@ -77,7 +117,9 @@ export default function SessionMovementPage() {
 
   const [intakeGuid, setIntakeGuid] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
-  const [page, setPage] = useState(1)
+  const [filters, setFilters] = useState<SessionFilters>(EMPTY_FILTERS)
+  const [openFilter, setOpenFilter] = useState<SessionFilterKey | null>(null)
+  const closeFilter = useCallback(() => setOpenFilter(null), [])
   const { data: intakeDropdownItems = [], isLoading: isIntakesLoading } = useIntakesDropdown()
   const { data: campuses = [], isLoading: isCampusesLoading } = useCampusDropdown()
   const { data: currentIntake } = useCurrentAcademicIntake()
@@ -112,14 +154,100 @@ export default function SessionMovementPage() {
     }
   }, [currentIntake, intakeGuid, intakes])
 
-  useEffect(() => setPage(1), [intakeGuid, campusGuid])
-
-  const { data: sessionList, isLoading, isError } = useSessions(
-    { intakeGuid, campusGuid: campusGuid || undefined, pageNumber: page, pageSize: PAGE_SIZE },
+  const { data: allRows = [], isLoading, isError } = useAllSessions(
+    intakeGuid,
+    campusGuid || null,
     !!intakeGuid,
   )
-  const rows = sessionList?.items ?? []
-  const totalPages = sessionList?.totalPages ?? 1
+
+  const columnOpts = useMemo(() => {
+    const uniq = (vals: string[], cmp?: (a: string, b: string) => number) =>
+      [...new Set(vals.filter(Boolean))].sort(cmp)
+
+    const matchingExcept = (key: SessionFilterKey) =>
+      allRows.filter(r => matchesSessionFilters(r, filters, key))
+
+    const sortSem = (a: string, b: string) => {
+      const na = Number(a)
+      const nb = Number(b)
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb
+      return a.localeCompare(b)
+    }
+
+    return {
+      intake: uniq(
+        [...matchingExcept('intake').map(rowIntake), ...filters.intake],
+        (a, b) => compareIntakeLabels(a, b),
+      ),
+      programme: uniq(
+        [...matchingExcept('programme').map(programmeLabel), ...filters.programme],
+        (a, b) => a.localeCompare(b),
+      ),
+      batch: uniq(
+        [...matchingExcept('batch').flatMap(rowBatches), ...filters.batch],
+        (a, b) => a.localeCompare(b),
+      ),
+      semester: uniq(
+        [...matchingExcept('semester').map(rowSemester), ...filters.semester],
+        sortSem,
+      ),
+    }
+  }, [allRows, filters])
+
+  const filteredRows = useMemo(
+    () => allRows.filter(r => matchesSessionFilters(r, filters)),
+    [allRows, filters],
+  )
+  const hasFilters = Object.values(filters).some(v => v.length > 0)
+  const { page, setPage, totalPages, totalCount, pageItems: rows } = usePagination(filteredRows, PAGE_SIZE)
+
+  function handleIntakeChange(nextGuid: string) {
+    setIntakeGuid(nextGuid)
+    setFilters(EMPTY_FILTERS)
+    setOpenFilter(null)
+    setPage(1)
+    setBlockedResults({})
+  }
+
+  function handleCampusChange(nextGuid: string) {
+    setCampusGuid(nextGuid)
+    setFilters(EMPTY_FILTERS)
+    setOpenFilter(null)
+    setPage(1)
+    setBlockedResults({})
+  }
+
+  function resetAllFilters() {
+    setFilters(EMPTY_FILTERS)
+    setOpenFilter(null)
+    setPage(1)
+  }
+
+  function fth(key: SessionFilterKey, label: string, opts: string[]) {
+    return (
+      <FilterTh
+        label={label}
+        opts={opts}
+        isOpen={openFilter === key}
+        activeFilter={filters[key]}
+        onToggle={e => {
+          e.stopPropagation()
+          setOpenFilter(prev => (prev === key ? null : key))
+        }}
+        onSelect={vals => {
+          setFilters(prev => ({ ...prev, [key]: vals }))
+          setOpenFilter(null)
+          setPage(1)
+        }}
+        onClear={() => {
+          setFilters(prev => ({ ...prev, [key]: [] }))
+          setOpenFilter(null)
+          setPage(1)
+        }}
+        onClose={closeFilter}
+      />
+    )
+  }
 
   const selectedIntakeLabel = intakes.find(i => i.intakeGuid === intakeGuid)
     ? `${intakes.find(i => i.intakeGuid === intakeGuid)!.description} (${intakes.find(i => i.intakeGuid === intakeGuid)!.intakeCode})`
@@ -128,12 +256,9 @@ export default function SessionMovementPage() {
   // Per-row pre-flight results that turned out NOT to be MovementAllowed —
   // cached so a "Final Semester"/"No Students"/etc. row settles into that
   // pill instead of re-hitting movement-status on every render or click.
-  // Cleared whenever the underlying list refetches with different rows
-  // (new intake/campus/page), since a stale guid→result mapping from a
-  // previous page would otherwise leak into a completely different set of
-  // rows sharing no relationship to it.
+  // Cleared whenever the Academic Session or Campus scope changes so a
+  // stale guid→result mapping doesn't linger across reloads.
   const [blockedResults, setBlockedResults] = useState<Record<string, Exclude<MovementResult, 'MovementAllowed'>>>({})
-  useEffect(() => setBlockedResults({}), [intakeGuid, campusGuid, page])
   const [checkingGuid, setCheckingGuid] = useState<string | null>(null)
 
   const [confirmTarget, setConfirmTarget] = useState<MovementTarget | null>(null)
@@ -173,7 +298,7 @@ export default function SessionMovementPage() {
 
   function executeSingleMove() {
     if (!confirmSessionGuid) return
-    const row = rows.find(r => r.sessionGuid === confirmSessionGuid)
+    const row = allRows.find(r => r.sessionGuid === confirmSessionGuid)
     executeMove.mutate(confirmSessionGuid, {
       onSuccess: () => {
         closeConfirm()
@@ -237,7 +362,7 @@ export default function SessionMovementPage() {
                 options={intakes.map(i => ({ value: i.intakeGuid, label: `${i.description} (${i.intakeCode})` }))}
                 value={intakeGuid}
                 isLoading={isIntakesLoading}
-                onChange={setIntakeGuid}
+                onChange={handleIntakeChange}
               />
             </div>
             <div className="fg">
@@ -247,7 +372,7 @@ export default function SessionMovementPage() {
                 options={campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))}
                 value={campusGuid}
                 isLoading={isCampusesLoading}
-                onChange={setCampusGuid}
+                onChange={handleCampusChange}
               />
             </div>
           </div>
@@ -269,16 +394,33 @@ export default function SessionMovementPage() {
             <div className="text-g400 text-center" style={{ padding: 16, fontSize: 12.5 }}>Select an Academic Session to load sessions.</div>
           ) : (
             <>
-              <ScrollTable>
+              <ScrollTable filters={filters} onResetFilters={resetAllFilters}>
                 <table>
-                  <thead><tr><th style={{ textAlign: 'left' }}>Admission Intake</th><th>Programme</th><th>Batch</th><th>Semester</th><th style={{ textAlign: 'left' }}>Remarks</th><th>Session Movement</th></tr></thead>
+                  <thead>
+                    <tr>
+                      {fth('intake', 'Admission Intake', columnOpts.intake)}
+                      {fth('programme', 'Programme', columnOpts.programme)}
+                      {fth('batch', 'Batch', columnOpts.batch)}
+                      {fth('semester', 'Semester', columnOpts.semester)}
+                      <th style={{ textAlign: 'left' }}>Remarks</th>
+                      <th>Session Movement</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {isLoading
                       ? <TableLoadingState colSpan={999} title="Loading sessions…" subtitle="Fetching the latest sessions, just a moment." />
                       : isError
                         ? <EmptyState colSpan={999} title="Couldn't load sessions" subtitle="Something went wrong fetching this list. Please try again." />
-                        : rows.length === 0
-                          ? <EmptyState colSpan={999} title="No sessions found" subtitle="No sessions match this intake/campus." />
+                        : filteredRows.length === 0
+                          ? (
+                            <EmptyState
+                              colSpan={999}
+                              title={hasFilters ? undefined : 'No sessions found'}
+                              subtitle={hasFilters ? undefined : 'No sessions match this intake/campus.'}
+                              hasFilters={hasFilters}
+                              onClearFilters={resetAllFilters}
+                            />
+                          )
                           : null}
                     {!isLoading && !isError && rows.map(r => {
                       const blocked = blockedResults[r.sessionGuid]
@@ -329,7 +471,7 @@ export default function SessionMovementPage() {
                   </tbody>
                 </table>
               </ScrollTable>
-              <Pagination page={page} totalPages={totalPages} totalCount={sessionList?.totalCount ?? 0} itemLabel="sessions" onPageChange={setPage} />
+              <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel="sessions" onPageChange={setPage} />
             </>
           )}
         </div>

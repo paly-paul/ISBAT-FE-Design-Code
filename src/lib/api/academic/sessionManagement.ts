@@ -74,6 +74,7 @@ function normalizeSessionList(raw: unknown, pageNumber: number, pageSize: number
   if (!r || !Array.isArray(r.items)) {
     console.warn('[session-management] unexpected list response shape:', raw)
   }
+  const actualPageSize = (typeof r?.pageSize === 'number' && r.pageSize > 0) ? r.pageSize : pageSize
   const totalCount =
     typeof r?.totalCount === 'number' ? r.totalCount :
     typeof r?.totalRecords === 'number' ? r.totalRecords :
@@ -82,11 +83,11 @@ function normalizeSessionList(raw: unknown, pageNumber: number, pageSize: number
   const totalPages =
     typeof r?.totalPages === 'number' ? r.totalPages :
     typeof r?.pageCount === 'number' ? r.pageCount :
-    Math.max(1, Math.ceil(totalCount / pageSize))
+    Math.max(1, Math.ceil(totalCount / actualPageSize))
   if (r && Array.isArray(r.items) && typeof r.totalCount !== 'number') {
     console.warn('[session-management] list response is missing totalCount — pagination counts are derived, not authoritative:', raw)
   }
-  return { items, totalCount, pageNumber: r?.pageNumber ?? pageNumber, pageSize: r?.pageSize ?? pageSize, totalPages }
+  return { items, totalCount, pageNumber: r?.pageNumber ?? pageNumber, pageSize: actualPageSize, totalPages }
 }
 
 export function getSessions(params: SessionListParams): Promise<SessionListResponse> {
@@ -99,6 +100,51 @@ export function getSessions(params: SessionListParams): Promise<SessionListRespo
   // redirects a trailing slash away before proxying, an extra round trip.
   return apiGet<unknown>(`/api/v1/academic/session-management?${qs.toString()}`)
     .then(raw => normalizeSessionList(raw, pageNumber, pageSize))
+}
+
+/** Fetches every session page for client-side column filtering across the full list. */
+export async function getAllSessions(params: { intakeGuid: string; campusGuid?: string | null }): Promise<SessionListItemDto[]> {
+  if (!params.intakeGuid || MOCK_AUTH) return []
+  const pageSize = 50
+  const MAX_PAGES = 100
+  const CONCURRENCY = 4
+  const first = await getSessions({
+    intakeGuid: params.intakeGuid,
+    campusGuid: params.campusGuid || undefined,
+    pageNumber: 1,
+    pageSize,
+  })
+  const all: SessionListItemDto[] = [...first.items]
+  const seen = new Set(first.items.map(item => item.sessionGuid))
+  const cappedPages = Math.min(Math.max(1, first.totalPages), MAX_PAGES)
+  if (first.totalPages > MAX_PAGES) {
+    console.warn(`[session-management] totalPages (${first.totalPages}) exceeds cap (${MAX_PAGES}); truncating`)
+  }
+  const effectivePageSize = first.pageSize > 0 ? first.pageSize : pageSize
+  const remaining: number[] = []
+  for (let p = 2; p <= cappedPages; p++) remaining.push(p)
+  for (let i = 0; i < remaining.length; i += CONCURRENCY) {
+    const chunk = remaining.slice(i, i + CONCURRENCY)
+    const pages = await Promise.all(
+      chunk.map(pageNumber =>
+        getSessions({
+          intakeGuid: params.intakeGuid,
+          campusGuid: params.campusGuid || undefined,
+          pageNumber,
+          pageSize: effectivePageSize,
+        }),
+      ),
+    )
+    for (const res of pages) {
+      for (const item of res.items) {
+        if (!seen.has(item.sessionGuid)) {
+          seen.add(item.sessionGuid)
+          all.push(item)
+        }
+      }
+    }
+  }
+  return all
 }
 
 // Every value the pre-flight check can return — 200 in all cases, this is
