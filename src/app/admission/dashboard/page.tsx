@@ -197,7 +197,7 @@ export default function DashboardPage() {
 
   // Recent Applications (Task 2: from All Applicants page API)
   const [appsPage, setAppsPage] = useState(1)
-  const { data: applicantsData, isLoading: isApplicantsLoading } = useApplicants(appsPage, PAGE_SIZE)
+  const { data: applicantsData, isLoading: isApplicantsLoading, error: applicantsError } = useApplicants(appsPage, PAGE_SIZE)
   const applicantItems = applicantsData?.items ?? []
   const applicantsTotalCount = applicantsData?.totalCount ?? 0
   const applicantsTotalPages = Math.max(1, Math.ceil(applicantsTotalCount / PAGE_SIZE))
@@ -208,9 +208,10 @@ export default function DashboardPage() {
   // Ready to Register (Task 4: from Registrar Desk page API)
   const { data: regDeskData, isLoading: isRegDeskLoading, error: regDeskError } = useRegistrarDeskApplications(1, 5)
 
-  // A 403 from either queue's API hides that box entirely; if only one box
-  // is left, it takes the full row.
+  // A 403 from Recent Applications or either queue's API hides that section
+  // entirely; if only one bottom box is left, it takes the full row.
   const isForbidden = (e: unknown) => e instanceof AuthError && e.code === 'forbidden'
+  const showRecentApplications = !isForbidden(applicantsError)
   const showVetting = !isForbidden(vettingError)
   const showRegDesk = !isForbidden(regDeskError)
 
@@ -371,6 +372,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Recent Applications */}
+      {showRecentApplications && (
       <div className="card mb-6">
         <div className="card-hdr">
           <div>
@@ -455,6 +457,7 @@ export default function DashboardPage() {
         </ScrollTable>
         <Pagination page={appsPage} totalPages={applicantsTotalPages} totalCount={applicantsTotalCount} itemLabel="applications" onPageChange={setAppsPage} />
       </div>
+      )}
 
       {/* Bottom panels */}
       {(showVetting || showRegDesk) && (

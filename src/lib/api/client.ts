@@ -538,7 +538,7 @@ export async function apiPatch<T>(path: string, body: unknown, retried = false):
 
   if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
   const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message)
+  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message)
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
@@ -680,5 +680,5 @@ export async function apiGet<T>(path: string, retried = false): Promise<T> {
 
   if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
   const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message)
+  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message)
 }
