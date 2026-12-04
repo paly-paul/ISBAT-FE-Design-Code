@@ -15,10 +15,10 @@ import {
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { findFinanceCurrency } from '@/hooks/finance/useFinanceCurrencies'
 import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
-import { useSearchProgramMastersInfinite, useSearchProgramMastersByCampusInfinite } from '@/hooks/academic/useProgramMaster'
+import { useQuery } from '@tanstack/react-query'
+import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
 import { useFilteredBatches } from '@/hooks/academic/useBatches'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { flattenUniquePages } from '@/lib/pagination'
 import { AuthError } from '@/lib/api/client'
 import { fmtAmt, RefundStudentCard, todayYmd } from './shared'
 import { mockBulkRefund, mockCreateRefund, mockGetPassoutStudentByGuid, mockSearchPassout } from './mockData'
@@ -196,7 +196,6 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
   const [batchGuid, setBatchGuid] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
   const [batchSearch, setBatchSearch] = useState('')
-  const [programSearch, setProgramSearch] = useState('')
   const [programPickerOpen, setProgramPickerOpen] = useState(false)
   const [selectedLabels, setSelectedLabels] = useState({ program: '', batch: '' })
   const [page, setPage] = useState(1)
@@ -205,20 +204,17 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
   // /campus/dropdown): one cached call each, filtered in the browser.
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
-  // Programme is scoped to whichever Campus is currently picked — same
-  // cascading-dropdown convention Application Payment uses (see
-  // useProgramMastersByCampus's own comment). Falls back to the unscoped
-  // search when no campus is picked yet, so staff aren't blocked from
-  // filtering by Programme first if they want to.
-  const programByCampusQuery = useSearchProgramMastersByCampusInfinite(campusGuid, programSearch, 20, programPickerOpen && !!campusGuid)
-  const programAllQuery = useSearchProgramMastersInfinite(programSearch, 20, programPickerOpen && !campusGuid)
-  const programsByCampus = useMemo(() => flattenUniquePages(programByCampusQuery.data?.pages ?? [], p => p.programGuid), [programByCampusQuery.data])
-  const programsAll = useMemo(() => flattenUniquePages(programAllQuery.data?.pages ?? [], p => p.programGuid), [programAllQuery.data])
-  const programs = campusGuid ? programsByCampus : programsAll
-  // Whichever of the two program queries is actually active right now —
-  // only its own isLoading/hasNextPage/fetchNextPage should drive the
-  // dropdown's own loading/scroll state.
-  const programQuery = campusGuid ? programByCampusQuery : programAllQuery
+  // Programme is scoped to the picked Campus (the picker is disabled until
+  // one is chosen). From GET /program-master/dropdown?campusGuid= — login
+  // only, approved programmes, unpaged — not the paged programme master
+  // list, which needs academic.program.get and 403'd for finance users.
+  // Fetched when the picker opens; SearchSelect filters it as you type.
+  const programQuery = useQuery({
+    queryKey: ['academic', 'program-master', 'dropdown-by-campus', campusGuid],
+    queryFn: () => getApprovedProgramsByCampus(campusGuid),
+    enabled: programPickerOpen && !!campusGuid,
+  })
+  const programs = useMemo(() => programQuery.data ?? [], [programQuery.data])
   // GET /batches lists one intake at a time and defaults to the current
   // admission intake, so the picked intake/campus is passed through — passout
   // students are mostly in older intakes' batches. The server narrows to the
@@ -642,12 +638,8 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
                 // Cascade reset — Batch is scoped to Programme.
                 setBatchGuid('')
               })}
-              onSearch={setProgramSearch}
               onOpenChange={setProgramPickerOpen}
               isLoading={programQuery.isLoading}
-              hasNextPage={programQuery.hasNextPage}
-              isFetchingNextPage={programQuery.isFetchingNextPage}
-              onLoadMore={() => programQuery.fetchNextPage()}
             />
           </div>
           <div className="fg" style={{ marginBottom: 0 }}>

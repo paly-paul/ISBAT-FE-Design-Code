@@ -55,15 +55,19 @@ export function getLedgers(): Promise<Ledger[]> {
   return apiGet<LedgerListResponse | null>(`/api/v1/finance/ledgers?page=1&pageSize=${ALL_LEDGERS_PAGE_SIZE}`).then(data => data?.items ?? [])
 }
 
-// One page at a time, for the scrolling ledger picker. No search param: the
-// endpoint only takes page and pageSize.
-export function getLedgersPaged(page: number, pageSize: number): Promise<LedgerListResponse> {
-  if (MOCK_AUTH) {
-    const start = (page - 1) * pageSize
-    return Promise.resolve({ items: mockLedgers.slice(start, start + pageSize), totalCount: mockLedgers.length, pageNumber: page, pageSize })
-  }
-  return apiGet<LedgerListResponse | null>(`/api/v1/finance/ledgers?page=${page}&pageSize=${pageSize}`)
-    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
+export interface LedgerDropdownItem {
+  ledgerGuid: string
+  ledgerCode: string
+  ledgerName: string
+}
+
+// get-ledger-dropdown.md — unpaged, alphabetical, login only (no permission
+// key), unlike GET /ledgers which needs the Ledger master's get permission
+// and 403s for report-only users. For pages that only pick ledgers.
+export function getLedgerDropdown(search = ''): Promise<LedgerDropdownItem[]> {
+  const q = search.trim()
+  if (MOCK_AUTH) return Promise.resolve(mockLedgers.filter(l => `${l.ledgerCode} ${l.ledgerName}`.toLowerCase().includes(q.toLowerCase())))
+  return apiGet<LedgerDropdownItem[] | null>(`/api/v1/finance/ledgers/dropdown${q ? `?search=${encodeURIComponent(q)}` : ''}`).then(data => data ?? [])
 }
 
 export function createLedger(input: LedgerInput): Promise<Ledger> {

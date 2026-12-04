@@ -5,7 +5,9 @@ import {
   getAdjustmentsByAdvance,
   getAdvanceBalance,
   getAdvanceDeposits,
+  updateAdvanceDeposit,
   CreateAdjustmentInput,
+  UpdateAdvanceDepositInput,
 } from '@/lib/api/finance/advancePayment'
 
 const ADVANCE_DEPOSITS_KEY = ['advance-deposits']
@@ -80,6 +82,21 @@ export function useCreateAdjustment() {
       // cross-student advances list both live under this separate key
       // family — same invalidation useCreateAdvanceDeposit already does.
       queryClient.invalidateQueries({ queryKey: ['payments', 'advances'] })
+    },
+  })
+}
+
+// A corrected deposit changes the Advanced Payments list and, when the amount
+// moved, the student's drawable deposits and balance.
+export function useUpdateAdvanceDeposit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ paymentAdvanceGuid, input }: { paymentAdvanceGuid: string; input: UpdateAdvanceDepositInput }) =>
+      updateAdvanceDeposit(paymentAdvanceGuid, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payments', 'advances'] })
+      queryClient.invalidateQueries({ queryKey: ADVANCE_DEPOSITS_KEY })
+      queryClient.invalidateQueries({ queryKey: ADVANCE_BALANCE_KEY })
     },
   })
 }

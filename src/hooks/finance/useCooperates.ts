@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cooperate, CooperateInput, createCooperate, deleteCooperate, getCooperateById, getCooperates, updateCooperate } from '@/lib/api/finance/cooperate'
+import { Cooperate, CooperateInput, createCooperate, deleteCooperate, getCooperateById, getCooperates, getCooperatesDropdown, updateCooperate } from '@/lib/api/finance/cooperate'
 
 const COOPERATES_KEY = ['cooperates']
 
@@ -10,6 +10,18 @@ export function useCooperates(enabled = true) {
     // Never treat the cached list as stale on its own — only refetch when a
     // mutation (create/update/delete) explicitly invalidates this key below,
     // instead of on every remount/window focus.
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
+  })
+}
+
+// The picker list (login only) for pages outside the Cooperates master.
+// Under COOPERATES_KEY, so the master's create/update/delete refresh it too.
+export function useCooperatesDropdown(enabled = true) {
+  return useQuery({
+    queryKey: [...COOPERATES_KEY, 'dropdown'],
+    queryFn: () => getCooperatesDropdown(),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,

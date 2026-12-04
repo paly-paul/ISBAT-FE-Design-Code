@@ -1,4 +1,4 @@
-import { apiGet, apiPost, AuthError } from '../client'
+import { apiGet, apiPost, apiPut, AuthError } from '../client'
 import type { CancelledFields } from './paymentCancel'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
@@ -95,6 +95,33 @@ export function createAdjustment(paymentAdvanceGuid: string, input: CreateAdjust
     })
   }
   return apiPost<AdjustmentResultDto>(`/api/v1/finance/advance-payment/${paymentAdvanceGuid}/adjustments`, input)
+}
+
+// ─── PUT /advance-payment/{paymentAdvanceGuid} ───────────────────────────
+// Corrects a deposit (put-advance-deposit.md): amount, date, bank, remarks.
+// Currency isn't on the request. The server rejects an amount change once
+// any of the deposit is drawn, a Cash deposit moved to another date, and a
+// missing exchange rate for the new date — all as a plain errors[0] message.
+// bankGuid is the proc-bank guid (procBankGuid on create).
+export interface UpdateAdvanceDepositInput {
+  amount: number
+  payDate: string
+  bankGuid: string | null
+  remarks: string | null
+}
+
+export interface AdvanceDepositUpdateResult {
+  paymentAdvanceGuid: string
+  advPaymentCode: string
+  receipt: string
+  balance: number
+}
+
+export function updateAdvanceDeposit(paymentAdvanceGuid: string, input: UpdateAdvanceDepositInput): Promise<AdvanceDepositUpdateResult> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ paymentAdvanceGuid, advPaymentCode: 'ADV-MOCK-0000', receipt: 'RCP-MOCK-0000', balance: input.amount })
+  }
+  return apiPut<AdvanceDepositUpdateResult>(`/api/v1/finance/advance-payment/${encodeURIComponent(paymentAdvanceGuid)}`, input)
 }
 
 // ─── GET /advance-payment/{paymentAdvanceGuid}/adjustments ───────────────
