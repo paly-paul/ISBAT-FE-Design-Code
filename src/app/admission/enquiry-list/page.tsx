@@ -319,8 +319,8 @@ export default function EnquiryListPage() {
         <EnquiryAssignModal
           isOpen
           onClose={() => closeModal('enquiry-assign-modal')}
-          // PUT /enquiries/{guid} needs admission.enquiry.edit, not assign.
-          canAssign={!!permissions.edit}
+          // Support both `assign` (Permission Master's Enquiry List toggle) and `edit`.
+          canAssign={!!(permissions.assign || permissions.edit)}
           showToast={showToast}
           enquiryGuid={viewingGuid}
           updateEnquiry={updateEnquiry}
