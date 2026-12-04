@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, updateStudentPhoto, StudentsFilterResult } from '@/lib/api/student/student'
+import { compareIntakeLabels } from '@/lib/intakeOrder'
 
 const STUDENTS_LIST_KEY = ['students-list']
 const STUDENT_DETAIL_KEY = ['student-detail']
@@ -136,7 +137,7 @@ export function mergeStudentFilterOptions(results: (StudentsFilterResult | undef
     programs: Array.from(programs, ([value, label]) => ({ value, label })).sort(byLabel),
     semesters: Array.from(semesters).sort(([a], [b]) => a - b).map(([code, label]) => ({ value: String(code), label })),
     batches: Array.from(batches, ([value, label]) => ({ value, label })).sort(byLabel),
-    joinedIntakes: Array.from(joinedIntakes, ([value, label]) => ({ value, label })).sort(byLabel),
+    joinedIntakes: Array.from(joinedIntakes, ([value, label]) => ({ value, label })).sort((a, b) => compareIntakeLabels(a.label, b.label)),
   }
 }
 

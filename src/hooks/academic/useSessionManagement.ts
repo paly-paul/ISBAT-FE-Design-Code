@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
   getSessions,
+  getAllSessions,
   executeSessionMove,
   moveAllSessions,
   getBulkMovementStatus,
@@ -21,6 +22,17 @@ export function useSessions(params: SessionListParams, enabled: boolean) {
   return useQuery({
     queryKey: [...SESSION_MGMT_KEY, 'list', params],
     queryFn: () => getSessions(params),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+}
+
+export function useAllSessions(intakeGuid: string, campusGuid: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...SESSION_MGMT_KEY, 'list', 'all', intakeGuid, campusGuid || ''],
+    queryFn: () => getAllSessions({ intakeGuid, campusGuid }),
     enabled,
     placeholderData: keepPreviousData,
     staleTime: Infinity,

@@ -11,13 +11,9 @@ import { useAssignEmployeePermissionGroups, useEmployeePermissionGroups } from '
 import { catalogSections, ModuleAccessMatrix, UncataloguedAccess, DestructiveCaution, ReviewStats, DESTRUCTIVE } from '@/components/permissions/PermissionMatrix'
 import { normalizeTitle } from './EmployeeFormModal'
 
-// Assign and Edit are two entry points into the same form — they only ever
-// differed in title/icon, success/failure copy, and the confirm-step button
-// labels. Both seed from what's already assigned and save through the same
-// PUT; kept as separate row actions per product request, just sharing one
-// component via mode.
+// Seeds from whatever permission groups are already assigned to the employee
+// and replaces them via PUT when saved under the unified "Manage Permissions" flow.
 interface EmployeePermissionsFormModalProps extends ModalProps {
-  mode: 'new' | 'edit'
   employee: EmployeeListItem | null
 }
 
@@ -25,8 +21,7 @@ interface EmployeePermissionsFormModalProps extends ModalProps {
 // don't always share ids (see PermissionGroup's comment in permissionGroup.ts).
 const namesOf = (gs: PermissionGroup[]) => new Set(gs.flatMap(g => g.permissions.map(p => p.permissionName)))
 
-export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode, employee }: EmployeePermissionsFormModalProps) {
-  const isEdit = mode === 'edit'
+export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, employee }: EmployeePermissionsFormModalProps) {
   const { data: groups = [] } = usePermissionGroups()
   const { data: catalog = [] } = usePermissionCatalog()
   const { modules, sectionsByModule } = useMemo(() => catalogSections(catalog), [catalog])
@@ -101,8 +96,8 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <SuccessPopup
-            title={isEdit ? 'Permissions Updated!' : 'Permissions Assigned!'}
-            subtitle={isEdit ? `Permissions have been updated for ${employeeName}.` : `Permissions have been assigned to ${employeeName}.`}
+            title="Permissions Updated!"
+            subtitle={`Permissions have been saved for ${employeeName}.`}
             onClose={handleClose}
           />
         </div>
@@ -114,7 +109,7 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
-          <FailurePopup title={isEdit ? "Couldn't Update Permissions" : "Couldn't Assign Permissions"} subtitle={failure} onClose={() => setFailure(null)} />
+          <FailurePopup title="Couldn't Save Permissions" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
     )
@@ -135,12 +130,12 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
   }
 
   const title = (
-    <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil-alt' : 'lni-lock'}`}></i> {isEdit ? 'Edit Permissions' : 'Assign Permissions'} — {employeeName}</div>
+    <div className="modal-title"><i className="lni lni-lock"></i> Manage Permissions — {employeeName}</div>
   )
 
   if (loadingAssignedGroups) {
     return (
-      <div className="modal-overlay open" id={isEdit ? 'edit-employee-permissions-modal' : 'assign-employee-permissions-modal'}>
+      <div className="modal-overlay open" id="manage-employee-permissions-modal">
         <div className="modal pm-modal" onClick={e => e.stopPropagation()}>
           <div className="modal-hdr modal-hdr-blue">
             {title}
@@ -158,11 +153,11 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
     assignPermissionGroups.mutate(
       { employeeGuid, permissionGroupGuids: assignedIds },
       {
-        onSuccess: () => { setSaved(true); showToast(isEdit ? 'Permissions updated successfully' : 'Permissions assigned successfully', 'success') },
+        onSuccess: () => { setSaved(true); showToast('Permissions updated successfully', 'success') },
         onError: (error: Error) => {
           // A missing record usually means the employee was deleted while the modal was open.
           const notFound = error instanceof AuthError && error.code === 'not_found'
-          setFailure(notFound ? 'This employee no longer exists — it may have been deleted.' : (error.message || `Failed to ${isEdit ? 'update' : 'assign'} permissions. Please try again.`))
+          setFailure(notFound ? 'This employee no longer exists — it may have been deleted.' : (error.message || 'Failed to save permissions. Please try again.'))
         },
       },
     )
@@ -197,7 +192,7 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
   const canReview = assignedIds.length > 0 && combinedNames.size > 0
 
   return (
-    <div className="modal-overlay open" id={isEdit ? 'edit-employee-permissions-modal' : 'assign-employee-permissions-modal'}>
+    <div className="modal-overlay open" id="manage-employee-permissions-modal">
       <div className="modal pm-modal" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           {title}
@@ -323,7 +318,7 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, mode,
                 <i className="lni lni-arrow-left"></i> Back
               </button>
               <button className="btn btn-success" disabled={assignPermissionGroups.isPending} onClick={handleSubmit}>
-                <i className="lni lni-checkmark-circle"></i> {assignPermissionGroups.isPending ? (isEdit ? 'Saving…' : 'Assigning…') : (isEdit ? 'Save Changes' : 'Assign Permissions')}
+                <i className="lni lni-checkmark-circle"></i> {assignPermissionGroups.isPending ? 'Saving…' : 'Save Permissions'}
               </button>
             </>
           )}

@@ -1,6 +1,5 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
@@ -49,7 +48,6 @@ function dobRangeMessage() {
 const REMARKS_MAX = 100
 
 export default function OnDeskEnquiryPage() {
-  const router = useRouter()
   const permissions = usePagePermissions()
   // enquiryCode of the enquiry just created; non-null opens the success popup.
   const [savedCode, setSavedCode] = useState<string | null>(null)
@@ -98,6 +96,7 @@ export default function OnDeskEnquiryPage() {
   const [programSearch, setProgramSearch] = useState('')
   const [committedProgramSearch, setCommittedProgramSearch] = useState('')
   const [programPickerOpen, setProgramPickerOpen] = useState(false)
+  const [resetSeq, setResetSeq] = useState(0)
 
   useEffect(() => { const t = setTimeout(() => setCommittedProgramSearch(programSearch.trim()), 300); return () => clearTimeout(t) }, [programSearch])
 
@@ -197,7 +196,9 @@ export default function OnDeskEnquiryPage() {
     setIsbatSourceGuid(''); setSourceName('')
     setSponsor(EMPTY_SPONSOR)
     setPhoneCodeTouched(false)
+    setProgramSearch(''); setCommittedProgramSearch(''); setProgramPickerOpen(false)
     setErrors({})
+    setResetSeq(n => n + 1)
   }
 
   function handleSave() {
@@ -320,6 +321,7 @@ export default function OnDeskEnquiryPage() {
           <div className="fg">
             <label className="lbl">Email <span className="text-clr-red">*</span></label>
             <EnquiryEmailField
+              key={`email-${resetSeq}`}
               email={email}
               onEmailChange={setEmail}
               verified={verifiedEmail}
@@ -402,7 +404,7 @@ export default function OnDeskEnquiryPage() {
           </div> */}
           <div className="fg">
             <label className="lbl">Preferred Study Mode</label>
-            <SearchSelect placeholder="— select —" options={['Full-time', 'Weekend', 'Evening', 'ODL']} />
+            <SearchSelect key={`study-mode-${resetSeq}`} placeholder="— select —" options={['Full-time', 'Weekend', 'Evening', 'ODL']} />
           </div>
           <div className="fg">
             <label className="lbl">Enquiry Notes</label>
@@ -419,7 +421,7 @@ export default function OnDeskEnquiryPage() {
             </div>
           )}
           <div className="flex gap-2">
-            <button className="btn btn-ghost" onClick={() => router.push('/admission/enquiry-list')}>Cancel</button>
+            <button type="button" className="btn btn-ghost" disabled={createEnquiry.isPending} onClick={resetForm}>Clear</button>
             {permissions.add && (
               <button className="btn btn-primary" disabled={createEnquiry.isPending || !isVerifiedFor(verifiedEmail, email)} onClick={handleSave}>
                 {createEnquiry.isPending ? 'Saving…' : 'Save Enquiry'}
