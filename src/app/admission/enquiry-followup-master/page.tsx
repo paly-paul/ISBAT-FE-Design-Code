@@ -1,16 +1,21 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignModal'
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
-import { useEnquiryFollowUps, useCreateEnquiryFollowUp } from '@/hooks/admission/useEnquiryFollowUps'
+import { useEnquiryFollowUps, useAllEnquiryFollowUps, useCreateEnquiryFollowUp, EnquiryFollowUpListItem } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
+import { useFollowUpStatusesDropdown } from '@/hooks/config/useFollowUpStatuses'
+import { useEnquirySourceMastersDropdown } from '@/hooks/admission/useEnquirySourceMasters'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -18,6 +23,47 @@ const PAGE_SIZE = 10
 // typed at least this many characters — same convention as the other
 // master pages' search boxes.
 const MIN_SEARCH_CHARS = 2
+
+type ColKey = 'programme' | 'enquiryStatus' | 'followUpStatus' | 'source'
+
+interface FilterOptionEntry {
+  value: string
+  label: string
+  aliases: string[]
+}
+
+function buildFilterEntries(
+  masters: { name: string; code?: string | null }[],
+  rowValues: (string | null | undefined)[],
+): FilterOptionEntry[] {
+  const entries: FilterOptionEntry[] = []
+  const seenAlias = new Set<string>()
+  const addEntry = (name: string, code?: string | null) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const lower = trimmed.toLowerCase()
+    if (seenAlias.has(lower)) return
+    const aliases = [lower]
+    const c = code?.trim().toLowerCase()
+    if (c) aliases.push(`${lower} (${c})`)
+    aliases.forEach(a => seenAlias.add(a))
+    entries.push({ value: trimmed, label: trimmed, aliases })
+  }
+  masters.forEach(m => addEntry(m.name, m.code))
+  rowValues.forEach(v => { if (v) addEntry(v) })
+  return entries.sort((a, b) => a.label.localeCompare(b.label))
+}
+
+function matchesFilterEntries(rowVal: string | null | undefined, selected: string[], entries: FilterOptionEntry[]): boolean {
+  if (selected.length === 0) return true
+  if (!rowVal) return false
+  const lower = rowVal.trim().toLowerCase()
+  return selected.some(sel => {
+    if (sel.toLowerCase() === lower) return true
+    const entry = entries.find(e => e.value === sel)
+    return entry ? entry.aliases.includes(lower) : false
+  })
+}
 
 function nameBadge(name: string | null, cls: string) {
   if (!name) return <span className="badge badge-grey">—</span>
@@ -36,6 +82,11 @@ export default function EnquiryFollowupMasterPage() {
   const [page, setPage] = useState(1)
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [selectedFollowUp, setSelectedFollowUp] = useState<InitialFollowUpData | null>(null)
+  const [openColFilter, setOpenColFilter] = useState<ColKey | null>(null)
+  const [programGuid, setProgramGuid] = useState('')
+  const [enquiryStatusesSel, setEnquiryStatusesSel] = useState<string[]>([])
+  const [followUpStatusesSel, setFollowUpStatusesSel] = useState<string[]>([])
+  const [sourcesSel, setSourcesSel] = useState<string[]>([])
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
@@ -53,20 +104,66 @@ export default function EnquiryFollowupMasterPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  // Real server-side pagination AND search — fetches PAGE_SIZE (10) rows at
-  // a time instead of the whole table up front, and debouncedSearch is a
-  // real server-side filter (confirmed live, see the note on
-  // getEnquiryFollowUps), not a client-side one. Was previously a single
-  // pageSize=1000 fetch of the whole table backing a client-side
-  // usePagination() slice + text filter — same class of "silently misses
-  // rows past the cap once the table outgrows it" issue useCourseUnits hit
-  // at 1000-of-1500 rows (826 rows in the sample here, already close).
-  const { data, isLoading, isFetching } = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch)
-  const rows = data?.items ?? []
-  const totalCount = data?.totalCount ?? 0
+  // Programme Interest narrows server-side (?programGuid=); Enquiry Status,
+  // Follow-up Status, and Source aren't filter params on
+  // GET /enquiry-followup-master yet, so when any of those three is opened or
+  // active we load the matching follow-up set across pages and slice cleanly.
+  const hasClientFilters = enquiryStatusesSel.length > 0 || followUpStatusesSel.length > 0 || sourcesSel.length > 0
+  const needAllRows = hasClientFilters || openColFilter === 'enquiryStatus' || openColFilter === 'followUpStatus' || openColFilter === 'source'
+
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid)
+  const { data: enquiryStatuses = [], isLoading: enquiryStatusesLoading } = useEnquiryStatusesDropdown(openColFilter === 'enquiryStatus' || enquiryStatusesSel.length > 0)
+  const { data: followUpStatuses = [], isLoading: followUpStatusesLoading } = useFollowUpStatusesDropdown(openColFilter === 'followUpStatus' || followUpStatusesSel.length > 0)
+  const { data: enquirySources = [], isLoading: sourcesLoading } = useEnquirySourceMastersDropdown(openColFilter === 'source' || sourcesSel.length > 0)
+
+  const programOptions = useMemo(
+    () => programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` })),
+    [programs],
+  )
+
+  const { data, isLoading, isFetching } = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch, programGuid, !hasClientFilters)
+  const { data: allRows = [], isLoading: allRowsLoading } = useAllEnquiryFollowUps(debouncedSearch, programGuid, needAllRows)
+
+  const enquiryStatusEntries = useMemo(
+    () => buildFilterEntries(
+      enquiryStatuses.map(s => ({ name: s.enquiryStatusName, code: s.enquiryStatusCode })),
+      allRows.map(r => r.enquiryStatusName),
+    ),
+    [enquiryStatuses, allRows],
+  )
+  const followUpStatusEntries = useMemo(
+    () => buildFilterEntries(
+      followUpStatuses.map(s => ({ name: s.followUpStatusName, code: s.followUpStatusCode })),
+      allRows.map(r => r.followUpStatusName),
+    ),
+    [followUpStatuses, allRows],
+  )
+  const sourceEntries = useMemo(
+    () => buildFilterEntries(
+      enquirySources.map(s => ({ name: s.enquirySourceName })),
+      allRows.map(r => r.enquirySourceName),
+    ),
+    [enquirySources, allRows],
+  )
+
+  const filteredAllRows = useMemo(() => {
+    if (!hasClientFilters) return []
+    return allRows.filter(r =>
+      matchesFilterEntries(r.enquiryStatusName, enquiryStatusesSel, enquiryStatusEntries) &&
+      matchesFilterEntries(r.followUpStatusName, followUpStatusesSel, followUpStatusEntries) &&
+      matchesFilterEntries(r.enquirySourceName, sourcesSel, sourceEntries))
+  }, [hasClientFilters, allRows, enquiryStatusesSel, followUpStatusesSel, sourcesSel, enquiryStatusEntries, followUpStatusEntries, sourceEntries])
+
+  const totalCount = hasClientFilters ? filteredAllRows.length : (data?.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const rows = hasClientFilters
+    ? filteredAllRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+    : (data?.items ?? [])
+
   const searchTrimmed = search.trim()
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
+  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || (hasClientFilters ? allRowsLoading : isFetching))
+  const tableLoading = (hasClientFilters ? allRowsLoading : isLoading) || searchPending
 
   // Reset back to page 1 whenever the (debounced) search term changes — the
   // previous page offset almost never lands on a valid page of the newly-
@@ -83,6 +180,32 @@ export default function EnquiryFollowupMasterPage() {
   }
 
   const pageItems = rows
+  const hasFilters = !!search.trim() || !!programGuid || hasClientFilters
+
+  function clearAllFilters() {
+    setSearch('')
+    setProgramGuid('')
+    setEnquiryStatusesSel([])
+    setFollowUpStatusesSel([])
+    setSourcesSel([])
+    setPage(1)
+  }
+
+  function multiColFilter(key: Exclude<ColKey, 'programme'>, label: string, entries: FilterOptionEntry[], value: string[], set: (vals: string[]) => void, loading: boolean) {
+    return (
+      <GuidColumnFilter
+        label={label}
+        options={entries}
+        isLoading={loading && entries.length === 0}
+        isOpen={openColFilter === key}
+        activeFilter={value}
+        onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === key ? null : key) }}
+        onSelect={vals => { set(vals); setPage(1); setOpenColFilter(null) }}
+        onClear={() => { set([]); setPage(1); setOpenColFilter(null) }}
+        onClose={() => setOpenColFilter(null)}
+      />
+    )
+  }
 
   // Live preview shown in the search dropdown as the user types — reads the
   // same server-scoped rows, capped to a handful. Empty below
@@ -102,7 +225,7 @@ export default function EnquiryFollowupMasterPage() {
     setSearch('')
   }
 
-  function handleCreateFollowUp(r: typeof rows[number]) {
+  function handleCreateFollowUp(r: EnquiryFollowUpListItem) {
     setSelectedFollowUp({
       enquiryGuid: r.enquiryGuid,
       enquiryCode: r.enquiryCode,
@@ -121,9 +244,8 @@ export default function EnquiryFollowupMasterPage() {
           <h1 className="text-xl font-semibold text-g900">Enquiry Followup Master</h1>
           <p className="text-sm text-g500 mt-0.5">Follow-up status &amp; next contact date across all enquiries</p>
         </div>
-        <div className="flex gap-2">
-          <button className="btn btn-ghost" onClick={() => router.push('/admission/enquiry-list')}><i className="lni lni-arrow-left" /> Back</button>
-          {permissions.add && (
+        {permissions.add && (
+          <div className="flex gap-2">
             <button
               className="btn btn-primary"
               onClick={() => {
@@ -133,8 +255,8 @@ export default function EnquiryFollowupMasterPage() {
             >
               <i className="lni lni-plus" /> Add Follow-up
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Only Total Enquiries is wired to real data (totalCount) — the old
@@ -166,14 +288,36 @@ export default function EnquiryFollowupMasterPage() {
         </div>
         <ScrollTable>
           <table>
-            <thead><tr><th style={{ width: 48 }}></th><th>Enq. Ref</th><th>Student Name</th><th>Programme Interest</th><th>Enquiry Status</th><th>Follow-up Status</th><th>Source</th><th>Next Follow-up</th></tr></thead>
+            <thead>
+              <tr>
+                <th style={{ width: 48 }}></th>
+                <th>Enq. Ref</th>
+                <th>Student Name</th>
+                <GuidColumnFilter
+                  single
+                  label="Programme Interest"
+                  options={programOptions}
+                  isLoading={programsLoading}
+                  isOpen={openColFilter === 'programme'}
+                  activeFilter={programGuid ? [programGuid] : []}
+                  onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'programme' ? null : 'programme') }}
+                  onSelect={vals => { setProgramGuid(vals[0] ?? ''); setPage(1); setOpenColFilter(null) }}
+                  onClear={() => { setProgramGuid(''); setPage(1); setOpenColFilter(null) }}
+                  onClose={() => setOpenColFilter(null)}
+                />
+                {multiColFilter('enquiryStatus', 'Enquiry Status', enquiryStatusEntries, enquiryStatusesSel, setEnquiryStatusesSel, enquiryStatusesLoading)}
+                {multiColFilter('followUpStatus', 'Follow-up Status', followUpStatusEntries, followUpStatusesSel, setFollowUpStatusesSel, followUpStatusesLoading)}
+                {multiColFilter('source', 'Source', sourceEntries, sourcesSel, setSourcesSel, sourcesLoading)}
+                <th>Next Follow-up</th>
+              </tr>
+            </thead>
             <tbody>
-              {(isLoading || searchPending)
+              {tableLoading
                 ? <TableLoadingState colSpan={999} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search.trim()} onClearFilters={() => setSearch('')} />
+                  ? <EmptyState colSpan={999} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
                   : null}
-              {!(isLoading || searchPending) && pageItems.map(r => (
+              {!tableLoading && pageItems.map(r => (
                 <tr key={r.enquiryGuid}>
                   <td>
                     <ActionMenu>
@@ -201,12 +345,12 @@ export default function EnquiryFollowupMasterPage() {
 
         {totalCount > 0 && (
           <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
-            <span>Page {page} of {totalPages} · {totalCount.toLocaleString()} follow-ups</span>
+            <span>Page {safePage} of {totalPages} · {totalCount.toLocaleString()} follow-ups</span>
             <div className="flex gap-2">
-              <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
+              <button className="btn btn-neu btn-sm" disabled={safePage <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
                 <i className="lni lni-chevron-left" /> Previous
               </button>
-              <button className="btn btn-neu btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+              <button className="btn btn-neu btn-sm" disabled={safePage >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
                 Next <i className="lni lni-chevron-right" />
               </button>
             </div>

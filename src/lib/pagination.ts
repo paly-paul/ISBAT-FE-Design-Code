@@ -41,3 +41,26 @@ export function flattenUniquePages<T>(
   pages.forEach(page => page.items.forEach(item => unique.set(getKey(item), item)))
   return [...unique.values()]
 }
+
+const DEFAULT_BULK_PAGE_SIZE = 1000
+const DEFAULT_MAX_BULK_PAGES = 10
+
+/** Walks a paginated endpoint across pages when client-side filtering must see every row. */
+export async function fetchAllPages<T>(
+  fetchPage: (page: number, pageSize: number) => Promise<PaginatedItems<T>>,
+  pageSize = DEFAULT_BULK_PAGE_SIZE,
+  maxPages = DEFAULT_MAX_BULK_PAGES,
+): Promise<T[]> {
+  const first = await fetchPage(1, pageSize)
+  const items = [...first.items]
+  if (first.items.length < pageSize || items.length >= first.totalCount) return items
+  let page = 2
+  while (items.length < first.totalCount && page <= maxPages) {
+    const res = await fetchPage(page, pageSize)
+    if (res.items.length === 0) break
+    items.push(...res.items)
+    if (res.items.length < pageSize) break
+    page += 1
+  }
+  return items
+}

@@ -247,7 +247,7 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       setBirthDate(employee.birthDate.slice(0, 10))
       setPlaceOfBirth(employee.placeOfBirth)
       setCountryGuid(employee.countryGuid ?? '')
-      setNatId(employee.natId)
+      setNatId((employee.natId ?? '').trim())
       setNationalId(employee.nationalId ?? '')
       setEmailId(employee.emailId)
       setPhone(employee.phone ?? '')
@@ -343,8 +343,8 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       birthDate,
       placeOfBirth,
       countryGuid: countryGuid || defaultCountryGuid,
-      natId,
-      nationalId: nationalId.trim() || null,
+      natId: natId.trim(),
+      nationalId: natId.trim() === '1' ? null : (nationalId.trim() || null),
       emailId,
       // Send trimmed string (including "") so PUT can clear saved values when emptied.
       phone: phone.trim(),
@@ -397,7 +397,7 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
         <div className="modal-scroll">
 
           {isEdit && employee && (() => {
-            const statusInfo = getEmployeeStatusInfo(employee.isApproved)
+            const statusInfo = getEmployeeStatusInfo(employee.isApproved, employee.statusName)
             return (
               <div className="flex flex-wrap items-center gap-6 mb-4 p-3 rounded-lg" style={{ background: 'var(--g50)', border: '1px solid var(--g200)' }}>
                 <div>
@@ -522,14 +522,27 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
             </div>
             <div className="fg">
               <div className="lbl">Has National ID? <span className="req">*</span></div>
-              <SearchSelect placeholder="Select…" options={NAT_ID_OPTIONS} value={natId} onChange={v => { setNatId(v); clearError('natId'); if (v !== '0') clearError('nationalId') }} />
+              <SearchSelect
+                placeholder="Select…"
+                options={NAT_ID_OPTIONS}
+                value={natId}
+                onChange={v => {
+                  const trimmed = v.trim()
+                  setNatId(trimmed)
+                  clearError('natId')
+                  if (trimmed !== '0') clearError('nationalId')
+                  if (trimmed === '1') setNationalId('')
+                }}
+              />
               {errors.natId && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.natId}</p>}
             </div>
-            <div className="fg">
-              <div className="lbl">National ID Number {natId === '0' && <span className="req">*</span>}</div>
-              <input className="ctrl" type="text" placeholder={isEdit ? undefined : 'e.g. CM12345678'} value={nationalId} onChange={e => { setNationalId(e.target.value); clearError('nationalId') }} style={errors.nationalId ? { borderColor: 'var(--red)' } : undefined} />
-              {errors.nationalId && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.nationalId}</p>}
-            </div>
+            {natId.trim() !== '1' && (
+              <div className="fg">
+                <div className="lbl">National ID Number {natId.trim() === '0' && <span className="req">*</span>}</div>
+                <input className="ctrl" type="text" placeholder={isEdit ? undefined : 'e.g. CM12345678'} value={nationalId} onChange={e => { setNationalId(e.target.value); clearError('nationalId') }} style={errors.nationalId ? { borderColor: 'var(--red)' } : undefined} />
+                {errors.nationalId && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.nationalId}</p>}
+              </div>
+            )}
             <div className="fg">
               <div className="lbl">Marital Status <span className="req">*</span></div>
               <SearchSelect placeholder="Select…" options={MARITAL_STATUSES} value={maritalStatus} onChange={v => { setMaritalStatus(v); clearError('maritalStatus') }} />

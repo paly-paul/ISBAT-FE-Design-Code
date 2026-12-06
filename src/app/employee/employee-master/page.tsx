@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, Suspense } from 'react'
+import { useEffect, useMemo, useState, Suspense } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -12,7 +12,7 @@ import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { useBlockEmployee, useEmployeesPaged, useUnblockEmployee } from '@/hooks/employee/useEmployees'
+import { useBlockEmployee, useEmployeesPaged, usePendingEmployeeGuids, useUnblockEmployee } from '@/hooks/employee/useEmployees'
 import { AuthError } from '@/lib/api/client'
 import { EMPLOYEE_GENDERS, EmployeeListItem, formatEmployeeGender, getEmployeeStatusInfo } from '@/lib/api/employee/employee'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -51,7 +51,7 @@ function EmployeeMasterContent() {
   const searchParams = useSearchParams()
 
   const permissions = usePagePermissions()
-  const canAssignPermissions = permissions.assign ?? permissions.edit
+  const canManagePermissions = permissions.assign ?? permissions.edit
 
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? ''
@@ -65,8 +65,7 @@ function EmployeeMasterContent() {
 
   const [editingEmployeeGuid, setEditingEmployeeGuid] = useState<string | null>(null)
   const [viewingEmployeeGuid, setViewingEmployeeGuid] = useState<string | null>(null)
-  const [assigningPermissionsEmployee, setAssigningPermissionsEmployee] = useState<EmployeeListItem | null>(null)
-  const [editingPermissionsEmployee, setEditingPermissionsEmployee] = useState<EmployeeListItem | null>(null)
+  const [managingPermissionsEmployee, setManagingPermissionsEmployee] = useState<EmployeeListItem | null>(null)
 
   // Block / Unblock (both users.employee.edit). The list only has
   // isApproved: an approved row is Active, so it can be blocked; a
@@ -128,14 +127,9 @@ function EmployeeMasterContent() {
     openModal('view-employee-modal')
   }
 
-  function openAssignPermissionsModal(employee: EmployeeListItem) {
-    setAssigningPermissionsEmployee(employee)
-    openModal('assign-employee-permissions-modal')
-  }
-
-  function openEditPermissionsModal(employee: EmployeeListItem) {
-    setEditingPermissionsEmployee(employee)
-    openModal('edit-employee-permissions-modal')
+  function openManagePermissionsModal(employee: EmployeeListItem) {
+    setManagingPermissionsEmployee(employee)
+    openModal('manage-employee-permissions-modal')
   }
 
   useEffect(() => {
@@ -186,9 +180,33 @@ function EmployeeMasterContent() {
   }
 
   const { data, isLoading, isFetching } = useEmployeesPaged(page, PAGE_SIZE, debouncedSearch)
-  const rows = data?.items ?? []
+  const rows = useMemo(() => data?.items ?? [], [data?.items])
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+
+  // Prefer statusName from the list item when present; only fall back to
+  // ?isApproved=false when any unapproved row lacks statusName.
+  const hasUnknownUnapprovedStatus = rows.some(r => !r.isApproved && !r.statusName?.trim())
+  const {
+    data: pendingGuidList,
+    isPending: isPendingLookupPending,
+    isError: isPendingLookupError,
+  } = usePendingEmployeeGuids(debouncedSearch, hasUnknownUnapprovedStatus)
+  const pendingLookupReady = !isPendingLookupPending && !isPendingLookupError && Array.isArray(pendingGuidList)
+  const pendingGuidSet = useMemo(() => new Set(pendingGuidList ?? []), [pendingGuidList])
+
+  const statusOptions = useMemo(() => {
+    const present = new Set([
+      ...rows.map(r => getEmployeeStatusInfo(r.isApproved, r.statusName).label),
+      ...(filters.status ?? []),
+    ].filter(Boolean))
+    const canonical = ['Active', 'Approved', 'Pending', 'Blocked', 'Locked']
+    const ordered = canonical.filter(s => present.has(s))
+    for (const s of present) {
+      if (!ordered.includes(s)) ordered.push(s)
+    }
+    return ordered.length > 0 ? ordered : ['Approved', 'Pending']
+  }, [rows, filters.status])
 
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
@@ -196,7 +214,7 @@ function EmployeeMasterContent() {
   const filteredRows = rows.filter(r => Object.entries(filters).every(([k, v]) => {
     if (!v.length) return true
     const cell = k === 'sex' ? (formatEmployeeGender(r.sex, r.genderLabel) || '—')
-      : k === 'status' ? getEmployeeStatusInfo(r.isApproved).label
+      : k === 'status' ? getEmployeeStatusInfo(r.isApproved, r.statusName).label
       : String((r as unknown as Record<string, unknown>)[k])
     return v.includes(cell)
   }))
@@ -263,7 +281,7 @@ function EmployeeMasterContent() {
                 <th>Mobile No.</th>
                 <th>ESSL No.</th>
                 {fth('Sex', 'sex', [...EMPLOYEE_GENDERS])}
-                {fth('Status', 'status', ['Approved', 'Pending'])}
+                {fth('Status', 'status', statusOptions)}
               </tr>
             </thead>
             <tbody>
@@ -276,10 +294,21 @@ function EmployeeMasterContent() {
                   onClearFilters={() => { setFilters({}); setSearch('') }}
                 />
               ) : (
-                filteredRows.map(r => (
-                  <tr key={r.employeeGuid}>
-                    <td>
-                      {(permissions.edit || canAssignPermissions || true) && (
+                filteredRows.map(r => {
+                  const statusLower = r.statusName?.trim().toLowerCase()
+                  const isPendingEmployee = statusLower
+                    ? statusLower === 'pending'
+                    : !r.isApproved && (!pendingLookupReady || pendingGuidSet.has(r.employeeGuid))
+                  const canBlockEmployee = statusLower
+                    ? (statusLower === 'active' || statusLower === 'approved')
+                    : r.isApproved
+                  const canUnblockEmployee = statusLower
+                    ? statusLower === 'blocked'
+                    : !isPendingEmployee && !r.isApproved
+                  const statusInfo = getEmployeeStatusInfo(r.isApproved, r.statusName)
+                  return (
+                    <tr key={r.employeeGuid}>
+                      <td>
                         <ActionMenu>
                           <button className="btn btn-neu btn-sm" onClick={() => openViewModal(r.employeeGuid)}>
                             <i className="lni lni-eye"></i> View
@@ -289,52 +318,45 @@ function EmployeeMasterContent() {
                               <i className="lni lni-pencil"></i> Edit
                             </button>
                           )}
-                          {canAssignPermissions && (
-                            <button className="btn btn-neu btn-sm" onClick={() => openAssignPermissionsModal(r)}>
-                              <i className="lni lni-lock"></i> Assign Permissions
-                            </button>
-                          )}
-                          {canAssignPermissions && (
-                            <button className="btn btn-neu btn-sm" onClick={() => openEditPermissionsModal(r)}>
-                              <i className="lni lni-pencil-alt"></i> Edit Permissions
+                          {!isPendingEmployee && canManagePermissions && (
+                            <button className="btn btn-neu btn-sm" onClick={() => openManagePermissionsModal(r)}>
+                              <i className="lni lni-lock"></i> Manage Permissions
                             </button>
                           )}
                           {/* Permission gate turned off for now (2026-11-17): Block /
-                              Unblock show for everyone. The API still requires
-                              users.employee.edit and a 403 shows a toast. Restore:
-                              {permissions.edit && (r.isApproved ? ( … ))} */}
-                          {(r.isApproved ? (
+                              Unblock show for active and blocked employees (hidden for
+                              pending ones). The API still requires users.employee.edit and
+                              a 403 shows a toast. */}
+                          {canBlockEmployee && (
                             <button className="btn btn-neu btn-sm" onClick={() => setAccessAction({ kind: 'block', employee: r })}>
                               <i className="lni lni-ban"></i> Block
                             </button>
-                          ) : (
+                          )}
+                          {canUnblockEmployee && (
                             <button className="btn btn-neu btn-sm" onClick={() => setAccessAction({ kind: 'unblock', employee: r })}>
                               <i className="lni lni-unlock"></i> Unblock
                             </button>
-                          ))}
+                          )}
                         </ActionMenu>
-                      )}
-                    </td>
-                    <td className="font-mono text-b700">{r.shortCode}</td>
-                    <td>
-                      <span className="inline-flex items-center gap-2.5">
-                        <EmployeeAvatar key={r.photoUrl ?? 'none'} photoUrl={r.photoUrl} firstName={r.firstName} surname={r.surname} />
-                        <strong>{normalizeTitle(r.title)} {r.firstName} {r.surname}</strong>
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap">{r.phone || '—'}</td>
-                    <td className="whitespace-nowrap">{r.esslNo || '—'}</td>
-                    <td>{formatEmployeeGender(r.sex, r.genderLabel) || '—'}</td>
-                    <td>{(() => {
-                      const statusInfo = getEmployeeStatusInfo(r.isApproved)
-                      return (
+                      </td>
+                      <td className="font-mono text-b700">{r.shortCode}</td>
+                      <td>
+                        <span className="inline-flex items-center gap-2.5">
+                          <EmployeeAvatar key={r.photoUrl ?? 'none'} photoUrl={r.photoUrl} firstName={r.firstName} surname={r.surname} />
+                          <strong>{normalizeTitle(r.title)} {r.firstName} {r.surname}</strong>
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap">{r.phone || '—'}</td>
+                      <td className="whitespace-nowrap">{r.esslNo || '—'}</td>
+                      <td>{formatEmployeeGender(r.sex, r.genderLabel) || '—'}</td>
+                      <td>
                         <span className={`badge ${statusInfo.badgeClass}`} title={statusInfo.hint}>
                           <span className="bdot"></span>{statusInfo.label}
                         </span>
-                      )
-                    })()}</td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -371,18 +393,10 @@ function EmployeeMasterContent() {
         onEdit={() => { closeModal('view-employee-modal'); if (viewingEmployeeGuid) openEditModal(viewingEmployeeGuid) }}
       />
       <EmployeePermissionsFormModal
-        mode="new"
-        isOpen={openModals.has('assign-employee-permissions-modal')}
-        onClose={() => closeModal('assign-employee-permissions-modal')}
+        isOpen={openModals.has('manage-employee-permissions-modal')}
+        onClose={() => { closeModal('manage-employee-permissions-modal'); setManagingPermissionsEmployee(null) }}
         showToast={showToast}
-        employee={assigningPermissionsEmployee}
-      />
-      <EmployeePermissionsFormModal
-        mode="edit"
-        isOpen={openModals.has('edit-employee-permissions-modal')}
-        onClose={() => closeModal('edit-employee-permissions-modal')}
-        showToast={showToast}
-        employee={editingPermissionsEmployee}
+        employee={managingPermissionsEmployee}
       />
 
       {accessAction && (
