@@ -6,7 +6,9 @@ import {
   getRegistrarDeskCounts,
   getRegistrationDetail,
   registerStudent,
+  sendAcceptanceLetter,
   sendAdmissionLetter,
+  sendProvisionalLetter,
 } from '@/lib/api/admission/registrarDesk'
 import { getRegistrationTypes } from '@/lib/api/admission/registrationType'
 
@@ -99,8 +101,28 @@ export function useSendAdmissionLetter() {
   })
 }
 
+// A send sets provisionalLetterIssued, so a cached registration detail is stale.
+export function useSendProvisionalLetter() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ applicationGuid, entryType }: { applicationGuid: string; entryType: number }) =>
+      sendProvisionalLetter(applicationGuid, entryType),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: REGISTRAR_DETAIL_KEY }),
+  })
+}
+
+// entryType is left out before registration.
+export function useSendAcceptanceLetter() {
+  return useMutation({
+    mutationFn: ({ applicationGuid, entryType }: { applicationGuid: string; entryType?: number }) =>
+      sendAcceptanceLetter(applicationGuid, entryType),
+  })
+}
+
 export type {
+  AcceptanceLetterSendResult,
   AdmissionLetterSendResult,
+  ProvisionalLetterSendResult,
   RegistrarDeskQueueItem,
   RegistrarDeskQueueFilters,
   RegistrarDeskCounts,

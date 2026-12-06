@@ -271,3 +271,57 @@ export function sendAdmissionLetter(applicationGuid: string, entryType: number):
   }
   return apiPost<AdmissionLetterSendResult>(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/admission-letter/send?entryType=${entryType}`, {})
 }
+
+// Provisional letter (Provisional_and_Acceptance_Letters_Frontend_Note.md).
+// Registered students only — the API refuses it earlier (400). Same
+// permission and entryType as the admission letter; no documents condition.
+// GET — the PDF (ProvisionalLetter_{AppNo}.pdf). Read-only: previewing does
+// not mark the letter issued.
+export function getProvisionalLetterPdf(applicationGuid: string, entryType: number): Promise<{ blob: Blob; filename: string | null }> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock provisional letter'], { type: 'application/pdf' }), filename: `ProvisionalLetter_${applicationGuid}.pdf` })
+  }
+  return apiGetBlob(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/provisional-letter?entryType=${entryType}`)
+}
+
+export interface ProvisionalLetterSendResult {
+  applicationGuid: string
+  // Queued, not delivered. No date comes back, unlike the admission letter.
+  sent: boolean
+}
+
+// POST — queues the mail and sets provisionalLetterIssued. No "already sent"
+// block on the server: calling it again sends another mail.
+export function sendProvisionalLetter(applicationGuid: string, entryType: number): Promise<ProvisionalLetterSendResult> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ applicationGuid, sent: true })
+  }
+  return apiPost<ProvisionalLetterSendResult>(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/provisional-letter/send?entryType=${entryType}`, {})
+}
+
+// Acceptance letter (same note) — the offer. Available once the registrar
+// approves the application (Registrar Vetted) and after registration too;
+// no fee or documents condition, so don't hide it on regPaid. entryType is
+// left out before registration (the letter then drops its Entry Type row)
+// and passed once the student is registered.
+function acceptanceLetterQuery(entryType?: number) {
+  return entryType != null ? `?entryType=${entryType}` : ''
+}
+
+// GET — the PDF (AcceptanceLetter_{AppNo}.pdf). Read-only.
+export function getAcceptanceLetterPdf(applicationGuid: string, entryType?: number): Promise<{ blob: Blob; filename: string | null }> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock acceptance letter'], { type: 'application/pdf' }), filename: `AcceptanceLetter_${applicationGuid}.pdf` })
+  }
+  return apiGetBlob(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/acceptance-letter${acceptanceLetterQuery(entryType)}`)
+}
+
+export type AcceptanceLetterSendResult = ProvisionalLetterSendResult
+
+// POST — queues the mail. No "already sent" block on the server.
+export function sendAcceptanceLetter(applicationGuid: string, entryType?: number): Promise<AcceptanceLetterSendResult> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ applicationGuid, sent: true })
+  }
+  return apiPost<AcceptanceLetterSendResult>(`/api/v1/admissions/registrar-desk/applications/${encodeURIComponent(applicationGuid)}/acceptance-letter/send${acceptanceLetterQuery(entryType)}`, {})
+}
