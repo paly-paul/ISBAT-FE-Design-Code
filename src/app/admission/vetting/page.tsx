@@ -12,8 +12,7 @@ import { RejectModal } from '@/components/modals/admission/RejectModal'
 import { VettingReviewModal } from '@/components/modals/admission/VettingReviewModal'
 import { RevertRejectionModal } from '@/components/modals/admission/RevertRejectionModal'
 import { useVettingQueue, useVettingRejections, useVettingWaitingList, useVetApplication } from '@/hooks/admission/useVetting'
-import { useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
-import { VettingApplicantType, VettingQueueItem, VettingRejectionItem } from '@/lib/api/admission/vetting'
+import { VettingApplicantType, VettingRejectionItem } from '@/lib/api/admission/vetting'
 import { searchIntakesDropdown } from '@/lib/api/academic/intake'
 import { searchCampusDropdown } from '@/lib/api/academic/campus'
 import { dropdownAsPage } from '@/lib/pagination'
@@ -188,9 +187,6 @@ export default function VettingPage() {
     type: queueType || undefined,
   })
   const vetApplicationMutation = useVetApplication()
-  // Approve only works for the current admission intake — flag other rows
-  // in the queue so staff know before opening the review.
-  const { data: currentAdmissionIntake } = useCurrentAdmissionIntake()
 
   const items = data?.items ?? []
   const summary = data?.summary
@@ -205,10 +201,6 @@ export default function VettingPage() {
   function updateSearch(value: string) { setSearch(value); setPage(1) }
 
   const searchMatches = search.trim() ? items.slice(0, 8) : []
-
-  function isOutsideCurrentIntake(row: VettingQueueItem) {
-    return !!currentAdmissionIntake && !!row.intakeGuid && row.intakeGuid !== currentAdmissionIntake.intakeGuid
-  }
 
   function handleReview(applicationGuid: string, from: 'queue' | 'waiting' | 'rejections' = 'queue') {
     setSelectedApplicationGuid(applicationGuid)
@@ -365,14 +357,13 @@ export default function VettingPage() {
                     {colFilter('queue-type', 'Type', TYPE_OPTIONS, queueType, v => setQueueType(v as VettingApplicantType | ''), () => setPage(1))}
                     <th>Documents</th>
                     <th>Submitted</th>
-                    <th>Intake</th>
                   </tr>
                 </thead>
                 <tbody>
                   {isLoading
-                    ? <TableLoadingState colSpan={8} />
+                    ? <TableLoadingState colSpan={7} />
                     : visibleRows.length === 0
-                      ? <EmptyState colSpan={8} hasFilters={queueHasFilters} onClearFilters={clearQueueFilters} />
+                      ? <EmptyState colSpan={7} hasFilters={queueHasFilters} onClearFilters={clearQueueFilters} />
                       : null}
                   {visibleRows.map(row => (
                     <tr key={row.applicationGuid}>
@@ -383,19 +374,6 @@ export default function VettingPage() {
                       <td>{orDash(row.type) === '—' ? '—' : <span className={`badge badge-${row.type === 'ODL' ? 'cyan' : 'blue'}`}>{row.type}</span>}</td>
                       <td><DocsChip uploaded={row.documentsUploaded} total={row.documentsTotal} /></td>
                       <td><When date={row.submittedDate} /></td>
-                      <td>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-sm">{orDash(row.intakeName || row.intakeCode || row.intake)}</span>
-                          {isOutsideCurrentIntake(row) && (
-                            <span
-                              className="badge badge-grey"
-                              title={`Approval is limited to the current admission intake (${currentAdmissionIntake!.intakeCode} — ${currentAdmissionIntake!.description}). This application can still be rejected or put on hold.`}
-                            >
-                              <i className="lni lni-lock" aria-hidden="true" /> Not current intake
-                            </span>
-                          )}
-                        </div>
-                      </td>
                     </tr>
                   ))}
                 </tbody>

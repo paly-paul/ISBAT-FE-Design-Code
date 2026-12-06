@@ -148,7 +148,6 @@ export default function RegistrationPage() {
           <h1 className="text-xl font-semibold text-g900">Registrar&rsquo;s Desk &mdash; Stage 4&ndash;5</h1>
           <p className="text-sm text-g500 mt-0.5">Registration payment verification &amp; final student registration</p>
         </div>
-        <span className="badge badge-gold">Registrar&rsquo;s Dashboard</span>
       </div>
 
       <div className="pipeline mb-6">
