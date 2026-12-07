@@ -1,14 +1,14 @@
 'use client'
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Toast } from '@/components/Toast'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SingleQuestionModal } from '@/components/modals/assessment/SingleQuestionModal'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
@@ -43,12 +43,8 @@ const UE_TYPE = { Theory: 0, Practical: 1 } as const
 
 export default function QuestionBankUploadPage() {
   const permissions = usePagePermissions()
-  // ── Toast State ─────────────────────────────────────────────────────────────
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = (msg: string, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 4000)
-  }
+  // ── Popup State ─────────────────────────────────────────────────────────────
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Active Left Tab ('repository' or 'import') ──────────────────────────────
   const [activeTab, setActiveTab] = useState<'repository' | 'import'>('repository')
@@ -97,7 +93,6 @@ export default function QuestionBankUploadPage() {
 
   // ── Excel Preview Table State ───────────────────────────────────────────────
   const [previewRows, setPreviewRows] = useState<QuestionPreviewItem[] | null>(null)
-  const [validationError, setValidationError] = useState<string | null>(null)
   const [previewTypeFilters, setPreviewTypeFilters] = useState<string[]>([])
   const [previewSecFilters, setPreviewSecFilters] = useState<string[]>([])
   const [previewOpenCol, setPreviewOpenCol] = useState<'type' | 'sec' | null>(null)
@@ -115,7 +110,6 @@ export default function QuestionBankUploadPage() {
 
   // ── Section Scroll Refs ─────────────────────────────────────────────────────
   const previewSectionRef = useRef<HTMLDivElement>(null)
-  const errorRef = useRef<HTMLDivElement>(null)
 
   // ── Global Queries ──────────────────────────────────────────────────────────
   const { data: intakes, isLoading: isLoadingIntakes } = useIntakesDropdown()
@@ -229,9 +223,15 @@ export default function QuestionBankUploadPage() {
 
   useEffect(() => {
     if (activeTab === 'repository' && isSingleCategoriesError && singleCategoriesError) {
-      showToast(extractApiErrorMessage(singleCategoriesError, 'Failed to load assessment categories.'), 'error')
+      setFailureModal({
+        title: 'Category Load Failed',
+        subtitle: extractApiErrorMessage(singleCategoriesError, 'Failed to load assessment categories.'),
+      })
     } else if (activeTab === 'import' && isBankCategoriesError && bankCategoriesError) {
-      showToast(extractApiErrorMessage(bankCategoriesError, 'Failed to load assessment categories.'), 'error')
+      setFailureModal({
+        title: 'Category Load Failed',
+        subtitle: extractApiErrorMessage(bankCategoriesError, 'Failed to load assessment categories.'),
+      })
     }
   }, [activeTab, isSingleCategoriesError, singleCategoriesError, isBankCategoriesError, bankCategoriesError])
 
@@ -289,19 +289,17 @@ export default function QuestionBankUploadPage() {
     setRepoCourseUnitGuid('')
     setImportCourseUnitGuid('')
     setPreviewRows(null)
-    setValidationError(null)
   }
 
   // ── File Selection & Sheets Fetching ────────────────────────────────────────
   const handleFilePicked = (pickedFile: File) => {
     if (!pickedFile.name.toLowerCase().endsWith('.xlsx')) {
-      showToast('Please upload an Excel workbook (.xlsx format)', 'danger')
+      setFailureModal({ title: 'Invalid File', subtitle: 'Please upload an Excel workbook (.xlsx format).' })
       return
     }
 
     setFile(pickedFile)
     setPreviewRows(null)
-    setValidationError(null)
     setSheetNames([])
     setSelectedSheet('')
 
@@ -312,14 +310,13 @@ export default function QuestionBankUploadPage() {
           setSheetNames(sheets)
           const defaultSheet = sheets.find(s => s.toLowerCase() === 'questions') ?? sheets[0]
           setSelectedSheet(defaultSheet)
-          showToast(`Workbook loaded (${sheets.length} sheet(s) detected)`, 'info')
         } else {
           setSheetNames([])
           setSelectedSheet('')
         }
       },
       onError: (err) => {
-        showToast(err.message || 'Failed to inspect workbook sheets', 'danger')
+        setFailureModal({ title: 'Sheet Load Failed', subtitle: err.message || 'Failed to inspect workbook sheets.' })
       },
     })
   }
@@ -349,7 +346,6 @@ export default function QuestionBankUploadPage() {
     setSheetNames([])
     setSelectedSheet('')
     setPreviewRows(null)
-    setValidationError(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -358,27 +354,25 @@ export default function QuestionBankUploadPage() {
   // ── Preview Submission ──────────────────────────────────────────────────────
   const handlePreview = () => {
     if (!file) {
-      showToast('Please select an Excel file to preview', 'warn')
+      setFailureModal({ title: 'File Required', subtitle: 'Please select an Excel file to preview.' })
       return
     }
     if (!importCourseUnitGuid) {
-      showToast('Please select a Course Unit for bulk import', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Please select a Course Unit for bulk import.' })
       return
     }
     if (!importCategory) {
-      showToast('Please select an Assessment Category for bulk import', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Please select an Assessment Category for bulk import.' })
       return
     }
     if (!intakeGuid) {
-      showToast('Please select an Academic Intake', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Please select an Academic Intake.' })
       return
     }
     if (isImportUniversityExam && effectiveImportUeType === null) {
-      showToast('This is a combined course unit. Please select Theory or Practical before previewing.', 'warn')
+      setFailureModal({ title: 'Exam Type Required', subtitle: 'This is a combined course unit. Please select Theory or Practical before previewing.' })
       return
     }
-
-    setValidationError(null)
 
     previewMut.mutate(
       {
@@ -392,18 +386,20 @@ export default function QuestionBankUploadPage() {
       {
         onSuccess: (data) => {
           setPreviewRows(data)
-          setValidationError(null)
-          showToast(`Preview loaded successfully (${data.length} question(s))`, 'success')
+          setSuccessModal({ title: 'Preview Loaded', subtitle: `Preview loaded successfully (${data.length} question(s)).` })
           setTimeout(() => {
             previewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
           }, 100)
         },
         onError: (err) => {
           setPreviewRows(null)
-          setValidationError(extractApiErrorMessage(err, 'Validation failed. Please verify the Excel sheet structure.'))
-          setTimeout(() => {
-            errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }, 100)
+          const msg = extractApiErrorMessage(err, 'Validation failed. Please verify the Excel sheet structure.')
+          setFailureModal({
+            title: 'Excel Sheet Validation Failed',
+            subtitle: /no valid data/i.test(msg)
+              ? `${msg} The uploaded file contains only column headers (Row 1) with no question rows below it.`
+              : msg,
+          })
         },
       },
     )
@@ -412,15 +408,14 @@ export default function QuestionBankUploadPage() {
   // ── Import / Save Submission ────────────────────────────────────────────────
   const handleImport = () => {
     if (!file || !importCourseUnitGuid || !importCategory || !intakeGuid) {
-      showToast('Missing required fields for import', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Missing required fields for import.' })
       return
     }
     if (isImportUniversityExam && effectiveImportUeType === null) {
-      showToast('This is a combined course unit. Please select Theory or Practical before uploading.', 'warn')
+      setFailureModal({ title: 'Exam Type Required', subtitle: 'This is a combined course unit. Please select Theory or Practical before uploading.' })
       return
     }
 
-    setValidationError(null)
     importMut.mutate(
       {
         file,
@@ -453,8 +448,12 @@ export default function QuestionBankUploadPage() {
         },
         onError: (err) => {
           const msg = extractApiErrorMessage(err, 'Import failed. Please check validation rules.')
-          setValidationError(msg)
-          showToast(msg, 'danger')
+          setFailureModal({
+            title: 'Import Failed',
+            subtitle: /no valid data/i.test(msg)
+              ? `${msg} The uploaded file contains only column headers (Row 1) with no question rows below it.`
+              : msg,
+          })
         },
       },
     )
@@ -466,12 +465,12 @@ export default function QuestionBankUploadPage() {
 
     deleteSingleMut.mutate(questionToDelete.questionGuid, {
       onSuccess: () => {
-        showToast('Question deleted successfully!', 'success')
+        setSuccessModal({ title: 'Question Deleted', subtitle: 'Question deleted successfully!' })
         setQuestionToDelete(null)
         refetchQuestions()
       },
       onError: (err: any) => {
-        showToast(err.message || 'Failed to delete question', 'danger')
+        setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question.' })
       },
     })
   }
@@ -501,7 +500,7 @@ export default function QuestionBankUploadPage() {
           })
         },
         onError: (err) => {
-          showToast(err.message || 'Failed to delete question bank', 'danger')
+          setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question bank.' })
         },
       },
     )
@@ -511,10 +510,10 @@ export default function QuestionBankUploadPage() {
   const handleDownloadTemplate = () => {
     downloadTemplateMut.mutate(undefined, {
       onSuccess: () => {
-        showToast('Template download started', 'success')
+        setSuccessModal({ title: 'Template Downloaded', subtitle: 'Template download started.' })
       },
       onError: (err) => {
-        showToast(err.message || 'Failed to generate template download link', 'danger')
+        setFailureModal({ title: 'Download Failed', subtitle: err.message || 'Failed to generate template download link.' })
       },
     })
   }
@@ -838,7 +837,6 @@ export default function QuestionBankUploadPage() {
                     setImportCategory(val)
                     setImportUeType(null)
                     setPreviewRows(null)
-                    setValidationError(null)
                   }
                 }}
                 placeholder={
@@ -913,7 +911,6 @@ export default function QuestionBankUploadPage() {
                     setImportCourseUnitGuid(val)
                     setImportUeType(null)
                     setPreviewRows(null)
-                    setValidationError(null)
                   }
                 }}
                 placeholder={
@@ -1051,7 +1048,6 @@ export default function QuestionBankUploadPage() {
                       onClick={() => {
                         setImportUeType(UE_TYPE.Theory)
                         setPreviewRows(null)
-                        setValidationError(null)
                         setShowUploadBox(false)
                       }}
                     >
@@ -1076,7 +1072,6 @@ export default function QuestionBankUploadPage() {
                       onClick={() => {
                         setImportUeType(UE_TYPE.Practical)
                         setPreviewRows(null)
-                        setValidationError(null)
                         setShowUploadBox(false)
                       }}
                     >
@@ -1636,7 +1631,6 @@ export default function QuestionBankUploadPage() {
                         onChange={val => {
                           setSelectedSheet(val)
                           setPreviewRows(null)
-                          setValidationError(null)
                         }}
                         placeholder={
                           !file
@@ -1687,37 +1681,6 @@ export default function QuestionBankUploadPage() {
                   </div>
                 </div>
               </div>
-              )}
-
-              {/* Validation Error Banner */}
-              {validationError && (
-                <div ref={errorRef} style={{ scrollMarginTop: '20px' }} className="bg-red-50 border border-red-200 text-red-900 rounded-xl p-4 shadow-xs flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-lg shrink-0 mt-0.5">
-                    <i className="lni lni-warning"></i>
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-bold text-red-950 mb-1">Excel Sheet Validation Failed</div>
-                    <div className="text-xs text-red-800 leading-relaxed font-mono bg-red-100/50 p-2.5 rounded border border-red-200/60 mb-2">
-                      {validationError}
-                    </div>
-                    {validationError.toLowerCase().includes('no valid data') ? (
-                      <div className="text-[12px] text-red-800 leading-relaxed bg-white/80 p-2.5 rounded border border-red-200 mt-1">
-                        <strong>Why this happened:</strong> The uploaded file contains only column headers (Row 1) and no question rows below it. Downloaded templates from the system are blank templates for faculty to fill in questions.
-                      </div>
-                    ) : (
-                      <div className="text-[11.5px] text-red-700">
-                        Please fix the highlighted row(s) or sheet structure in your Excel file and preview again. No questions have been imported.
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="text-red-400 hover:text-red-700 transition-colors"
-                    onClick={() => setValidationError(null)}
-                  >
-                    <i className="lni lni-close text-xs"></i>
-                  </button>
-                </div>
               )}
 
               {/* Excel Preview Grid Section */}
@@ -1976,7 +1939,6 @@ export default function QuestionBankUploadPage() {
           allowedUeTypes={selectedRepoUnit?.allowedUeTypes}
           initialUeType={repoUeFilterType === 'THEORY' ? 0 : 1}
           onSuccess={() => refetchQuestions()}
-          showToast={showToast}
         />
       )}
 
@@ -1995,7 +1957,6 @@ export default function QuestionBankUploadPage() {
           allowedUeTypes={selectedRepoUnit?.allowedUeTypes}
           initialUeType={repoUeFilterType === 'THEORY' ? 0 : 1}
           onSuccess={() => refetchQuestions()}
-          showToast={showToast}
         />
       )}
 
@@ -2312,25 +2273,21 @@ export default function QuestionBankUploadPage() {
         </div>
       )}
 
-      {/* ── Success Popup Modal ─────────────────────────────────────────────── */}
+      {/* ── Popup Notifications ─────────────────────────────────────────────── */}
       {successModal && (
-        <div className="modal-overlay open" style={{ zIndex: 680 }}>
-          <div
-            className="modal modal-sm flex flex-col"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: 460 }}
-          >
-            <SuccessPopup
-              title={successModal.title}
-              subtitle={successModal.subtitle}
-              onClose={() => setSuccessModal(null)}
-            />
-          </div>
-        </div>
+        <SuccessPopupModal
+          title={successModal.title}
+          subtitle={successModal.subtitle}
+          onClose={() => setSuccessModal(null)}
+        />
       )}
-
-      {/* ── Toast Notification ──────────────────────────────────────────────── */}
-      <Toast toast={toast} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
     </div>
   )
 }

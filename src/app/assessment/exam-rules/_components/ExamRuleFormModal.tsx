@@ -6,7 +6,6 @@ import { ExamRuleSectionDto } from '@/lib/api/assessment/examRule'
 interface ExamRuleFormModalProps {
   isOpen: boolean
   onClose: () => void
-  showToast: (msg: string, type?: string) => void
   editingGuid: string | null
 }
 
@@ -19,7 +18,7 @@ interface SectionState {
   type: string
 }
 
-export function ExamRuleFormModal({ isOpen, onClose, showToast, editingGuid }: ExamRuleFormModalProps) {
+export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleFormModalProps) {
   const isEdit = !!editingGuid
   const { data: existingData, isLoading } = useExamRule(editingGuid, isOpen && isEdit)
   const createMut = useCreateExamRule()

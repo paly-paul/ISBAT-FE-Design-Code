@@ -7,7 +7,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { Toast } from '@/components/Toast'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useCurrentAcademicIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
@@ -32,12 +32,8 @@ export default function BulkExamSchedulerPage() {
   const permissions = usePagePermissions()
   const queryClient = useQueryClient()
 
-  // ── Toast State ─────────────────────────────────────────────────────────────
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = 'success') {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 4000)
-  }
+  // ── Failure Popup State ─────────────────────────────────────────────────────
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── 1. Filters State ────────────────────────────────────────────────────────
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -218,7 +214,7 @@ export default function BulkExamSchedulerPage() {
   // Helper to open bulk modal for a specific column (Header click)
   function handleOpenHeaderBulkSchedule(type: BulkAssessmentType) {
     if (!intakeGuid) {
-      showToast('Please select an Academic Session first.', 'warn')
+      setFailurePopup({ title: 'Session Required', subtitle: 'Please select an Academic Session first.' })
       return
     }
     const anyScheduled = serverRows.some(r => isCellScheduled(r, type))
@@ -682,8 +678,14 @@ export default function BulkExamSchedulerPage() {
         />
       )}
 
-      {/* ── Toast Notification ──────────────────────────────────────────────── */}
-      <Toast toast={toast} />
+      {/* ── Failure Notification Popup ───────────────────────────────────────── */}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </>
   )
 }

@@ -3,6 +3,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { LoadingState } from '@/components/TableLoadingState'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
@@ -146,15 +148,9 @@ export default function GenerateResultPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [actionOutcomeModal, setActionOutcomeModal] = useState<ActionOutcome | null>(null)
 
-  // ── Toast State ──
-  const [toast, setToast] = useState<{ msg: string; on: boolean }>({ msg: '', on: false })
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  function showToast(msg: string) {
-    setToast({ msg, on: true })
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(t => ({ ...t, on: false })), 2600)
-  }
+  // ── Popup States ──
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Unfiltered tree for filter dropdown options ──
   // Doc: "Keep the first tree loaded for an intake, with no filters, in memory for these options.
@@ -284,8 +280,6 @@ export default function GenerateResultPage() {
     if (!guid || guid === selectedIntakeGuid) return
     setSelectedIntakeGuid(guid)
     clearFilters()
-    const match = intakes.find(i => i.intakeGuid === guid)
-    showToast(`Showing ${match ? `${match.description} (${match.intakeCode})` : 'intake'}`)
   }
 
   // ── Panel Focus & Outside Click ──
@@ -492,7 +486,6 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        showToast(`Generated ${plural(res.batchesChanged, 'batch', 'batches')}${res.batchesSkipped > 0 ? `, ${res.batchesSkipped} skipped` : ''}`)
         if (res.batchesSkipped > 0 || (res.warnings && res.warnings.length > 0)) {
           setActionOutcomeModal({
             action: 'gen',
@@ -500,6 +493,11 @@ export default function GenerateResultPage() {
             skippedCount: res.batchesSkipped,
             skipped: res.skipped,
             warnings: res.warnings,
+          })
+        } else {
+          setSuccessPopup({
+            title: 'Results Generated!',
+            subtitle: `Generated ${plural(res.batchesChanged, 'batch', 'batches')}.`,
           })
         }
       } else if (confirmScope.action === 'pub') {
@@ -510,13 +508,17 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        showToast(`Published ${plural(res.batchesChanged, 'batch', 'batches')}${res.batchesSkipped > 0 ? `, ${res.batchesSkipped} skipped` : ''}`)
         if (res.batchesSkipped > 0) {
           setActionOutcomeModal({
             action: 'pub',
             changed: res.batchesChanged,
             skippedCount: res.batchesSkipped,
             skipped: res.skipped,
+          })
+        } else {
+          setSuccessPopup({
+            title: 'Results Published!',
+            subtitle: `Published ${plural(res.batchesChanged, 'batch', 'batches')}.`,
           })
         }
       } else if (confirmScope.action === 'wd') {
@@ -527,13 +529,17 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        showToast(`Withdrawn ${plural(res.batchesChanged, 'batch', 'batches')}${res.batchesSkipped > 0 ? `, ${res.batchesSkipped} skipped` : ''}`)
         if (res.batchesSkipped > 0) {
           setActionOutcomeModal({
             action: 'wd',
             changed: res.batchesChanged,
             skippedCount: res.batchesSkipped,
             skipped: res.skipped,
+          })
+        } else {
+          setSuccessPopup({
+            title: 'Results Withdrawn!',
+            subtitle: `Withdrawn ${plural(res.batchesChanged, 'batch', 'batches')}.`,
           })
         }
       } else if (confirmScope.action === 'del') {
@@ -544,7 +550,6 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        showToast(`Deleted ${plural(res.batchesChanged, 'batch', 'batches')}${res.batchesSkipped > 0 ? `, ${res.batchesSkipped} skipped` : ''}`)
         if (res.batchesSkipped > 0) {
           setActionOutcomeModal({
             action: 'del',
@@ -552,11 +557,16 @@ export default function GenerateResultPage() {
             skippedCount: res.batchesSkipped,
             skipped: res.skipped,
           })
+        } else {
+          setSuccessPopup({
+            title: 'Results Deleted!',
+            subtitle: `Deleted ${plural(res.batchesChanged, 'batch', 'batches')}.`,
+          })
         }
       }
     } catch (err: unknown) {
       const msg = (err as { message?: string })?.message || 'Action failed. Please try again.'
-      showToast(msg)
+      setFailurePopup({ title: 'Action Failed', subtitle: msg })
     } finally {
       setIsSubmitting(false)
     }
@@ -1138,11 +1148,21 @@ export default function GenerateResultPage() {
         </div>
       )}
 
-      {/* Toast */}
-      <div className={`gr-toast${toast.on ? ' gr-on' : ''}`} role="status" aria-live="polite">
-        <Icon name="ok" />
-        {toast.msg}
-      </div>
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          zIndex={900}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

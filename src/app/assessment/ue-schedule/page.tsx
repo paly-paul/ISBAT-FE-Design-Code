@@ -5,7 +5,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function UeSchedulePage() {
@@ -14,12 +14,7 @@ export default function UeSchedulePage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -39,7 +34,7 @@ export default function UeSchedulePage() {
           <div className="pg-sub">Configure physical exam timetable · Displays on student portal (no Launch button)</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={() => showToast('UE Slot creation opened')}>
+          <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={() => setInfoPopup({ title: 'UE Slot Creation', subtitle: 'UE Slot creation opened' })}>
             + Add UE Slot
           </button>
         </div>
@@ -98,7 +93,7 @@ export default function UeSchedulePage() {
               <tr>
                 <td>
                   <ActionMenu>
-                    <button className="btn btn-neu btn-sm" onClick={() => showToast('Slot edit dialog opened')}><i className="lni lni-pencil"></i> Edit Slot</button>
+                    <button className="btn btn-neu btn-sm" onClick={() => setInfoPopup({ title: 'Edit Slot', subtitle: 'Slot edit dialog opened' })}><i className="lni lni-pencil"></i> Edit Slot</button>
                   </ActionMenu>
                 </td>
                 <td>
@@ -176,7 +171,13 @@ export default function UeSchedulePage() {
           <Pagination page={page} totalPages={4} totalCount={32} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {infoPopup && (
+        <SuccessPopupModal
+          title={infoPopup.title}
+          subtitle={infoPopup.subtitle}
+          onClose={() => setInfoPopup(null)}
+        />
+      )}
     </div>
   )
 }

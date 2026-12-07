@@ -2,8 +2,8 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useMemo, useRef, useState } from 'react'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
@@ -52,8 +52,7 @@ function fmtSize(bytes: number) {
 
 export default function ExamMarkImportPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const templateMut = useDownloadExamMarkTemplate()
   const sheetsMut = useExamMarkSheets()
@@ -84,7 +83,7 @@ export default function ExamMarkImportPage() {
   function handleTemplate() {
     templateMut.mutate(undefined, {
       onSuccess: ({ blob, filename }) => saveBlob(blob, filename ?? 'Exam_Mark_Import_Template.xlsx'),
-      onError: err => showToast(errMsg(err, 'Could not download the template.'), 'error'),
+      onError: err => setFailureModal({ title: 'Template Download Failed', subtitle: errMsg(err, 'Could not download the template.') }),
     })
   }
 
@@ -150,7 +149,7 @@ export default function ExamMarkImportPage() {
           setPage(1)
           return
         }
-        showToast(list[0], 'error')
+        setFailureModal({ title: 'Save Failed', subtitle: list[0] })
       },
     })
   }
@@ -334,7 +333,13 @@ export default function ExamMarkImportPage() {
         />
       )}
 
-      <Toast toast={toast} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
     </div>
   )
 }

@@ -4,19 +4,14 @@ import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function MarkEntryCbtPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 1200)
@@ -104,7 +99,7 @@ export default function MarkEntryCbtPage() {
               <tr>
                 <td>
                   <ActionMenu>
-                    <button className="btn btn-neu btn-sm text-purple-700" onClick={() => showToast('Override prompt opened')}><i className="lni lni-pencil"></i> Override</button>
+                    <button className="btn btn-neu btn-sm text-purple-700" onClick={() => setInfoPopup({ title: 'Override Prompt', subtitle: 'Override prompt opened' })}><i className="lni lni-pencil"></i> Override</button>
                   </ActionMenu>
                 </td>
                 <td className="font-mono text-slate-500 text-[12.5px]">BCS/2024/0058</td>
@@ -136,7 +131,13 @@ export default function MarkEntryCbtPage() {
           <Pagination page={page} totalPages={6} totalCount={62} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {infoPopup && (
+        <SuccessPopupModal
+          title={infoPopup.title}
+          subtitle={infoPopup.subtitle}
+          onClose={() => setInfoPopup(null)}
+        />
+      )}
     </div>
   )
 }

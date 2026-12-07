@@ -5,7 +5,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function FacultyAssessmentSummary() {
@@ -14,12 +14,7 @@ export default function FacultyAssessmentSummary() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -39,7 +34,7 @@ export default function FacultyAssessmentSummary() {
           <div className="pg-sub">Pending actions and compliance status per faculty member</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-primary" onClick={() => showToast('Exporting summary report...')}>
+          <button className="btn btn-primary" onClick={() => setSuccessPopup({ title: 'Exporting summary report...' })}>
             <i className="lni lni-download"></i> Export
           </button>
         </div>
@@ -91,7 +86,7 @@ export default function FacultyAssessmentSummary() {
                 <td>
                   <ActionMenu>
                     <button className="btn btn-neu btn-sm"><i className="lni lni-eye"></i> View Details</button>
-                    <button className="btn btn-neu btn-sm" onClick={() => showToast('Reminder sent to faculty')}><i className="lni lni-bullhorn"></i> Send Reminder</button>
+                    <button className="btn btn-neu btn-sm" onClick={() => setSuccessPopup({ title: 'Reminder sent to faculty' })}><i className="lni lni-bullhorn"></i> Send Reminder</button>
                   </ActionMenu>
                 </td>
                 <td className="text-slate-900 font-bold">Tom Kizito</td>
@@ -168,7 +163,14 @@ export default function FacultyAssessmentSummary() {
           <Pagination page={page} totalPages={1} totalCount={5} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </div>
   )
 }

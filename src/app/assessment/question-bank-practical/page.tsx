@@ -2,8 +2,8 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -40,7 +40,7 @@ export default function QuestionBankPracticalPage() {
   const [file, setFile] = useState<File | null>(null)
   const [sheetName, setSheetName] = useState<string>('')
   const [availableSheets, setAvailableSheets] = useState<string[]>([])
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [courseUnits, setCourseUnits] = useState<{ value: string, label: string }[]>([])
   const [courseUnitsLoading, setCourseUnitsLoading] = useState(true)
@@ -62,14 +62,9 @@ export default function QuestionBankPracticalPage() {
         label: `${u.courseUnitCode ? u.courseUnitCode + ' - ' : ''}${u.courseUnitName || 'Unnamed Unit'}`
       })))
     }).catch(err => {
-      showToast(errMsg(err, 'Failed to load course units'), 'error')
+      setFailureModal({ title: 'Load Failed', subtitle: errMsg(err, 'Failed to load course units') })
     }).finally(() => setCourseUnitsLoading(false))
   }, [])
-
-  function showToast(msg: string, type = '') {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
 
   const sheetOptions = availableSheets.map(s => ({ value: s, label: s }))
   const courseUnitLabel = courseUnits.find(c => c.value === courseUnitGuid)?.label ?? ''
@@ -106,10 +101,10 @@ export default function QuestionBankPracticalPage() {
 
   // "Import" = server preview, nothing saved yet.
   const handlePreview = async () => {
-    if (!currentIntake?.intakeGuid) return showToast('No active intake found.', 'error')
-    if (!courseUnitGuid) return showToast('Please select a course unit.', 'error')
-    if (!file) return showToast('Please select a file.', 'error')
-    if (!sheetName) return showToast('Please select a sheet.', 'error')
+    if (!currentIntake?.intakeGuid) { setFailureModal({ title: 'Intake Missing', subtitle: 'No active intake found.' }); return }
+    if (!courseUnitGuid) { setFailureModal({ title: 'Selection Required', subtitle: 'Please select a course unit.' }); return }
+    if (!file) { setFailureModal({ title: 'File Required', subtitle: 'Please select a file.' }); return }
+    if (!sheetName) { setFailureModal({ title: 'Sheet Required', subtitle: 'Please select a sheet.' }); return }
 
     setBusy('preview')
     setPreviewData(null)
@@ -132,9 +127,9 @@ export default function QuestionBankPracticalPage() {
 
   // "Upload" = final save of the previewed sheet.
   const handleUpload = async () => {
-    if (!currentIntake?.intakeGuid) return showToast('No active intake found.', 'error')
+    if (!currentIntake?.intakeGuid) { setFailureModal({ title: 'Intake Missing', subtitle: 'No active intake found.' }); return }
     if (!courseUnitGuid || !file || !sheetName) return
-    if (!previewData) return showToast('Please preview (Import) the data first.', 'error')
+    if (!previewData) { setFailureModal({ title: 'Preview Required', subtitle: 'Please preview (Import) the data first.' }); return }
 
     setBusy('upload')
     try {
@@ -146,7 +141,7 @@ export default function QuestionBankPracticalPage() {
       })
       handleCancel()
     } catch (err) {
-      showToast(errMsg(err, 'Failed to save question bank.'), 'error')
+      setFailureModal({ title: 'Upload Failed', subtitle: errMsg(err, 'Failed to save question bank.') })
     } finally {
       setBusy(null)
     }
@@ -154,16 +149,16 @@ export default function QuestionBankPracticalPage() {
 
   const handleDelete = async () => {
     setConfirmDelete(false)
-    if (!currentIntake?.intakeGuid) return showToast('No active intake found.', 'error')
-    if (!courseUnitGuid) return showToast('Please select a course unit.', 'error')
+    if (!currentIntake?.intakeGuid) { setFailureModal({ title: 'Intake Missing', subtitle: 'No active intake found.' }); return }
+    if (!courseUnitGuid) { setFailureModal({ title: 'Selection Required', subtitle: 'Please select a course unit.' }); return }
 
     setBusy('delete')
     try {
       await deletePracticalQuestionBank(courseUnitGuid, currentIntake.intakeGuid)
-      showToast('Questions deleted successfully.', 'success')
+      setSuccessModal({ title: 'Questions Deleted', subtitle: 'Questions deleted successfully.' })
       handleCancel()
     } catch (err) {
-      showToast(errMsg(err, 'Failed to delete question bank.'), 'error')
+      setFailureModal({ title: 'Delete Failed', subtitle: errMsg(err, 'Failed to delete question bank.') })
     } finally {
       setBusy(null)
     }
@@ -190,7 +185,7 @@ export default function QuestionBankPracticalPage() {
         throw new Error('Template URL not received')
       }
     } catch (err) {
-      showToast(errMsg(err, 'Failed to download template.'), 'error')
+      setFailureModal({ title: 'Template Download Failed', subtitle: errMsg(err, 'Failed to download template.') })
     } finally {
       setBusy(null)
     }
@@ -407,7 +402,13 @@ export default function QuestionBankPracticalPage() {
         />
       )}
 
-      <Toast toast={toast} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
     </div>
   )
 }

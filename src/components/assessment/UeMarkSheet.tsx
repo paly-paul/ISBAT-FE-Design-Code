@@ -4,10 +4,10 @@ import { notFound } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { Toast } from '@/components/Toast'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { AuthError } from '@/lib/api/client'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
@@ -65,11 +65,9 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [invalid, setInvalid] = useState<Set<UeMarkField>>(new Set())
   const [confirmVerify, setConfirmVerify] = useState(false)
-  const [verifiedPopup, setVerifiedPopup] = useState(false)
-  // Stable, so SuccessPopup's auto-close timer isn't restarted on re-render.
-  const closeVerifiedPopup = useCallback(() => setVerifiedPopup(false), [])
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4000) }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const closeSuccessPopup = useCallback(() => setSuccessPopup(null), [])
 
   const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
@@ -215,22 +213,32 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
         marks[c.field] = n
       }
     }
-    if (bad.size) { setInvalid(bad); showToast(firstProblem, 'error'); return }
+    if (bad.size) {
+      setInvalid(bad)
+      setFailurePopup({ title: 'Validation Error', subtitle: firstProblem })
+      return
+    }
 
     saveMark.mutate({ studentGuid: editing.studentGuid, marks }, {
-      onSuccess: () => { setEditing(null); showToast('Marks saved.', 'success') },
+      onSuccess: () => {
+        setEditing(null)
+        setSuccessPopup({ title: 'Marks Saved!', subtitle: 'Marks saved.' })
+      },
       onError: err => {
         // Verified elsewhere while this sheet was open: close the edit and
         // reload, so the grid comes back locked (Edit hidden).
         if (err instanceof AuthError && err.code === 'exam_verified') {
           setEditing(null); setInvalid(new Set())
-          showToast(errMessage(err, 'This exam has been verified; its marks can no longer be edited.'), 'error')
+          setFailurePopup({
+            title: 'Exam Verified',
+            subtitle: errMessage(err, 'This exam has been verified; its marks can no longer be edited.'),
+          })
           grid.refetch()
           return
         }
         // validation_error carries the server's own message, e.g. "SectionAMark
         // should not exceed 20." or "Student was not marked present for this exam."
-        showToast(errMessage(err, 'Could not save the marks.'), 'error')
+        setFailurePopup({ title: 'Save Failed', subtitle: errMessage(err, 'Could not save the marks.') })
       },
     })
   }
@@ -239,12 +247,16 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   function handleVerify() {
     setConfirmVerify(false)
     verify.mutate(undefined, {
-      onSuccess: () => { setVerifiedPopup(true); handleRefresh() },
+      onSuccess: () => { setSuccessPopup({ title: 'Record verified successfully' }); handleRefresh() },
       onError: err => {
         const code = err instanceof AuthError ? err.code : undefined
-        if (code === 'no_marks_entered') showToast(errMessage(err, 'Please enter marks before proceeding.'), 'error')
-        else if (code === 'already_verified') showToast(errMessage(err, 'This exam is already verified.'), 'info')
-        else showToast(errMessage(err, 'Could not verify the exam.'), 'error')
+        if (code === 'no_marks_entered') {
+          setFailurePopup({ title: 'Marks Required', subtitle: errMessage(err, 'Please enter marks before proceeding.') })
+        } else if (code === 'already_verified') {
+          setFailurePopup({ title: 'Already Verified', subtitle: errMessage(err, 'This exam is already verified.') })
+        } else {
+          setFailurePopup({ title: 'Verification Failed', subtitle: errMessage(err, 'Could not verify the exam.') })
+        }
       },
     })
   }
@@ -538,15 +550,20 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
         </div>
       )}
 
-      {verifiedPopup && (
-        <div className="modal-overlay open">
-          <div className="modal" style={{ maxWidth: 420 }}>
-            <SuccessPopup title="Record verified successfully" onClose={closeVerifiedPopup} />
-          </div>
-        </div>
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={closeSuccessPopup}
+        />
       )}
-
-      <Toast toast={toast} />
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

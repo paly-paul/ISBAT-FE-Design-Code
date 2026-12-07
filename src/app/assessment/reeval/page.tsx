@@ -5,7 +5,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function ReevaluationPage() {
@@ -14,12 +14,7 @@ export default function ReevaluationPage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -118,7 +113,7 @@ export default function ReevaluationPage() {
                 </td>
                 <td><span className="badge badge-amber">Pending Faculty</span></td>
                 <td className="text-right">
-                  <button className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-[12px] px-3 py-1.5 rounded-md transition-colors shadow-xs whitespace-nowrap" onClick={() => showToast('Reminder sent to faculty')}>
+                  <button className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-[12px] px-3 py-1.5 rounded-md transition-colors shadow-xs whitespace-nowrap" onClick={() => setSuccessPopup({ title: 'Reminder sent to faculty' })}>
                     Remind Faculty
                   </button>
                 </td>
@@ -174,7 +169,7 @@ export default function ReevaluationPage() {
                 </td>
                 <td><span className="badge badge-red">Overdue</span></td>
                 <td className="text-right">
-                  <button className="btn btn-danger" onClick={() => showToast('Escalated to Dean')}>
+                  <button className="btn btn-danger" onClick={() => setSuccessPopup({ title: 'Escalated to Dean' })}>
                     Escalate to Dean
                   </button>
                 </td>
@@ -216,7 +211,14 @@ export default function ReevaluationPage() {
           <Pagination page={page} totalPages={1} totalCount={4} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </div>
   )
 }

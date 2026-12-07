@@ -5,7 +5,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { ActionMenu } from '@/components/ActionMenu'
 import { useState, useEffect } from 'react'
 
@@ -15,12 +15,7 @@ export default function MarkEntryCwPage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{ msg: string, type: string } | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -46,7 +41,7 @@ export default function MarkEntryCwPage() {
             ]}
             className="w-full"
           />
-          <button className="btn btn-primary whitespace-nowrap" onClick={() => showToast('Marks saved successfully', 'success')}>
+          <button className="btn btn-primary whitespace-nowrap" onClick={() => setSuccessPopup({ title: 'Marks Saved!', subtitle: 'Marks saved successfully.' })}>
             Save All Marks
           </button>
         </div>
@@ -197,7 +192,13 @@ export default function MarkEntryCwPage() {
           <Pagination page={page} totalPages={6} totalCount={62} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
     </div>
   )
 }

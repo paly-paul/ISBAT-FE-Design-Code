@@ -11,7 +11,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { TableSearch, type TableSearchResult } from '@/components/TableSearch'
 import {
   useApplyModeration,
@@ -217,8 +218,8 @@ function parseWeightageError(msg: string): WeightageErrorState | null {
 }
 export default function LegacyGenerateResultPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4500) }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Dropdowns ────────────────────────────────────────────────────────────
   const { data: init, isLoading: initLoading } = useGenerateResultInit()
@@ -286,7 +287,7 @@ export default function LegacyGenerateResultPage() {
 
   function showResult() {
     const r = toFilters(draft)
-    if ('error' in r) { showToast(r.error, 'error'); return }
+    if ('error' in r) { setFailurePopup({ title: r.error }); return }
     setApplied(r.filters)
     const term = draft.studentName.trim()
     setSearchInput(term)
@@ -395,7 +396,7 @@ export default function LegacyGenerateResultPage() {
   const [weightageComponentFilter, setWeightageComponentFilter] = useState<'ALL' | 'CBT' | 'CW' | 'UE'>('ALL')
 
   function doGenerate() {
-    if (!draft.intakeGuid) { showToast('Select an Academic Intake.', 'error'); return }
+    if (!draft.intakeGuid) { setFailurePopup({ title: 'Select an Academic Intake.' }); return }
     setConfirm({
       title: 'Generate results?',
       body: <>Results will be generated for <strong>every registered student</strong> of <strong>{intakeLabel}</strong>. The programme, semester and unit filters are not used. This can be done once per intake.</>,
@@ -424,9 +425,8 @@ export default function LegacyGenerateResultPage() {
           if (parsed && parsed.units.length > 0) {
             setWeightageError(parsed)
             setShowWeightageModal(true)
-            showToast(`Weightage is not configured for ${parsed.units.length} course unit(s).`, 'error')
           } else {
-            showToast(msg, 'error')
+            setFailurePopup({ title: msg })
           }
         },
       }),
@@ -434,7 +434,7 @@ export default function LegacyGenerateResultPage() {
   }
 
   function doPublish(publish: boolean) {
-    if (!draft.intakeGuid) { showToast('Select an Academic Intake.', 'error'); return }
+    if (!draft.intakeGuid) { setFailurePopup({ title: 'Select an Academic Intake.' }); return }
     setConfirm({
       title: publish ? 'Publish results to students?' : 'Withdraw results from students?',
       body: publish
@@ -442,24 +442,26 @@ export default function LegacyGenerateResultPage() {
         : <>Students of <strong>{intakeLabel}</strong> will no longer see these results.</>,
       confirmLabel: publish ? 'Publish' : 'Withdraw',
       onConfirm: () => publishMut.mutate({ intakeGuid: draft.intakeGuid, publish }, {
-        onSuccess: res => showToast(res.isPublished
-          ? `Result published to students (${res.rowsUpdated.toLocaleString()} rows).`
-          : `Result withdrawn from students (${res.rowsUpdated.toLocaleString()} rows).`, 'success'),
-        onError: err => showToast(errMsg(err, 'Could not update the publish state.'), 'error'),
+        onSuccess: res => setSuccessPopup({
+          title: res.isPublished
+            ? `Result published to students (${res.rowsUpdated.toLocaleString()} rows).`
+            : `Result withdrawn from students (${res.rowsUpdated.toLocaleString()} rows).`,
+        }),
+        onError: err => setFailurePopup({ title: errMsg(err, 'Could not update the publish state.') }),
       }),
     })
   }
 
   function doDelete() {
-    if (!draft.intakeGuid) { showToast('Select an Academic Intake.', 'error'); return }
+    if (!draft.intakeGuid) { setFailurePopup({ title: 'Select an Academic Intake.' }); return }
     setConfirm({
       title: 'Delete generated results?',
       body: <>All generated results of <strong>{intakeLabel}</strong> will be deleted so they can be generated again, including any moderation applied. Published results can&apos;t be deleted.</>,
       confirmLabel: 'Delete',
       danger: true,
       onConfirm: () => deleteMut.mutate(draft.intakeGuid, {
-        onSuccess: res => showToast(`${res.rowsDeleted.toLocaleString()} result rows deleted.`, 'success'),
-        onError: err => showToast(errMsg(err, 'Could not delete the results.'), 'error'),
+        onSuccess: res => setSuccessPopup({ title: `${res.rowsDeleted.toLocaleString()} result rows deleted.` }),
+        onError: err => setFailurePopup({ title: errMsg(err, 'Could not delete the results.') }),
       }),
     })
   }
@@ -470,7 +472,7 @@ export default function LegacyGenerateResultPage() {
 
   function doModerate() {
     if (!effectiveFilters) return
-    if (modValue.trim() === '' || !Number.isInteger(Number(modValue))) { showToast('Please enter Moderation value before proceeding!!', 'error'); return }
+    if (modValue.trim() === '' || !Number.isInteger(Number(modValue))) { setFailurePopup({ title: 'Please enter Moderation value before proceeding!!' }); return }
     const value = Number(modValue)
     const part = modField === 1 ? 'IA' : 'UE'
     setConfirm({
@@ -480,11 +482,15 @@ export default function LegacyGenerateResultPage() {
       onConfirm: () => moderateMut.mutate({ filters: effectiveFilters, field: modField, value }, {
         onSuccess: res => {
           setModValue('')
-          showToast(res.rowsModerated > 0
-            ? `Moderation applied to ${res.rowsModerated.toLocaleString()} of ${res.rowsMatched.toLocaleString()} rows${res.rowsSkipped ? ` (${res.rowsSkipped.toLocaleString()} skipped at the limit)` : ''}.`
-            : 'No rows were changed.', res.rowsModerated > 0 ? 'success' : 'warn')
+          if (res.rowsModerated > 0) {
+            setSuccessPopup({
+              title: `Moderation applied to ${res.rowsModerated.toLocaleString()} of ${res.rowsMatched.toLocaleString()} rows${res.rowsSkipped ? ` (${res.rowsSkipped.toLocaleString()} skipped at the limit)` : ''}.`,
+            })
+          } else {
+            setFailurePopup({ title: 'No rows were changed.' })
+          }
         },
-        onError: err => showToast(errMsg(err, 'Could not apply the moderation.'), 'error'),
+        onError: err => setFailurePopup({ title: errMsg(err, 'Could not apply the moderation.') }),
       }),
     })
   }
@@ -503,7 +509,7 @@ export default function LegacyGenerateResultPage() {
         a.click()
         a.remove()
       },
-      onError: err => showToast(errMsg(err, 'Could not export the results.'), 'error'),
+      onError: err => setFailurePopup({ title: errMsg(err, 'Could not export the results.') }),
     })
   }
 
@@ -1119,7 +1125,22 @@ export default function LegacyGenerateResultPage() {
   </div>
 )}
 
-<Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+          zIndex={900}
+        />
+      )}
     </>
   )
 }

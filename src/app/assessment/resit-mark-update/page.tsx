@@ -4,8 +4,8 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useEffect, useMemo } from 'react'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
@@ -182,13 +182,8 @@ export default function ResitMarkUpdatePage() {
 
   const [pushModalData, setPushModalData] = useState<ResitMarkUpdateItem | null>(null)
   const pushMutation = usePushResitMarkUpdate()
-  const [toastMsg, setToastMsg] = useState<{msg: string, type: 'success' | 'error'} | null>(null)
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-
-  const showToast = (msg: string, type: 'success' | 'error') => {
-    setToastMsg({ msg, type })
-    setTimeout(() => setToastMsg(null), 5000)
-  }
 
   const handlePush = () => {
     if (!pushModalData) return
@@ -205,7 +200,10 @@ export default function ResitMarkUpdatePage() {
       // 400 / 409: the server's message; 404: the application is gone. Reload
       // the list either way (resit-mark-update-page.md, Error handling).
       onError: (err: any) => {
-        showToast(extractApiErrorMessage(err, err?.code === 'not_found' ? 'This application no longer exists.' : 'Error pushing marks'), 'error')
+        setFailureModal({
+          title: 'Push Failed',
+          subtitle: extractApiErrorMessage(err, err?.code === 'not_found' ? 'This application no longer exists.' : 'Error pushing marks'),
+        })
         setPushModalData(null)
         queryClient.invalidateQueries({ queryKey: RESIT_MARK_UPDATES_KEYS.lists() })
       }
@@ -258,7 +256,13 @@ export default function ResitMarkUpdatePage() {
 
   return (
     <div className="page active">
-      <Toast toast={toastMsg} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
       <div className="pg-hdr flex flex-wrap justify-between items-end gap-4">
         <div>
           <h1 className="pg-title">Resit Mark Update</h1>

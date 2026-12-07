@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
@@ -43,9 +43,8 @@ type ConfirmState = { title: string; body: React.ReactNode; confirmLabel: string
 
 export default function ExamCancelPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4500) }
 
   // ── Student picker ───────────────────────────────────────────────────────
   const [searchInput, setSearchInput] = useState('')
@@ -118,7 +117,7 @@ export default function ExamCancelPage() {
             subtitle: (res as { message?: string | null } | null)?.message || `${categoryLabel} attempt cancelled. ${student!.studentName ?? 'The student'} can sit it again.`,
           })
         },
-        onError: err => showToast(errMsg(err, 'Could not cancel the attempt.'), 'error'),
+        onError: err => setFailureModal({ title: 'Cancellation Failed', subtitle: errMsg(err, 'Could not cancel the attempt.') }),
       }),
     })
   }
@@ -126,7 +125,13 @@ export default function ExamCancelPage() {
   function doExtraTime() {
     if (!ready || !studentGuid || category !== 1) return
     const n = Number(extraMinutes)
-    if (extraMinutes.trim() === '' || !Number.isInteger(n) || n <= 0) { showToast('Enter the extra time as a whole number of minutes greater than zero.', 'error'); return }
+    if (extraMinutes.trim() === '' || !Number.isInteger(n) || n <= 0) {
+      setFailureModal({
+        title: 'Invalid Extra Time',
+        subtitle: 'Enter the extra time as a whole number of minutes greater than zero.',
+      })
+      return
+    }
     const save = () => extraMut.mutate({ studentGuid, courseUnitGuid, extraMinutes: n }, {
       onSuccess: res => {
         setExtraMinutes('')
@@ -136,7 +141,7 @@ export default function ExamCancelPage() {
           subtitle: (res as { message?: string | null } | null)?.message || `Extra time saved. ${student!.studentName ?? 'The student'} now has ${left} minute${left === 1 ? '' : 's'} on the Class Test, and the test is reopened.`,
         })
       },
-      onError: err => showToast(errMsg(err, 'Could not save the extra time.'), 'error'),
+      onError: err => setFailureModal({ title: 'Extra Time Failed', subtitle: errMsg(err, 'Could not save the extra time.') }),
     })
     // Extra time removes the Class Test evaluation — say so when there is one.
     if (status?.status === 2) {
@@ -360,7 +365,13 @@ export default function ExamCancelPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}

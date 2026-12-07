@@ -38,7 +38,7 @@ type Step = 1 | 2 | 3
 
 interface DrawerProps {
   exam: ResitUeExam
-  showToast: (msg: string, type?: string) => void
+  onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void
   onClose: () => void
   // "Import next exam →": switch the mark sheet behind to that exam and reopen at ①.
   onOpenExam: (exam: ResitUeExam) => void
@@ -46,7 +46,7 @@ interface DrawerProps {
   onExamGone: () => void
 }
 
-export function ImportDrawer({ exam, showToast, onClose, onOpenExam, onExamGone }: DrawerProps) {
+export function ImportDrawer({ exam, onNotify, onClose, onOpenExam, onExamGone }: DrawerProps) {
   const permissions = usePagePermissions()
   const guid = exam.resitScheduleGuid as string
   const columns = exam.columns
@@ -88,7 +88,7 @@ export function ImportDrawer({ exam, showToast, onClose, onOpenExam, onExamGone 
   // Students missing → the drawer can't work; 404 = the exam is gone.
   useEffect(() => {
     if (!studentsQuery.isError) return
-    showToast(errMsg(studentsQuery.error, 'Could not load the students of this exam.'), 'error')
+    onNotify('error', 'Load Failed', errMsg(studentsQuery.error, 'Could not load the students of this exam.'))
     if (errCode(studentsQuery.error) === 'not_found') onExamGone()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentsQuery.isError])
@@ -152,7 +152,7 @@ export function ImportDrawer({ exam, showToast, onClose, onOpenExam, onExamGone 
         goStep(2)
       },
       onError: err => {
-        showToast(errMsg(err, 'Could not download the template.'), 'error')
+        onNotify('error', 'Template Download Failed', errMsg(err, 'Could not download the template.'))
         if (errCode(err) === 'not_found') onExamGone()
       },
     })
@@ -220,7 +220,7 @@ export function ImportDrawer({ exam, showToast, onClose, onOpenExam, onExamGone 
       onError: async err => {
         const e = err as { code?: string; errors?: string[] }
         if (e.code === 'not_found') {
-          showToast(errMsg(err, 'Resit exam not found.'), 'error')
+          onNotify('error', 'Resit Exam Not Found', errMsg(err, 'Resit exam not found.'))
           onExamGone()
           return
         }
@@ -228,7 +228,7 @@ export function ImportDrawer({ exam, showToast, onClose, onOpenExam, onExamGone 
           // Something changed since the check (another import, or a row saved
           // on the mark sheet): reload the students and re-check.
           await studentsQuery.refetch()
-          if (e.code === 'conflict') showToast(errMsg(err, 'Marks of some of these students were saved meanwhile.'), 'warn')
+          if (e.code === 'conflict') onNotify('error', 'Marks Conflict', errMsg(err, 'Marks of some of these students were saved meanwhile.'))
           const list = e.errors?.length ? e.errors : [errMsg(err, 'The marks could not be imported.')]
           const cellErrors = list.filter(m => /^Row .+? · [A-Z0-9_]+: .+$/.test(m))
           setServerErrors(cellErrors)

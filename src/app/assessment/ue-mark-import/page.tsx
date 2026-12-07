@@ -4,8 +4,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import type { ProgramDropdownItem } from '@/lib/api/academic/programMaster'
-import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions, useRawPagePermissions } from '@/hooks/users/usePagePermissions'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
@@ -28,20 +28,6 @@ export default function UeMarkImportPage() {
   const hasExplicitDownload = rawPermissions != null && 'download' in rawPermissions
   const canPreview = hasExplicitPreview ? Boolean(rawPermissions.preview) : canImport
   const canDownloadTemplate = hasExplicitDownload ? Boolean(rawPermissions.download) : canImport
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const toastTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const showToast = (msg: string, type = 'success') => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current)
-    }
-    setToast({ msg, type })
-    const isErrorOrWarn = ['error', 'err', 'danger', 'warn', 'warning'].includes((type || '').toLowerCase().trim())
-    const duration = isErrorOrWarn ? 8000 : 4000
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null)
-      toastTimerRef.current = null
-    }, duration)
-  }
 
   const [program, setProgram] = useState<ProgramDropdownItem | null>(null)
   const [semesterGuid, setSemesterGuid] = useState('')
@@ -54,12 +40,11 @@ export default function UeMarkImportPage() {
   const [selectedSheet, setSelectedSheet] = useState('')
 
   const [previewRows, setPreviewRows] = useState<UeMarkImportPreviewItem[] | null>(null)
-  const [validationError, setValidationError] = useState<string | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle: string } | null>(null)
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previewSectionRef = useRef<HTMLDivElement>(null)
-  const errorRef = useRef<HTMLDivElement>(null)
 
   // -- Queries --
   // Lightweight /program-master/dropdown list, not the paged full Programme
@@ -123,12 +108,6 @@ export default function UeMarkImportPage() {
     return err?.message || null
   }, [examError, courseUnitGuid])
 
-  useEffect(() => {
-    if (examErrorMessage && !isFetchingExamInfo) {
-      showToast(examErrorMessage, 'error')
-    }
-  }, [examErrorMessage, isFetchingExamInfo])
-
   const isTheoryExam = examInfo?.layout === 0
   const isTheoryNoRule = Boolean(isTheoryExam && examInfo && !hasTheoryMarks(examInfo.maxMarks))
 
@@ -142,7 +121,6 @@ export default function UeMarkImportPage() {
     setSheetNames([])
     setSelectedSheet('')
     setPreviewRows(null)
-    setValidationError(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -184,13 +162,12 @@ export default function UeMarkImportPage() {
   const handleFilePicked = (pickedFile: File) => {
     if (!canPreview && !canImport) return
     if (!pickedFile.name.toLowerCase().endsWith('.xlsx')) {
-      showToast('Please upload an Excel workbook (.xlsx format)', 'danger')
+      setFailureModal({ title: 'Invalid File', subtitle: 'Please upload an Excel workbook (.xlsx format).' })
       return
     }
 
     setFile(pickedFile)
     setPreviewRows(null)
-    setValidationError(null)
     setSheetNames([])
     setSelectedSheet('')
 
@@ -199,14 +176,13 @@ export default function UeMarkImportPage() {
         if (sheets && sheets.length > 0) {
           setSheetNames(sheets)
           setSelectedSheet(sheets[0])
-          showToast(`Workbook loaded (${sheets.length} sheet(s) detected)`, 'info')
         } else {
           setSheetNames([])
           setSelectedSheet('')
         }
       },
       onError: (err: any) => {
-        showToast(err.message || 'Failed to inspect workbook sheets', 'danger')
+        setFailureModal({ title: 'Sheet Load Failed', subtitle: err.message || 'Failed to inspect workbook sheets.' })
       }
     })
   }
@@ -221,11 +197,10 @@ export default function UeMarkImportPage() {
   const handlePreview = () => {
     if (!canPreview) return
     if (!file || !examInfo?.universityExamGuid) {
-      showToast('Please select a file and ensure exam info is loaded.', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Please select a file and ensure exam info is loaded.' })
       return
     }
 
-    setValidationError(null)
     previewMut.mutate({
       file,
       sheetName: selectedSheet || undefined,
@@ -233,17 +208,14 @@ export default function UeMarkImportPage() {
     }, {
       onSuccess: (data) => {
         setPreviewRows(data)
-        showToast(`Preview loaded successfully (${data.length} records)`, 'success')
+        setSuccessModal({ title: 'Preview Loaded', subtitle: `Preview loaded successfully (${data.length} records).` })
         setTimeout(() => {
           previewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }, 100)
       },
       onError: (err: any) => {
         setPreviewRows(null)
-        setValidationError(err.message || 'Validation failed.')
-        setTimeout(() => {
-          errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        }, 100)
+        setFailureModal({ title: 'Validation Error', subtitle: err.message || 'Validation failed.' })
       }
     })
   }
@@ -251,11 +223,10 @@ export default function UeMarkImportPage() {
   const handleImport = () => {
     if (!canImport) return
     if (!file || !examInfo?.universityExamGuid) {
-      showToast('Missing required fields', 'warn')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Missing required fields.' })
       return
     }
 
-    setValidationError(null)
     importMut.mutate({
       file,
       sheetName: selectedSheet || undefined,
@@ -269,8 +240,7 @@ export default function UeMarkImportPage() {
         handleClearFile()
       },
       onError: (err: any) => {
-        setValidationError(err.message || 'Import failed.')
-        showToast(err.message || 'Import failed', 'danger')
+        setFailureModal({ title: 'Import Failed', subtitle: err.message || 'Import failed.' })
       }
     })
   }
@@ -278,22 +248,16 @@ export default function UeMarkImportPage() {
   const handleDownloadTemplate = () => {
     if (!canDownloadTemplate) return
     if (!examInfo?.universityExamGuid) {
-      showToast('Please select Course Unit to resolve exam first.', 'warn')
+      setFailureModal({ title: 'Exam Required', subtitle: 'Please select Course Unit to resolve exam first.' })
       return
     }
 
-    setValidationError(null)
     downloadMut.mutate(examInfo.universityExamGuid, {
       onSuccess: () => {
-        showToast('Template downloaded successfully.', 'success')
+        setSuccessModal({ title: 'Template Downloaded', subtitle: 'Template downloaded successfully.' })
       },
       onError: (err: any) => {
-        const errorMsg = err?.message || 'Failed to download template.'
-        showToast(errorMsg, 'danger')
-        setValidationError(errorMsg)
-        setTimeout(() => {
-          errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        }, 100)
+        setFailureModal({ title: 'Download Failed', subtitle: err?.message || 'Failed to download template.' })
       }
     })
   }
@@ -524,16 +488,6 @@ export default function UeMarkImportPage() {
         )}
       </div>
 
-      {validationError && (
-        <div ref={errorRef} className="card p-4 mb-5 border-red-200 bg-red-50 flex gap-3 items-start">
-          <i className="lni lni-warning text-red-500 text-xl mt-0.5"></i>
-          <div>
-            <h4 className="font-bold text-red-800 text-sm mb-1">Validation Error</h4>
-            <p className="text-sm text-red-700 whitespace-pre-line">{validationError}</p>
-          </div>
-        </div>
-      )}
-
       {previewRows && previewRows.length > 0 && (
         <div ref={previewSectionRef} className="card p-0 overflow-hidden mb-5">
           <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
@@ -621,13 +575,19 @@ export default function UeMarkImportPage() {
       )}
 
       {successModal && (
-        <SuccessPopup
+        <SuccessPopupModal
           title={successModal.title}
           subtitle={successModal.subtitle}
           onClose={() => setSuccessModal(null)}
         />
       )}
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
     </div>
   )
 }

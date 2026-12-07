@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useCurrentAcademicIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import {
@@ -77,18 +78,16 @@ function parseOutcome(result: any): { outcome: QpOutcome | null; message: string
 
 export default function UniversityExamMaterialPrintPage() {
   const perms = useUePrintPermissions('uematerialprint')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
   const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
   const [courseUnitGuid, setCourseUnitGuid] = useState('')
   const [combinedType, setCombinedType] = useState<'Theory' | 'Practical'>('Theory')
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
 
-  const showToast = (msg: string, type = '') => {
-    setToast({ msg, type })
-    window.setTimeout(() => setToast(null), 3500)
-  }
+  const showSuccess = (title: string, subtitle: string) => setSuccessPopup({ title, subtitle })
+  const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
   // Silent Intake Resolution per specification: no intake dropdown rendered
   const { data: currentIntake } = useCurrentAcademicIntake()
@@ -165,7 +164,7 @@ export default function UniversityExamMaterialPrintPage() {
     setSemesterGuid('')
     setCourseUnitGuid('')
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
   }
 
   const download = (blob: Blob, filename: string | null, fallback: string) => {
@@ -182,12 +181,12 @@ export default function UniversityExamMaterialPrintPage() {
   // Booklet Print / PDF
   const handleBookletPrint = async (confirm = false) => {
     if (!canPrintBooklet || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     try {
       if (!perms.canPrintBooklet) {
         const file = await downloadBooklet.mutateAsync(request())
         download(file.blob, file.filename, 'Booklet.pdf')
-        showToast('Booklet downloaded successfully.', 'success')
+        showSuccess('Booklet Ready', 'Booklet downloaded successfully.')
         return
       }
       const result = await printBooklet.mutateAsync(request(confirm))
@@ -202,34 +201,32 @@ export default function UniversityExamMaterialPrintPage() {
         const file = await downloadBooklet.mutateAsync(request())
         download(file.blob, file.filename, 'Booklet.pdf')
       }
-      showToast(
+      showSuccess(
+        'Booklet Ready',
         result.message || (
           result.wasReprint
             ? 'Booklet reprinted successfully.'
             : perms.canGetBooklet
               ? 'Booklet downloaded successfully.'
               : 'Booklet printed successfully.'
-        ),
-        'success'
+        )
       )
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print booklet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Booklet', extractApiErrorMessage(error, 'Failed to print booklet.'))
     }
   }
 
   // QP Print in MS Word (Theory & Practical)
   const handleQuestionPaperPrint = async (confirm = false) => {
     if (!canPrintQuestionPaper || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     try {
       if (!perms.canPrint) {
         const file = effectiveType === 'Practical'
           ? await downloadPracticalWord.mutateAsync(practicalRequest())
           : await downloadTheoryWord.mutateAsync(request())
         download(file.blob, file.filename, 'QuestionPaper.doc')
-        showToast('Question paper downloaded successfully.', 'success')
+        showSuccess('Question Paper Ready', 'Question paper downloaded successfully.')
         return
       }
 
@@ -247,34 +244,29 @@ export default function UniversityExamMaterialPrintPage() {
         return
       }
       if (outcome === 'ExamRuleNotSet') {
-        const msg = message || 'University Exam not yet Scheduled!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('University Exam Not Scheduled', message || 'University Exam not yet Scheduled!!')
         return
       }
       if (outcome === 'QuestionsNotAvailable') {
-        const msg = message || 'Questions are not yet uploaded!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('Questions Not Uploaded', message || 'Questions are not yet uploaded!!')
         return
       }
       if (outcome === 'Printed' || outcome === 'Reprinted') {
-        setValidationError(null)
         if (perms.canGet) {
           const file = effectiveType === 'Practical'
             ? await downloadPracticalWord.mutateAsync(practicalRequest())
             : await downloadTheoryWord.mutateAsync(request())
           download(file.blob, file.filename, 'QuestionPaper.doc')
         }
-        showToast(
+        showSuccess(
+          'Question Paper Ready',
           message || (
             outcome === 'Reprinted'
               ? 'Question paper reprinted successfully.'
               : perms.canGet
                 ? 'Question paper downloaded successfully.'
                 : 'Question paper printed successfully.'
-          ),
-          'success'
+          )
         )
         return
       }
@@ -285,18 +277,16 @@ export default function UniversityExamMaterialPrintPage() {
           : await downloadTheoryWord.mutateAsync(request())
         download(file.blob, file.filename, 'QuestionPaper.doc')
       }
-      showToast(message || (perms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'), 'success')
+      showSuccess('Question Paper Ready', message || (perms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'))
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print question paper.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Question Paper', extractApiErrorMessage(error, 'Failed to print question paper.'))
     }
   }
 
   // Delete Practical QP (Practical only)
   const handleDeletePracticalQP = async (confirm = false) => {
     if (!canDeletePracticalQp || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     try {
       const res = await deletePractical.mutateAsync(practicalRequest(confirm))
       if (res.data === false && !confirm) {
@@ -307,12 +297,10 @@ export default function UniversityExamMaterialPrintPage() {
         return
       }
       if (res.data === true || confirm) {
-        showToast(res.message || 'Deleted successfully......!', 'success')
+        showSuccess('Question Paper Deleted', res.message || 'Question paper deleted successfully.')
       }
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Could not delete....!')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Delete Question Paper', extractApiErrorMessage(error, 'Could not delete question paper.'))
     }
   }
 
@@ -355,7 +343,7 @@ export default function UniversityExamMaterialPrintPage() {
                 setSemesterGuid('')
                 setCourseUnitGuid('')
                 setCombinedType('Theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={programsLoading}
               options={(programs ?? []).map((p: any) => ({
@@ -373,7 +361,7 @@ export default function UniversityExamMaterialPrintPage() {
                 setSemesterGuid(guid)
                 setCourseUnitGuid('')
                 setCombinedType('Theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={!programGuid || semestersLoading}
               options={(semesters ?? []).map((s: any) => ({
@@ -390,7 +378,7 @@ export default function UniversityExamMaterialPrintPage() {
               onChange={guid => {
                 setCourseUnitGuid(guid)
                 setCombinedType('Theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={!semesterGuid || unitsLoading || !perms.canGet}
               options={(courseUnits ?? []).map(unit => ({
@@ -424,23 +412,6 @@ export default function UniversityExamMaterialPrintPage() {
           <div className="mx-5 mb-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-sm flex items-center gap-2.5">
             <i className="lni lni-warning text-base text-amber-600 flex-shrink-0" />
             <span className="font-medium">You do not have permission to print university exam materials.</span>
-          </div>
-        )}
-
-        {validationError && (
-          <div className="mx-5 mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
-              <span className="font-medium">{validationError}</span>
-            </div>
-            <button
-              type="button"
-              className="text-red-400 hover:text-red-700 p-1 rounded transition-colors"
-              onClick={() => setValidationError(null)}
-              title="Dismiss"
-            >
-              <i className="lni lni-close text-xs" />
-            </button>
           </div>
         )}
 
@@ -515,7 +486,20 @@ export default function UniversityExamMaterialPrintPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

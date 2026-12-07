@@ -6,7 +6,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ProjectProposalFormModal } from '@/components/modals/assessment/ProjectProposalFormModal'
 import { ProjectProposalViewModal } from '@/components/modals/assessment/ProjectProposalViewModal'
 import { ProjectProposalUploadModal } from '@/components/modals/assessment/ProjectProposalUploadModal'
@@ -36,7 +37,8 @@ export default function ProjectProposalsPage() {
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false)
   const [deletingGuid, setDeletingGuid] = useState<string | null>(null)
 
-  const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -82,9 +84,9 @@ export default function ProjectProposalsPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage))
   const paginatedProposals = filteredProposals.slice((page - 1) * itemsPerPage, page * itemsPerPage)
 
-  const showToast = (msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' = 'success') => {
-    setToastMessage({ msg, type })
-    setTimeout(() => setToastMessage(null), 4000)
+  const notify = (kind: 'success' | 'error', title: string, subtitle?: string) => {
+    if (kind === 'success') setSuccessPopup({ title, subtitle })
+    else setFailurePopup({ title, subtitle })
   }
 
   const handleAdd = () => {
@@ -122,14 +124,14 @@ export default function ProjectProposalsPage() {
     if (!deletingGuid) return
     deleteMut.mutate(deletingGuid, {
       onSuccess: () => {
-        showToast('Project proposal deleted successfully.', 'success')
         setIsConfirmDeleteOpen(false)
         setDeletingGuid(null)
+        setSuccessPopup({ title: 'Proposal Deleted!', subtitle: 'Project proposal deleted successfully.' })
       },
       onError: (err: any) => {
-        showToast(err?.message || 'Failed to delete proposal.', 'error')
         setIsConfirmDeleteOpen(false)
         setDeletingGuid(null)
+        setFailurePopup({ title: 'Delete Failed', subtitle: err?.message || 'Failed to delete proposal.' })
       }
     })
   }
@@ -139,18 +141,33 @@ export default function ProjectProposalsPage() {
       const data = await getProjectProposalSynopsis(guid)
       if (data && data.url) {
         window.open(data.url, '_blank')
-        showToast(`Synopsis download started for ${studentName || 'student'}`)
+        setSuccessPopup({ title: 'Synopsis Download Started', subtitle: `Synopsis download started for ${studentName || 'student'}` })
       } else {
-        showToast('No synopsis file found for this proposal.', 'warn')
+        setFailurePopup({ title: 'No Synopsis Found', subtitle: 'No synopsis file found for this proposal.' })
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to download synopsis.', 'error')
+      setFailurePopup({ title: 'Download Failed', subtitle: err?.message || 'Failed to download synopsis.' })
     }
   }
 
   return (
     <div className="page active">
-      <Toast toast={toastMessage} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          zIndex={900}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          zIndex={900}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
 
       <div className="pg-hdr flex justify-between items-end">
         <div>
@@ -309,7 +326,7 @@ export default function ProjectProposalsPage() {
         }}
         proposalGuid={viewingGuid}
         row={proposals?.find(p => p.proposalGuid === viewingGuid) || null}
-        onToast={showToast}
+        onNotify={notify}
       />
 
       <ProjectProposalUploadModal

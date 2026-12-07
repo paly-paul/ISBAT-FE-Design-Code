@@ -6,7 +6,6 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
-import { Toast } from '@/components/Toast'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import {
@@ -152,13 +151,6 @@ export default function AssessmentDashboard() {
   const [examTypeFilter, setExamTypeFilter] = useState<string[]>([])
   const [publishFilter, setPublishFilter] = useState<string[]>([])
   const [openScheduleFilter, setOpenScheduleFilter] = useState<'courseUnit' | 'examType' | 'status' | null>(null)
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
-
   const courseUnitGuid = courseUnitFilter[0] || undefined
   const examType = examTypeFilter.length === 1 ? DASHBOARD_EXAM_TYPE_MAP[examTypeFilter[0]] : undefined
   const publishStatus: DashboardPublishStatus | undefined =
@@ -1399,7 +1391,6 @@ export default function AssessmentDashboard() {
         </div>
       </div>
 
-      <Toast toast={toast} />
     </div>
   )
 }

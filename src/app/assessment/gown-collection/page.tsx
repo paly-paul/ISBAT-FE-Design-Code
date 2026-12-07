@@ -7,8 +7,8 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useGownCollectionSearch, useRecordGownCollection } from '@/hooks/assessment/useGownCollection'
 import type { GownCollectionRow } from '@/lib/api/assessment/gownCollection'
@@ -19,11 +19,7 @@ export default function GownCollectionPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [recordingRow, setRecordingRow] = useState<GownCollectionRow | null>(null)
   
-  const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage({ msg, type })
-    setTimeout(() => setToastMessage(null), 3500)
-  }
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Debounce search input
   useEffect(() => {
@@ -122,12 +118,18 @@ export default function GownCollectionPage() {
             setRecordingRow(null)
           }}
           onError={(msg) => {
-            showToast(msg, 'error')
+            setFailurePopup({ title: 'Collection Error', subtitle: msg })
           }}
         />
       )}
 
-      <Toast toast={toastMessage} />
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

@@ -4,7 +4,8 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { InlineDocumentViewer } from '@/components/InlineDocumentViewer'
@@ -261,17 +262,19 @@ export default function IaEvaluationPage() {
     }
   }, [currentQuestion?.questionGuid, currentQuestion?.mark, activeQuestionIndex])
 
-  // ── Toast Alerts ──────────────────────────────────────────────────────────
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
+  // ── Popup Alerts ──────────────────────────────────────────────────────────
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Surface load failures — the API layer no longer falls back to mock data
   const loadError = pendingError || evaluatedError || studentsError || questionsError
   useEffect(() => {
-    if (loadError) showToast((loadError as Error).message || 'Failed to load evaluation data.', 'error')
+    if (loadError) {
+      setFailurePopup({
+        title: 'Load Failed',
+        subtitle: (loadError as Error).message || 'Failed to load evaluation data.',
+      })
+    }
   }, [loadError])
 
   // ── Refresh Handler ───────────────────────────────────────────────────────
@@ -292,12 +295,12 @@ export default function IaEvaluationPage() {
         : currentStep === 'detail' ? [await refetchQuestions()]
         : []
       if (results.some(r => r.isError)) {
-        showToast('Failed to refresh data.', 'error')
+        setFailurePopup({ title: 'Refresh Failed', subtitle: 'Failed to refresh data.' })
         return
       }
-      showToast('Evaluation data refreshed from server!', 'success')
+      setSuccessPopup({ title: 'Data Refreshed', subtitle: 'Evaluation data refreshed from server!' })
     } catch {
-      showToast('Failed to refresh data.', 'error')
+      setFailurePopup({ title: 'Refresh Failed', subtitle: 'Failed to refresh data.' })
     } finally {
       setIsManualRefreshing(false)
     }
@@ -315,24 +318,24 @@ export default function IaEvaluationPage() {
     if (!selectedCoursework || !selectedStudent || !q) return
 
     if (!q.questionGuid) {
-      showToast('Question ID is missing. Please refresh questions.', 'error')
+      setFailurePopup({ title: 'Missing Question ID', subtitle: 'Question ID is missing. Please refresh questions.' })
       return
     }
 
     if (val.trim() === '' || isNaN(Number(val))) {
-      showToast('Please enter a valid numeric mark.', 'error')
+      setFailurePopup({ title: 'Invalid Mark', subtitle: 'Please enter a valid numeric mark.' })
       return
     }
 
     const numMark = Number(val)
     if (numMark < 0) {
-      showToast('Mark cannot be negative.', 'error')
+      setFailurePopup({ title: 'Invalid Mark', subtitle: 'Mark cannot be negative.' })
       return
     }
 
     const maxAllowed = q.maxMark ?? 10
     if (numMark > maxAllowed) {
-      showToast(`Mark cannot exceed maximum marks (${maxAllowed}).`, 'error')
+      setFailurePopup({ title: 'Invalid Mark', subtitle: `Mark cannot exceed maximum marks (${maxAllowed}).` })
       return
     }
 
@@ -350,7 +353,10 @@ export default function IaEvaluationPage() {
         prev.map(item => (item.questionGuid === q.questionGuid ? { ...item, mark: numMark } : item))
       )
 
-      showToast(`Mark (${numMark}) saved for Question ${activeQuestionIndex + 1}!`, 'success')
+      setSuccessPopup({
+        title: 'Mark Saved!',
+        subtitle: `Mark (${numMark}) saved for Question ${activeQuestionIndex + 1}!`,
+      })
 
       // Auto advance to next question if using bottom button
       if (!questionToSave && activeQuestionIndex < localQuestions.length - 1) {
@@ -364,7 +370,7 @@ export default function IaEvaluationPage() {
         )
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save question mark.', 'error')
+      setFailurePopup({ title: 'Save Failed', subtitle: err?.message || 'Failed to save question mark.' })
     }
   }
 
@@ -387,15 +393,15 @@ export default function IaEvaluationPage() {
       const numMark = Number(trimmedMark)
       const maxAllowed = currentQuestion.maxMark ?? 10
       if (isNaN(numMark)) {
-        showToast('Please enter a valid numeric mark.', 'error')
+        setFailurePopup({ title: 'Invalid Mark', subtitle: 'Please enter a valid numeric mark.' })
         return
       }
       if (numMark < 0) {
-        showToast('Mark cannot be negative.', 'error')
+        setFailurePopup({ title: 'Invalid Mark', subtitle: 'Mark cannot be negative.' })
         return
       }
       if (numMark > maxAllowed) {
-        showToast(`Mark cannot exceed maximum marks (${maxAllowed}).`, 'error')
+        setFailurePopup({ title: 'Invalid Mark', subtitle: `Mark cannot exceed maximum marks (${maxAllowed}).` })
         return
       }
 
@@ -413,7 +419,10 @@ export default function IaEvaluationPage() {
           )
           setLocalQuestions(updatedQuestions)
         } catch (err: any) {
-          showToast(err?.message || 'Failed to save current question mark before finalizing.', 'error')
+          setFailurePopup({
+            title: 'Save Failed',
+            subtitle: err?.message || 'Failed to save current question mark before finalizing.',
+          })
           return
         }
       }
@@ -425,10 +434,10 @@ export default function IaEvaluationPage() {
     )
     if (invalidQuestionIndex !== -1) {
       const badQ = updatedQuestions[invalidQuestionIndex]
-      showToast(
-        `Question ${invalidQuestionIndex + 1} mark (${badQ.mark}) exceeds maximum marks (${badQ.maxMark ?? 10}).`,
-        'error'
-      )
+      setFailurePopup({
+        title: 'Invalid Mark',
+        subtitle: `Question ${invalidQuestionIndex + 1} mark (${badQ.mark}) exceeds maximum marks (${badQ.maxMark ?? 10}).`,
+      })
       return
     }
 
@@ -436,10 +445,10 @@ export default function IaEvaluationPage() {
     const minRequired = effectiveMinQuestions
 
     if (markedCount < minRequired) {
-      showToast(
-        `At least ${minRequired} question(s) must be marked before finalizing. Currently marked: ${markedCount}.`,
-        'error'
-      )
+      setFailurePopup({
+        title: 'Incomplete Evaluation',
+        subtitle: `At least ${minRequired} question(s) must be marked before finalizing. Currently marked: ${markedCount}.`,
+      })
       return
     }
 
@@ -451,10 +460,10 @@ export default function IaEvaluationPage() {
         comment: finalizeComment.trim() || undefined,
       })
 
-      showToast(
-        `Finalized ${selectedStudent.studentName || 'student'}! Total: ${res.totalMark} / ${res.totalMaxMark} marks.`,
-        'success'
-      )
+      setSuccessPopup({
+        title: 'Student Evaluation Finalized!',
+        subtitle: `Finalized ${selectedStudent.studentName || 'student'}! Total: ${res.totalMark} / ${res.totalMaxMark} marks.`,
+      })
 
       setFinalizeComment('')
 
@@ -486,12 +495,11 @@ export default function IaEvaluationPage() {
         }
       } else {
         // No remaining pending students: return to roster
-        showToast('Student evaluation finalized successfully!', 'success')
         setCurrentStep('roster')
         setSelectedStudent(null)
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to finalize student evaluation.', 'error')
+      setFailurePopup({ title: 'Finalization Failed', subtitle: err?.message || 'Failed to finalize student evaluation.' })
     }
   }
 
@@ -1818,8 +1826,20 @@ export default function IaEvaluationPage() {
         title={previewFile?.name}
       />
 
-      {/* ── Toast Alert ─────────────────────────────────────────────────────── */}
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

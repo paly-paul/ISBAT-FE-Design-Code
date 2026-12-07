@@ -1,4 +1,6 @@
 'use client'
+import { useCallback, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 interface Props {
   title: string
@@ -104,4 +106,41 @@ export function FailurePopup({ title, subtitle, onClose }: Props) {
       </div>
     </div>
   )
+}
+
+interface ModalProps extends Props {
+  zIndex?: number
+  maxWidth?: number
+  portal?: boolean
+}
+
+// Modal wrapper counterpart to SuccessPopupModal — renders over nested modals
+// (default zIndex 900) and supports Escape / backdrop click to dismiss.
+export function FailurePopupModal({ title, subtitle, onClose, zIndex = 900, maxWidth = 420, portal = false }: ModalProps) {
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+  const stableClose = useCallback(() => onCloseRef.current(), [])
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') stableClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [stableClose])
+
+  const content = (
+    <div className="modal-overlay open" style={{ zIndex }} onClick={stableClose}>
+      <div className="modal" style={{ maxWidth }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <FailurePopup title={title} subtitle={subtitle} onClose={stableClose} />
+      </div>
+    </div>
+  )
+
+  if (portal && typeof document !== 'undefined') {
+    return createPortal(content, document.body)
+  }
+  return content
 }

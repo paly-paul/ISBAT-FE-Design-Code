@@ -9,6 +9,8 @@ import { QuestionEditModal } from './QuestionEditModal'
 import { RichTextDisplay } from '@/components/RichTextEditor'
 import { useQuestions, useDeleteQuestion, useUpdateQuestion, useCreateQuestion } from '@/hooks/assessment/useQuestions'
 import { QuestionDto } from '@/lib/api/assessment/questions'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 
 export interface ExistingQuestionBank {
   id: string
@@ -32,7 +34,6 @@ interface ViewQuestionBankModalProps {
   bank: ExistingQuestionBank | null
   onClose: () => void
   onUpdateBankQuestions: (bankId: string, updatedQuestions: QuestionPreviewItem[]) => void
-  showToast: (msg: string, type?: string) => void
 }
 
 export function ViewQuestionBankModal({
@@ -40,13 +41,14 @@ export function ViewQuestionBankModal({
   bank,
   onClose,
   onUpdateBankQuestions,
-  showToast,
 }: ViewQuestionBankModalProps) {
   const [filterType, setFilterType] = useState<'ALL' | 'MCQ' | 'DQ'>('ALL')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [editingQuestion, setEditingQuestion] = useState<QuestionPreviewItem | null>(null)
   const [viewingDetailQuestion, setViewingDetailQuestion] = useState<QuestionPreviewItem | null>(null)
   const [isAddingNew, setIsAddingNew] = useState(false)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Fetch live questions from backend
   const { data: liveQuestionsDto, isLoading: isLoadingQuestions, isError: isQuestionsError, error: questionsError } = useQuestions(
@@ -112,7 +114,7 @@ export function ViewQuestionBankModal({
         onUpdateBankQuestions(bank.id, updatedList)
         setEditingQuestion(null)
         setIsAddingNew(false)
-        showToast(`New question added locally!`, 'success')
+        setSuccessPopup({ title: 'Question Added', subtitle: 'New question added locally!' })
         return
       }
 
@@ -131,12 +133,12 @@ export function ViewQuestionBankModal({
         answerText: updated.answer,
       }, {
         onSuccess: () => {
-          showToast(`New question added successfully!`, 'success')
+          setSuccessPopup({ title: 'Question Added!', subtitle: 'New question added successfully!' })
           setEditingQuestion(null)
           setIsAddingNew(false)
         },
         onError: (err: any) => {
-          showToast(err.message || 'Failed to add question', 'error')
+          setFailurePopup({ title: 'Add Failed', subtitle: err.message || 'Failed to add question' })
         }
       })
       return
@@ -158,11 +160,11 @@ export function ViewQuestionBankModal({
         }
       }, {
         onSuccess: () => {
-          showToast(`Question updated successfully!`, 'success')
+          setSuccessPopup({ title: 'Question Updated!', subtitle: 'Question updated successfully!' })
           setEditingQuestion(null)
         },
         onError: (err: any) => {
-          showToast(err.message || 'Failed to update question', 'error')
+          setFailurePopup({ title: 'Update Failed', subtitle: err.message || 'Failed to update question' })
         }
       })
     } else {
@@ -170,7 +172,7 @@ export function ViewQuestionBankModal({
       const updatedList = questions.map((q) => (q.slNo === updated.slNo ? updated : q))
       onUpdateBankQuestions(bank.id, updatedList)
       setEditingQuestion(null)
-      showToast(`Question #${updated.slNo} updated locally!`, 'success')
+      setSuccessPopup({ title: 'Question Updated', subtitle: `Question #${updated.slNo} updated locally!` })
     }
   }
 
@@ -180,17 +182,17 @@ export function ViewQuestionBankModal({
       if (confirm('Are you sure you want to delete this question from the database?')) {
         deleteMut.mutate(qToDelete.questionGuid, {
           onSuccess: () => {
-            showToast(`Question deleted successfully.`, 'success')
+            setSuccessPopup({ title: 'Question Deleted', subtitle: 'Question deleted successfully.' })
           },
           onError: (err: any) => {
-            showToast(err.message || 'Failed to delete question.', 'error')
+            setFailurePopup({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question.' })
           }
         })
       }
     } else {
       const updatedList = questions.filter((q) => q.slNo !== slNo)
       onUpdateBankQuestions(bank.id, updatedList)
-      showToast(`Question #${slNo} removed from question bank locally.`, 'success')
+      setSuccessPopup({ title: 'Question Removed', subtitle: `Question #${slNo} removed from question bank locally.` })
     }
   }
 
@@ -567,8 +569,24 @@ export function ViewQuestionBankModal({
           onSave={handleSaveQuestion}
           onSaveAll={(updatedList) => {
             onUpdateBankQuestions(bank.id, updatedList)
-            showToast('Question bank saved!', 'success')
+            setSuccessPopup({ title: 'Question Bank Saved!', subtitle: 'Question bank saved!' })
           }}
+        />
+      )}
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          zIndex={680}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          zIndex={900}
+          onClose={() => setFailurePopup(null)}
         />
       )}
     </>

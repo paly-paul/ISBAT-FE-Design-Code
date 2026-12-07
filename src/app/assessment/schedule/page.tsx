@@ -6,7 +6,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 import { useAssessmentTypeDropdown } from '@/hooks/assessment/useAssessmentTypes'
 
@@ -16,15 +16,10 @@ export default function AssessmentSchedulePage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{ msg: string, type: string } | null>(null)
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const { data: dropdownData = [] } = useAssessmentTypeDropdown()
   const assessmentOptions = dropdownData.map(d => ({ label: d.assessmentName, value: d.assessmentTypeGuid }))
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -44,7 +39,7 @@ export default function AssessmentSchedulePage() {
           <div className="pg-sub">Unified scheduler — define CW and CBT windows by scope</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-primary btn-sm" onClick={() => showToast('New schedule window opened')}><i className="lni lni-plus"></i> New Schedule</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setInfoPopup({ title: 'Schedule Window', subtitle: 'New schedule window opened' })}><i className="lni lni-plus"></i> New Schedule</button>
         </div>
       </div>
 
@@ -209,7 +204,13 @@ export default function AssessmentSchedulePage() {
           <Pagination page={page} totalPages={5} totalCount={42} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {infoPopup && (
+        <SuccessPopupModal
+          title={infoPopup.title}
+          subtitle={infoPopup.subtitle}
+          onClose={() => setInfoPopup(null)}
+        />
+      )}
     </div>
   )
 }

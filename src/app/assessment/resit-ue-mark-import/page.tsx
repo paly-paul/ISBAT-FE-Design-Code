@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { FilterTh } from '@/components/FilterTh'
@@ -58,8 +59,12 @@ export default function ResitUeMarkImportPage() {
 function ResitUeMarkImportContent() {
   const router = useRouter()
   const params = useSearchParams()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = useCallback((msg: string, type = '') => { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }, [])
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const notify = useCallback((kind: 'success' | 'error', title: string, subtitle?: string) => {
+    if (kind === 'success') setSuccessPopup({ title, subtitle })
+    else setFailurePopup({ title, subtitle })
+  }, [])
 
   // ── URL state ─────────────────────────────────────────────────────────────
   const examGuid = params.get('exam')
@@ -130,11 +135,24 @@ function ResitUeMarkImportContent() {
           resitScheduleGuid={examGuid}
           resitActive={data?.resit?.isActive ?? false}
           openImportOnLoad={importOnLoad === examGuid}
-          showToast={showToast}
+          onNotify={notify}
           onBack={backToList}
           onSwitchExam={guid => { setImportOnLoad(guid); setQuery({ exam: guid }) }}
         />
-        <Toast toast={toast} />
+        {successPopup && (
+          <SuccessPopupModal
+            title={successPopup.title}
+            subtitle={successPopup.subtitle}
+            onClose={() => setSuccessPopup(null)}
+          />
+        )}
+        {failurePopup && (
+          <FailurePopupModal
+            title={failurePopup.title}
+            subtitle={failurePopup.subtitle}
+            onClose={() => setFailurePopup(null)}
+          />
+        )}
       </>
     )
   }
@@ -321,7 +339,20 @@ function ResitUeMarkImportContent() {
           </div>
         )}
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </>
   )
 }
