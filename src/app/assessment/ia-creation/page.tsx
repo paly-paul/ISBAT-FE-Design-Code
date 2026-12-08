@@ -1,9 +1,9 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -99,8 +99,7 @@ function formatDate(dateString: string | null) {
 export default function IaCreationPage() {
   const queryClient = useQueryClient()
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const toastTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Selections ──────────────────────────────────
   const [selectedProgramGuid, setSelectedProgramGuid] = useState<string>('')
@@ -136,21 +135,6 @@ export default function IaCreationPage() {
   const courseUnitsByGuid = useCourseUnitsByGuids((structureRows ?? []).map(r => r.courseUnitGuid))
   const createMut = useCreateIaStructure()
 
-
-
-  function showToast(msg: string, type = '') {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current)
-    }
-    setToast({ msg, type })
-    const isErrorOrWarn = ['error', 'err', 'danger', 'warn', 'warning'].includes((type || '').toLowerCase().trim())
-    const duration = isErrorOrWarn ? 8000 : 4000
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null)
-      toastTimerRef.current = null
-    }, duration)
-  }
-
   function handleProgramChange(guid: string) {
     setSelectedProgramGuid(guid)
     setSelectedSemesterGuid('')
@@ -158,7 +142,10 @@ export default function IaCreationPage() {
 
   function handleRefresh() {
     if (!selectedProgramGuid || !selectedSemesterGuid || !selectedIntakeGuid) {
-      showToast(selectedIntakeGuid ? 'Please select Programme and Semester first.' : 'No current academic intake is set.', 'error')
+      setFailurePopup({
+        title: selectedIntakeGuid ? 'Selection Required' : 'No Current Intake',
+        subtitle: selectedIntakeGuid ? 'Please select Programme and Semester first.' : 'No current academic intake is set.',
+      })
       return
     }
     // Re-fetch cached course unit CW/CBT flags alongside the IA structure grid.
@@ -170,7 +157,10 @@ export default function IaCreationPage() {
 
   async function handleCreate() {
     if (!selectedProgramGuid || !selectedSemesterGuid || !selectedIntakeGuid) {
-      showToast(selectedIntakeGuid ? 'Please select Programme and Semester first.' : 'No current academic intake is set.', 'error')
+      setFailurePopup({
+        title: selectedIntakeGuid ? 'Selection Required' : 'No Current Intake',
+        subtitle: selectedIntakeGuid ? 'Please select Programme and Semester first.' : 'No current academic intake is set.',
+      })
       return
     }
     try {
@@ -187,10 +177,16 @@ export default function IaCreationPage() {
       // AuthError carries the envelope's code, not the HTTP status.
       if (err?.code === 'conflict') {
         // Informational, not an error — and load the grid so it's visible.
-        showToast(extractApiErrorMessage(err, 'IA Structure already exists for this combination.'), '')
+        setSuccessModal({
+          title: 'IA Structure Already Exists',
+          subtitle: extractApiErrorMessage(err, 'IA Structure already exists for this combination.'),
+        })
         refetchStructure()
       } else {
-        showToast(extractApiErrorMessage(err, 'Failed to create IA Structure.'), 'error')
+        setFailurePopup({
+          title: 'Creation Failed',
+          subtitle: extractApiErrorMessage(err, 'Failed to create IA Structure.'),
+        })
       }
     }
   }
@@ -459,12 +455,18 @@ export default function IaCreationPage() {
         )}
       </div>
 
-      <Toast toast={toast} onClose={() => setToast(null)} />
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}
           subtitle={successModal.subtitle}
           onClose={() => setSuccessModal(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
         />
       )}
 

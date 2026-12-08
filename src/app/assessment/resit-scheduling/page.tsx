@@ -8,8 +8,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -296,11 +296,9 @@ function ResitSchedulingContent() {
     cw: cwSave.hasKeys ? cwSave.granted : Boolean(permissions.save || permissions.edit || permissions.add),
   }
 
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = useCallback((msg: string, type = 'success') => {
-    setToast({ msg, type })
-    const timeout = type === 'error' || type === 'danger' ? 5000 : 3500
-    setTimeout(() => setToast(null), timeout)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const showErrorPopup = useCallback((subtitle: string, title = 'Error') => {
+    setFailurePopup({ title, subtitle })
   }, [])
 
   // ── Page load: authorized tab calls in parallel ───────────────────────────
@@ -464,7 +462,7 @@ function ResitSchedulingContent() {
                   canEdit={canEditExam}
                   units={unitsQuery.data}
                   unitsLoading={unitsQuery.isLoading || !unitsQuery.isFetched}
-                  showToast={showToast}
+                  onErrorPopup={showErrorPopup}
                   onForbidden={() => markSaveForbidden('exam')}
                   onDirtyChange={dirtyHandlers.exam}
                 />
@@ -473,7 +471,7 @@ function ResitSchedulingContent() {
                 <CtTab
                   readOnly={noResit || saveForbidden.ct || !canSave.ct}
                   readOnlyReason={noResit ? NO_RESIT_MSG : saveForbidden.ct || !canSave.ct ? 'You do not have permission to save the resit class test schedule.' : undefined}
-                  showToast={showToast}
+                  onErrorPopup={showErrorPopup}
                   onForbidden={() => markSaveForbidden('ct')}
                   onDirtyChange={dirtyHandlers.ct}
                 />
@@ -482,7 +480,7 @@ function ResitSchedulingContent() {
                 <CwTab
                   readOnly={noResit || saveForbidden.cw || !canSave.cw}
                   readOnlyReason={noResit ? NO_RESIT_MSG : saveForbidden.cw || !canSave.cw ? 'You do not have permission to save the resit coursework schedule.' : undefined}
-                  showToast={showToast}
+                  onErrorPopup={showErrorPopup}
                   onForbidden={() => markSaveForbidden('cw')}
                   onDirtyChange={dirtyHandlers.cw}
                 />
@@ -493,7 +491,15 @@ function ResitSchedulingContent() {
       )}
 
       {pendingTab && <DiscardConfirm onKeep={() => setPendingTab(null)} onDiscard={() => goTab(pendingTab)} />}
-      <Toast toast={toast} />
+      {failurePopup && (
+        <FailurePopupModal
+          portal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          zIndex={900}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }
@@ -556,7 +562,7 @@ function WindowCardBody({ query, duration }: {
 interface TabProps {
   readOnly: boolean
   readOnlyReason?: string
-  showToast: (msg: string, type?: string) => void
+  onErrorPopup: (subtitle: string, title?: string) => void
   onForbidden: () => void
   onDirtyChange: (dirty: boolean) => void
 }
@@ -565,7 +571,7 @@ const PART_FILTER_OPTS = ['Theory', 'Practical']
 const TEST_TYPE_FILTER_OPTS = ['Online', 'Offline']
 const PUBLISH_FILTER_OPTS = ['Published', 'Not published']
 
-function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units, unitsLoading, showToast, onForbidden, onDirtyChange }: TabProps & {
+function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units, unitsLoading, onErrorPopup, onForbidden, onDirtyChange }: TabProps & {
   canAdd: boolean
   canEdit: boolean
   units: ResitScheduleCourseUnitDto[] | undefined
@@ -826,11 +832,11 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
           readOnlyReason={readOnlyReason ?? (modal.viewOnly ? undefined : (modal.mode === 'add' ? !canAdd : !canEditExam) ? 'You do not have permission to save resit exam schedules.' : undefined)}
           units={units}
           unitsLoading={unitsLoading}
-          showToast={showToast}
+          onErrorPopup={onErrorPopup}
           onClose={closeModal}
           onStale={msg => {
             closeModal()
-            showToast(msg, 'error')
+            onErrorPopup(msg, 'Schedule Not Found')
             qc.invalidateQueries({ queryKey: RESIT_SCHEDULING_KEYS.exams() })
           }}
           onConflict={() => {
@@ -880,14 +886,14 @@ function validateExam(f: ExamForm, isAdd: boolean): string[] {
   return out
 }
 
-function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason: readOnlyReasonProp, units, unitsLoading, showToast, onClose, onStale, onConflict, onForbidden, onDirtyChange }: {
+function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason: readOnlyReasonProp, units, unitsLoading, onErrorPopup, onClose, onStale, onConflict, onForbidden, onDirtyChange }: {
   mode: 'add' | 'edit'
   guid: string | null
   readOnly: boolean
   readOnlyReason?: string
   units: ResitScheduleCourseUnitDto[] | undefined
   unitsLoading: boolean
-  showToast: (msg: string, type?: string) => void
+  onErrorPopup: (subtitle: string, title?: string) => void
   onClose: () => void
   onStale: (msg: string) => void
   onConflict: () => void
@@ -980,11 +986,15 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
     setServerErrors([])
   }
 
-  // Server messages go on the form, word for word, and also in a toast.
+  // Show multiple field errors on the form and surface the error in a center popup.
   function showServerErrors(list: string[]) {
-    setServerErrors(list)
-    bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-    showToast(list[0], 'error')
+    if (list.length > 1) {
+      setServerErrors(list)
+      bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    } else {
+      setServerErrors([])
+    }
+    onErrorPopup(list[0], 'Could Not Save Schedule')
   }
 
   function handleError(err: unknown) {
@@ -1003,14 +1013,14 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
   function handleSave() {
     if (saving) return
     if (started) {
-      showToast(RESIT_STARTED_MSG, 'error')
+      onErrorPopup(RESIT_STARTED_MSG, 'Cannot Edit Schedule')
       return
     }
     if (readOnly) return
     setServerErrors([])
     const invalid = validateExam(form, isAdd)
     if (invalid.length) {
-      showToast(invalid[0], 'error')
+      onErrorPopup(invalid[0], 'Validation Error')
       return
     }
     const data: ResitScheduleSaveCommand = {

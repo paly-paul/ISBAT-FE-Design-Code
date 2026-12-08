@@ -10,7 +10,8 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { formatDate } from '@/lib/date'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
@@ -30,7 +31,8 @@ export default function UeAttendancePage() {
   // which can be granted separately without save access).
   const canSave = Boolean(permissions.save)
   const queryClient = useQueryClient()
-  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Form State
   const [programGuid, setProgramGuid] = useState('')
@@ -49,11 +51,6 @@ export default function UeAttendancePage() {
 
   // Local Attendance State (editable)
   const [attendanceState, setAttendanceState] = useState<Record<string, boolean>>({})
-
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
 
   // 1. Dropdowns (Programme & Intake)
   const { data: programs, isLoading: loadingPrograms } = useProgramDropdown()
@@ -153,11 +150,17 @@ export default function UeAttendancePage() {
   const { mutate: saveMutate, isPending: saving } = useMutation({
     mutationFn: saveUeAttendance,
     onSuccess: (res) => {
-      showToast(`Successfully saved attendance for ${res.savedCount} students.`)
+      setSuccessPopup({
+        title: 'Attendance Saved!',
+        subtitle: `Successfully saved attendance for ${res.savedCount} students.`,
+      })
       queryClient.invalidateQueries({ queryKey: ['ueAttendanceStudents'] })
     },
     onError: (err: unknown) => {
-      showToast(extractApiErrorMessage(err, 'Failed to save attendance'), 'error')
+      setFailurePopup({
+        title: 'Save Failed',
+        subtitle: extractApiErrorMessage(err, 'Failed to save attendance'),
+      })
       queryClient.invalidateQueries({ queryKey: ['ueAttendanceSchedule'] })
     }
   })
@@ -564,7 +567,20 @@ export default function UeAttendancePage() {
         </div>
       )}
 
-      {toast && <Toast toast={toast} />}
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

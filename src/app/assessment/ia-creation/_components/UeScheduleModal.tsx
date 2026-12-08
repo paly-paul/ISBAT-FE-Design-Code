@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Toast } from '@/components/Toast'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
@@ -9,6 +8,7 @@ import TimeRangePicker, { isTimeRangeValid } from '@/components/TimeRangePicker'
 import { useIaUeSchedule, useUpdateIaUeSchedule } from '@/hooks/assessment/useIaUeSchedule'
 import { useExamRulesDropdown } from '@/hooks/assessment/useExamRules'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
@@ -30,22 +30,9 @@ function getTodayYmd(): string {
 
 export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName }: UeScheduleModalProps) {
   const permissions = usePagePermissions('/assessment/ia-creation')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const toastTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const modalBodyRef = useRef<HTMLDivElement | null>(null)
   const [saved, setSaved] = useState(false)
-  const showToast = (msg: string, type: string = 'success') => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current)
-    }
-    setToast({ msg, type })
-    const isErrorOrWarn = ['error', 'err', 'danger', 'warn', 'warning'].includes((type || '').toLowerCase().trim())
-    const duration = isErrorOrWarn ? 8000 : 4000
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null)
-      toastTimerRef.current = null
-    }, duration)
-  }
 
   // Fetch current schedule
   const { data: schedule, isLoading } = useIaUeSchedule(examGuid)
@@ -66,7 +53,7 @@ export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName 
     setFormError(null)
     const today = getTodayYmd()
     if (d && d < today) {
-      showToast('Before date is not possible', 'error')
+      setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       return
     }
     setExamDate(d)
@@ -231,7 +218,7 @@ export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName 
                     onChange={handleExamDateChange} 
                     minYmd={getTodayYmd()} 
                     rangeMessage="Before date is not possible"
-                    onError={msg => showToast(msg, 'error')}
+                    onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                   />
                 </div>
               </div>
@@ -360,7 +347,13 @@ export function UeScheduleModal({ isOpen, onClose, examGuid, unitCode, unitName 
           </div>
         </div>
       </div>
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
       <ExamRuleLookupModal 
         isOpen={lookupOpen} 
         onClose={() => setLookupOpen(false)} 

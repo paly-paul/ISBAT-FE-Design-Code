@@ -4,7 +4,8 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
 import {
@@ -79,8 +80,8 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
 export default function ResitEvaluationPage() {
   const permissions = usePagePermissions()
   const queryClient = useQueryClient()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Filters ──────────────────────────────────────────────────────────────
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -246,11 +247,11 @@ export default function ResitEvaluationPage() {
         const code = errCode(err)
         setSaveStates(prev => ({ ...prev, [q.answerGuid]: { status: 'error', msg: errMsg(err, 'Could not save the mark.') } }))
         if (code === 'conflict') {
-          showToast(errMsg(err, 'This student is already evaluated.'), 'error')
+          setFailurePopup({ title: 'Already Evaluated', subtitle: errMsg(err, 'This student is already evaluated.') })
           queryClient.invalidateQueries({ queryKey: studentsKey })
           queryClient.invalidateQueries({ queryKey: RESIT_EVALUATION_KEYS.questions(appGuid) })
         } else if (code === 'not_found') {
-          showToast(errMsg(err, 'Not found.'), 'error')
+          setFailurePopup({ title: 'Not Found', subtitle: errMsg(err, 'Not found.') })
           backToDashboard()
         }
         return false
@@ -326,7 +327,10 @@ export default function ResitEvaluationPage() {
     const appGuid = selectedAppGuid
     try {
       const res = await submit.mutateAsync(appGuid)
-      showToast(`Evaluation submitted — ${fmtMark(res.totalMark)} / ${fmtMark(res.totalMaxMark)}.`, 'success')
+      setSuccessPopup({
+        title: 'Evaluation Submitted!',
+        subtitle: `Evaluation submitted — ${fmtMark(res.totalMark)} / ${fmtMark(res.totalMaxMark)}.`,
+      })
       patchStudent(appGuid, { evaluationStatus: 1, mark: res.totalMark, maxMark: res.totalMaxMark, evaluatedDate: res.evaluatedDate })
       queryClient.setQueryData<ResitEvaluationQuestions>(RESIT_EVALUATION_KEYS.questions(appGuid), old => old && { ...old, evaluationStatus: 1 })
       const updated = queryClient.getQueryData<ResitEvaluationStudents>(studentsKey)?.students ?? []
@@ -343,17 +347,17 @@ export default function ResitEvaluationPage() {
       if (code === 'bad_request' || code === 'validation_error') {
         setSubmitError(errMsg(err, 'Minimum questions are not evaluated.'))
       } else if (code === 'conflict') {
-        showToast(errMsg(err, 'This student is already evaluated.'), 'error')
+        setFailurePopup({ title: 'Already Evaluated', subtitle: errMsg(err, 'This student is already evaluated.') })
         const refreshed = await studentsQuery.refetch()
         const next = nextPendingStudent(refreshed.data?.students ?? [], appGuid)
         resetStudentState()
         if (next) setSelectedAppGuid(next.resitApplicationGuid)
         else { setSelectedAppGuid(null); setUnitComplete(true) }
       } else if (code === 'not_found') {
-        showToast(errMsg(err, 'Not found.'), 'error')
+        setFailurePopup({ title: 'Not Found', subtitle: errMsg(err, 'Not found.') })
         backToDashboard()
       } else {
-        showToast(errMsg(err, 'Could not submit the evaluation.'), 'error')
+        setFailurePopup({ title: 'Submission Failed', subtitle: errMsg(err, 'Could not submit the evaluation.') })
       }
     }
   }
@@ -363,7 +367,7 @@ export default function ResitEvaluationPage() {
   useEffect(() => {
     const err = studentsQuery.error ?? questionsQuery.error
     if (err && errCode(err) === 'not_found' && screen === 'evaluate') {
-      showToast(errMsg(err, 'Not found.'), 'error')
+      setFailurePopup({ title: 'Not Found', subtitle: errMsg(err, 'Not found.') })
       backToDashboard()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -744,7 +748,20 @@ export default function ResitEvaluationPage() {
         </div>
         {screen === 'dashboard' ? renderDashboard() : renderEvaluate()}
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </>
   )
 }

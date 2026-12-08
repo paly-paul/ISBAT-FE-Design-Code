@@ -2,12 +2,12 @@
 import { useState, useEffect } from 'react'
 import { useCreateAssessmentType, useUpdateAssessmentTypeFee, useAssessmentType } from '@/hooks/assessment/useAssessmentTypes'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
 interface Props {
   isOpen: boolean
   onClose: () => void
-  showToast: (msg: string, type?: string) => void
   editingGuid?: string | null
 }
 
@@ -18,10 +18,11 @@ const EMPTY = {
   displayFeeClearance: ''
 }
 
-export function AssessmentTypeFormModal({ isOpen, onClose, showToast, editingGuid }: Props) {
+export function AssessmentTypeFormModal({ isOpen, onClose, editingGuid }: Props) {
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
+  const [failureError, setFailureError] = useState<string | null>(null)
   const isEditMode = !!editingGuid
 
   const createMut = useCreateAssessmentType()
@@ -43,6 +44,7 @@ export function AssessmentTypeFormModal({ isOpen, onClose, showToast, editingGui
         setForm(EMPTY)
       }
       setErrors({})
+      setFailureError(null)
     }
   }, [isOpen, isEditMode, existingData])
 
@@ -77,6 +79,7 @@ export function AssessmentTypeFormModal({ isOpen, onClose, showToast, editingGui
     setForm(EMPTY)
     setErrors({})
     setSaved(false)
+    setFailureError(null)
     onClose()
   }
 
@@ -133,7 +136,7 @@ export function AssessmentTypeFormModal({ isOpen, onClose, showToast, editingGui
         setSaved(true)
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to save', 'error')
+      setFailureError(err.message || 'Failed to save')
     }
   }
 
@@ -207,6 +210,13 @@ export function AssessmentTypeFormModal({ isOpen, onClose, showToast, editingGui
           </button>
         </div>
       </div>
+      {failureError && (
+        <FailurePopupModal
+          title="Save Failed"
+          subtitle={failureError}
+          onClose={() => setFailureError(null)}
+        />
+      )}
     </div>
   )
 }

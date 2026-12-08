@@ -2,7 +2,8 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
@@ -30,11 +31,8 @@ function CbtScheduleContent() {
   const unitCode = searchParams.get('unitCode')
   const unitName = searchParams.get('unitName')
 
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Fetch current schedule
   const { data: schedule, isLoading, isError: loadFailed, error: loadError } = useIaTestSchedule(testGuid)
@@ -57,12 +55,12 @@ function CbtScheduleContent() {
   function handleStartDateChange(d: string) {
     const today = getTodayYmd()
     if (d && d < today) {
-      showToast('Before date is not possible', 'error')
+      setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       return
     }
     setStartDate(d)
     if (d && endDate && endDate < d) {
-      showToast('Before date is not possible', 'error')
+      setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       setEndDate('')
     }
   }
@@ -71,7 +69,7 @@ function CbtScheduleContent() {
     const today = getTodayYmd()
     const minAllowed = startDate || today
     if (d && d < minAllowed) {
-      showToast('Before date is not possible', 'error')
+      setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       return
     }
     setEndDate(d)
@@ -80,7 +78,7 @@ function CbtScheduleContent() {
   function handleEndTimeChange(t: string) {
     setEndTime(t)
     if (startDate && endDate && startDate === endDate && startTime && t && t <= startTime) {
-      showToast('End Time must be after Start Time', 'error')
+      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
     }
   }
 
@@ -131,31 +129,31 @@ function CbtScheduleContent() {
 
     // Validation
     if (!startDate || !startTime || !endDate || !endTime) {
-      showToast('Start and End Date/Time are required', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'Start and End Date/Time are required' })
       return
     }
     const startDt = new Date(`${startDate}T${startTime}`)
     const endDt = new Date(`${endDate}T${endTime}`)
     
     if (endDt <= startDt) {
-      showToast('End Date/Time must be after Start Date/Time', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'End Date/Time must be after Start Date/Time' })
       return
     }
     if (duration === '' || duration <= 0) {
-      showToast('Duration must be greater than 0', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'Duration must be greater than 0' })
       return
     }
     if (maxMark === '') {
-      showToast('Max Mark is required', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'Max Mark is required' })
       return
     }
     if (Number(maxMark) < 0) {
-      showToast('Max Mark cannot be negative', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'Max Mark cannot be negative' })
       return
     }
     if (!examRuleGuid) {
       setRuleError('Exam rule is required.')
-      showToast('Exam rule is required.', 'error')
+      setFailurePopup({ title: 'Validation Error', subtitle: 'Exam rule is required.' })
       return
     }
 
@@ -169,10 +167,10 @@ function CbtScheduleContent() {
         publishStatus,
         examRuleGuid,
       })
-      showToast('CBT Scheduled successfully', 'success')
-      setTimeout(() => {
-        router.push('/assessment/ia-creation')
-      }, 1000)
+      setSuccessPopup({
+        title: 'CBT Scheduled!',
+        subtitle: 'CBT Scheduled successfully.',
+      })
     } catch (err: any) {
       const msg: string = extractApiErrorMessage(err, 'Failed to save the schedule.')
       const aboutRule = /rule/i.test(msg)
@@ -183,15 +181,15 @@ function CbtScheduleContent() {
       } else if (err?.code === 'not_found') {
         // The test itself is gone (deleted/changed since the grid loaded).
         setTestMissing(true)
-        showToast(msg || 'This class test no longer exists.', 'error')
+        setFailurePopup({ title: 'Class Test Not Found', subtitle: msg || 'This class test no longer exists.' })
       } else if (err?.code === 'bad_request' && aboutRule) {
         // "Exam rule is not active" → inline on the rule field.
         setRuleError(msg)
       } else if (err?.code === 'validation_error') {
         const all: string[] = err?.errors?.length ? err.errors : [msg || 'Validation failed. Check your inputs.']
-        showToast(all.join(' '), 'error')
+        setFailurePopup({ title: 'Validation Failed', subtitle: all.join(' ') })
       } else {
-        showToast(msg || 'Failed to save the schedule.', 'error')
+        setFailurePopup({ title: 'Save Failed', subtitle: msg || 'Failed to save the schedule.' })
       }
     }
   }
@@ -208,7 +206,13 @@ function CbtScheduleContent() {
           <div className="text-sm text-g500 mt-1">{notFoundMsg}</div>
           <Link href="/assessment/ia-creation" className="btn btn-primary mt-5 inline-flex"><i className="lni lni-arrow-left"></i> Back to Assessment Structure</Link>
         </div>
-        <Toast toast={toast} />
+        {failurePopup && (
+          <FailurePopupModal
+            title={failurePopup.title}
+            subtitle={failurePopup.subtitle}
+            onClose={() => setFailurePopup(null)}
+          />
+        )}
       </div>
     )
   }
@@ -304,7 +308,7 @@ function CbtScheduleContent() {
                     onChange={handleStartDateChange} 
                     minYmd={getTodayYmd()} 
                     rangeMessage="Before date is not possible"
-                    onError={msg => showToast(msg, 'error')}
+                    onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                   />
                 </div>
                 <div className="w-[140px]">
@@ -321,7 +325,7 @@ function CbtScheduleContent() {
                     onChange={handleEndDateChange} 
                     minYmd={startDate || getTodayYmd()} 
                     rangeMessage="Before date is not possible"
-                    onError={msg => showToast(msg, 'error')}
+                    onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                   />
                 </div>
                 <div className="w-[140px]">
@@ -433,7 +437,23 @@ function CbtScheduleContent() {
         </div>
       </div>
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => {
+            setSuccessPopup(null)
+            router.push('/assessment/ia-creation')
+          }}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

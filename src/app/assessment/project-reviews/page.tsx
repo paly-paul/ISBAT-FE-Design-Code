@@ -8,7 +8,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ProjectReviewFormModal } from '@/components/modals/assessment/ProjectReviewFormModal'
 import {
   useProjectReviewUnits,
@@ -21,11 +22,8 @@ export default function ProjectReviewsPage() {
   const permissions = usePagePermissions()
   const router = useRouter()
 
-  const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
-  const showToast = (msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' = 'success') => {
-    setToastMessage({ msg, type })
-    setTimeout(() => setToastMessage(null), 4000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Filters
   const [unitGuid, setUnitGuid] = useState('')
@@ -45,7 +43,7 @@ export default function ProjectReviewsPage() {
   useEffect(() => {
     const err = reviewsError || studentsError || unitsError
     if (err instanceof Error && err.message) {
-      showToast(err.message, 'error')
+      setFailurePopup({ title: 'Load Failed', subtitle: err.message })
     }
   }, [reviewsError, studentsError, unitsError])
 
@@ -79,19 +77,32 @@ export default function ProjectReviewsPage() {
     if (!deletingGuid) return
     deleteMut.mutate(deletingGuid, {
       onSuccess: () => {
-        showToast('Review deleted successfully', 'success')
         setIsConfirmDeleteOpen(false)
         setDeletingGuid(null)
+        setSuccessPopup({ title: 'Review Deleted!', subtitle: 'Review deleted successfully.' })
       },
       onError: (err: any) => {
-        showToast(err?.message || 'Failed to delete review', 'error')
+        setFailurePopup({ title: 'Delete Failed', subtitle: err?.message || 'Failed to delete review' })
       }
     })
   }
 
   return (
     <div className="pg-cont">
-      <Toast toast={toastMessage} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
         <div>

@@ -9,7 +9,8 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { TableSearch } from '@/components/TableSearch'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
@@ -161,11 +162,8 @@ function HallTicketPageContent() {
   const hasAnyAccess = htPerms.canViewIssue || htPerms.canViewPrintOne || htPerms.canViewPrintAll
   const isPrintAllOnly = !htPerms.canIssue && !htPerms.canPrintOne && htPerms.canPrintAll
 
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 5000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ---- Top Scope Filters ---------------------------------------------------
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
@@ -413,20 +411,23 @@ function HallTicketPageContent() {
         onSuccess: ({ alreadyIssued, message }) => {
           const who = student.studentName ?? 'the student'
           const termText = termLabel || (termOverride ? `Term ${termOverride}` : 'current term')
-          showToast(
-            message
+          setSuccessPopup({
+            title: alreadyIssued ? 'Hall Ticket Updated' : 'Hall Ticket Issued',
+            subtitle: message
               ? `${message} (${who})`
               : alreadyIssued
                 ? `${who} already had a ${termText} hall ticket — issue date updated.`
                 : `Hall ticket issued to ${who}.`,
-            'ok',
-          )
+          })
           if (selectedStudent?.studentGuid === student.studentGuid) {
             setSelectedStudent(null)
           }
         },
         onError: (e: unknown) => {
-          showToast(extractApiErrorMessage(e, 'Could not issue the hall ticket.'), 'error')
+          setFailurePopup({
+            title: 'Issue Failed',
+            subtitle: extractApiErrorMessage(e, 'Could not issue the hall ticket.'),
+          })
         },
         onSettled: () => setIssuingGuid(null),
       },
@@ -440,10 +441,16 @@ function HallTicketPageContent() {
       onSuccess: res => {
         setBulkResult(res)
         setPage(1)
-        showToast(`Issued ${res.issued} hall ticket${res.issued === 1 ? '' : 's'}.`, 'ok')
+        setSuccessPopup({
+          title: 'Hall Tickets Issued',
+          subtitle: `Issued ${res.issued} hall ticket${res.issued === 1 ? '' : 's'}.`,
+        })
       },
       onError: (e: unknown) => {
-        showToast(extractApiErrorMessage(e, 'Could not issue hall tickets.'), 'error')
+        setFailurePopup({
+          title: 'Bulk Issue Failed',
+          subtitle: extractApiErrorMessage(e, 'Could not issue hall tickets.'),
+        })
       },
     })
   }
@@ -454,9 +461,15 @@ function HallTicketPageContent() {
     try {
       const { blob, filename } = await downloadHallTicketPdf(studentGuid, effectiveIntakeGuid, termParam)
       downloadBlob(blob, filename)
-      showToast(`Hall ticket downloaded for ${studentName ?? 'the student'}.`, 'ok')
+      setSuccessPopup({
+        title: 'Hall Ticket Downloaded',
+        subtitle: `Hall ticket downloaded for ${studentName ?? 'the student'}.`,
+      })
     } catch (e: unknown) {
-      showToast(extractApiErrorMessage(e, 'Could not generate the hall ticket.'), 'error')
+      setFailurePopup({
+        title: 'Download Failed',
+        subtitle: extractApiErrorMessage(e, 'Could not generate the hall ticket.'),
+      })
     } finally {
       setPrintingGuid(null)
     }
@@ -465,7 +478,10 @@ function HallTicketPageContent() {
   async function handlePrintSelected() {
     if (!htPerms.canPrintOne || !effectiveIntakeGuid || printingSelected || printingBatch || printingGuid) return
     if (validSelectedGuids.length === 0) {
-      showToast('Select at least one issued student.', 'error')
+      setFailurePopup({
+        title: 'Selection Required',
+        subtitle: 'Select at least one issued student.',
+      })
       return
     }
     setPrintingSelected(true)
@@ -478,12 +494,15 @@ function HallTicketPageContent() {
         studentGuids: validSelectedGuids,
       })
       downloadBlob(blob, filename)
-      showToast(
-        `Downloaded hall ticket${validSelectedGuids.length === 1 ? '' : 's'} for ${validSelectedGuids.length} selected student${validSelectedGuids.length === 1 ? '' : 's'}.`,
-        'ok',
-      )
+      setSuccessPopup({
+        title: 'Hall Tickets Downloaded',
+        subtitle: `Downloaded hall ticket${validSelectedGuids.length === 1 ? '' : 's'} for ${validSelectedGuids.length} selected student${validSelectedGuids.length === 1 ? '' : 's'}.`,
+      })
     } catch (e: unknown) {
-      showToast(extractApiErrorMessage(e, 'Could not generate hall tickets for selected students.'), 'error')
+      setFailurePopup({
+        title: 'Download Failed',
+        subtitle: extractApiErrorMessage(e, 'Could not generate hall tickets for selected students.'),
+      })
     } finally {
       setPrintingSelected(false)
     }
@@ -501,9 +520,15 @@ function HallTicketPageContent() {
       })
       downloadBlob(blob, filename)
       const termText = termOverride ? `Term ${termOverride} ` : ''
-      showToast(`Downloaded ${termText}hall tickets${scopeReady ? ' for this class' : ` for ${intakeLabel}`}.`, 'ok')
+      setSuccessPopup({
+        title: 'Hall Tickets Downloaded',
+        subtitle: `Downloaded ${termText}hall tickets${scopeReady ? ' for this class' : ` for ${intakeLabel}`}.`,
+      })
     } catch (e: unknown) {
-      showToast(extractApiErrorMessage(e, 'Could not generate the hall tickets.'), 'error')
+      setFailurePopup({
+        title: 'Download Failed',
+        subtitle: extractApiErrorMessage(e, 'Could not generate the hall tickets.'),
+      })
     } finally {
       setPrintingBatch(false)
     }
@@ -1112,7 +1137,20 @@ function HallTicketPageContent() {
         </div>
       )}
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </>
   )
 }

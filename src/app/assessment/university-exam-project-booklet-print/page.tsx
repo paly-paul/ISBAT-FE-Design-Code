@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
@@ -37,15 +38,10 @@ type Action = 'booklet' | 'booklet-pdf' | 'attendance' | 'cover' | 'consolidated
 
 export default function UniversityExamProjectBookletPrintPage() {
   const perms = useUePrintPermissions('ueprojectbooklet')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [activeAction, setActiveAction] = useState<Action | null>(null)
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
-
-  const showToast = (msg: string, type = '') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
 
   // Dropdown States
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
@@ -94,12 +90,10 @@ export default function UniversityExamProjectBookletPrintPage() {
     setSelectedProgramGuid(guid)
     setSelectedSemesterGuid('')
     setSelectedCourseUnitGuid('')
-    setActionError(null)
   }
   const handleSemesterChange = (guid: string) => {
     setSelectedSemesterGuid(guid)
     setSelectedCourseUnitGuid('')
-    setActionError(null)
   }
   const handleCancel = () => {
     // Cleared, not kept: the effect above pre-selects the current intake again.
@@ -107,7 +101,6 @@ export default function UniversityExamProjectBookletPrintPage() {
     setSelectedProgramGuid('')
     setSelectedSemesterGuid('')
     setSelectedCourseUnitGuid('')
-    setActionError(null)
   }
 
   // ── Actions ─────────────────────────────────────────────────────────────
@@ -149,16 +142,15 @@ export default function UniversityExamProjectBookletPrintPage() {
 
   // A refused call (current intake only, exam started, not printed yet…):
   // show the backend's message once and stop — no retry, no follow-up call.
-  const fail = (error: unknown, fallback: string) => {
+  const fail = (error: unknown, fallback: string, title = 'Action Failed') => {
     const msg = (error as { message?: string } | null)?.message || fallback
-    setActionError(msg)
-    showToast(msg, 'error')
+    setFailurePopup({ title, subtitle: msg })
   }
 
   // 1. Print booklet → (confirm reprint) → download booklet PDF.
   const handlePrintBooklet = async (confirm = false) => {
     if (!formComplete || !canPrint || isWorking) return
-    setActionError(null)
+    setFailurePopup(null)
     setActiveAction('booklet')
     try {
       const result = await printBooklet.mutateAsync(request(confirm))
@@ -174,9 +166,12 @@ export default function UniversityExamProjectBookletPrintPage() {
         const file = await downloadBooklet.mutateAsync(request())
         saveFile(file.blob, file.filename, 'ProjectBooklet.pdf')
       }
-      showToast(result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet printed successfully.', 'success')
+      setSuccessPopup({
+        title: result.wasReprint ? 'Booklet Reprinted' : 'Booklet Printed',
+        subtitle: result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet printed successfully.',
+      })
     } catch (error) {
-      fail(error, 'Failed to print the booklet.')
+      fail(error, 'Failed to print the booklet.', 'Print Failed')
     } finally {
       setActiveAction(null)
     }
@@ -189,14 +184,14 @@ export default function UniversityExamProjectBookletPrintPage() {
       : action === 'attendance' ? downloadAttendance
       : action === 'cover' ? downloadCover
       : downloadConsolidated
-    setActionError(null)
+    setFailurePopup(null)
     setActiveAction(action)
     try {
       const file = await mut.mutateAsync(request())
       saveFile(file.blob, file.filename, fallbackName)
-      showToast(okMsg, 'success')
+      setSuccessPopup({ title: 'Download Complete', subtitle: okMsg })
     } catch (error) {
-      fail(error, failMsg)
+      fail(error, failMsg, 'Download Failed')
     } finally {
       setActiveAction(null)
     }
@@ -231,7 +226,7 @@ export default function UniversityExamProjectBookletPrintPage() {
             <SearchSelect
               placeholder="— Select Intake —"
               value={selectedIntakeGuid}
-              onChange={v => { setSelectedIntakeGuid(v); setActionError(null) }}
+              onChange={v => { setSelectedIntakeGuid(v) }}
               disabled={intakesLoading}
               // Print only accepts the current intake, but the downloads work for any.
               options={(intakes ?? []).map(i => ({
@@ -271,7 +266,7 @@ export default function UniversityExamProjectBookletPrintPage() {
             <SearchSelect
               placeholder={!perms.canGet ? 'No view permission' : noProjectUnits ? 'No Project units' : '— Select Project Unit —'}
               value={selectedCourseUnitGuid}
-              onChange={v => { setSelectedCourseUnitGuid(v); setActionError(null) }}
+              onChange={v => { setSelectedCourseUnitGuid(v) }}
               disabled={!perms.canGet || !selectedSemesterGuid || unitsLoading || courseUnits.length === 0}
               options={courseUnits.map((u: any) => ({
                 value: u.courseUnitGuid,
@@ -323,11 +318,6 @@ export default function UniversityExamProjectBookletPrintPage() {
                 )
               })}
             </div>
-            {actionError && (
-              <div className="px-5 pb-5">
-                <div className="danger-box text-sm" role="alert"><i className="lni lni-warning"></i> {actionError}</div>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -345,7 +335,20 @@ export default function UniversityExamProjectBookletPrintPage() {
           </div>
         </div>
       )}
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

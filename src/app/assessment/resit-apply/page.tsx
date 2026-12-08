@@ -12,7 +12,7 @@ import {
 } from '@/hooks/assessment/useResitApply'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { ResitEligibleStudentDto, ResitApplicationListItemDto } from '@/lib/api/assessment/resitApply'
-import { Toast } from '@/components/Toast'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { TableSearch } from '@/components/TableSearch'
@@ -26,14 +26,8 @@ import { SearchSelect } from '@/components/SearchSelect'
 
 export default function ResitApplyPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-  // Toast doesn't dismiss itself; clear each one after 3.5s.
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 3500)
-    return () => clearTimeout(t)
-  }, [toast])
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // View state
   const [selectedStudent, setSelectedStudent] = useState<ResitEligibleStudentDto | null>(null)
@@ -83,14 +77,14 @@ export default function ResitApplyPage() {
 
   useEffect(() => {
     if (checkboxError instanceof Error && checkboxError.message) {
-      setToast({ msg: checkboxError.message, type: 'error' })
+      setFailurePopup({ title: checkboxError.message })
     }
   }, [checkboxError])
 
   // 404 on edit: deleted meanwhile — leave edit mode and reload the grid.
   useEffect(() => {
     if (!editFailed) return
-    setToast({ msg: (editError as { message?: string } | null)?.message || 'Resit application not found.', type: 'error' })
+    setFailurePopup({ title: (editError as { message?: string } | null)?.message || 'Resit application not found.' })
     handleCancelEdit()
     refetchApplied()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +128,7 @@ export default function ResitApplyPage() {
   const handleApply = () => {
     if (!selectedStudent || !courseUnitGuid) return
     if (!cw && !ue) {
-      setToast({ msg: 'Select at least one of IA or UE.', type: 'error' })
+      setFailurePopup({ title: 'Select at least one of IA or UE.' })
       return
     }
     
@@ -154,7 +148,7 @@ export default function ResitApplyPage() {
         // AuthError: message = errors[0]; validation_error carries them all.
         const e = err as { code?: string; message?: string; errors?: string[] } | null
         const msg = e?.code === 'validation_error' && e.errors?.length ? e.errors.join(' ') : extractApiErrorMessage(err, 'Failed to submit')
-        setToast({ msg, type: 'error' })
+        setFailurePopup({ title: msg })
         // bad_request cases (resit-apply-page.md, step 5.5).
         if (/no current intake|no active resit/i.test(msg)) setPeriodClosed(msg)
         else if (/not eligible/i.test(msg)) refetchDropdown()
@@ -174,15 +168,15 @@ export default function ResitApplyPage() {
     deleteMutation.mutate({ resitApplicationGuid: deleteTarget.resitApplicationGuid, studentGuid: selectedStudent.studentGuid }, {
       onSuccess: (res) => {
         if (res.deleted) {
-          setToast({ msg: res.message, type: 'success' })
+          setSuccessModal({ title: res.message })
           if (editingGuid === deleteTarget.resitApplicationGuid) handleCancelEdit()
         } else {
-          setToast({ msg: res.message, type: 'error' })
+          setFailurePopup({ title: res.message })
         }
         setDeleteTarget(null)
       },
       onError: (err) => {
-        setToast({ msg: (err as { message?: string } | null)?.message || 'Failed to delete', type: 'error' })
+        setFailurePopup({ title: (err as { message?: string } | null)?.message || 'Failed to delete' })
         setDeleteTarget(null)
       }
     })
@@ -561,12 +555,20 @@ export default function ResitApplyPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}
           subtitle={successModal.subtitle}
           onClose={() => setSuccessModal(null)}
+          zIndex={900}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+          zIndex={900}
         />
       )}
     </div>
