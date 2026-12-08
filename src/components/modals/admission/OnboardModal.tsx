@@ -5,15 +5,14 @@ import { useMenuPagePermissions } from '@/hooks/users/usePagePermissions'
 import { admissionLetterEntryType } from '@/lib/api/admission/registrarDesk'
 import { LetterKind, RegistrarLetters } from './RegistrarLetters'
 
-// None of these three have a corresponding field on RegisterStudentResponse
+// Not backed by a field on RegisterStudentResponse
 // (registrar-desk-api-docs.html's POST /register only returns
 // studentGuid/registrationNumber/studentNumber/username/studentName/email/
 // applicationGuid) — kept as decorative flourish rather than implying a
 // confirmed backend signal, same "not backed by anything real yet, not
 // hidden either" convention as other UI-first cards in this app.
+// The ID Card and Biometrics cards were removed on request (2026-12-08).
 const CARDS = [
-  { icon: 'lni lni-credit-cards',   title: 'ID Card Initiated',      sub: 'Queued for printing — batch #PRN-2026-06' },
-  { icon: 'lni lni-fingerprint',    title: 'Biometrics Queued',      sub: 'Scheduled for capture at registration desk' },
   { icon: 'lni lni-certificate',    title: 'Admission Letter Issued', sub: 'PDF generated and attached to profile' },
 ]
 
@@ -33,10 +32,11 @@ export function OnboardModal({ isOpen, onClose, nav, result, letter, canPrintLet
   if (!isOpen) return null
 
   const applicationGuid = result?.applicationGuid ?? null
-  // Registered is a given here, so acceptance and provisional are both open.
-  // The admission letter also needs verified documents.
+  // Registered is a given here, so the provisional letter is open; the
+  // admission letter also needs verified documents. The acceptance letter
+  // isn't offered here — it's already on the registration details.
   const letters: LetterKind[] = canPrintLetter && applicationGuid
-    ? ['acceptance', 'provisional', ...(letter?.documentsVerified ? ['admission' as const] : [])]
+    ? ['provisional', ...(letter?.documentsVerified ? ['admission' as const] : [])]
     : []
   const entryType = admissionLetterEntryType(letter?.registrationTypeId ?? 1)
 
