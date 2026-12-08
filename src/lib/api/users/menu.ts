@@ -41,6 +41,7 @@ const MOCK_FULL_ACCESS: MenuPermissions = {
   register: true, execute: true, cancel: true,
   generate: true, publish: true, withdraw: true, moderate: true, push: true, save: true, preview: true, record: true, search: true,
   printbooklet: true, getbooklet: true, getanswerkey: true, getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true,
+  overviewall: true, overviewfaculty: true, hallticket: true, resit: true,
   learningMode: true, refugee: true, sponsor: true,
 }
 
@@ -201,6 +202,7 @@ const mockMenu: MenuNode[] = [
   module_('Assessment', 'pencil-alt', [
     section('General', [
       leaf('Assessment Dashboard', 'dashboard', '/assessment/dashboard'),
+      leaf('Lecturer Dashboard', 'dashboard', '/assessment/lecturer-dashboard'),
     ]),
     section('Assessment Structure', [
       leaf('Question Bank Upload', 'upload', '/assessment/cw-qbank'),
@@ -525,6 +527,24 @@ function hasExplicitViewPermission(permissions: MenuPermissions): boolean {
   })
 }
 
+const ASSESSMENT_DASHBOARD_KEYS = new Set([
+  'get',
+  'export',
+  'overviewall',
+  'overviewfaculty',
+  'hallticket',
+  'resit',
+])
+
+export function hasAssessmentDashboardAccess(permissions: MenuPermissions): boolean {
+  return Object.entries(permissions).some(([rawKey, allowed]) => {
+    if (allowed !== true) return false
+    const k = rawKey.toLowerCase()
+    const suffix = k.startsWith('assessment.dashboard.') ? k.slice('assessment.dashboard.'.length) : k
+    return ASSESSMENT_DASHBOARD_KEYS.has(suffix)
+  })
+}
+
 // Whether the user's own (RBAC-filtered) menu lets them open `pathname`.
 // Denied: anything under a module missing from their menu, and any known
 // menu page that their menu leaves out or marks `get: false` (unless another
@@ -545,6 +565,7 @@ export function isRouteAllowed(menu: MenuNode[], pathname: string): boolean {
   const permissions = findLeafPermissions(menu, path)
   if (permissions === undefined) return false
   if (permissions === null) return true
+  if (path === '/assessment/dashboard') return hasAssessmentDashboardAccess(permissions)
   return permissions.get !== false || hasExplicitViewPermission(permissions)
 }
 
@@ -615,13 +636,33 @@ function renameIaCreation(menu: MenuNode[]): MenuNode[] {
 // usePagePermissions grants nothing, until the user retries.
 // Pages listed under another module than their folder get their menu
 // module's address (applyMenuRouteMoves, src/lib/menuRoutes.ts).
+function cleanAssessmentDashboardMenu(menu: MenuNode[]): MenuNode[] {
+  return menu.map(mod => {
+    if (mod.name !== 'Assessment') return mod
+    let changed = false
+    const sections = mod.children.flatMap(sec => {
+      const kept = sec.children.filter(item => {
+        const slug = item.url?.split('/').filter(Boolean).pop()?.toLowerCase()
+        if (slug !== 'dashboard') return true
+        if (item.permissions && !hasAssessmentDashboardAccess(item.permissions)) {
+          changed = true
+          return false
+        }
+        return true
+      })
+      return sec.children.length > 0 && kept.length === 0 ? [] : [{ ...sec, children: kept }]
+    })
+    return changed ? { ...mod, children: sections } : mod
+  })
+}
+
 export function getMenu(): Promise<MenuResult> {
-  if (MOCK_MENU) return Promise.resolve({ menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(renameIaCreation(mockMenu)))) })
+  if (MOCK_MENU) return Promise.resolve({ menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(cleanAssessmentDashboardMenu(renameIaCreation(mockMenu))))) })
   return apiGet<MenuNode[] | null>('/api/v1/users/me/menu')
     .then(data => {
       // Taken as-is apart from the remove/rename steps — see the note above
       // cleanStudentSections.
       const menu = removeBatchSummary(cleanStudentSections(data ?? []))
-      return { menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(renameIaCreation(menu)))) }
+      return { menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(cleanAssessmentDashboardMenu(renameIaCreation(menu))))) }
     })
 }

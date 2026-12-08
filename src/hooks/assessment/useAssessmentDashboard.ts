@@ -1,15 +1,29 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
+  AssessmentLecturerFilterParams,
+  AssessmentLecturerOption,
+  AssessmentOverviewDto,
+  DashboardExamType,
+  DashboardPublishStatus,
+  DashboardScheduleFilters,
+  DashboardTermFilter,
+  getAssessmentLecturers,
   getAssessmentOverview,
   getHallTicketDashboard,
-  getResitDashboard,
   getLecturerDashboard,
-  AssessmentOverviewDto,
+  getLecturerPendingQuestions,
+  getResitDashboard,
   HallTicketDashboardDto,
-  ResitDashboardDto,
+  isDashboardForbiddenError,
+  isNoActiveResitWindowError,
+  isNoCurrentIntakeError,
   LecturerDashboardDto,
-  DashboardScheduleFilters,
+  LecturerPendingQuestionsDto,
+  LecturerPendingQuestionsParams,
+  ResitDashboardDto,
 } from '@/lib/api/assessment/dashboard'
+import { CampusDropdownItem, getCampusDropdown } from '@/lib/api/academic/campus'
+import { FacultyDropdownItem, getFacultyDropdown } from '@/lib/api/academic/faculty'
 
 export const ASSESSMENT_DASHBOARD_KEYS = {
   all: ['assessment-dashboard'] as const,
@@ -25,6 +39,26 @@ export const ASSESSMENT_DASHBOARD_KEYS = {
       filters?.examType ?? null,
       filters?.publishStatus ?? null,
     ] as const,
+  lecturers: (filters?: AssessmentLecturerFilterParams) =>
+    [
+      ...ASSESSMENT_DASHBOARD_KEYS.all,
+      'lecturers',
+      filters?.search?.trim() ?? '',
+      filters?.campusGuid ?? '',
+      filters?.facultyGuid ?? '',
+      filters?.term ?? null,
+    ] as const,
+  pendingQuestions: (params?: Partial<LecturerPendingQuestionsParams>) =>
+    [
+      ...ASSESSMENT_DASHBOARD_KEYS.all,
+      'pending-questions',
+      params?.lecturerGuid ?? '',
+      params?.campusGuid ?? '',
+      params?.facultyGuid ?? '',
+      params?.courseUnitGuid ?? '',
+      params?.term ?? null,
+      params?.type ?? null,
+    ] as const,
   lecturer: (filters?: DashboardScheduleFilters) =>
     [
       ...ASSESSMENT_DASHBOARD_KEYS.all,
@@ -33,108 +67,138 @@ export const ASSESSMENT_DASHBOARD_KEYS = {
       filters?.examType ?? null,
       filters?.publishStatus ?? null,
     ] as const,
+  campuses: () => ['academic', 'campus', 'dropdown'] as const,
+  faculties: (campusGuid?: string) => ['academic', 'faculties', 'dropdown', campusGuid ?? 'all'] as const,
 }
 
-// 1. Overview counts for Admin / Registrar / Dean
-// Safe fallback to null if 403 (e.g. caller is lecturer) or server temporarily unavailable
+function shouldRetryDashboardQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false
+  if (isDashboardForbiddenError(error) || isNoCurrentIntakeError(error) || isNoActiveResitWindowError(error)) {
+    return false
+  }
+  const err = error as { code?: string; status?: number } | null
+  if (err?.status === 400 || err?.status === 401 || err?.status === 403 || err?.status === 404) {
+    return false
+  }
+  const code = err?.code
+  if (code === 'bad_request' || code === 'validation_error' || code === 'not_found') {
+    return false
+  }
+  return true
+}
+
 export function useAssessmentOverview(options?: { enabled?: boolean }) {
-  return useQuery<AssessmentOverviewDto | null>({
+  return useQuery<AssessmentOverviewDto>({
     queryKey: ASSESSMENT_DASHBOARD_KEYS.overview(),
-    queryFn: async () => {
-      try {
-        return await getAssessmentOverview()
-      } catch (err: any) {
-        const isForbidden =
-          err?.code === 'forbidden' ||
-          err?.code === 'unauthorized' ||
-          err?.status === 403 ||
-          /forbidden|403|unauthorized/i.test(err?.message ?? '')
-        if (!isForbidden) {
-          console.warn('[AssessmentDashboard] Overview API request failed:', err?.message || err)
-        }
-        return null
-      }
-    },
+    queryFn: getAssessmentOverview,
     enabled: options?.enabled ?? true,
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryDashboardQuery,
   })
 }
 
-// 2. Intake-wide Hall Ticket summary
 export function useHallTicketDashboard(options?: { enabled?: boolean }) {
-  return useQuery<HallTicketDashboardDto | null>({
+  return useQuery<HallTicketDashboardDto>({
     queryKey: ASSESSMENT_DASHBOARD_KEYS.hallTicket(),
-    queryFn: async () => {
-      try {
-        return await getHallTicketDashboard()
-      } catch (err: any) {
-        console.warn('[AssessmentDashboard] Hall ticket API request failed:', err?.message || err)
-        return null
-      }
-    },
+    queryFn: getHallTicketDashboard,
     enabled: options?.enabled ?? true,
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryDashboardQuery,
   })
 }
 
-// 3. Resit summary & schedule
-// Graceful fallback to null when 400 "No active window" or permissions lack
 export function useResitDashboard(
-  page: number = 1,
-  pageSize: number = 10,
+  page = 1,
+  pageSize = 10,
   options?: { enabled?: boolean; filters?: DashboardScheduleFilters },
 ) {
   const filters = options?.filters
-  return useQuery<ResitDashboardDto | null>({
+  return useQuery<ResitDashboardDto>({
     queryKey: ASSESSMENT_DASHBOARD_KEYS.resit(page, pageSize, filters),
-    queryFn: async () => {
-      try {
-        return await getResitDashboard(page, pageSize, filters)
-      } catch (err: any) {
-        // "No active window" or 400 bad_request is a standard expected response when no resit is running
-        console.warn('[AssessmentDashboard] Resit API returned:', err?.message || err)
-        return null
-      }
-    },
+    queryFn: () => getResitDashboard(page, pageSize, filters),
     placeholderData: keepPreviousData,
     enabled: options?.enabled ?? true,
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryDashboardQuery,
   })
 }
 
-// 4. "My subjects" for lecturers
+export function useAssessmentLecturers(
+  filters?: AssessmentLecturerFilterParams,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<AssessmentLecturerOption[]>({
+    queryKey: ASSESSMENT_DASHBOARD_KEYS.lecturers(filters),
+    queryFn: () => getAssessmentLecturers(filters),
+    enabled: options?.enabled ?? true,
+    staleTime: 60_000,
+    retry: shouldRetryDashboardQuery,
+  })
+}
+
+export function useLecturerPendingQuestions(
+  params: Partial<LecturerPendingQuestionsParams>,
+  options?: { enabled?: boolean },
+) {
+  const lecturerGuid = params.lecturerGuid?.trim() ?? ''
+  return useQuery<LecturerPendingQuestionsDto>({
+    queryKey: ASSESSMENT_DASHBOARD_KEYS.pendingQuestions({ ...params, lecturerGuid }),
+    queryFn: () => getLecturerPendingQuestions({ ...params, lecturerGuid }),
+    enabled: Boolean(lecturerGuid) && (options?.enabled ?? true),
+    staleTime: 60_000,
+    retry: shouldRetryDashboardQuery,
+  })
+}
+
 export function useLecturerDashboard(options?: { enabled?: boolean; filters?: DashboardScheduleFilters }) {
   const filters = options?.filters
-  return useQuery<LecturerDashboardDto | null>({
+  return useQuery<LecturerDashboardDto>({
     queryKey: ASSESSMENT_DASHBOARD_KEYS.lecturer(filters),
-    queryFn: async () => {
-      try {
-        return await getLecturerDashboard(filters)
-      } catch (err: any) {
-        // Expected for non-lecturers (Admin/Registrar) or lecturers with no units this intake
-        return null
-      }
-    },
+    queryFn: () => getLecturerDashboard(filters),
     placeholderData: keepPreviousData,
     enabled: options?.enabled ?? true,
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryDashboardQuery,
+  })
+}
+
+export function useDashboardCampuses(enabled = true) {
+  return useQuery<CampusDropdownItem[]>({
+    queryKey: ASSESSMENT_DASHBOARD_KEYS.campuses(),
+    queryFn: getCampusDropdown,
+    enabled,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+}
+
+export function useDashboardFaculties(campusGuid?: string, enabled = true) {
+  return useQuery<FacultyDropdownItem[]>({
+    queryKey: ASSESSMENT_DASHBOARD_KEYS.faculties(campusGuid),
+    queryFn: () => getFacultyDropdown(campusGuid || undefined),
+    enabled,
+    staleTime: Infinity,
+    gcTime: Infinity,
   })
 }
 
 export type {
+  AssessmentLecturerFilterParams,
+  AssessmentLecturerOption,
   AssessmentOverviewDto,
-  HallTicketDashboardDto,
-  HallTicketTermCount,
-  ResitDashboardDto,
-  LecturerDashboardDto,
-  ScheduledResitExamItem,
-  PendingResitEvaluationItem,
-  LecturerScheduleItem,
-  DashboardScheduleFilters,
   DashboardExamType,
   DashboardPublishStatus,
+  DashboardScheduleFilters,
+  DashboardTermFilter,
+  HallTicketDashboardDto,
+  HallTicketTermCount,
+  LecturerDashboardDto,
+  LecturerPendingQuestionsDto,
+  LecturerPendingQuestionsParams,
+  LecturerScheduleItem,
+  QuestionPendingItemDto,
+  ResitDashboardDto,
+  ScheduledResitExamItem,
+  UeQuestionLevelPendingDto,
+  UeQuestionPendingItemDto,
 } from '@/lib/api/assessment/dashboard'

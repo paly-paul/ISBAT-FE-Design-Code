@@ -47,6 +47,10 @@ const FULL_ACCESS: MenuPermissions = {
   record: true,
   search: true,
   execute: true,
+  overviewall: true,
+  overviewfaculty: true,
+  hallticket: true,
+  resit: true,
 }
 
 // When the menu call failed, nothing is granted (RouteGuard also blocks the
@@ -163,6 +167,25 @@ export function useStrictMenuPermission(path: string, key: string): boolean {
     }
     return false
   }, [data, isLoading, isError, path, key])
+}
+
+/**
+ * Returns true if the logged-in user holds ANY true permission key on the
+ * target menu route (e.g. any `assessment.cwqbank.*` permission).
+ */
+export function useHasAnyMenuPermission(path: string): boolean {
+  const { data, isLoading, isError } = useMenu()
+
+  return useMemo(() => {
+    if (isError || isLoading || !data) return false
+    for (const moduleNode of data.menu) {
+      const found = findNode(moduleNode.children, moduleNode.name.toLowerCase(), path)
+      if (found) {
+        return Object.values(found.permissions ?? {}).some(allowed => allowed === true)
+      }
+    }
+    return false
+  }, [data, isLoading, isError, path])
 }
 
 // Looks up the current route's permissions from the real /me/menu tree, so a
