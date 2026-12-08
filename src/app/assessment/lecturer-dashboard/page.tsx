@@ -25,6 +25,7 @@ import {
   useRawPagePermissions,
   useStrictMenuPermission,
 } from '@/hooks/users/usePagePermissions'
+import { useMenu } from '@/hooks/users/useMenu'
 import { isDashboardForbiddenError } from '@/lib/api/assessment/dashboard'
 import { MenuPermissions } from '@/lib/api/users/menu'
 
@@ -42,6 +43,7 @@ function hasLecturerGetPerm(raw: MenuPermissions | null): boolean {
 export default function LecturerDashboardPage() {
   const router = useRouter()
 
+  const { isLoading: menuLoading } = useMenu()
   const rawPerms = useRawPagePermissions(undefined, { fallbackToFullAccess: false })
   const canViewDashboard = hasLecturerGetPerm(rawPerms)
   const canOpenIaEvaluation = useStrictMenuPermission('/assessment/ia-evaluation', 'get')
@@ -154,6 +156,8 @@ export default function LecturerDashboardPage() {
   )
 
   const isRefreshing = dashboardQuery.isFetching || (hasScheduleFilters && unfilteredQuery.isFetching)
+  const isInitialLoading = menuLoading || (dashboardQuery.isLoading && !data)
+  const isCardsLoading = isInitialLoading || isRefreshing
 
   function handleRefresh() {
     void dashboardQuery.refetch()
@@ -173,7 +177,7 @@ export default function LecturerDashboardPage() {
             My course units, pending question uploads, evaluations, and upcoming schedules
           </div>
         </div>
-        {canViewDashboard && !isForbidden && (
+        {!menuLoading && canViewDashboard && !isForbidden && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -191,8 +195,8 @@ export default function LecturerDashboardPage() {
         )}
       </div>
 
-      {/* No Permission / 403 State */}
-      {!canViewDashboard || isForbidden ? (
+      {/* No Permission / 403 State (never flash while menu permissions are still loading) */}
+      {!menuLoading && (!canViewDashboard || isForbidden) ? (
         <div className="card p-8 text-center">
           <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-lg">
             <i className="lni lni-lock" aria-hidden="true" />
@@ -201,13 +205,6 @@ export default function LecturerDashboardPage() {
           <div className="text-xs text-g500 mt-1">
             You do not have permission to view the Lecturer Dashboard.
           </div>
-        </div>
-      ) : dashboardQuery.isLoading && !data ? (
-        <div className="card p-10 text-center text-sm text-g500">
-          <span className="inline-flex items-center gap-2">
-            <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
-            Loading lecturer dashboard…
-          </span>
         </div>
       ) : dashboardQuery.isError && !data ? (
         <DashboardPageBanner
@@ -246,7 +243,7 @@ export default function LecturerDashboardPage() {
                 <h2 className="text-xs font-bold uppercase tracking-wider text-g500">
                   My Course Units
                 </h2>
-                {isRefreshing && (
+                {isRefreshing && !isInitialLoading && (
                   <span className="text-[11px] text-g400">Updating…</span>
                 )}
               </div>
@@ -259,6 +256,7 @@ export default function LecturerDashboardPage() {
                   iconClass="lni-upload"
                   accentClass="[--b700:var(--amber)] [--b400:#fbbf24]"
                   iconBgClass="bg-amber-50 text-amber-700 border border-amber-100"
+                  isLoading={isCardsLoading}
                 />
                 <DashboardStatCard
                   title="Class test submissions pending"
@@ -266,6 +264,7 @@ export default function LecturerDashboardPage() {
                   hint="Students yet to submit, for class tests that have ended"
                   iconClass="lni-pencil"
                   iconBgClass="bg-blue-50 text-blue-700 border border-blue-100"
+                  isLoading={isCardsLoading}
                 />
                 <DashboardStatCard
                   title="Coursework evaluation pending"
@@ -274,6 +273,7 @@ export default function LecturerDashboardPage() {
                   iconClass="lni-clipboard"
                   accentClass="[--b700:var(--purple)] [--b400:#a78bfa]"
                   iconBgClass="bg-purple-50 text-purple-700 border border-purple-100"
+                  isLoading={isCardsLoading}
                 />
                 <DashboardStatCard
                   title="My papers awaiting vetting"
@@ -282,6 +282,7 @@ export default function LecturerDashboardPage() {
                   iconClass="lni-timer"
                   accentClass="[--b700:var(--green)] [--b400:#34d399]"
                   iconBgClass="bg-emerald-50 text-emerald-700 border border-emerald-100"
+                  isLoading={isCardsLoading}
                 />
               </div>
             </div>
@@ -303,7 +304,14 @@ export default function LecturerDashboardPage() {
                 />
               ))}
 
-              {(pendingRowCount ?? 0) === 0 && !hasNullList ? (
+              {isInitialLoading ? (
+                <div className="py-10 text-center text-sm text-g500">
+                  <span className="inline-flex items-center gap-2">
+                    <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
+                    Loading pending actions…
+                  </span>
+                </div>
+              ) : (pendingRowCount ?? 0) === 0 && !hasNullList ? (
                 <div className="py-10 text-center flex flex-col gap-2 items-center">
                   <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
                     <i className="lni lni-checkmark-circle text-lg" aria-hidden="true" />
@@ -486,7 +494,7 @@ export default function LecturerDashboardPage() {
                   setExamType(undefined)
                   setPublishStatus(undefined)
                 }}
-                isLoading={dashboardQuery.isLoading}
+                isLoading={isInitialLoading || dashboardQuery.isLoading}
                 isFetching={dashboardQuery.isFetching}
                 emptyTitle="No upcoming schedules"
                 emptySubtitle="Upcoming class tests, courseworks, and university exams will appear here."
