@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { Suspense, useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch, TableSearchResult } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -23,11 +24,14 @@ import { stripHtmlTags } from '@/components/RichTextEditor'
 import { UeQuestionModal } from '@/components/modals/assessment/UeQuestionModal'
 import { ViewUeQuestionModal } from '@/components/modals/assessment/ViewUeQuestionModal'
 
-export default function QpUploadVettingPage() {
+function QpUploadVettingContent() {
+  const searchParams = useSearchParams()
   const permissions = usePagePermissions()
 
   // ── Mode Tabs ─────────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'faculty' | 'vetting'>('faculty')
+  const [activeTab, setActiveTab] = useState<'faculty' | 'vetting'>(() =>
+    searchParams.get('tab') === 'vetting' ? 'vetting' : 'faculty',
+  )
 
   // ── Filters & Scoping ─────────────────────────────────────────────────────
   const [selectedCourseUnitGuid, setSelectedCourseUnitGuid] = useState<string>('')
@@ -899,6 +903,14 @@ export default function QpUploadVettingPage() {
         />
       )}
     </div>
+  )
+}
+
+export default function QpUploadVettingPage() {
+  return (
+    <Suspense fallback={<div className="page active"><div className="card p-8 text-center text-sm text-slate-500">Loading Question Paper Vetting…</div></div>}>
+      <QpUploadVettingContent />
+    </Suspense>
   )
 }
 
