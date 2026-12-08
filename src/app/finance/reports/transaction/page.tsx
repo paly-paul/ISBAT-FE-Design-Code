@@ -15,7 +15,7 @@ import { getLedgerDropdown } from '@/lib/api/finance/ledger'
 import { searchVettedRegisteredApplications } from '@/lib/api/admission/applicationFiling'
 import {
   DISCOUNT_LEDGER_CODE, TRANSACTION_REPORT_MAX_LEDGERS, TRANSACTION_REPORT_MAX_OTHER_LEDGERS, TRANSACTION_REPORT_MAX_RECEIPT_BOOKS, TXN_SOURCE,
-  TransactionReportFilters, TransactionReportRow, exportTransactionReport, getFinancePaymentTypes, getTransactionReportPreview,
+  TransactionReportFilters, TransactionReportRow, exportTransactionReport, getFinancePaymentTypes, getReceiptBookCategories, getTransactionReportPreview,
 } from '@/lib/api/finance/transactionReport'
 import { getLedgerOthersDropdown } from '@/lib/api/finance/ledgerOthersMaster'
 import {
@@ -54,6 +54,7 @@ interface FormState {
   toDate: string
   intakeGuid: string
   applicationGuid: string
+  receiptBookCategory: string // '' | '1' (A) | '2' (B); sent as a number
   receiptBookGuids: string[]
   ledgerGuids: string[]
   otherLedgerGuids: string[]
@@ -66,7 +67,7 @@ interface FormState {
   showCancelled: boolean
 }
 const EMPTY_FORM: FormState = {
-  fromDate: '', toDate: '', intakeGuid: '', applicationGuid: '', receiptBookGuids: [], ledgerGuids: [], otherLedgerGuids: [],
+  fromDate: '', toDate: '', intakeGuid: '', applicationGuid: '', receiptBookCategory: '', receiptBookGuids: [], ledgerGuids: [], otherLedgerGuids: [],
   // Show cancelled starts ticked; the cashier can untick it.
   campusGuid: '', programGuid: '', semesterGuids: [], batchGuids: [], sponsorCategoryGuid: '', payTypes: [], showCancelled: true,
 }
@@ -81,6 +82,7 @@ function toFilters(f: FormState): TransactionReportFilters {
     toDate: f.toDate || undefined,
     intakeGuid: f.intakeGuid || undefined,
     applicationGuid: f.applicationGuid || undefined,
+    receiptBookCategory: f.receiptBookCategory ? Number(f.receiptBookCategory) : undefined,
     receiptBookGuids: f.receiptBookGuids.length ? f.receiptBookGuids : undefined,
     ledgerGuids: f.ledgerGuids.length ? f.ledgerGuids : undefined,
     otherLedgerGuids: f.otherLedgerGuids.length ? f.otherLedgerGuids : undefined,
@@ -119,7 +121,14 @@ export default function TransactionReportPage() {
 
   // Step 1: the dropdowns load in parallel on page open.
   const intakesQuery = useIntakesDropdown()
-  const booksQuery = useQuery({ queryKey: ['finance', 'receipt-books', 'dropdown', 'all'], queryFn: () => getReceiptBookDropdown(true) })
+  const categoriesQuery = useQuery({ queryKey: ['finance', 'enums', 'receipt-book-categories'], queryFn: getReceiptBookCategories })
+  // Reloaded for the chosen receipt book category (bookCategory); every book
+  // when none is chosen.
+  const bookCategory = form.receiptBookCategory ? Number(form.receiptBookCategory) : undefined
+  const booksQuery = useQuery({
+    queryKey: ['finance', 'receipt-books', 'dropdown', 'all', bookCategory ?? null],
+    queryFn: () => getReceiptBookDropdown(true, bookCategory),
+  })
   // The dropdown endpoint, not GET /ledgers: that one needs the Ledger
   // master's permission and 403s for users who only run reports.
   const ledgersQuery = useQuery({ queryKey: ['finance', 'ledgers', 'dropdown'], queryFn: () => getLedgerDropdown() })
@@ -131,6 +140,7 @@ export default function TransactionReportPage() {
   } = useReportScopeOptions(form.campusGuid, form.programGuid, form.semesterGuids, { programDropdown: true })
 
   const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` })), [intakesQuery.data])
+  const categoryOptions = useMemo(() => (categoriesQuery.data ?? []).map(c => ({ value: String(c.value), label: c.name })), [categoriesQuery.data])
   // Used-up books are kept (most past receipts came from them), labelled.
   const bookOptions = useMemo(() => (booksQuery.data ?? []).map(b => ({ value: b.receiptBookGuid, label: b.isActive ? b.bookCode : `${b.bookCode} (used)` })), [booksQuery.data])
   // The Discount ledger is left out: discount is a column, not a row.
@@ -156,6 +166,12 @@ export default function TransactionReportPage() {
   }
 
   const payTypeOptions = useMemo(() => (payTypesQuery.data ?? []).map(t => ({ value: String(t.value), label: REPORT_PAYMODE_LABEL[t.value] ?? t.name })), [payTypesQuery.data])
+
+  // A new receipt book category reloads the book list, so clear the books.
+  function pickCategory(v: string) {
+    setForm(prev => ({ ...prev, receiptBookCategory: v, receiptBookGuids: [] }))
+    setErrors(prev => ({ ...prev, receiptBookGuids: '' }))
+  }
 
   // Changing a level clears what depends on it. Batches stay when the semesters
   // change, until the refreshed list shows which ones no longer apply.
@@ -280,6 +296,7 @@ export default function TransactionReportPage() {
     }
     if (saved.intakeGuid) chips.push({ label: 'Intake', value: intakeOptions.find(o => o.value === saved.intakeGuid)?.label ?? 'Selected' })
     if (saved.applicationGuid) chips.push({ label: 'Student', value: savedStudentLabel ?? 'Selected' })
+    if (saved.receiptBookCategory) chips.push({ label: 'Receipt book category', value: categoryOptions.find(o => o.value === String(saved.receiptBookCategory))?.label ?? 'Selected' })
     if (saved.receiptBookGuids?.length) {
       chips.push({ label: 'Receipt books', value: saved.receiptBookGuids.length === 1 ? (bookOptions.find(o => o.value === saved.receiptBookGuids![0])?.label ?? '1 selected') : `${saved.receiptBookGuids.length} selected` })
     }
@@ -292,7 +309,7 @@ export default function TransactionReportPage() {
     if (saved.sponsorCategoryGuid) chips.push({ label: 'Sponsor', value: reportChipValue(sponsorOptions, [saved.sponsorCategoryGuid], 'sponsors') })
     if (saved.payTypes?.length) chips.push({ label: 'Payment types', value: saved.payTypes.map(t => payTypeOptions.find(o => o.value === String(t))?.label ?? t).join(', ') })
     return chips
-  }, [saved, savedStudentLabel, intakeOptions, bookOptions, ledgerOptions, otherLedgerOptions, campusOptions, programOptions, semesterOptions, batchOptions, sponsorOptions, payTypeOptions])
+  }, [saved, savedStudentLabel, intakeOptions, categoryOptions, bookOptions, ledgerOptions, otherLedgerOptions, campusOptions, programOptions, semesterOptions, batchOptions, sponsorOptions, payTypeOptions])
 
   const COLS = 14
 
@@ -367,6 +384,10 @@ export default function TransactionReportPage() {
                 <label className="lbl">Payment types</label>
                 <MultiSelect placeholder="All payment types" options={payTypeOptions} value={form.payTypes} onChange={v => setField('payTypes', v)} isLoading={payTypesQuery.isLoading} />
                 {form.payTypes.length > 0 && <p className="text-g400" style={{ fontSize: 12, marginTop: 4 }}>Refunds have no payment type, so they’re left out.</p>}
+              </div>
+              <div className="fg m-0">
+                <label className="lbl">Receipt book category</label>
+                <SearchSelect placeholder="All categories" options={categoryOptions} value={form.receiptBookCategory} onChange={pickCategory} isLoading={categoriesQuery.isLoading} />
               </div>
               <div className="fg m-0">
                 <label className="lbl">Receipt books <span className="text-g400" style={{ fontWeight: 400 }}>· up to {TRANSACTION_REPORT_MAX_RECEIPT_BOOKS}</span></label>

@@ -22,7 +22,7 @@ import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { formatLongYmd, isWithinRecentWindow, monthsAgoYmd, RECENT_DATE_MONTHS, todayYmd, yearsAgoYmd } from '@/lib/date'
 
 // Today's date at midnight, formatted the same way the confirmed payload
-// sample uses (no timezone offset) — matches enquiryDate/dob's "T00:00:00" shape.
+// sample uses (no timezone offset) — matches enquiryDate's "T00:00:00" shape.
 function todayAtMidnight() {
   const now = new Date()
   const y = now.getFullYear()
@@ -39,11 +39,13 @@ const PHONE_MAX = 15
 // POST /enquiries: enquiryDate must be within the last 3 months and not in
 // the future — same window as Application Payment's payDate (lib/date.ts).
 const ENQUIRY_DATE_RANGE_MESSAGE = 'Enquiry date must be within the last 3 months and not in the future.'
-// POST /enquiries: dob must make the student at least 10 years old.
+// POST /enquiries: dob must make the student at least 10 years old and be
+// no more than 100 years ago.
 const MIN_AGE_YEARS = 10
-// Names the actual cutoff date — the calendar greys out every day after it.
+const MAX_AGE_YEARS = 100
+// Names the actual cutoff dates — the calendar greys out every day outside them.
 function dobRangeMessage() {
-  return `Date of birth must be on or before ${formatLongYmd(yearsAgoYmd(MIN_AGE_YEARS))} (student must be at least ${MIN_AGE_YEARS} years old).`
+  return `Date of birth must be between ${formatLongYmd(yearsAgoYmd(MAX_AGE_YEARS))} and ${formatLongYmd(yearsAgoYmd(MIN_AGE_YEARS))}.`
 }
 // Backend cap on remarks.
 const REMARKS_MAX = 100
@@ -173,7 +175,7 @@ export default function KioskEnquiryPage() {
     else if (!isVerifiedFor(verifiedEmail, email)) e.email = 'Verify the email before saving'
     if (gender === '')      e.gender    = 'Gender is required.'
     if (!dob)               e.dob       = 'Date of Birth is required'
-    else if (dob > yearsAgoYmd(MIN_AGE_YEARS)) e.dob = dobRangeMessage()
+    else if (dob > yearsAgoYmd(MIN_AGE_YEARS) || dob < yearsAgoYmd(MAX_AGE_YEARS)) e.dob = dobRangeMessage()
     if (notes.trim().length > REMARKS_MAX) e.notes = `Notes must be ${REMARKS_MAX} characters or fewer`
     if (!enquiryDate)       e.enquiryDate = 'Enquiry date is required.'
     else if (!isWithinRecentWindow(enquiryDate)) e.enquiryDate = ENQUIRY_DATE_RANGE_MESSAGE
@@ -212,7 +214,8 @@ export default function KioskEnquiryPage() {
         email: email.trim(),
         emailVerificationToken: verifiedEmail?.token ?? '',
         countryGuid,
-        dob: `${dob}T00:00:00`,
+        // YYYY-MM-DD only; the backend rejects any other format as invalid.
+        dob,
         gender: +gender,
         remarks: notes.trim() || null,
         programGuid,
@@ -225,53 +228,56 @@ export default function KioskEnquiryPage() {
         onSuccess: enquiry => setSavedCode(enquiry?.enquiryCode ?? ''),
         onError: (error: Error) => {
           const code = error instanceof AuthError ? error.code : undefined
-          const msg = error.message || ''
-          // Token missing, expired (30 min) or issued for another email —
-          // send the user back to verify again.
-          if (/not verified|verification token is required/i.test(msg)) {
-            setVerifiedEmail(null)
-            const e = { email: /required/i.test(msg) ? 'Verify the email before saving' : 'Email verification expired or doesn’t match this email. Verify it again, then save.' }
-            setErrors(prev => ({ ...prev, ...e }))
-            scrollToFirstError(e)
-            return
-          }
-          if (code === 'validation_error' && /enquiry date/i.test(msg)) {
-            const e = { enquiryDate: msg }
-            setErrors(prev => ({ ...prev, ...e }))
-            scrollToFirstError(e)
-            return
-          }
+          // A 400 lists every problem in errors[] — plain text, no field
+          // names — so place each entry, not just the first (error.message).
+          const msgs = error instanceof AuthError && error.errors?.some(m => m?.trim())
+            ? error.errors.filter(m => m?.trim())
+            : [error.message || '']
           // Intake / enquiry source / ISBAT source deleted since the form
           // loaded — refresh those pickers so the stale choice can be redone.
           if (code === 'not_found') reloadDropdowns()
-          // Remaining documented create errors, matched by their message.
-          const fieldFor =
-            sponsorErrorField(msg) ??
-            (code === 'not_found' && /isbat/i.test(msg) ? 'isbatSourceGuid'
-            : code === 'not_found' && /^mobile country/i.test(msg) ? 'phone'
-            :
-            code === 'validation_error' && /mobile/i.test(msg) ? 'phone'
-            : code === 'validation_error' && /^gender/i.test(msg) ? 'gender'
-            : code === 'validation_error' && /age must be|dob|birth/i.test(msg) ? 'dob'
-            : code === 'validation_error' && /remarks/i.test(msg) ? 'notes'
-            : code === 'validation_error' && /email/i.test(msg) ? 'email'
-            : /^programme (is required|not found)/i.test(msg) ? 'programGuid'
-            : code === 'not_found' && /^intake/i.test(msg) ? 'intakeGuid'
-            : code === 'not_found' && /^enquiry source/i.test(msg) ? 'sourceGuid'
-            : null)
-          if (fieldFor) {
-            const e = { [fieldFor]: msg }
+          // The field (and text) a documented create error belongs to,
+          // matched by its message; null when it fits no field.
+          function place(msg: string): [string, string] | null {
+            // Token missing, expired (30 min) or issued for another email —
+            // send the user back to verify again.
+            if (/not verified|verification token is required/i.test(msg)) {
+              return ['email', /required/i.test(msg) ? 'Verify the email before saving' : 'Email verification expired or doesn’t match this email. Verify it again, then save.']
+            }
+            if (code === 'validation_error' && /enquiry date/i.test(msg)) return ['enquiryDate', msg]
+            const fieldFor =
+              sponsorErrorField(msg) ??
+              (code === 'not_found' && /isbat/i.test(msg) ? 'isbatSourceGuid'
+              : code === 'not_found' && /^mobile country/i.test(msg) ? 'phone'
+              :
+              code === 'validation_error' && /mobile/i.test(msg) ? 'phone'
+              : code === 'validation_error' && /^gender/i.test(msg) ? 'gender'
+              : code === 'validation_error' && /age must be|dob|birth/i.test(msg) ? 'dob'
+              : code === 'validation_error' && /remarks/i.test(msg) ? 'notes'
+              : code === 'validation_error' && /email/i.test(msg) ? 'email'
+              : /^programme (is required|not found)/i.test(msg) ? 'programGuid'
+              : code === 'not_found' && /^intake/i.test(msg) ? 'intakeGuid'
+              : code === 'not_found' && /^enquiry source/i.test(msg) ? 'sourceGuid'
+              : null)
+            if (fieldFor) return [fieldFor, msg]
+            if (code === 'validation_error' && /student name/i.test(msg)) return ['firstName', msg]
+            return null
+          }
+          const e: Record<string, string> = {}
+          const unplaced: string[] = []
+          for (const msg of msgs) {
+            const placed = place(msg)
+            if (!placed) { if (msg) unplaced.push(msg); continue }
+            const [field, text] = placed
+            if (field === 'email' && /not verified|verification token is required/i.test(msg)) setVerifiedEmail(null)
+            if (!e[field]) e[field] = text
+          }
+          if (Object.keys(e).length) {
             setErrors(prev => ({ ...prev, ...e }))
             scrollToFirstError(e)
-            return
           }
-          if (code === 'validation_error' && /student name/i.test(msg)) {
-            const e = { firstName: msg }
-            setErrors(prev => ({ ...prev, ...e }))
-            scrollToFirstError(e)
-            return
-          }
-          setFailure(msg || `Failed to save enquiry${code ? ` (${code})` : ''}. Please try again.`)
+          if (unplaced.length) setFailure(unplaced.join(' '))
+          else if (!Object.keys(e).length) setFailure(`Failed to save enquiry${code ? ` (${code})` : ''}. Please try again.`)
         },
       },
     )
@@ -330,7 +336,7 @@ export default function KioskEnquiryPage() {
           </div>
           <div className="fg">
             <label className="lbl">Date of Birth <span className="text-clr-red">*</span></label>
-            <DatePicker value={dob} onChange={v => { setDob(v); clearError('dob') }} maxYmd={yearsAgoYmd(MIN_AGE_YEARS)} rangeMessage={dobRangeMessage()} hasError={!!errors.dob} />
+            <DatePicker value={dob} onChange={v => { setDob(v); clearError('dob') }} minYmd={yearsAgoYmd(MAX_AGE_YEARS)} maxYmd={yearsAgoYmd(MIN_AGE_YEARS)} rangeMessage={dobRangeMessage()} hasError={!!errors.dob} />
             {errors.dob && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.dob}</p>}
           </div>
           <div className="fg">

@@ -20,7 +20,7 @@ and checks the output.*
 | Show the next follow-up date | Shown in the app's short date format |
 | No next follow-up date | Shown as **—** |
 | Filter rows by several statuses at once | Rows matching any picked status are kept |
-| Work out today's date for the form | Always the local date, not UTC |
+| Work out today's date for the form | Always today's UTC date, the same date the server checks against |
 
 ## 2. The forms and pop-ups (Components)
 

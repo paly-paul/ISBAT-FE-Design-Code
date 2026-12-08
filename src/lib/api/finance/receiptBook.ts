@@ -93,15 +93,20 @@ export interface ReceiptBookDropdownItem {
 
 // GET /finance/receipt-books/dropdown (get-receipt-book-dropdown.md), sorted
 // by book code. Report filters pass includeInactive=true: most past receipts
-// were issued from books that are now used up.
-export function getReceiptBookDropdown(includeInactive = false): Promise<ReceiptBookDropdownItem[]> {
+// were issued from books that are now used up. bookCategory (1 = A, 2 = B)
+// narrows to that receipt book category — not the `category` param, which is
+// Cash/Bank/Online.
+export function getReceiptBookDropdown(includeInactive = false, bookCategory?: number): Promise<ReceiptBookDropdownItem[]> {
   if (MOCK_AUTH) {
     return Promise.resolve([
       ...mockReceiptBooks.map(b => ({ receiptBookGuid: b.receiptBookGuid, bookCode: b.bookCode, receipt: b.receipt, category: b.category, isActive: b.status === 1 })),
       ...(includeInactive ? [{ receiptBookGuid: 'mock-rb-used', bookCode: 'MCB34', receipt: null, category: 1, isActive: false }] : []),
     ])
   }
-  const query = includeInactive ? '?includeInactive=true' : ''
+  const params = new URLSearchParams()
+  if (includeInactive) params.set('includeInactive', 'true')
+  if (bookCategory) params.set('bookCategory', String(bookCategory))
+  const query = params.toString() ? `?${params.toString()}` : ''
   return apiGet<ReceiptBookDropdownItem[] | null>(`/api/v1/finance/receipt-books/dropdown${query}`).then(data => data ?? [])
 }
 

@@ -41,7 +41,7 @@ types, picks or clicks?*
 | Phone entered without a country code | "Select the phone’s country code" |
 | Email typed wrongly | "Enter a valid email" |
 | Email not yet verified | "Verify the email before saving" |
-| Date of birth less than 10 years ago | "Date of birth must be on or before {date} (student must be at least 10 years old)." |
+| Date of birth less than 10 years ago, or more than 100 years ago | "Date of birth must be between {earliest date} and {latest date}." |
 | Enquiry date in the future or older than 3 months | "Enquiry date must be within the last 3 months and not in the future." |
 | Notes longer than 100 characters | "Notes must be 100 characters or fewer" |
 | Sponsor phone has too few or too many digits | "Sponsor phone must be 7 to 15 digits" |

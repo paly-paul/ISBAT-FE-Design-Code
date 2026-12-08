@@ -19,6 +19,9 @@ export interface TransactionReportFilters {
   intakeGuid?: string
   applicationGuid?: string     // one student, from vetted-registered-search
   receiptBookGuids?: string[]  // max 50; hides refunds (they have no receipt)
+  // 1 = A, 2 = B (enums/receipt-book-categories). On its own it covers every
+  // book of that category; hides refunds and uncategorised books.
+  receiptBookCategory?: number
   // Two ledger lists, each narrowing only its own kind of row. Any ledger
   // hides advance deposits; fee ledgers alone hide other payments and other
   // ledgers alone hide fee payments.
@@ -46,6 +49,15 @@ export interface PaymentTypeOption { value: number; name: string }
 export function getFinancePaymentTypes(): Promise<PaymentTypeOption[]> {
   if (MOCK_AUTH) return Promise.resolve([{ value: 1, name: 'Cash' }, { value: 2, name: 'Cheque' }, { value: 3, name: 'Bank' }, { value: 4, name: 'DemandDraft' }, { value: 5, name: 'Online' }])
   return apiGet<PaymentTypeOption[] | null>('/api/v1/finance/enums/payment-types').then(data => data ?? [])
+}
+
+// GET /finance/enums/receipt-book-categories: 1 = A, 2 = B. Not the receipt
+// book's own `category` (Cash/Bank/Online).
+export interface ReceiptBookCategoryOption { value: number; name: string }
+
+export function getReceiptBookCategories(): Promise<ReceiptBookCategoryOption[]> {
+  if (MOCK_AUTH) return Promise.resolve([{ value: 1, name: 'A' }, { value: 2, name: 'B' }])
+  return apiGet<ReceiptBookCategoryOption[] | null>('/api/v1/finance/enums/receipt-book-categories').then(data => data ?? [])
 }
 
 export const TRANSACTION_REPORT_MAX_RECEIPT_BOOKS = 50
@@ -218,6 +230,7 @@ export function getTransactionReportPreview(filters: TransactionReportFilters, p
   if (filters.toDate) params.set('toDate', filters.toDate)
   if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   if (filters.applicationGuid) params.set('applicationGuid', filters.applicationGuid)
+  if (filters.receiptBookCategory) params.set('receiptBookCategory', String(filters.receiptBookCategory))
   filters.receiptBookGuids?.forEach(g => params.append('receiptBookGuids', g))
   filters.ledgerGuids?.forEach(g => params.append('ledgerGuids', g))
   filters.otherLedgerGuids?.forEach(g => params.append('otherLedgerGuids', g))
@@ -252,6 +265,8 @@ export function exportTransactionReport(filters: TransactionReportFilters): Prom
     batchGuids: filters.batchGuids ?? [],
     sponsorCategoryGuid: filters.sponsorCategoryGuid ?? null,
     showCancelled: !!filters.showCancelled,
+    // Left out entirely when no category is selected.
+    ...(filters.receiptBookCategory ? { receiptBookCategory: filters.receiptBookCategory } : {}),
   }
   return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/finance/reports/transaction/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
