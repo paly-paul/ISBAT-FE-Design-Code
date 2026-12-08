@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { Pagination } from '@/components/Pagination'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import {
@@ -45,6 +46,7 @@ function RefugeeApprovalContent() {
   const searchParams = useSearchParams()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   // Success message handed over by the assign/edit forms, which redirect
   // here (?notice=submitted|updated) and would otherwise unmount their own
@@ -106,7 +108,7 @@ function RefugeeApprovalContent() {
       // continues to Fee Structure Transfer with this student preloaded; the
       // success message travels as ?notice= (this page's toast would unmount).
       onSuccess: () => router.push(`/student/fee-structure-transfer?studentGuid=${encodeURIComponent(guid)}&notice=refugee-approved`),
-      onError: (error: Error) => showToast(error.message || 'Could not approve the request.', 'error'),
+      onError: (error: Error) => setResult({ ok: false, title: "Couldn't Approve Request", msg: error.message || 'Could not approve the request.' }),
     })
   }
 
@@ -250,6 +252,7 @@ function RefugeeApprovalContent() {
         )}
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
       <DocumentPreviewModal
         isOpen={docPreviewOpen && !!docUrl}
         onClose={() => setDocPreviewOpen(false)}

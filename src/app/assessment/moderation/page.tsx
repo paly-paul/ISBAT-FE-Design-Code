@@ -1441,7 +1441,10 @@ export default function ResultModerationPage() {
                       <tr key={item.examResultGuid || idx} className="hover:bg-slate-50">
                         <td className="py-2 px-3 font-medium text-slate-800">{item.studentName || '—'}</td>
                         <td className="py-2 px-3 font-mono text-slate-500">{item.studentRegNo || item.registrationNumber || item.studentNum || '—'}</td>
-                        <td className="py-2 px-3 font-mono text-slate-700">{item.unitCode || '—'}</td>
+                        <td className="py-2 px-3">
+                          <div className="font-mono text-slate-700">{item.unitCode || '—'}</div>
+                          {item.unitName && <div className="text-slate-500 text-[11.5px] truncate max-w-[220px]" title={item.unitName}>{item.unitName}</div>}
+                        </td>
                         <td className="py-2 px-3 text-amber-700">{item.reason || 'Skipped'}</td>
                       </tr>
                     ))}

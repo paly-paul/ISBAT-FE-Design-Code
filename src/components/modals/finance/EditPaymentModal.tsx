@@ -15,6 +15,10 @@ import {
 import { AuthError } from '@/lib/api/client'
 import { EARLIEST_PAYMENT_YMD, PAY_DATE_RANGE_MESSAGE, isPayDateError } from '@/lib/api/finance/paymentConsole'
 import { todayYmd } from '@/lib/date'
+import { FieldError } from '@/components/FieldError'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 
 // Deliberately narrower than either PaymentHistoryEntry (Payment Console's
 // own Tuition history table) or PaymentHistoryListEntry (the standalone
@@ -61,7 +65,10 @@ function isoToYmd(iso: string) {
 // have to touch them at all. Bank carries no such "leave unchanged" note in
 // the doc, so it's only ever sent alongside a deliberate payment-type
 // change, never on its own.
-export function EditPaymentModal({ isOpen, onClose, showToast, target, applicationGuid }: EditPaymentModalProps) {
+export function EditPaymentModal({ isOpen, onClose, target, applicationGuid }: EditPaymentModalProps) {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
   const [payDate, setPayDate] = useState('')
   // A server rejection about the date (out of range, or a past-dated Cash
@@ -88,6 +95,9 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
       setAmount(String(target.amount))
       setPayDate(isoToYmd(target.payDate))
       setPayDateError(null)
+      setErrors({})
+      setSaved(false)
+      setFailure(null)
       setRemarks('')
       setChangeAllSemesters(false)
       setChangeCurrency(false)
@@ -107,16 +117,23 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
     onClose()
   }
 
+  function clearError(field: string) {
+    setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev))
+  }
+
   function handleSave() {
     if (!target) return
     const amt = parseFloat(amount)
-    if (!amount.trim() || isNaN(amt) || amt < 0) { showToast('Amount must be 0 or greater.', 'warn'); return }
-    if (!payDate) { showToast('Please select a payment date.', 'warn'); return }
-    if (changeCurrency && !currencyGuid) { showToast('Please select a currency, or turn off “Also change currency”.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!amount.trim() || isNaN(amt) || amt < 0) e.amount = 'Amount must be 0 or greater.'
+    if (!payDate) e.payDate = 'Please select a payment date.'
+    if (changeCurrency && !currencyGuid) e.currency = 'Please select a currency, or turn off “Also change currency”.'
     if (changeMethod) {
-      if (!receiptBookGuid) { showToast('Please select a receipt book for the new payment type.', 'warn'); return }
-      if (showBankField && !procBankGuid) { showToast('Please select a bank for the new payment type.', 'warn'); return }
+      if (!receiptBookGuid) e.receiptBook = 'Please select a receipt book for the new payment type.'
+      if (showBankField && !procBankGuid) e.bank = 'Please select a bank for the new payment type.'
     }
+    setErrors(e)
+    if (Object.keys(e).length) { scrollToFirstError(e); return }
 
     updatePayment.mutate(
       {
@@ -137,25 +154,36 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
         },
       },
       {
-        onSuccess: () => {
-          showToast(`Payment ${target.label} updated.`, 'success')
-          handleClose()
-        },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => {
           // Business-rule rejections (advance-funded, refunded ledger,
           // previous-semester guard, missing exchange rate, …) all come
           // back as a plain message on the generic-failure branch —
-          // surface it as-is rather than a generic "failed" toast.
+          // surface it as-is in the failure popup.
           // exchange_rate_missing and amount_exceeds_program_outstanding are
           // shown as sent; base_currency_not_configured is a setup problem.
           if (error instanceof AuthError && error.code === 'base_currency_not_configured') {
-            showToast(`${error.message} Please contact an administrator.`, 'error')
+            setFailure(`${error.message} Please contact an administrator.`)
             return
           }
           if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')
+          setFailure(error.message || 'Failed to update payment. Please try again.')
         },
       },
+    )
+  }
+
+  if (saved) {
+    return <SuccessPopupModal title="Payment Updated!" subtitle={`Payment ${target.label} has been updated.`} onClose={handleClose} />
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Update Payment" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
     )
   }
 
@@ -170,12 +198,13 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
           <div className="g2 mb-[14px]">
             <div className="fg">
               <div className="lbl">Amount <span className="req">*</span></div>
-              <input className="ctrl" type="number" value={amount} onChange={e => setAmount(stripLeadingZeros(e.target.value))} />
+              <input className="ctrl" type="number" value={amount} aria-invalid={!!errors.amount} onChange={e => { setAmount(stripLeadingZeros(e.target.value)); clearError('amount') }} />
+              <FieldError msg={errors.amount} />
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
-              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} hasError={!!payDateError} minYmd={EARLIEST_PAYMENT_YMD} maxYmd={todayYmd()} rangeMessage={PAY_DATE_RANGE_MESSAGE} />
-              {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
+              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null); clearError('payDate') }} hasError={!!payDateError || !!errors.payDate} minYmd={EARLIEST_PAYMENT_YMD} maxYmd={todayYmd()} rangeMessage={PAY_DATE_RANGE_MESSAGE} />
+              <FieldError msg={payDateError || errors.payDate} />
             </div>
           </div>
 
@@ -196,7 +225,7 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
 
           <div className="fg mb-[14px]">
             <label className="flex items-center gap-2" style={{ fontSize: 'var(--fs-sm)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={changeCurrency} onChange={e => { setChangeCurrency(e.target.checked); setCurrencyGuid('') }} />
+              <input type="checkbox" checked={changeCurrency} onChange={e => { setChangeCurrency(e.target.checked); setCurrencyGuid(''); clearError('currency') }} />
               Also change currency
             </label>
             {changeCurrency && (
@@ -208,15 +237,16 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
                   placeholder="— Select currency —"
                   options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
                   value={currencyGuid}
-                  onChange={setCurrencyGuid}
+                  onChange={v => { setCurrencyGuid(v); clearError('currency') }}
                 />
               </>
             )}
+            <FieldError msg={errors.currency} />
           </div>
 
           <div className="fg mb-[14px]">
             <label className="flex items-center gap-2" style={{ fontSize: 'var(--fs-sm)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={changeMethod} onChange={e => { setChangeMethod(e.target.checked); setReceiptBookGuid(''); setProcBankGuid('') }} />
+              <input type="checkbox" checked={changeMethod} onChange={e => { setChangeMethod(e.target.checked); setReceiptBookGuid(''); setProcBankGuid(''); clearError('receiptBook'); clearError('bank') }} />
               Also change payment type / bank / receipt book
             </label>
             {changeMethod && (
@@ -235,8 +265,9 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
                     placeholder="— Select Receipt Book —"
                     options={receiptBooks.map(r => ({ value: r.receiptBookGuid, label: r.bookCode }))}
                     value={receiptBookGuid}
-                    onChange={setReceiptBookGuid}
+                    onChange={v => { setReceiptBookGuid(v); clearError('receiptBook') }}
                   />
+                  <FieldError msg={errors.receiptBook} />
                 </div>
                 {showBankField && (
                   <div className="fg span2">
@@ -245,8 +276,9 @@ export function EditPaymentModal({ isOpen, onClose, showToast, target, applicati
                       placeholder="— Select Bank —"
                       showAccountCode
                       value={procBankGuid}
-                      onChange={setProcBankGuid}
+                      onChange={v => { setProcBankGuid(v); clearError('bank') }}
                     />
+                    <FieldError msg={errors.bank} />
                   </div>
                 )}
               </div>

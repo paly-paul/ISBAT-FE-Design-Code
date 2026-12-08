@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -143,6 +144,7 @@ export default function NcheGuildPaymentPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; rows: [string, string][] } | null>(null)
 
   // Cancel (post-payment-{nche,guild}-cancel.md) replaced Delete on
@@ -366,7 +368,7 @@ export default function NcheGuildPaymentPage() {
           // The 400 "not a multiple of the configured rate" / "exceeds
           // outstanding balance" business errors, a bad reference number and a
           // rejected currency go under their field, in the server's own words; any
-          // other failure (application not found, etc.) stays a toast.
+          // other failure (application not found, etc.) goes to the failure popup.
           const msg = error.message || ''
           const field = regulatoryErrorField(msg)
           if (field) {
@@ -375,7 +377,7 @@ export default function NcheGuildPaymentPage() {
             scrollToFirstError(e)
             return
           }
-          showToast(msg || `Failed to save ${CATEGORY_LABEL[category]} payment. Please try again.`, 'error')
+          setResult({ ok: false, title: `Couldn't Record ${CATEGORY_LABEL[category]} Payment`, msg: msg || `Failed to save ${CATEGORY_LABEL[category]} payment. Please try again.` })
         },
       },
     )
@@ -832,6 +834,7 @@ export default function NcheGuildPaymentPage() {
       />
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

@@ -6,7 +6,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
-import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { useServiceCategoryDropdown } from '@/hooks/student/useServiceCategories'
 import {
   useServiceTicket,
@@ -63,8 +64,7 @@ function errCode(err: unknown) { return (err as { code?: string } | null)?.code 
 function errMsg(err: unknown, fallback: string) { return (err as { message?: string } | null)?.message || fallback }
 
 export default function ServiceTicketsPage() {
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   // ── Filters ──────────────────────────────────────────────────────────────
   // No status filter by default (doc: product decision) — every ticket shows.
@@ -206,17 +206,17 @@ export default function ServiceTicketsPage() {
           onClose={() => setOpenGuid(null)}
           onSaved={code => {
             setOpenGuid(null)
-            showToast(`Ticket ${code} updated — the student has been notified.`, 'success')
+            setResult({ ok: true, title: 'Ticket Updated!', msg: `Ticket ${code} has been updated and the student has been notified.` })
           }}
           onStale={msg => {
             // 404: ticket, category or student is gone — stale data.
             setOpenGuid(null)
-            showToast(msg, 'error')
+            setResult({ ok: false, title: 'Ticket Not Found', msg })
             queueQuery.refetch()
           }}
         />
       )}
-      <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }
@@ -233,9 +233,10 @@ interface TriagePanelProps {
 }
 
 function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, onStale }: TriagePanelProps) {
-  // Errors that keep the panel open show here, above the overlay.
-  const [localToast, setLocalToast] = useState<{ msg: string; type: string } | null>(null)
-  function showLocalToast(msg: string, type = 'error') { setLocalToast({ msg, type }); setTimeout(() => setLocalToast(null), 4000) }
+  // Field checks show under their field; save failures that keep the panel
+  // open show in a failure popup above it.
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<ActionResult | null>(null)
 
   const detailQuery = useServiceTicket(ticketGuid)
   const ticket = detailQuery.data
@@ -272,8 +273,11 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
 
   function handleSave() {
     if (!ticket || !dirty || !selectedStatus) return
-    if (!categoryGuid) { showLocalToast('Select a category.'); return }
-    if (responseText.length > MAX_RESPONSE) { showLocalToast(`The response can be at most ${MAX_RESPONSE} characters.`); return }
+    const e: Record<string, string> = {}
+    if (!categoryGuid) e.category = 'Select a category.'
+    if (responseText.length > MAX_RESPONSE) e.response = `The response can be at most ${MAX_RESPONSE} characters.`
+    setErrors(e)
+    if (Object.keys(e).length) return
     updateMut.mutate(
       { ticketGuid, payload: { serviceCategoryGuid: categoryGuid, status: selectedStatus.name, responseText } },
       {
@@ -281,8 +285,8 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
         onError: err => {
           const code = errCode(err)
           if (code === 'not_found') onStale(errMsg(err, 'The ticket, category or student was not found. The queue has been refreshed.'))
-          else if (code === 'forbidden') showLocalToast('You no longer have access to manage service tickets.')
-          else showLocalToast(errMsg(err, 'Could not save the ticket.'))
+          else if (code === 'forbidden') setFailure({ ok: false, title: "Couldn't Save Ticket", msg: 'You no longer have access to manage service tickets.' })
+          else setFailure({ ok: false, title: "Couldn't Save Ticket", msg: errMsg(err, 'Could not save the ticket.') })
         },
       },
     )
@@ -354,7 +358,8 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="lbl">Category <span className="text-red-500">*</span></label>
-                  <SearchSelect options={categoryOptions} value={categoryGuid} onChange={setCategoryGuid} className="w-full mt-1" disabled={saving} />
+                  <SearchSelect options={categoryOptions} value={categoryGuid} onChange={v => { setCategoryGuid(v); setErrors(p => ({ ...p, category: '' })) }} className="w-full mt-1" disabled={saving} />
+                  <FieldError msg={errors.category} />
                 </div>
                 <div>
                   <label className="lbl">Status <span className="text-red-500">*</span></label>
@@ -374,9 +379,10 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
                     maxLength={MAX_RESPONSE}
                     placeholder="Write a response to the student…"
                     value={responseText}
-                    onChange={e => setResponseText(e.target.value)}
+                    onChange={e => { setResponseText(e.target.value); setErrors(p => ({ ...p, response: '' })) }}
                     disabled={saving}
                   />
+                  <FieldError msg={errors.response} />
                 </div>
 
                 {showClosedDate && (
@@ -407,7 +413,7 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
           ) : null}
         </div>
       </div>
-      <Toast toast={localToast} />
+      <ResultPopup result={failure} onClose={() => setFailure(null)} />
     </div>
   )
 }

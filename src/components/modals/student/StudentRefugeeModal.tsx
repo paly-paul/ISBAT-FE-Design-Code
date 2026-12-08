@@ -6,6 +6,9 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { useStudentRefugeeDetails, useAssignRefugeeStatus, useUpdateRefugeeStatus, useRemoveRefugeeStatus } from '@/hooks/student/useRefugee'
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { FieldError } from '@/components/FieldError'
+import { FailurePopup } from '../shared/FailurePopup'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
 interface Props extends ModalProps {
   studentGuid: string | null
@@ -19,7 +22,7 @@ interface Props extends ModalProps {
 // entry points share one cache — granting status here is reflected on
 // Profile's own refugee row immediately (react-query invalidation, see
 // useRefugee.ts) and vice versa.
-export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, studentName }: Props) {
+export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName }: Props) {
   const router = useRouter()
   const refugeePermissions = usePagePermissions('/finance/refugee-status', { fallbackToFullAccess: false })
   const canCreate = Boolean(refugeePermissions.add || refugeePermissions.create)
@@ -47,6 +50,9 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
   const [refugeeId, setRefugeeId] = useState('')
   const [remarks, setRemarks] = useState('')
   const [docFile, setDocFile] = useState<File | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<{ title: string; msg: string } | null>(null)
+  function clearError(field: string) { setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
   // Supporting-document preview — same popup as Student Profile's refugee
   // row. Images render as <img>; anything else (PDF, etc.) goes in an
   // iframe and relies on the browser's viewer.
@@ -62,6 +68,8 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
     setDocFile(null)
     setDocPreviewOpen(false)
     setEditing(false)
+    setErrors({})
+    setFailure(null)
   }, [isOpen])
 
   if (!isOpen || !studentGuid) return null
@@ -87,16 +95,20 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
     setRefugeeId(refugeeDetail?.refugeeId ?? '')
     setRemarks(refugeeDetail?.remarks ?? '')
     setDocFile(null)
+    setErrors({})
     setEditing(true)
   }
 
   function handleSave() {
     if (!studentGuid) return
-    if (!countryGuid) { showToast('Country is required.', 'warn'); return }
-    if (!refugeeId.trim()) { showToast('Refugee ID is required.', 'warn'); return }
-    if (refugeeId.trim().length > 20) { showToast('Refugee ID must be 20 characters or fewer.', 'warn'); return }
-    if (!remarks.trim()) { showToast('Remarks are required.', 'warn'); return }
-    if (!docFile) { showToast('A supporting document is required.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!countryGuid) e.country = 'Country is required.'
+    if (!refugeeId.trim()) e.refugeeId = 'Refugee ID is required.'
+    else if (refugeeId.trim().length > 20) e.refugeeId = 'Refugee ID must be 20 characters or fewer.'
+    if (!remarks.trim()) e.remarks = 'Remarks are required.'
+    if (!docFile) e.document = 'A supporting document is required.'
+    setErrors(e)
+    if (Object.keys(e).length || !docFile) { scrollToFirstError(e); return }
     const guid = studentGuid
     const payload = { studentGuid: guid, countryGuid, refugeeId: refugeeId.trim(), remarks: remarks.trim(), document: docFile }
     // Both assign and edit only raise a request now — it takes effect once
@@ -104,12 +116,12 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
     if (editing) {
       updateRefugeeStatus.mutate(payload, {
         onSuccess: () => goToApproval(guid, 'updated'),
-        onError: (error: Error) => showToast(error.message || 'Could not update refugee status', 'err'),
+        onError: (error: Error) => setFailure({ title: "Couldn't Update Refugee Status", msg: error.message || 'Could not update refugee status' }),
       })
     } else {
       assignRefugeeStatus.mutate(payload, {
         onSuccess: () => goToApproval(guid, 'submitted'),
-        onError: (error: Error) => showToast(error.message || 'Could not assign refugee status', 'err'),
+        onError: (error: Error) => setFailure({ title: "Couldn't Grant Refugee Status", msg: error.message || 'Could not assign refugee status' }),
       })
     }
   }
@@ -119,11 +131,21 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
     const guid = studentGuid
     removeRefugeeStatus.mutate(guid, {
       onSuccess: () => goToFeeTransfer(guid),
-      onError: (error: Error) => showToast(error.message || 'Could not remove refugee status', 'err'),
+      onError: (error: Error) => setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' }),
     })
   }
 
   const saving = assignRefugeeStatus.isPending || updateRefugeeStatus.isPending
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title={failure.title} subtitle={failure.msg} onClose={() => setFailure(null)} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -159,15 +181,16 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
                   placeholder="-- Select Country --"
                   options={countryOptions}
                   value={countryGuid}
-                  onChange={setCountryGuid}
+                  onChange={v => { setCountryGuid(v); clearError('country') }}
                 />
+                <FieldError msg={errors.country} />
               </div>
-              <div className="fg"><label className="lbl">Refugee ID <span className="req">*</span></label><input className="ctrl" maxLength={20} value={refugeeId} onChange={e => setRefugeeId(e.target.value)} placeholder="Refugee document/registration number" /></div>
-              <div className="fg"><label className="lbl">Remarks <span className="req">*</span></label><textarea className="ctrl" rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="e.g. UNHCR verified" /></div>
+              <div className="fg"><label className="lbl">Refugee ID <span className="req">*</span></label><input className="ctrl" maxLength={20} value={refugeeId} aria-invalid={!!errors.refugeeId} onChange={e => { setRefugeeId(e.target.value); clearError('refugeeId') }} placeholder="Refugee document/registration number" /><FieldError msg={errors.refugeeId} /></div>
+              <div className="fg"><label className="lbl">Remarks <span className="req">*</span></label><textarea className="ctrl" rows={2} value={remarks} aria-invalid={!!errors.remarks} onChange={e => { setRemarks(e.target.value); clearError('remarks') }} placeholder="e.g. UNHCR verified" /><FieldError msg={errors.remarks} /></div>
               <div className="fg">
                 <label className="lbl">Supporting Document <span className="req">*</span></label>
                 <div className="file-zone">
-                  <input type="file" onChange={e => setDocFile(e.target.files?.[0] ?? null)} />
+                  <input type="file" onChange={e => { setDocFile(e.target.files?.[0] ?? null); clearError('document') }} />
                   <div className="file-zone-icon"><i className="lni lni-files"></i></div>
                   {docFile
                     // .fz-uploaded is display:none by default (the old
@@ -178,13 +201,14 @@ export function StudentRefugeeModal({ isOpen, onClose, showToast, studentGuid, s
                     {editing ? 'Required — upload the document again, it replaces the one on record' : 'Required — the request is rejected without it'}
                   </p>
                 </div>
+                <FieldError msg={errors.document} />
               </div>
             </>
           )}
         </div>
         <div className="modal-footer">
           {editing
-            ? <button className="btn btn-neu" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
+            ? <button className="btn btn-neu" onClick={() => { setEditing(false); setErrors({}) }} disabled={saving}>Cancel</button>
             : <button className="btn btn-neu" onClick={onClose}>Close</button>}
           {!isLoading && (
             refugeeDetail && !editing ? (

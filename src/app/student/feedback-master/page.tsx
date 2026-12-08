@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { AuthError } from '@/lib/api/client'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
@@ -60,6 +61,9 @@ export default function FeedbackMasterPage() {
   const queryClient = useQueryClient()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Save successes (feedback / question). Failures stay inline in their form;
+  // deletes stay toasts, as on every other master.
+  const [saved, setSaved] = useState<{ title: string; msg: string } | null>(null)
 
   // ---- Intake (page-level context) ----------------------------------------
   const { data: intakes = [] } = useIntakesDropdown()
@@ -112,7 +116,7 @@ export default function FeedbackMasterPage() {
     setDetailErrors(errs)
     if (errs.length) return
     updateFeedback.mutate({ feedbackGuid: detail.feedbackGuid, input: { description: desc, assessmentTypeGuid: typeGuid } }, {
-      onSuccess: () => showToast('Feedback updated successfully.', 'ok'),
+      onSuccess: () => setSaved({ title: 'Feedback Updated!', msg: 'The feedback form has been saved.' }),
       onError: e => setDetailErrors(errorLines(e, 'Could not update the feedback.')),
     })
   }
@@ -143,7 +147,7 @@ export default function FeedbackMasterPage() {
     createFeedback.mutate({ code, description: desc, assessmentTypeGuid: newType, intakeGuid }, {
       onSuccess: created => {
         setCreateOpen(false)
-        showToast('Feedback created successfully.', 'ok')
+        setSaved({ title: 'Feedback Created!', msg: 'You can add its questions now.' })
         // Open the new form so questions can be added straight away.
         setSelectedGuid(created.feedbackGuid)
       },
@@ -245,12 +249,12 @@ export default function FeedbackMasterPage() {
           ? { questionText: null, questionType: null, sortOrder: sort }
           : { questionText: text, questionType: qType as FeedbackQuestionType, sortOrder: sort },
       }, {
-        onSuccess: () => { showToast('Question updated.', 'ok'); resetQuestionForm() },
+        onSuccess: () => { setSaved({ title: 'Question Updated!', msg: 'The question has been saved.' }); resetQuestionForm() },
         onError: e => setQErrors(errorLines(e, 'Could not update the question.')),
       })
     } else {
       addQuestion.mutate({ feedbackGuid: selectedGuid, input: { questionText: text, questionType: qType as FeedbackQuestionType, sortOrder: sort } }, {
-        onSuccess: () => { showToast('Question added.', 'ok'); resetQuestionForm() },
+        onSuccess: () => { setSaved({ title: 'Question Added!', msg: 'The question has been added to this feedback form.' }); resetQuestionForm() },
         onError: e => setQErrors(errorLines(e, 'Could not add the question.')),
       })
     }
@@ -511,6 +515,7 @@ export default function FeedbackMasterPage() {
       )}
 
       <Toast toast={toast} />
+      {saved && <SuccessPopupModal title={saved.title} subtitle={saved.msg} onClose={() => setSaved(null)} />}
     </>
   )
 }

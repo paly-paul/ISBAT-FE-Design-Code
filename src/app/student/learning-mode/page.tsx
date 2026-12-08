@@ -2,7 +2,9 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { SearchSelect } from '@/components/SearchSelect'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
@@ -42,8 +44,9 @@ function LearningModeContent() {
   // deep-link convention Student Master's own "View" action uses to reach
   // Profile itself.
   const studentGuidParam = searchParams.get('studentGuid')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  function clearError(field: string) { setErrors(p => (p[field] ? { ...p, [field]: '' } : p)) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const [student, setStudent] = useState<StudentDto | null>(null)
   // Deep-link fetch: only run if the page opened with a ?studentGuid= param
@@ -82,7 +85,7 @@ function LearningModeContent() {
     : detail?.learningModeLabel ?? (detail as any)?.learningMode ?? (student as any)?.learningMode ?? 'Not set'
 
   function resetForm() {
-    setRemarks(''); setDocFile(null); setFileInputKey(k => k + 1)
+    setRemarks(''); setDocFile(null); setFileInputKey(k => k + 1); setErrors({})
   }
 
   function handleLoad(s: StudentDto) { setStudent(s); resetForm() }
@@ -95,17 +98,20 @@ function LearningModeContent() {
 
   function handleSubmit() {
     if (!permissions.submit || !student) return
-    if (!selectedMode) { showToast('Please select a learning mode.', 'warn'); return }
-    if (detail?.learningMode != null && String(detail.learningMode) === selectedMode) { showToast('The student is already in this learning mode.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!selectedMode) e.mode = 'Please select a learning mode.'
+    else if (detail?.learningMode != null && String(detail.learningMode) === selectedMode) e.mode = 'The student is already in this learning mode.'
     // Optional on the API, required here so every request carries a reason.
-    if (!remarks.trim()) { showToast('Remarks are required.', 'warn'); return }
-    if (remarks.trim().length > REMARKS_MAX) { showToast(`Remarks must be ${REMARKS_MAX} characters or fewer.`, 'warn'); return }
-    if (!docFile) { showToast('A supporting document is required.', 'warn'); return }
+    if (!remarks.trim()) e.remarks = 'Remarks are required.'
+    else if (remarks.trim().length > REMARKS_MAX) e.remarks = `Remarks must be ${REMARKS_MAX} characters or fewer.`
+    if (!docFile) e.document = 'A supporting document is required.'
+    setErrors(e)
+    if (Object.keys(e).length || !docFile) { scrollToFirstError(e); return }
     applyChange.mutate(
       { studentGuid: student.studentGuid, input: { requestedLearningMode: Number(selectedMode), remarks: remarks.trim(), document: docFile } },
       {
-        onSuccess: () => { resetForm(); showToast('Mode change submitted for approval.', 'ok') },
-        onError: (error: Error) => showToast(error.message || 'Could not submit the request.', 'error'),
+        onSuccess: () => { resetForm(); setResult({ ok: true, title: 'Request Submitted!', msg: 'The learning mode change has been sent for approval.' }) },
+        onError: (error: Error) => setResult({ ok: false, title: "Couldn't Submit Request", msg: error.message || 'Could not submit the request.' }),
       },
     )
   }
@@ -155,19 +161,21 @@ function LearningModeContent() {
                   placeholder="— Select mode —"
                   options={options.map(o => ({ value: String(o.value), label: o.label }))}
                   value={selectedMode}
-                  onChange={setSelectedMode}
+                  onChange={v => { setSelectedMode(v); clearError('mode') }}
                   disabled={isPending}
                 />
+                <FieldError msg={errors.mode} />
               </div>
               <div className="fg">
                 <label className="lbl">Remarks <span className="req">*</span></label>
-                <textarea className="ctrl" rows={3} maxLength={REMARKS_MAX} placeholder="Reason for changing the learning mode…" value={remarks} onChange={e => setRemarks(e.target.value)} disabled={isPending} />
+                <textarea className="ctrl" rows={3} maxLength={REMARKS_MAX} placeholder="Reason for changing the learning mode…" value={remarks} aria-invalid={!!errors.remarks} onChange={e => { setRemarks(e.target.value); clearError('remarks') }} disabled={isPending} />
                 <div style={{ fontSize: 11.5, color: 'var(--g500)', marginTop: 4, textAlign: 'right' }}>{remarks.length}/{REMARKS_MAX}</div>
+                <FieldError msg={errors.remarks} />
               </div>
               <div className="fg">
                 <label className="lbl">Supporting Document <span className="req">*</span></label>
                 <div className="file-zone" style={isPending ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
-                  <input key={fileInputKey} type="file" onChange={e => setDocFile(e.target.files?.[0] ?? null)} disabled={isPending} />
+                  <input key={fileInputKey} type="file" onChange={e => { setDocFile(e.target.files?.[0] ?? null); clearError('document') }} disabled={isPending} />
                   <div className="file-zone-icon"><i className="lni lni-files"></i></div>
                   {docFile
                     // .fz-uploaded is display:none by default (the old
@@ -176,6 +184,7 @@ function LearningModeContent() {
                     : <p>Click to upload a supporting document</p>}
                   <p className="text-g400" style={{ fontSize: 'var(--fs-xs)' }}>Required — e.g. proof of relocation or an employer letter</p>
                 </div>
+                <FieldError msg={errors.document} />
               </div>
               <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
                 <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
@@ -189,7 +198,7 @@ function LearningModeContent() {
           </>
         )}
       </div>
-      <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

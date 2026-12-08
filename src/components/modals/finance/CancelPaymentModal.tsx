@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { ModalProps } from '../types'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
 import { CANCEL_REASON_MAX, isRetryableVerifyError } from '@/lib/api/finance/paymentCancel'
 
 export interface CancelPaymentTarget {
@@ -20,11 +21,23 @@ interface CancelPaymentModalProps extends Omit<ModalProps, 'isOpen'> {
 // 1–200 characters). A refusal (400 with a plain message, e.g. "the resit
 // exam has already started") is shown as-is inside the dialog, so the
 // cashier can read it without losing the typed reason.
-export function CancelPaymentModal({ target, onClose, showToast, isPending, onConfirm }: CancelPaymentModalProps) {
+export function CancelPaymentModal({ target, onClose, isPending, onConfirm }: CancelPaymentModalProps) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Label of the cancelled payment, kept for the success popup.
+  const [cancelled, setCancelled] = useState<string | null>(null)
 
   if (!target) return null
+
+  if (cancelled) {
+    return (
+      <SuccessPopupModal
+        title="Payment Cancelled!"
+        subtitle={`${cancelled} has been cancelled.`}
+        onClose={() => { setCancelled(null); onClose() }}
+      />
+    )
+  }
 
   // "…could not be verified. Please try again." — nothing was changed, so
   // the button becomes Try Again and resends with the same reason.
@@ -43,9 +56,8 @@ export function CancelPaymentModal({ target, onClose, showToast, isPending, onCo
     setError(null)
     try {
       await onConfirm(trimmed)
-      showToast('Payment cancelled.', 'success')
       setReason('')
-      onClose()
+      setCancelled(target!.label)
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Failed to cancel the payment. Please try again.')
     }

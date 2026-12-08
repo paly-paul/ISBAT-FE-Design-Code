@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -119,6 +120,7 @@ function ProgTransferContent() {
   useEffect(() => { setTargetBatch('') }, [targetSemester])
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
   function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
     setStudent(null); setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks('')
@@ -140,11 +142,11 @@ function ProgTransferContent() {
         // invalidates detail/history, so the panel and history table refetch and
         // show the new programme. Only the transfer form itself resets.
         onSuccess: result => {
-          showToast(`Programme transfer executed — ${result.programTransferCode}`, 'ok')
+          setResult({ ok: true, title: 'Programme Transfer Done!', msg: `Transfer ${result.programTransferCode} has been recorded.` })
           setConfirmOpen(false)
           setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks('')
         },
-        onError: (error: Error) => { showToast(error.message || 'Could not execute programme transfer', 'err'); setConfirmOpen(false) },
+        onError: (error: Error) => { setResult({ ok: false, title: "Couldn't Transfer Programme", msg: error.message || 'Could not execute programme transfer' }); setConfirmOpen(false) },
       }
     )
   }
@@ -271,6 +273,7 @@ function ProgTransferContent() {
         </div>
       )}
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

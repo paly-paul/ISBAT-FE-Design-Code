@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -39,6 +40,7 @@ function PassoutConfirmationContent() {
 
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const [selectedGuid, setSelectedGuid] = useState<string | null>(() => searchParams.get('studentGuid'))
 
@@ -91,7 +93,7 @@ function PassoutConfirmationContent() {
           })
         },
         onError: (error: Error) => {
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Could not confirm Passout. Please try again.'), 'err')
+          setResult({ ok: false, title: "Couldn't Confirm Passout", msg: error instanceof AuthError ? error.message : (error.message || 'Could not confirm Passout. Please try again.') })
         },
       },
     )
@@ -274,6 +276,7 @@ function PassoutConfirmationContent() {
       )}
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

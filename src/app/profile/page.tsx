@@ -357,15 +357,13 @@ export default function ProfilePage() {
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   // Rejects on failure so the photo modal stays open for another try.
+  // The photo popup shows the result itself — success popup, or this
+  // message in its failure popup. validation_error carries the server's own
+  // wording (type / size).
   function handlePhoto(file: File) {
-    return updatePhoto.mutateAsync(file).then(
-      () => showToast('Photo updated', 'ok'),
-      (err: unknown) => {
-        // validation_error carries the server's own wording (type / size).
-        showToast(profileErrorMessage(err) || 'Couldn’t save your photo. Please try again.', 'err')
-        throw err
-      },
-    )
+    return updatePhoto.mutateAsync(file).catch((err: unknown) => {
+      throw new Error(profileErrorMessage(err) || 'Couldn’t save your photo. Please try again.')
+    })
   }
 
   // Field problems show under their field; anything else is a toast. A 401
@@ -670,7 +668,7 @@ export default function ProfilePage() {
           action={{ label: 'Change photo', icon: 'lni-camera', onClick: () => { setPhotoViewOpen(false); setPhotoModalOpen(true) } }}
         />
       )}
-      <ChangePhotoModal isOpen={photoModalOpen} onClose={() => setPhotoModalOpen(false)} showToast={showToast} onPhoto={handlePhoto} />
+      <ChangePhotoModal isOpen={photoModalOpen} onClose={() => setPhotoModalOpen(false)} onPhoto={handlePhoto} />
       <Toast toast={toast} />
     </>
   )

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ActionMenu } from '@/components/ActionMenu'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { StudentTimeline } from '@/components/student/StudentTimeline'
@@ -198,15 +199,12 @@ function StudentProfileContent() {
   const hasHeroPhoto = !!photoUrl && !heroPhotoError
   const updatePhoto = useUpdateStudentPhoto(effectiveStudentGuid ?? null)
 
-  // Rejects on failure so the photo popup stays open for another try.
+  // The photo popup shows the result itself — success popup, or the
+  // rejection's message in its failure popup (and stays open to try again).
   function handlePhoto(file: File) {
-    return updatePhoto.mutateAsync(file).then(
-      () => showToast('Photo updated', 'ok'),
-      (err: any) => {
-        showToast(err?.message || 'Couldn’t save the photo. Please try again.', 'err')
-        throw err
-      },
-    )
+    return updatePhoto.mutateAsync(file).catch((err: any) => {
+      throw new Error(err?.message || 'Couldn’t save the photo. Please try again.')
+    })
   }
 
   // Sponsor is read-only here (assign/change lives in Student Master's
@@ -282,6 +280,8 @@ function StudentProfileContent() {
 
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Outcome of the ID card actions (issue / renew / update dates).
+  const [cardResult, setCardResult] = useState<ActionResult | null>(null)
 
   useEffect(() => {
     if (!student) return
@@ -363,8 +363,8 @@ function StudentProfileContent() {
     issueOrRenewIdCard.mutate(
       { studentGuid: student.studentGuid, joiningDate: payloadJoining, expiryDate: payloadExpiry, remarks: cardRemarks || null, isRenewal: isRenew },
       {
-        onSuccess: () => showToast(isRenew ? 'ID card renewed' : 'ID card issued', 'ok'),
-        onError: (err: any) => showToast(err?.message || 'Could not issue ID card', 'err'),
+        onSuccess: () => setCardResult({ ok: true, title: isRenew ? 'ID Card Renewed!' : 'ID Card Issued!', msg: isRenew ? "The student's ID card has been renewed." : "The student's ID card has been issued." }),
+        onError: (err: any) => setCardResult({ ok: false, title: isRenew ? "Couldn't Renew ID Card" : "Couldn't Issue ID Card", msg: err?.message || 'Could not issue ID card' }),
       },
     )
   }
@@ -374,7 +374,7 @@ function StudentProfileContent() {
     if (currentCard) {
       updateIdCardDates.mutate(
         { cardIssueId: currentCard.cardIssueId, payload: { joiningDate, expiryDate } },
-        { onSuccess: () => showToast('Card dates updated', 'ok'), onError: () => showToast('Could not update card dates', 'err') },
+        { onSuccess: () => setCardResult({ ok: true, title: 'Card Dates Updated!', msg: 'The ID card dates have been saved.' }), onError: () => setCardResult({ ok: false, title: "Couldn't Update Card Dates", msg: 'Could not update card dates' }) },
       )
     } else {
       handleIssueCard()
@@ -387,7 +387,7 @@ function StudentProfileContent() {
     const payloadExpiry = expiryDate ? (expiryDate.includes('T') ? expiryDate : `${expiryDate}T00:00:00`) : null
     issueOrRenewIdCard.mutate(
       { studentGuid: student.studentGuid, joiningDate: payloadJoining, expiryDate: payloadExpiry, remarks: cardRemarks || null, isRenewal: true },
-      { onSuccess: () => showToast('Card renewed', 'ok'), onError: (err: any) => showToast(err?.message || 'Could not renew card', 'err') },
+      { onSuccess: () => setCardResult({ ok: true, title: 'ID Card Renewed!', msg: "The student's ID card has been renewed." }), onError: (err: any) => setCardResult({ ok: false, title: "Couldn't Renew ID Card", msg: err?.message || 'Could not renew card' }) },
     )
   }
 
@@ -929,8 +929,9 @@ function StudentProfileContent() {
           action={permissions.edit ? { label: 'Change photo', icon: 'lni-camera', onClick: () => { setPhotoViewOpen(false); setPhotoModalOpen(true) } } : undefined}
         />
       )}
-      <ChangePhotoModal isOpen={photoModalOpen && !!student} onClose={() => setPhotoModalOpen(false)} showToast={showToast} onPhoto={handlePhoto} />
+      <ChangePhotoModal isOpen={photoModalOpen && !!student} onClose={() => setPhotoModalOpen(false)} onPhoto={handlePhoto} />
       <Toast toast={toast} />
+      <ResultPopup result={cardResult} onClose={() => setCardResult(null)} />
     </>
   )
 }

@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import DatePicker from '@/components/DatePicker'
+import { FieldError } from '@/components/FieldError'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { usePassoutLibraryDepositSearch, usePassoutLibraryDepositByStudent } from '@/hooks/academic/useRefundSearch'
 import { PassoutLedgerLineDto, PassoutLibraryDepositRefundCandidateDto } from '@/lib/api/academic/refundSearch'
@@ -120,7 +123,7 @@ interface PassoutLibraryDepositTabProps {
   useMock?: boolean
 }
 
-export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock = false }: PassoutLibraryDepositTabProps) {
+export function PassoutLibraryDepositTab({ permissionsCreate, useMock = false }: PassoutLibraryDepositTabProps) {
   const [mode, setMode] = useState<'bulk' | 'single'>('single')
 
   function switchMode(next: 'bulk' | 'single') {
@@ -312,6 +315,10 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
   const [remarks, setRemarks] = useState('')
   const [results, setResults] = useState<RefundResultLine[] | null>(null)
   const [isSingleSubmitting, setIsSingleSubmitting] = useState(false)
+  const [dateError, setDateError] = useState<string | null>(null)
+  // Outcome of a submit — all lines refunded (success popup), or some / all
+  // failed (failure popup; the results card below lists each line).
+  const [outcome, setOutcome] = useState<{ ok: boolean; title: string; msg: string } | null>(null)
 
   const bulkRefund = useBulkRefundPassoutLibraryDeposit()
   const createRefund = useCreateRefund()
@@ -327,16 +334,16 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
     }))
     setResults(withRows)
     const failCount = res.filter(r => !r.success).length
-    if (failCount === 0) showToast(`Refunded ${res.length} line(s) successfully.`, 'success')
-    else showToast(`${res.length - failCount} of ${res.length} line(s) refunded — ${failCount} failed. Failed lines are still selected.`, 'warn')
+    if (failCount === 0) setOutcome({ ok: true, title: 'Refunds Recorded!', msg: `Refunded ${res.length} line(s) successfully.` })
+    else setOutcome({ ok: false, title: failCount === res.length ? "Couldn't Record Refunds" : 'Some Refunds Failed', msg: `${res.length - failCount} of ${res.length} line(s) refunded — ${failCount} failed. Failed lines are still selected; see the results below.` })
     setSelectedLines(new Map(withRows.flatMap(r => (!r.success && r.row ? [[r.row.key, r.row] as const] : []))))
     if (failCount === 0) setRemarks('')
   }
 
   function handleBulkSubmit() {
-    if (!permissionsCreate) { showToast('You do not have permission to create refunds.', 'warn'); return }
-    if (selectedRows.length === 0) { showToast('Select at least one line to refund.', 'warn'); return }
-    if (!refundDate) { showToast('Please select a refund date.', 'warn'); return }
+    // The Refund button is disabled without permission or a selected line.
+    if (!permissionsCreate || selectedRows.length === 0) return
+    if (!refundDate) { setDateError('Please select a refund date.'); return }
 
     const lines: BulkRefundLineInput[] = selectedRows.map(r => ({
       applicationGuid: r.applicationGuid as string,
@@ -356,7 +363,7 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
 
     bulkRefund.mutate(lines, {
       onSuccess: res => onSubmitDone(res, selectedRows),
-      onError: () => showToast('Bulk refund request failed. Please try again.', 'error'),
+      onError: () => setOutcome({ ok: false, title: "Couldn't Record Refunds", msg: 'Bulk refund request failed. Please try again.' }),
     })
   }
 
@@ -366,9 +373,9 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
   // aggregates the outcomes into the same result shape the bulk endpoint
   // returns so the results card below can stay identical either way.
   function handleSingleSubmit() {
-    if (!permissionsCreate) { showToast('You do not have permission to create refunds.', 'warn'); return }
-    if (selectedRows.length === 0) { showToast('Select at least one line to refund.', 'warn'); return }
-    if (!refundDate) { showToast('Please select a refund date.', 'warn'); return }
+    // The Refund button is disabled without permission or a selected line.
+    if (!permissionsCreate || selectedRows.length === 0) return
+    if (!refundDate) { setDateError('Please select a refund date.'); return }
 
     const submissions = selectedRows.map(r => ({
       applicationGuid: r.applicationGuid as string,
@@ -465,7 +472,8 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
       <div className="mb-[14px]">
         <div className="fg">
           <div className="lbl">Refund Date <span className="req">*</span></div>
-          <DatePicker value={refundDate} onChange={setRefundDate} />
+          <DatePicker value={refundDate} onChange={v => { setRefundDate(v); setDateError(null) }} hasError={!!dateError} />
+          <FieldError msg={dateError} />
         </div>
         <div className="fg">
           <div className="lbl">Remarks</div>
@@ -800,6 +808,14 @@ export function PassoutLibraryDepositTab({ showToast, permissionsCreate, useMock
               </tbody>
             </table>
           </ScrollTable>
+        </div>
+      )}
+      {outcome?.ok && <SuccessPopupModal title={outcome.title} subtitle={outcome.msg} onClose={() => setOutcome(null)} />}
+      {outcome && !outcome.ok && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <FailurePopup title={outcome.title} subtitle={outcome.msg} onClose={() => setOutcome(null)} />
+          </div>
         </div>
       )}
     </div>

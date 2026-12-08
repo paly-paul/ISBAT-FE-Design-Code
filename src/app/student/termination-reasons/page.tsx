@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
@@ -25,6 +27,8 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Save outcome (add/edit). Deletes stay toasts, as on every other master.
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const [search, setSearch] = useState('')
   const [committedSearch, setCommittedSearch] = useState('')
@@ -54,22 +58,24 @@ export default function Page() {
 
   const [formModal, setFormModal] = useState<{ mode: 'add' | 'edit'; row?: TerminationReasonDto } | null>(null)
   const [reasonName, setReasonName] = useState('')
+  const [nameError, setNameError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TerminationReasonDto | null>(null)
 
-  function openAdd() { setFormModal({ mode: 'add' }); setReasonName('') }
-  function openEdit(row: TerminationReasonDto) { setFormModal({ mode: 'edit', row }); setReasonName(row.reasonName) }
+  function openAdd() { setFormModal({ mode: 'add' }); setReasonName(''); setNameError(null) }
+  function openEdit(row: TerminationReasonDto) { setFormModal({ mode: 'edit', row }); setReasonName(row.reasonName); setNameError(null) }
 
   function saveReason() {
     const name = reasonName.trim()
-    if (!name) { showToast('Reason name is required.', 'warn'); return }
-    if (name.length > 100) { showToast('Reason name must be 100 characters or fewer.', 'warn'); return }
+    if (!name) { setNameError('Reason name is required.'); return }
+    if (name.length > 100) { setNameError('Reason name must be 100 characters or fewer.'); return }
+    const isAdd = formModal?.mode === 'add'
 
     const onDone = {
       onSuccess: () => {
-        showToast(formModal?.mode === 'add' ? 'Termination reason added.' : 'Termination reason updated.', 'success')
+        setResult({ ok: true, title: isAdd ? 'Termination Reason Added!' : 'Termination Reason Updated!', msg: `"${name}" has been saved.` })
         setFormModal(null)
       },
-      onError: (error: Error) => showToast(error.message || 'Could not save termination reason.', 'error'),
+      onError: (error: Error) => setResult({ ok: false, title: "Couldn't Save Termination Reason", msg: error.message || 'Could not save termination reason.' }),
     }
     if (formModal?.mode === 'add') createReason.mutate({ reasonName: name }, onDone)
     else if (formModal?.row) updateReason.mutate({ guid: formModal.row.terminationReasonGuid, input: { reasonName: name } }, onDone)
@@ -162,9 +168,11 @@ export default function Page() {
                   placeholder="e.g. Fake Certificate"
                   maxLength={100}
                   value={reasonName}
-                  onChange={e => setReasonName(e.target.value)}
+                  aria-invalid={!!nameError}
+                  onChange={e => { setReasonName(e.target.value); setNameError(null) }}
                   autoFocus
                 />
+                <FieldError msg={nameError} />
               </div>
             </div>
             <div className="modal-footer">
@@ -196,6 +204,7 @@ export default function Page() {
       )}
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

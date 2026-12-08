@@ -1076,8 +1076,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
     const nonBlankStructures = feeStructures.filter(s => !feeStructureIsBlank(s))
     if (nonBlankStructures.length === 0) {
-      showToast('Programme updated successfully', 'success')
-      handleClose()
+      setSaved(true)
       router.push('/academic/programme-master')
       return
     }
@@ -1146,8 +1145,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           await saveFeeStructureComplete.mutateAsync(input)
         }
       }
-      showToast('Programme updated successfully', 'success')
-      handleClose()
+      setSaved(true)
       router.push('/academic/programme-master')
     } catch (err) {
       const code = err instanceof AuthError ? err.code : undefined

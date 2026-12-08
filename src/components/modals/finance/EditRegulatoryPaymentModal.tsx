@@ -6,6 +6,10 @@ import DatePicker from '@/components/DatePicker'
 import { useUpdateRegulatoryPayment, PaymentCategory, RegulatoryPaymentHistoryEntry } from '@/hooks/finance/useNcheGuildPayment'
 import { digitsOnly, REFERENCE_FIELD, REFERENCE_MAX, REFERENCE_REQUIRED, regulatoryErrorField, validateReference } from '@/lib/api/finance/ncheGuildPayment'
 import { isRetryableVerifyError } from '@/lib/api/finance/paymentCancel'
+import { FieldError } from '@/components/FieldError'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 
 interface EditRegulatoryPaymentModalProps extends ModalProps {
   target: RegulatoryPaymentHistoryEntry | null
@@ -28,13 +32,16 @@ function isoToYmd(iso: string) {
 // here (unlike this page's own Delete, which still confirms first) —
 // correcting an amount/date/remark isn't the irreversible, cascading
 // operation Payment Console's tuition edit is, so a plain Save is enough.
-export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target, category, applicationGuid, studentGuid }: EditRegulatoryPaymentModalProps) {
+export function EditRegulatoryPaymentModal({ isOpen, onClose, target, category, applicationGuid, studentGuid }: EditRegulatoryPaymentModalProps) {
   const [amount, setAmount] = useState('')
   const [payDate, setPayDate] = useState('')
   const [pnrNumber, setPnrNumber] = useState('')
   const [remarks, setRemarks] = useState('')
   const [bankDeposit, setBankDeposit] = useState('')
   const [referenceError, setReferenceError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
   // "The student's semesters could not be verified. Please try again." —
   // shown inline with a Try Again button instead of a toast.
   const [retryError, setRetryError] = useState<string | null>(null)
@@ -48,6 +55,9 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target,
       setBankDeposit(target.bankDeposit ?? '')
       setReferenceError(null)
       setRetryError(null)
+      setErrors({})
+      setSavedMsg(null)
+      setFailure(null)
     }
   }, [isOpen, target])
 
@@ -62,13 +72,15 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target,
   function handleSave() {
     if (!target || !applicationGuid) return
     const amt = parseFloat(amount)
-    if (!amount.trim() || isNaN(amt) || amt <= 0) { showToast('Amount must be greater than 0.', 'warn'); return }
-    if (!payDate) { showToast('Please select a payment date.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!amount.trim() || isNaN(amt) || amt <= 0) e.amount = 'Amount must be greater than 0.'
+    if (!payDate) e.payDate = 'Please select a payment date.'
     const refError = category === 'nche'
       ? validateReference(category, pnrNumber, target.pnrNumber)
       : validateReference(category, bankDeposit)
+    setErrors(e)
     setReferenceError(refError)
-    if (refError) return
+    if (Object.keys(e).length || refError) { scrollToFirstError({ ...e, ...(refError ? { reference: refError } : {}) }); return }
 
     const categoryFields = category === 'nche'
       ? { pnrNumber: pnrNumber.trim() || null, remarks: remarks.trim() || null }
@@ -79,8 +91,7 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target,
       { paymentGuid: target.paymentGuid, input: { amount: amt, payDate, ...categoryFields }, applicationGuid, studentGuid },
       {
         onSuccess: result => {
-          showToast(`${CATEGORY_LABEL[category]} payment updated — remaining balance ${result.remainingBalance.toLocaleString()}.`, 'success')
-          handleClose()
+          setSavedMsg(`Remaining balance: ${result.remainingBalance.toLocaleString()}.`)
         },
         onError: (error: Error) => {
           // Same "not a multiple of the configured rate"/"exceeds
@@ -89,9 +100,23 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target,
           // A bad reference goes under its field.
           if (regulatoryErrorField(error.message || '') === 'reference') { setReferenceError(error.message); return }
           if (isRetryableVerifyError(error.message)) { setRetryError(error.message); return }
-          showToast(error.message || `Failed to update ${CATEGORY_LABEL[category]} payment. Please try again.`, 'error')
+          setFailure(error.message || `Failed to update ${CATEGORY_LABEL[category]} payment. Please try again.`)
         },
       },
+    )
+  }
+
+  if (savedMsg) {
+    return <SuccessPopupModal title={`${CATEGORY_LABEL[category]} Payment Updated!`} subtitle={savedMsg} onClose={handleClose} />
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title={`Couldn't Update ${CATEGORY_LABEL[category]} Payment`} subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
     )
   }
 
@@ -106,12 +131,14 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, showToast, target,
           <div className="g2 mb-[14px]">
             <div className="fg">
               <div className="lbl">Amount <span className="req">*</span></div>
-              <input className="ctrl" type="number" value={amount} onChange={e => setAmount(stripLeadingZeros(e.target.value))} />
+              <input className="ctrl" type="number" value={amount} aria-invalid={!!errors.amount} onChange={e => { setAmount(stripLeadingZeros(e.target.value)); setErrors(p => ({ ...p, amount: '' })) }} />
+              <FieldError msg={errors.amount} />
               <div className="text-g400 mt-1" style={{ fontSize: 11 }}>Must be a multiple of the configured {CATEGORY_LABEL[category]} rate — enforced server-side.</div>
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
-              <DatePicker value={payDate} onChange={setPayDate} />
+              <DatePicker value={payDate} onChange={v => { setPayDate(v); setErrors(p => ({ ...p, payDate: '' })) }} hasError={!!errors.payDate} />
+              <FieldError msg={errors.payDate} />
             </div>
           </div>
           <div className="fg mb-[14px]">

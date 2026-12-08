@@ -353,8 +353,8 @@ export default function ExamGrievancesPage() {
                           <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--g500)' }}>{g.studentNum ?? '—'}</div>
                         </td>
                         <td>
-                          <div>{g.programCode ?? '—'}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--g500)' }}>{g.batchCode ?? '—'}</div>
+                          <div className="truncate" style={{ maxWidth: 240 }} title={g.programName ?? undefined}>{g.programName ?? '—'}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--g500)' }}><span className="font-mono">{g.programCode ?? '—'}</span> · {g.batchCode ?? '—'}</div>
                         </td>
                         <td style={{ maxWidth: 260 }}>
                           <div className="truncate" title={g.unitName ?? undefined}>{g.unitName ?? '—'}</div>

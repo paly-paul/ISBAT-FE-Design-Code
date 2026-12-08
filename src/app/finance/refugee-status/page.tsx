@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Toast } from '@/components/Toast'
 import { SearchSelect } from '@/components/SearchSelect'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
@@ -9,6 +8,9 @@ import { useStudentRefugeeDetails, useAssignRefugeeStatus, useUpdateRefugeeStatu
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { StudentDto } from '@/lib/api/student/student'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { FieldError } from '@/components/FieldError'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
 // Finance's own entry point to the refugee-status workflow — the same
 // grant / view / edit / remove operations as Student Master's
@@ -20,8 +22,10 @@ export default function FinanceRefugeeStatusPage() {
   const router = useRouter()
   // Grant → add, Edit → edit, Remove → delete (menu permissions).
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Field checks show under each field; a refused save shows the failure popup.
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<{ title: string; msg: string } | null>(null)
+  function clearError(field: string) { setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
 
   const [student, setStudent] = useState<StudentDto | null>(null)
   const studentGuid = student?.studentGuid ?? null
@@ -58,6 +62,7 @@ export default function FinanceRefugeeStatusPage() {
     setFileInputKey(k => k + 1)
     setDocPreviewOpen(false)
     setEditing(false)
+    setErrors({})
   }
 
   function handleLoad(s: StudentDto) { setStudent(s); resetForm() }
@@ -81,16 +86,20 @@ export default function FinanceRefugeeStatusPage() {
     setRemarks(refugeeDetail?.remarks ?? '')
     setDocFile(null)
     setFileInputKey(k => k + 1)
+    setErrors({})
     setEditing(true)
   }
 
   function handleSave() {
     if (!studentGuid) return
-    if (!countryGuid) { showToast('Country is required.', 'warn'); return }
-    if (!refugeeId.trim()) { showToast('Refugee ID is required.', 'warn'); return }
-    if (refugeeId.trim().length > 20) { showToast('Refugee ID must be 20 characters or fewer.', 'warn'); return }
-    if (!remarks.trim()) { showToast('Remarks are required.', 'warn'); return }
-    if (!docFile) { showToast('A supporting document is required.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!countryGuid) e.country = 'Country is required.'
+    if (!refugeeId.trim()) e.refugeeId = 'Refugee ID is required.'
+    else if (refugeeId.trim().length > 20) e.refugeeId = 'Refugee ID must be 20 characters or fewer.'
+    if (!remarks.trim()) e.remarks = 'Remarks are required.'
+    if (!docFile) e.document = 'A supporting document is required.'
+    setErrors(e)
+    if (Object.keys(e).length || !docFile) { scrollToFirstError(e); return }
     const guid = studentGuid
     const payload = { studentGuid: guid, countryGuid, refugeeId: refugeeId.trim(), remarks: remarks.trim(), document: docFile }
     // Both assign and edit only raise a request now — it takes effect once
@@ -98,12 +107,12 @@ export default function FinanceRefugeeStatusPage() {
     if (editing) {
       updateRefugeeStatus.mutate(payload, {
         onSuccess: () => goToApproval(guid, 'updated'),
-        onError: (error: Error) => showToast(error.message || 'Could not update refugee status', 'err'),
+        onError: (error: Error) => setFailure({ title: "Couldn't Update Refugee Status", msg: error.message || 'Could not update refugee status' }),
       })
     } else {
       assignRefugeeStatus.mutate(payload, {
         onSuccess: () => goToApproval(guid, 'submitted'),
-        onError: (error: Error) => showToast(error.message || 'Could not assign refugee status', 'err'),
+        onError: (error: Error) => setFailure({ title: "Couldn't Grant Refugee Status", msg: error.message || 'Could not assign refugee status' }),
       })
     }
   }
@@ -113,7 +122,7 @@ export default function FinanceRefugeeStatusPage() {
     const guid = studentGuid
     removeRefugeeStatus.mutate(guid, {
       onSuccess: () => goToFeeTransfer(guid),
-      onError: (error: Error) => showToast(error.message || 'Could not remove refugee status', 'err'),
+      onError: (error: Error) => setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' }),
     })
   }
 
@@ -178,14 +187,15 @@ export default function FinanceRefugeeStatusPage() {
                 <>
                   <div className="fg">
                     <label className="lbl">Country <span className="req">*</span></label>
-                    <SearchSelect placeholder="-- Select Country --" options={countryOptions} value={countryGuid} onChange={setCountryGuid} />
+                    <SearchSelect placeholder="-- Select Country --" options={countryOptions} value={countryGuid} onChange={v => { setCountryGuid(v); clearError('country') }} />
+                    <FieldError msg={errors.country} />
                   </div>
-                  <div className="fg"><label className="lbl">Refugee ID <span className="req">*</span></label><input className="ctrl" maxLength={20} value={refugeeId} onChange={e => setRefugeeId(e.target.value)} placeholder="Refugee document/registration number" /></div>
-                  <div className="fg"><label className="lbl">Remarks <span className="req">*</span></label><textarea className="ctrl" rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="e.g. UNHCR verified" /></div>
+                  <div className="fg"><label className="lbl">Refugee ID <span className="req">*</span></label><input className="ctrl" maxLength={20} value={refugeeId} aria-invalid={!!errors.refugeeId} onChange={e => { setRefugeeId(e.target.value); clearError('refugeeId') }} placeholder="Refugee document/registration number" /><FieldError msg={errors.refugeeId} /></div>
+                  <div className="fg"><label className="lbl">Remarks <span className="req">*</span></label><textarea className="ctrl" rows={2} value={remarks} aria-invalid={!!errors.remarks} onChange={e => { setRemarks(e.target.value); clearError('remarks') }} placeholder="e.g. UNHCR verified" /><FieldError msg={errors.remarks} /></div>
                   <div className="fg">
                     <label className="lbl">Supporting Document <span className="req">*</span></label>
                     <div className="file-zone">
-                      <input key={fileInputKey} type="file" onChange={e => setDocFile(e.target.files?.[0] ?? null)} />
+                      <input key={fileInputKey} type="file" onChange={e => { setDocFile(e.target.files?.[0] ?? null); clearError('document') }} />
                       <div className="file-zone-icon"><i className="lni lni-files"></i></div>
                       {docFile
                         // .fz-uploaded is display:none by default (the old
@@ -196,6 +206,7 @@ export default function FinanceRefugeeStatusPage() {
                         {editing ? 'Required — upload the document again, it replaces the one on record' : 'Required — the request is rejected without it'}
                       </p>
                     </div>
+                    <FieldError msg={errors.document} />
                   </div>
                 </>
               )}
@@ -217,7 +228,7 @@ export default function FinanceRefugeeStatusPage() {
                     </>
                   ) : (
                     <>
-                      {editing && <button className="btn btn-neu" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>}
+                      {editing && <button className="btn btn-neu" onClick={() => { setEditing(false); setErrors({}) }} disabled={saving}>Cancel</button>}
                       {/* Edit mode is only reachable through Edit (edit); granting is add. */}
                       {(editing || permissions.add) && (
                         <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
@@ -249,7 +260,13 @@ export default function FinanceRefugeeStatusPage() {
           </div>
         </div>
       )}
-      <Toast toast={toast} />
+      {failure && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <FailurePopup title={failure.title} subtitle={failure.msg} onClose={() => setFailure(null)} />
+          </div>
+        </div>
+      )}
     </>
   )
 }

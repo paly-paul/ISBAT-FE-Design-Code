@@ -193,8 +193,8 @@ export default function ResitIaResultsPage() {
     setExporting(true)
     try {
       const all = await getAllResitIaResults(baseParams)
-      const header = ['SL NO', 'STUDENT NUMBER', 'STUDENT NAME', 'PROGRAMME', 'COURSE UNIT', 'MARK SCORED', 'MAX MARK']
-      const body = all.map((r, i) => [i + 1, r.studentNum ?? '', r.studentName ?? '', r.programCode ?? '', r.unitName ?? '', r.mark, r.maxMark])
+      const header = ['SL NO', 'STUDENT NUMBER', 'STUDENT NAME', 'PROGRAMME', 'COURSE UNIT CODE', 'COURSE UNIT', 'MARK SCORED', 'MAX MARK']
+      const body = all.map((r, i) => [i + 1, r.studentNum ?? '', r.studentName ?? '', r.programCode ?? '', r.unitCode ?? '', r.unitName ?? '', r.mark, r.maxMark])
       const intake = intakes.find(i => i.intakeGuid === intakeGuid)
       const type = category === 1 ? 'ClassTest' : 'CourseWork'
       saveBlob(writeWorkbook('Resit IA Result', [header, ...body]), `Resit_IA_Result_${type}_${intake?.intakeCode ?? 'session'}.xlsx`)
@@ -331,7 +331,10 @@ export default function ResitIaResultsPage() {
                           <div className="text-xs text-g500 font-mono">{r.studentNum ?? '—'}</div>
                         </td>
                         <td>{r.programCode ?? '—'}</td>
-                        <td><div className="truncate max-w-[280px]" title={r.unitName ?? undefined}>{r.unitName ?? <span className="text-g400">Unit unavailable</span>}</div></td>
+                        <td>
+                          <div className="truncate max-w-[280px]" title={r.unitName ?? undefined}>{r.unitName ?? <span className="text-g400">Unit unavailable</span>}</div>
+                          {r.unitCode && <div className="text-xs text-g500 font-mono">{r.unitCode}</div>}
+                        </td>
                         <td className="font-mono" style={{ textAlign: 'right', minWidth: 130 }}>
                           <strong>{fmtMark(r.mark)}</strong> <span className="text-g400">/ {fmtMark(r.maxMark)}</span>
                           <PercentBar mark={r.mark} max={r.maxMark} />
