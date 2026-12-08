@@ -1,9 +1,7 @@
 'use client'
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { EmptyState } from '@/components/EmptyState'
 import { Pagination } from '@/components/Pagination'
-import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
@@ -236,6 +234,8 @@ export function DashboardStatCard({
   accentClass,
   iconBgClass,
   isLoading,
+  onClick,
+  actionLabel,
 }: {
   title: string
   value: number | string
@@ -244,9 +244,32 @@ export function DashboardStatCard({
   accentClass?: string
   iconBgClass: string
   isLoading?: boolean
+  onClick?: () => void
+  actionLabel?: string
 }) {
+  const interactive = Boolean(onClick && !isLoading)
+
   return (
-    <div className={`stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px]`}>
+    <div
+      role={interactive ? 'link' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={interactive ? onClick : undefined}
+      onKeyDown={
+        interactive
+          ? e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onClick?.()
+            }
+          }
+          : undefined
+      }
+      className={`stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px] ${
+        interactive
+          ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-sm hover:-translate-y-0.5 transition-all group'
+          : ''
+      }`}
+    >
       <div>
         <div className="flex items-start justify-between gap-3 min-h-[40px]">
           <div className="text-[11px] font-bold uppercase tracking-wider text-g500 leading-snug pt-0.5">
@@ -263,7 +286,15 @@ export function DashboardStatCard({
           {isLoading ? <span className="text-g300">...</span> : value}
         </div>
       </div>
-      <div className="text-[12px] text-g500 mt-4 leading-snug">{hint}</div>
+      <div className="flex items-end justify-between gap-2 mt-4">
+        <div className="text-[12px] text-g500 leading-snug">{hint}</div>
+        {interactive && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-b600 opacity-85 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0">
+            {actionLabel ?? 'Open'}
+            <i className="lni lni-arrow-right text-[10px]" aria-hidden="true" />
+          </span>
+        )}
+      </div>
     </div>
   )
 }
@@ -345,14 +376,16 @@ export interface ScheduleRowModel {
 
 export function DashboardSchedulesPanel({
   rows,
-  courseUnitOptions,
-  courseUnitGuid,
+  courseUnitOptions = [],
+  courseUnitGuid = '',
   examType,
   publishStatus,
   onCourseUnitChange,
   onExamTypeChange,
   onPublishStatusChange,
   onClearFilters,
+  showFilters = true,
+  onRowClick,
   isLoading,
   isFetching,
   emptyTitle,
@@ -360,14 +393,16 @@ export function DashboardSchedulesPanel({
   pagination,
 }: {
   rows: ScheduleRowModel[]
-  courseUnitOptions: CourseUnitOption[]
-  courseUnitGuid: string
+  courseUnitOptions?: CourseUnitOption[]
+  courseUnitGuid?: string
   examType?: DashboardExamType
   publishStatus?: DashboardPublishStatus
-  onCourseUnitChange: (val: string) => void
-  onExamTypeChange: (val: DashboardExamType | undefined) => void
-  onPublishStatusChange: (val: DashboardPublishStatus | undefined) => void
-  onClearFilters: () => void
+  onCourseUnitChange?: (val: string) => void
+  onExamTypeChange?: (val: DashboardExamType | undefined) => void
+  onPublishStatusChange?: (val: DashboardPublishStatus | undefined) => void
+  onClearFilters?: () => void
+  showFilters?: boolean
+  onRowClick?: (row: ScheduleRowModel) => void
   isLoading: boolean
   isFetching: boolean
   emptyTitle: string
@@ -379,134 +414,173 @@ export function DashboardSchedulesPanel({
     onPageChange: (nextPage: number) => void
   }
 }) {
-  const hasFilters = Boolean(courseUnitGuid || examType !== undefined || publishStatus !== undefined)
+  const hasFilters = showFilters && Boolean(courseUnitGuid || examType !== undefined || publishStatus !== undefined)
   const totalPages = pagination ? Math.max(1, Math.ceil(pagination.totalCount / pagination.pageSize)) : 1
 
   return (
     <div className="flex flex-col gap-4">
       {/* Filter Bar: Course unit · Type · Status */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-        <div className="fg mb-0">
-          <label className="lbl">Course unit</label>
-          <SearchSelect
-            placeholder="All"
-            options={[{ value: '', label: 'All' }, ...courseUnitOptions]}
-            value={courseUnitGuid}
-            onChange={onCourseUnitChange}
-          />
+      {showFilters && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div className="fg mb-0">
+            <label className="lbl">Course unit</label>
+            <SearchSelect
+              placeholder="All"
+              options={[{ value: '', label: 'All' }, ...courseUnitOptions]}
+              value={courseUnitGuid}
+              onChange={val => onCourseUnitChange?.(val)}
+            />
+          </div>
+          <div className="fg mb-0">
+            <label className="lbl">Type</label>
+            <SearchSelect
+              placeholder="All"
+              options={SCHEDULE_TYPE_SELECT_OPTIONS}
+              value={examType !== undefined ? String(examType) : ''}
+              onChange={val => onExamTypeChange?.(val ? (Number(val) as DashboardExamType) : undefined)}
+            />
+          </div>
+          <div className="fg mb-0">
+            <label className="lbl">Status</label>
+            <SearchSelect
+              placeholder="All"
+              options={PUBLISH_STATUS_SELECT_OPTIONS}
+              value={publishStatus !== undefined ? String(publishStatus) : ''}
+              onChange={val => onPublishStatusChange?.(val !== '' ? (Number(val) as DashboardPublishStatus) : undefined)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            {hasFilters && onClearFilters && (
+              <button type="button" className="btn btn-neu btn-sm" onClick={onClearFilters}>
+                <i className="lni lni-close" aria-hidden="true" />
+                <span>Clear filters</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="fg mb-0">
-          <label className="lbl">Type</label>
-          <SearchSelect
-            placeholder="All"
-            options={SCHEDULE_TYPE_SELECT_OPTIONS}
-            value={examType !== undefined ? String(examType) : ''}
-            onChange={val => onExamTypeChange(val ? (Number(val) as DashboardExamType) : undefined)}
-          />
-        </div>
-        <div className="fg mb-0">
-          <label className="lbl">Status</label>
-          <SearchSelect
-            placeholder="All"
-            options={PUBLISH_STATUS_SELECT_OPTIONS}
-            value={publishStatus !== undefined ? String(publishStatus) : ''}
-            onChange={val => onPublishStatusChange(val !== '' ? (Number(val) as DashboardPublishStatus) : undefined)}
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          {hasFilters && (
-            <button type="button" className="btn btn-neu btn-sm" onClick={onClearFilters}>
-              <i className="lni lni-close" aria-hidden="true" />
-              <span>Clear filters</span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {isLoading ? (
-        <div className="py-12 text-center text-sm text-g500">
+        <div className="py-10 text-center text-sm text-g500">
           <span className="inline-flex items-center gap-2">
             <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
             Loading schedules…
           </span>
         </div>
+      ) : rows.length === 0 ? (
+        <div className="py-8 px-4 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 flex flex-col items-center gap-1.5">
+          <div className="w-10 h-10 rounded-full bg-slate-100 text-g400 flex items-center justify-center mb-1">
+            <i className="lni lni-calendar text-base" aria-hidden="true" />
+          </div>
+          <div className="text-sm font-semibold text-g800">
+            {hasFilters ? 'No schedules match your filters' : emptyTitle}
+          </div>
+          <div className="text-xs text-g500">
+            {hasFilters ? 'Clear filters to view all upcoming schedules.' : emptySubtitle}
+          </div>
+          {hasFilters && onClearFilters && (
+            <button type="button" className="btn btn-neu btn-sm mt-2" onClick={onClearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
       ) : (
-        <ScrollTable className="no-sticky-col">
-          <table className="w-full text-left border-collapse text-[13px]">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Course unit</th>
-                <th>Time</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody style={{ opacity: isFetching ? 0.6 : 1 }}>
-              {rows.length === 0 ? (
-                <EmptyState
-                  colSpan={5}
-                  title={hasFilters ? 'No schedules match your filters' : emptyTitle}
-                  subtitle={hasFilters ? 'Clear filters to view all upcoming schedules.' : emptySubtitle}
-                  hasFilters={hasFilters}
-                  onClearFilters={hasFilters ? onClearFilters : undefined}
-                />
-              ) : (
-                rows.map((row, idx) => {
-                  const tile = getMonthTile(row.startDateTime)
-                  const typeBadge = getDashboardExamTypeBadge(row.examType, row.number)
-                  const isPublished = row.publishStatus === 1
-                  const hasUnit = Boolean(row.courseUnitCode || row.courseUnitName)
+        <ul
+          className={`grid grid-cols-1 ${rows.length > 1 ? 'md:grid-cols-2' : ''} gap-3`}
+          style={{ opacity: isFetching ? 0.6 : 1 }}
+        >
+          {rows.map((row, idx) => {
+            const tile = getMonthTile(row.startDateTime)
+            const typeBadge = getDashboardExamTypeBadge(row.examType, row.number)
+            const isPublished = row.publishStatus === 1
+            const hasUnit = Boolean(row.courseUnitCode || row.courseUnitName)
+            const clickable = Boolean(onRowClick)
 
-                  return (
-                    <tr key={row.scheduleGuid || idx} className="border-b border-g100 hover:bg-g50/60 transition-colors">
-                      <td className="py-2.5 px-3.5 align-middle">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-lg bg-b50 border border-b200/60 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-b700 leading-none">
-                              {tile.month}
-                            </span>
-                            <span className="text-sm font-extrabold text-b900 leading-none mt-0.5">
-                              {tile.day}
-                            </span>
-                          </div>
-                          <span className="text-xs text-g500 whitespace-nowrap">
-                            {formatShortDate(row.startDateTime)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3.5 align-middle">
-                        <span className={`badge ${typeBadge.badgeClass}`}>{typeBadge.label}</span>
-                      </td>
-                      <td className="py-2.5 px-3.5 align-middle">
-                        {hasUnit ? (
-                          <div>
-                            {row.courseUnitCode && (
-                              <span className="font-semibold text-g900 mr-1.5">{row.courseUnitCode}</span>
-                            )}
-                            {row.courseUnitName && (
-                              <span className="text-g600">{row.courseUnitName}</span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-g400">—</span>
+            return (
+              <li
+                key={row.scheduleGuid || idx}
+                role={clickable ? 'link' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? () => onRowClick?.(row) : undefined}
+                onKeyDown={
+                  clickable
+                    ? e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onRowClick?.(row)
+                        }
+                      }
+                    : undefined
+                }
+                className={`group flex items-center justify-between gap-3.5 p-3.5 rounded-xl border border-slate-200/80 bg-white transition-all ${
+                  clickable
+                    ? 'cursor-pointer hover:border-blue-300 hover:bg-blue-50/20'
+                    : ''
+                }`}
+              >
+                <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/80 flex flex-col items-center justify-center shrink-0">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-b700 leading-none">
+                    {tile.month}
+                  </span>
+                  <span className="text-sm font-extrabold text-g900 leading-none mt-0.5 tabular-nums">
+                    {tile.day}
+                  </span>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-g900 truncate">
+                    {hasUnit ? (
+                      <>
+                        {row.courseUnitCode && (
+                          <span className="mr-1.5">{row.courseUnitCode}</span>
                         )}
-                      </td>
-                      <td className="py-2.5 px-3.5 align-middle text-[12.5px] text-g800 whitespace-nowrap">
-                        {formatScheduleTimeRange(row.startDateTime, row.endDateTime)}
-                      </td>
-                      <td className="py-2.5 px-3.5 align-middle">
-                        <span className={`badge ${isPublished ? 'badge-green' : 'badge-amber'}`}>
-                          {isPublished ? 'Published' : 'Not published'}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </ScrollTable>
+                        {row.courseUnitName && (
+                          <span className="font-normal text-g600">{row.courseUnitName}</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-g600">{typeBadge.label}</span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px] text-g500">
+                    <span className={`badge ${typeBadge.badgeClass} text-[10.5px]`}>
+                      {typeBadge.label}
+                    </span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <i className="lni lni-timer text-[10px]" aria-hidden="true" />
+                      {formatShortDate(row.startDateTime)} ·{' '}
+                      {formatScheduleTimeRange(row.startDateTime, row.endDateTime)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                      isPublished
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                        : 'bg-amber-50 text-amber-800 border-amber-200/80'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isPublished ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {isPublished ? 'Published' : 'Not published'}
+                  </span>
+                  {clickable && (
+                    <i
+                      className="lni lni-chevron-right text-g400 text-[11px] group-hover:text-b600 group-hover:translate-x-0.5 transition-transform"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
 
       {pagination && pagination.totalCount > pagination.pageSize && (
@@ -550,64 +624,73 @@ function SimpleQuestionPendingSection({
   clickable,
   onRowClick,
 }: SimpleQuestionSectionProps) {
+  const isEmptyList = Array.isArray(items) && items.length === 0
+  const showBody = items === null || (Array.isArray(items) && items.length > 0)
+
   return (
     <div className="rounded-xl border border-g200 bg-white overflow-hidden">
-      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+      <div
+        className={`px-4 py-2.5 bg-slate-50 flex items-center justify-between gap-2 ${showBody ? 'border-b border-slate-200/80' : ''
+          }`}
+      >
         <span className="text-xs font-bold uppercase tracking-wider text-g700">{title}</span>
-        {Array.isArray(items) && (
+        {isEmptyList ? (
+          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+            {emptyLabel}
+          </span>
+        ) : Array.isArray(items) ? (
           <span className="badge badge-grey">{items.length}</span>
-        )}
+        ) : null}
       </div>
-      <div className="p-3">
-        {items === null ? (
-          <div className="warn-box items-center justify-between gap-2" role="alert">
-            <span className="text-xs font-medium text-amber-900">{nullErrorLabel}</span>
-            <button
-              type="button"
-              className="btn btn-neu btn-xs bg-white shrink-0"
-              onClick={onRetry}
-              disabled={isRetrying}
-            >
-              {isRetrying ? 'Retrying…' : 'Retry'}
-            </button>
-          </div>
-        ) : !items || items.length === 0 ? (
-          <div className="text-xs text-g500 py-2 px-1">{emptyLabel}</div>
-        ) : (
-          <ul className="divide-y divide-g100">
-            {items.map(item => {
-              const interactive = Boolean(clickable && onRowClick)
-              return (
-                <li
-                  key={item.courseUnitGuid}
-                  role={interactive ? 'link' : undefined}
-                  tabIndex={interactive ? 0 : undefined}
-                  onClick={interactive ? () => onRowClick?.(item) : undefined}
-                  onKeyDown={interactive ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick?.(item) } } : undefined}
-                  className={`flex items-center justify-between gap-3 px-2 py-2.5 rounded-lg ${
-                    interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <span className="font-semibold text-sm text-g900 mr-2">
-                      {item.courseUnitCode || '—'}
-                    </span>
-                    <span className="text-sm text-g600">
-                      {item.courseUnitName || 'Untitled Unit'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="badge badge-amber tabular-nums font-semibold">
-                      {item.uploadedCount} / {item.requiredCount}
-                    </span>
-                    {interactive && <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+      {showBody && (
+        <div className="p-3">
+          {items === null ? (
+            <div className="warn-box items-center justify-between gap-2" role="alert">
+              <span className="text-xs font-medium text-amber-900">{nullErrorLabel}</span>
+              <button
+                type="button"
+                className="btn btn-neu btn-xs bg-white shrink-0"
+                onClick={onRetry}
+                disabled={isRetrying}
+              >
+                {isRetrying ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-g100">
+              {(items ?? []).map(item => {
+                const interactive = Boolean(clickable && onRowClick)
+                return (
+                  <li
+                    key={item.courseUnitGuid}
+                    role={interactive ? 'link' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    onClick={interactive ? () => onRowClick?.(item) : undefined}
+                    onKeyDown={interactive ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick?.(item) } } : undefined}
+                    className={`flex items-center justify-between gap-3 px-2 py-2.5 rounded-lg ${interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
+                      }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-sm text-g900 mr-2">
+                        {item.courseUnitCode || '—'}
+                      </span>
+                      <span className="text-sm text-g600">
+                        {item.courseUnitName || 'Untitled Unit'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="badge badge-amber tabular-nums font-semibold">
+                        {item.uploadedCount} / {item.requiredCount}
+                      </span>
+                      {interactive && <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -671,82 +754,94 @@ export function PendingQuestionsBreakdown({
         />
       )}
 
-      {showUe && (
-        <div className="rounded-xl border border-g200 bg-white overflow-hidden">
-          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-g700">
-              University exam questions pending
-            </span>
-            {Array.isArray(universityExamQuestionsPending) && (
-              <span className="badge badge-grey">{universityExamQuestionsPending.length}</span>
-            )}
-          </div>
-          <div className="p-3">
-            {universityExamQuestionsPending === null ? (
-              <div className="warn-box items-center justify-between gap-2" role="alert">
-                <span className="text-xs font-medium text-amber-900">
-                  Could not check university exam questions
+      {showUe && (() => {
+        const isUeEmpty = Array.isArray(universityExamQuestionsPending) && universityExamQuestionsPending.length === 0
+        const showUeBody =
+          universityExamQuestionsPending === null ||
+          (Array.isArray(universityExamQuestionsPending) && universityExamQuestionsPending.length > 0)
+        return (
+          <div className="rounded-xl border border-g200 bg-white overflow-hidden">
+            <div
+              className={`px-4 py-2.5 bg-slate-50 flex items-center justify-between gap-2 ${showUeBody ? 'border-b border-slate-200/80' : ''
+                }`}
+            >
+              <span className="text-xs font-bold uppercase tracking-wider text-g700">
+                University exam questions pending
+              </span>
+              {isUeEmpty ? (
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                  Nothing pending
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-neu btn-xs bg-white shrink-0"
-                  onClick={onRetry}
-                  disabled={isRetrying}
-                >
-                  {isRetrying ? 'Retrying…' : 'Retry'}
-                </button>
-              </div>
-            ) : !universityExamQuestionsPending || universityExamQuestionsPending.length === 0 ? (
-              <div className="text-xs text-g500 py-2 px-1">Nothing pending</div>
-            ) : (
-              <ul className="divide-y divide-g100">
-                {universityExamQuestionsPending.map(item => {
-                  const partLabel = item.part === 1 ? 'Practical' : 'Theory'
-                  const interactive = Boolean(canOpenUeRow?.(item) && onOpenUeRow)
-                  return (
-                    <li
-                      key={`${item.courseUnitGuid}-${item.part}`}
-                      role={interactive ? 'link' : undefined}
-                      tabIndex={interactive ? 0 : undefined}
-                      onClick={interactive ? () => onOpenUeRow?.(item) : undefined}
-                      onKeyDown={interactive ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenUeRow?.(item) } } : undefined}
-                      className={`flex flex-wrap items-center justify-between gap-3 px-2 py-2.5 rounded-lg ${
-                        interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
-                      }`}
+              ) : Array.isArray(universityExamQuestionsPending) ? (
+                <span className="badge badge-grey">{universityExamQuestionsPending.length}</span>
+              ) : null}
+            </div>
+            {showUeBody && (
+              <div className="p-3">
+                {universityExamQuestionsPending === null ? (
+                  <div className="warn-box items-center justify-between gap-2" role="alert">
+                    <span className="text-xs font-medium text-amber-900">
+                      Could not check university exam questions
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-neu btn-xs bg-white shrink-0"
+                      onClick={onRetry}
+                      disabled={isRetrying}
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        <span className="font-semibold text-sm text-g900">
-                          {item.courseUnitCode || '—'}
-                        </span>
-                        <span className="text-sm text-g600">
-                          {item.courseUnitName || 'Untitled Unit'}
-                        </span>
-                        <span className={`badge ${item.part === 1 ? 'badge-cyan' : 'badge-blue'}`}>
-                          {partLabel}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                        {(item.levels ?? []).map(lvl => {
-                          const met = lvl.uploadedCount >= lvl.requiredCount
-                          return (
-                            <span
-                              key={lvl.level}
-                              className={`badge ${met ? 'badge-green' : 'badge-amber'} tabular-nums font-semibold`}
-                            >
-                              L{lvl.level} {lvl.uploadedCount}/{lvl.requiredCount}
+                      {isRetrying ? 'Retrying…' : 'Retry'}
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-g100">
+                    {(universityExamQuestionsPending ?? []).map(item => {
+                      const partLabel = item.part === 1 ? 'Practical' : 'Theory'
+                      const interactive = Boolean(canOpenUeRow?.(item) && onOpenUeRow)
+                      return (
+                        <li
+                          key={`${item.courseUnitGuid}-${item.part}`}
+                          role={interactive ? 'link' : undefined}
+                          tabIndex={interactive ? 0 : undefined}
+                          onClick={interactive ? () => onOpenUeRow?.(item) : undefined}
+                          onKeyDown={interactive ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenUeRow?.(item) } } : undefined}
+                          className={`flex flex-wrap items-center justify-between gap-3 px-2 py-2.5 rounded-lg ${interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
+                            }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className="font-semibold text-sm text-g900">
+                              {item.courseUnitCode || '—'}
                             </span>
-                          )
-                        })}
-                        {interactive && <i className="lni lni-chevron-right text-g400 text-xs ml-1" aria-hidden="true" />}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+                            <span className="text-sm text-g600">
+                              {item.courseUnitName || 'Untitled Unit'}
+                            </span>
+                            <span className={`badge ${item.part === 1 ? 'badge-cyan' : 'badge-blue'}`}>
+                              {partLabel}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                            {(item.levels ?? []).map(lvl => {
+                              const met = lvl.uploadedCount >= lvl.requiredCount
+                              return (
+                                <span
+                                  key={lvl.level}
+                                  className={`badge ${met ? 'badge-green' : 'badge-amber'} tabular-nums font-semibold`}
+                                >
+                                  L{lvl.level} {lvl.uploadedCount}/{lvl.requiredCount}
+                                </span>
+                              )
+                            })}
+                            {interactive && <i className="lni lni-chevron-right text-g400 text-xs ml-1" aria-hidden="true" />}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
             )}
           </div>
-        </div>
-      )}
+        )
+      })()}
     </div>
   )
 }
