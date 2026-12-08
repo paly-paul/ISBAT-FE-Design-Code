@@ -10,9 +10,12 @@ import { PhotoZoom } from '@/components/PhotoLightbox'
 import { AuthError } from '@/lib/api/client'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { formatDate } from '@/lib/date'
+import { RegistrarLetters } from './RegistrarLetters'
 
 interface Props extends ModalProps {
   applicationGuid: string | null
+  // admission.registration.print — gates the acceptance letter's preview and send.
+  canPrintLetter: boolean
   // registrationTypeId and documentsVerified go along for the admission
   // letter: the register response carries neither.
   onRegistered: (result: RegisterStudentResponse, letter: { registrationTypeId: number; documentsVerified: boolean }) => void
@@ -42,7 +45,7 @@ function Field({ label, value }: { label: string; value: string }) {
 // already made in Payment Console, not a form filled in here. The only
 // genuinely editable fields are Registration Type, Aptech, and Refugee/
 // Refugee ID — the actual POST /register body.
-export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicationGuid, onRegistered }: Props) {
+export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicationGuid, canPrintLetter, onRegistered }: Props) {
   const { data: detail, isLoading, isError, error } = useRegistrationDetail(applicationGuid, isOpen && !!applicationGuid)
   const rawPhotoUrl = detail?.photoUrl ?? null
   const photoUrl = sameOriginApiUrl(rawPhotoUrl)
@@ -236,6 +239,17 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
                   <Field label="Batch" value={orDash(detail.batchName)} />
                 </div>
               </section>
+
+              {/* Everyone on the desk is approved (Registrar Vetted), which is
+                  all the acceptance letter needs — no fee or documents
+                  condition, so not gated on regPaid. Not registered yet, so
+                  no entryType: the letter leaves out its Entry Type row. */}
+              {canPrintLetter && (
+                <section className="vd-panel">
+                  <h3 className="vd-panel-title"><i className="lni lni-certificate" aria-hidden="true" /> Letters</h3>
+                  <RegistrarLetters key={applicationGuid} applicationGuid={applicationGuid} letters={['acceptance']} framed={false} />
+                </section>
+              )}
 
               <section className="vd-panel">
                 <h3 className="vd-panel-title"><i className="lni lni-user" aria-hidden="true" /> Personal Information</h3>

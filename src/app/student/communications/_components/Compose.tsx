@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pagination } from '@/components/Pagination'
+import { FieldError } from '@/components/FieldError'
 import { RichTextEditor, isHtmlEmpty } from '@/components/RichTextEditor'
 import { SearchSelect } from '@/components/SearchSelect'
 import { InfiniteSearchSelect } from '@/components/InfiniteSearchSelect'
@@ -137,8 +138,11 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   const formHasFilter = hasAnyFilter(toSearchFilters(form))
   const filtersApplied = hasAnyFilter(applied)
 
+  // Shown under the Filters heading; hidden again as soon as a filter is set.
+  const [filterError, setFilterError] = useState(false)
   function applyFilters() {
-    if (!formHasFilter) { showToast('Select at least one filter.', 'warn'); return }
+    if (!formHasFilter) { setFilterError(true); return }
+    setFilterError(false)
     setApplied(toSearchFilters(form)); setPage(1); cancelSelectAll()
   }
   // Back to the defaults (current intake). Students are hidden again until
@@ -183,13 +187,16 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   // the selection would go past the 10,000-per-job backend limit.
   const [selectAll, setSelectAll] = useState<{ done: number; total: number } | null>(null)
   const selectAllRun = useRef(0)
-  function cancelSelectAll() { selectAllRun.current += 1; setSelectAll(null) }
+  // Why the last "Select all" stopped (limit reached / request failed), shown under the bar.
+  const [selectAllError, setSelectAllError] = useState<string | null>(null)
+  function cancelSelectAll() { selectAllRun.current += 1; setSelectAll(null); setSelectAllError(null) }
 
   async function selectAllMatching() {
     const run = ++selectAllRun.current
     const merged = new Map(selected)
     let fetched = 0
     let pageNumber = 1
+    setSelectAllError(null)
     setSelectAll({ done: 0, total: matchCount })
     try {
       while (true) {
@@ -198,7 +205,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
         res.items.forEach(s => { if (s.emailId) merged.set(s.studentGuid, toSelected(s)) })
         if (merged.size > MAX_RECIPIENTS) {
           setSelectAll(null)
-          showToast(`A single email can go to at most ${MAX_RECIPIENTS.toLocaleString()} students. Narrow the filters and try again.`, 'err')
+          setSelectAllError(`A single email can go to at most ${MAX_RECIPIENTS.toLocaleString()} students. Narrow the filters and try again.`)
           return
         }
         fetched += res.items.length
@@ -209,7 +216,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
       setSelected(merged)
       showToast(`${merged.size.toLocaleString()} students selected`, 'ok')
     } catch (err) {
-      if (run === selectAllRun.current) showToast((err as Error).message || 'Could not select all matching students', 'err')
+      if (run === selectAllRun.current) setSelectAllError((err as Error).message || 'Could not select all matching students')
     } finally {
       if (run === selectAllRun.current) setSelectAll(null)
     }
@@ -288,6 +295,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
               <button className="btn btn-primary btn-sm" disabled={!formHasFilter} title={formHasFilter ? undefined : 'Select at least one filter'} onClick={applyFilters}>Apply</button>
             </div>
           </div>
+          <FieldError msg={filterError && !formHasFilter ? 'Select at least one filter.' : null} />
           <div className="fg"><label className="lbl">Campus</label>
             <InfiniteSearchSelect
               queryKey={['campuses', 'bulk-email']}
@@ -400,6 +408,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
               <button className="cm-link" onClick={selectAllMatching}>Select all {matchCount.toLocaleString()} matching</button>
             )}
           </div>
+          <FieldError msg={selectAllError} />
 
           <div className="cm-stu-list">
             {students.isLoading ? (

@@ -687,9 +687,12 @@ export default function FilingPage() {
     // selected application — if one is still missing here, the selected
     // application itself doesn't carry it and there's no picker left on
     // this page to fix it; surface that plainly instead of a generic
-    // "required" message the user can't act on.
+    // "required" message the user can't act on. Shown inline above the Save
+    // button so it stays on screen until the user has read it.
     if (!campusGuid || !programGuid || !feeHdGuid) {
-      showToast('This application is missing Campus/Programme/Fee Structure data — check the source record', 'error')
+      const fe = { sourceData: 'This application is missing Campus/Programme/Fee Structure data — check the source record' }
+      setGeneralErrors(fe)
+      scrollToFirstError(fe)
       return
     }
     const e: Record<string, string> = {}
@@ -1564,6 +1567,9 @@ export default function FilingPage() {
                       <div className="fg" />
                     </div>
 
+                    {generalErrors.sourceData && (
+                      <p className="field-err" role="alert" style={{ color: 'var(--red)', fontSize: 12, marginTop: 16, textAlign: 'right' }}>{generalErrors.sourceData}</p>
+                    )}
                     <div className="flex justify-end mt-5">
                       <button className="btn btn-primary" disabled={saveGeneral.isPending || !permissions.add} onClick={handleSaveGeneralAndAdvance}>
                         {saveGeneral.isPending ? 'Saving…' : <>Save &amp; Next: Qualifications <i className="lni lni-arrow-right" /></>}

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
@@ -40,6 +41,9 @@ type Mode = 'dropout' | 'deferment'
 function IntakeTransferContent() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Held here, not in the panel: a successful rejoin clears the panel back
+  // to the dropout list, which would unmount a popup rendered inside it.
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const [mode, setMode] = useState<Mode>('dropout')
 
@@ -61,9 +65,10 @@ function IntakeTransferContent() {
           */}
         </div>
 
-        {mode === 'dropout' ? <DropoutRejoinPanel showToast={showToast} /> : <DefermentPanel showToast={showToast} />}
+        {mode === 'dropout' ? <DropoutRejoinPanel showToast={showToast} onResult={setResult} /> : <DefermentPanel showToast={showToast} />}
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }
@@ -90,7 +95,7 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase()
 }
 
-function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: string) => void }) {
+function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, type?: string) => void; onResult: (r: ActionResult) => void }) {
   const permissions = usePagePermissions()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -195,8 +200,8 @@ function DropoutRejoinPanel({ showToast }: { showToast: (msg: string, type?: str
     rejoin.mutate(
       { studentGuid: candidate.studentGuid, payload: { newSemesterGuid: targetSemester, newBatchGuid: targetBatch, newFeeGuid: targetFeeHead } },
       {
-        onSuccess: () => { showToast(`${candidate.studentName} rejoined`, 'ok'); setConfirmOpen(false); handleClear() },
-        onError: (error: Error) => showToast(error.message || 'Could not rejoin student', 'err'),
+        onSuccess: () => { onResult({ ok: true, title: 'Student Rejoined!', msg: `${candidate.studentName} has been moved back into an active intake.` }); setConfirmOpen(false); handleClear() },
+        onError: (error: Error) => onResult({ ok: false, title: "Couldn't Rejoin Student", msg: error.message || 'Could not rejoin student' }),
       },
     )
   }

@@ -8,6 +8,10 @@ import { useUpdatePaymentOther } from '@/hooks/finance/usePaymentConsole'
 import { AuthError } from '@/lib/api/client'
 import { isRetryableVerifyError } from '@/lib/api/finance/paymentCancel'
 import { isPayDateError } from '@/lib/api/finance/paymentConsole'
+import { FieldError } from '@/components/FieldError'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 
 // Deliberately much narrower than EditPaymentModal (tuition's own edit) —
 // put-payment-other.md's request body is just amount/payDate/bankGuid/
@@ -40,7 +44,10 @@ function isoToYmd(iso: string) {
 // modal only ever receives target for rows the caller already decided are
 // editable — a rejection would still surface as the server's own message if
 // that ever turns out wrong.
-export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: EditPaymentOtherModalProps) {
+export function EditPaymentOtherModal({ isOpen, onClose, target }: EditPaymentOtherModalProps) {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
   const [payDate, setPayDate] = useState('')
   const [bankGuid, setBankGuid] = useState('')
@@ -59,6 +66,9 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
       setRemarks('')
       setRetryError(null)
       setPayDateError(null)
+      setErrors({})
+      setSaved(false)
+      setFailure(null)
     }
   }, [isOpen, target])
 
@@ -75,8 +85,11 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
     const amt = parseFloat(amount)
     // Mirrors UpdatePaymentOtherCommandValidator — amount must be > 0 (not
     // "0 or greater" like tuition's own edit; see put-payment-other.md).
-    if (!amount.trim() || isNaN(amt) || amt <= 0) { showToast('Amount must be greater than 0.', 'warn'); return }
-    if (!payDate) { showToast('Please select a payment date.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!amount.trim() || isNaN(amt) || amt <= 0) e.amount = 'Amount must be greater than 0.'
+    if (!payDate) e.payDate = 'Please select a payment date.'
+    setErrors(e)
+    if (Object.keys(e).length) { scrollToFirstError(e); return }
     setRetryError(null)
 
     updatePaymentOther.mutate(
@@ -90,10 +103,7 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
         },
       },
       {
-        onSuccess: () => {
-          showToast(`Payment ${target.label} updated.`, 'success')
-          handleClose()
-        },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => {
           // Business-rule rejections (advance-funded, bank not found,
           // receipt book no longer active, grievances / penalties already
@@ -101,9 +111,23 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
           // message on the generic-failure branch — surface it as-is.
           if (isRetryableVerifyError(error.message)) { setRetryError(error.message); return }
           if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to update payment. Please try again.'), 'error')
+          setFailure(error.message || 'Failed to update payment. Please try again.')
         },
       },
+    )
+  }
+
+  if (saved) {
+    return <SuccessPopupModal title="Payment Updated!" subtitle={`Payment ${target.label} has been updated.`} onClose={handleClose} />
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Update Payment" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
     )
   }
 
@@ -118,12 +142,13 @@ export function EditPaymentOtherModal({ isOpen, onClose, showToast, target }: Ed
           <div className="g2 mb-[14px]">
             <div className="fg">
               <div className="lbl">Amount <span className="req">*</span></div>
-              <input className="ctrl" type="number" value={amount} onChange={e => setAmount(stripLeadingZeros(e.target.value))} />
+              <input className="ctrl" type="number" value={amount} aria-invalid={!!errors.amount} onChange={e => { setAmount(stripLeadingZeros(e.target.value)); setErrors(p => ({ ...p, amount: '' })) }} />
+              <FieldError msg={errors.amount} />
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
-              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} hasError={!!payDateError} />
-              {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
+              <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null); setErrors(p => ({ ...p, payDate: '' })) }} hasError={!!payDateError || !!errors.payDate} />
+              <FieldError msg={payDateError || errors.payDate} />
             </div>
           </div>
 

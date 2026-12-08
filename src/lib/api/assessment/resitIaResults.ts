@@ -20,6 +20,8 @@ export interface ResitIaResultRow {
   studentNum: string | null
   studentName: string | null
   programCode: string | null
+  // Added 2026-11-15 (get-resit-ia-results.md); null when the unit can't be resolved.
+  unitCode: string | null
   unitName: string | null
   mark: number
   maxMark: number
@@ -44,8 +46,8 @@ export interface PagedResitIaResults {
   pageSize: number
 }
 
-// Sample rows from the legacy "Resit IA Result" screen.
-const mockRows: (ResitIaResultRow & { category: ResitIaCategory })[] = [
+// Sample rows from the legacy "Resit IA Result" screen (which had no unit codes).
+const mockRows: (Omit<ResitIaResultRow, 'unitCode'> & { category: ResitIaCategory })[] = [
   { category: 2, studentNum: '012230213', studentName: 'NAKIBUUKA HAJARAH', programCode: 'BBAIBS22', unitName: 'Global Strategic Management', mark: 41, maxMark: 50 },
   { category: 2, studentNum: '012230649', studentName: 'RUHINDA DAUDI KIRENZI', programCode: 'BMITF22', unitName: 'Clinical Obstetrics Ultrasound', mark: 48, maxMark: 50 },
   { category: 2, studentNum: '012230649', studentName: 'RUHINDA DAUDI KIRENZI', programCode: 'BMITF22', unitName: 'Medical Sociology, Anthropology and Psychology', mark: 41, maxMark: 50 },
@@ -102,7 +104,7 @@ export function getResitIaResults(params: ResitIaResultsParams): Promise<PagedRe
     const items = mockRows
       .filter(r => r.category === params.category)
       .filter(r => !q || [r.studentNum, r.studentName, r.programCode, r.unitName].some(v => v?.toLowerCase().includes(q)))
-      .map(({ category: _c, ...r }) => r)
+      .map(({ category: _c, ...r }): ResitIaResultRow => ({ ...r, unitCode: null }))
     return new Promise(resolve => setTimeout(() => resolve({ items: items.slice((page - 1) * pageSize, page * pageSize), totalCount: items.length, pageNumber: page, pageSize }), 250))
   }
   const qs = new URLSearchParams({ intakeGuid: params.intakeGuid, category: String(params.category), page: String(page), pageSize: String(pageSize) })

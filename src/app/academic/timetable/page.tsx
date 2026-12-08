@@ -380,12 +380,15 @@ export default function SchedulePage() {
                     <div className="tt-list-empty">No eligible batches for this unit and batch time.</div>
                   ) : eligible.map(b => {
                     const k = batchKey(b)
+                    // The API sends only the unit code; a combined batch can carry a
+                    // different unit than the one picked, so look the name up per row.
+                    const unitName = units.find(u => u.courseUnitGuid === b.courseUnitGuid)?.courseUnitName
                     return (
                       <label key={k} className="tt-batch-row">
                         <input type="checkbox" checked={checked.has(k)} onChange={() => toggleBatch(k)} />
                         <span className="tt-batch-main">
                           <span className="tt-batch-code">{b.batchCode}</span>
-                          <span className="tt-batch-sub">{b.courseUnitCode ?? ''}{b.semesterName ? ` · ${b.semesterName}` : ''}</span>
+                          <span className="tt-batch-sub">{b.courseUnitCode ?? ''}{unitName ? ` – ${unitName}` : ''}{b.semesterName ? ` · ${b.semesterName}` : ''}</span>
                         </span>
                         <span className="tt-batch-pax">{studentCount(b.studentCount)}</span>
                       </label>
@@ -519,7 +522,6 @@ export default function SchedulePage() {
         term={termNo}
         days={days}
         slots={modalSlots}
-        showToast={showToast}
       />
       {rowDelete && (
         <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>

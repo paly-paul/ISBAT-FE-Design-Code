@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { SearchSelect } from '@/components/SearchSelect'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -108,6 +110,9 @@ export default function TerminateStudentPage() {
   const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [successInfo, setSuccessInfo] = useState<{ title: string; subtitle: string } | null>(null)
+  // Inline checks: reason under its field, record/already-terminated above the buttons.
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const terminateStudent = useTerminateStudent()
   const selectedReason = reasons.find(r => r.terminationReasonGuid === terminationReasonGuid)
@@ -115,6 +120,7 @@ export default function TerminateStudentPage() {
   function resetForm() {
     setTerminationReasonGuid('')
     setRemarks('')
+    setErrors({})
   }
 
   function selectStudent(applicationGuid: string, name: string, studentGuidHint: string | null) {
@@ -142,9 +148,12 @@ export default function TerminateStudentPage() {
 
   function handleTerminateClick() {
     if (!permissions.execute) { showToast('You do not have permission to terminate students.', 'warn'); return }
-    if (!studentGuid) { showToast('This application has no linked student record — nothing to terminate.', 'warn'); return }
-    if (alreadyTerminated) { showToast('This student is already terminated.', 'warn'); return }
-    if (!terminationReasonGuid) { showToast('Please select a termination reason.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!studentGuid) e.general = 'This application has no linked student record — nothing to terminate.'
+    else if (alreadyTerminated) e.general = 'This student is already terminated.'
+    if (!terminationReasonGuid) e.reason = 'Please select a termination reason.'
+    setErrors(e)
+    if (Object.keys(e).length) return
     setConfirmOpen(true)
   }
 
@@ -162,7 +171,7 @@ export default function TerminateStudentPage() {
           resetForm()
         },
         onError: (error: Error) => {
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to terminate student. Please try again.'), 'error')
+          setResult({ ok: false, title: "Couldn't Terminate Student", msg: error instanceof AuthError ? error.message : (error.message || 'Failed to terminate student. Please try again.') })
         },
       },
     )
@@ -314,7 +323,7 @@ export default function TerminateStudentPage() {
                     placeholder="— Select a reason —"
                     options={reasons.map(r => ({ value: r.terminationReasonGuid, label: r.reasonName }))}
                     value={terminationReasonGuid}
-                    onChange={setTerminationReasonGuid}
+                    onChange={v => { setTerminationReasonGuid(v); setErrors(p => ({ ...p, reason: '' })) }}
                     disabled={isReasonsLoading || reasons.length === 0}
                   />
                   {isReasonsLoading ? (
@@ -322,6 +331,7 @@ export default function TerminateStudentPage() {
                   ) : reasons.length === 0 ? (
                     <div className="text-g400 mt-1" style={{ fontSize: 11 }}>No termination reasons configured yet — add one in Termination Reason Master first.</div>
                   ) : null}
+                  <FieldError msg={errors.reason} />
                 </div>
 
                 <div className="fg mb-4">
@@ -329,6 +339,7 @@ export default function TerminateStudentPage() {
                   <textarea className="ctrl" rows={2} placeholder="Reason detail captured on the student's record" value={remarks} onChange={e => setRemarks(e.target.value)} />
                 </div>
 
+                {errors.general && <div className="mb-3"><FieldError msg={errors.general} /></div>}
                 <div className="flex gap-[10px] justify-end flex-wrap">
                   <button className="btn btn-neu" onClick={resetForm}><i className="lni lni-close"></i> Cancel</button>
                   {permissions.execute && <button className="btn btn-danger" disabled={!terminationReasonGuid} onClick={handleTerminateClick}>
@@ -373,6 +384,7 @@ export default function TerminateStudentPage() {
       )}
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

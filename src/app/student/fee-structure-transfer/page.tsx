@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -29,6 +30,7 @@ function FeeStructureTransferContent() {
   const studentGuidParam = searchParams.get('studentGuid')
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   // Success message handed over by the refugee flow's redirect
   // (?notice=refugee-approved|refugee-removed) — the previous page's own
@@ -105,7 +107,7 @@ function FeeStructureTransferContent() {
         setRemarks('')
       },
       onError: (err: any) => {
-        showToast(err.message || 'Transfer failed', 'error')
+        setResult({ ok: false, title: "Couldn't Transfer Fee Structure", msg: err.message || 'Transfer failed' })
       }
     })
   }
@@ -246,6 +248,7 @@ function FeeStructureTransferContent() {
         </div>
       )}
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

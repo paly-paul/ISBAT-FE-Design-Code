@@ -16,6 +16,10 @@ import {
   PAY_TYPE_LABELS,
   PAY_TYPE_TO_RECEIPT_CATEGORY,
 } from '@/hooks/finance/usePaymentConsole'
+import { FieldError } from '@/components/FieldError'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 
 function todayYmd() {
   const now = new Date()
@@ -42,7 +46,7 @@ interface DepositResult {
 // payment-console/page.tsx's own Step 1, condensed into a modal since this
 // is triggered from advanced-payments' "New Deposit" button rather than a
 // dedicated page.
-export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProps) {
+export function NewAdvanceDepositModal({ isOpen, onClose }: ModalProps) {
   const permissions = usePagePermissions()
   const [search, setSearch] = useState('')
   const [committedSearch, setCommittedSearch] = useState('')
@@ -61,6 +65,8 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
   const [remarks, setRemarks] = useState('')
 
   const [result, setResult] = useState<DepositResult | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
 
   // GET /finance/currencies/dropdown (get-currency-dropdown.md) — the full
   // unpaged list, shared with the page's Currency column filter.
@@ -105,6 +111,8 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
     setProcBankGuid('')
     setRemarks('')
     setResult(null)
+    setErrors({})
+    setFailure(null)
   }
 
   function handleClose() {
@@ -120,15 +128,23 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
     setCommittedSearch('')
   }
 
+  function clearError(field: string) {
+    setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev))
+  }
+
   function handleSave() {
-    if (!permissions.create || !selectedApplicationGuid) { showToast('Please select a student first.', 'warn'); return }
+    if (!permissions.create) return
     const amt = parseFloat(amount) || 0
-    if (amt <= 0) { showToast('Amount must be greater than 0.', 'warn'); return }
-    if (!selectedCurrency) { showToast('Please select a currency.', 'warn'); return }
-    if (!receiptBookGuid) { showToast('Please select a receipt book.', 'warn'); return }
-    if (!payDate) { showToast('Please select a deposit date.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!selectedApplicationGuid) e.student = 'Please select a student first.'
+    if (amt <= 0) e.amount = 'Amount must be greater than 0.'
+    if (!selectedCurrency) e.currency = 'Please select a currency.'
+    if (!receiptBookGuid) e.receiptBook = 'Please select a receipt book.'
+    if (!payDate) e.payDate = 'Please select a deposit date.'
+    if (showBankFields && !procBankGuid) e.bank = 'Please select a bank.'
+    setErrors(e)
+    if (Object.keys(e).length || !selectedApplicationGuid || !selectedCurrency) { scrollToFirstError(e); return }
     const payTypeNum = Number(payType)
-    if (showBankFields && !procBankGuid) { showToast('Please select a bank.', 'warn'); return }
 
     createAdvanceDeposit.mutate(
       {
@@ -145,17 +161,36 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
       {
         onSuccess: res => {
           setResult({ code: res.advPaymentCode, receipt: res.receipt, balance: res.balance, currencyCode: selectedCurrency.currencyCode })
-          showToast(`Deposit saved! Receipt ${res.receipt} generated.`, 'success')
         },
         onError: (error: Error) => {
           if (isPayDateError(error.message || '')) { setPayDateError(error.message); return }
-          showToast(error.message || 'Failed to save deposit. Please try again.', 'error')
+          setFailure(error.message || 'Failed to save deposit. Please try again.')
         },
       },
     )
   }
 
   if (!isOpen) return null
+
+  if (result) {
+    return (
+      <SuccessPopupModal
+        title="Deposit Saved!"
+        subtitle={`Receipt ${result.receipt} (code ${result.code}). Balance available to draw down: ${result.currencyCode} ${result.balance.toLocaleString()}.`}
+        onClose={handleClose}
+      />
+    )
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Save Deposit" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="modal-overlay open">
@@ -166,15 +201,7 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
         </div>
 
         <div style={{ padding: 20, overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}>
-          {result ? (
-            <div>
-              <div className="info-box mb-3">
-                <i className="lni lni-checkmark-circle"></i> Deposit recorded — receipt <span className="font-mono font-bold">{result.receipt}</span> (code <span className="font-mono">{result.code}</span>). Balance available to draw down: <span className="font-bold">{result.currencyCode} {result.balance.toLocaleString()}</span>.
-              </div>
-              <button className="btn btn-primary w-full justify-center" onClick={handleClose}>Done</button>
-            </div>
-          ) : (
-            <>
+          <>
               <div className="fg" style={{ position: 'relative' }}>
                 <div className="lbl">Search by Applicant Name, Ref No, Phone, or Email <span className="req">*</span></div>
                 <div className="inp-wrap">
@@ -187,6 +214,7 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                     onChange={e => { setSearch(e.target.value); setSelectedApplicationGuid(null) }}
                   />
                 </div>
+                <FieldError msg={errors.student} />
                 {!selectedApplicationGuid && committedSearch.trim().length >= 2 && (
                   <div
                     className="mt-1"
@@ -228,7 +256,8 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                   <div className="g2 mb-[14px] mt-[14px]">
                     <div className="fg">
                       <div className="lbl">Amount <span className="req">*</span></div>
-                      <input type="number" min={0} step={0.01} className="ctrl" placeholder="0.00" value={amount} onChange={e => setAmount(stripLeadingZeros(e.target.value))} />
+                      <input type="number" min={0} step={0.01} className="ctrl" placeholder="0.00" value={amount} aria-invalid={!!errors.amount} onChange={e => { setAmount(stripLeadingZeros(e.target.value)); clearError('amount') }} />
+                      <FieldError msg={errors.amount} />
                     </div>
                     <div className="fg">
                       <div className="lbl">Currency <span className="req">*</span></div>
@@ -236,23 +265,24 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                         placeholder="— Select Currency —"
                         options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
                         value={currencyGuid}
-                        onChange={setCurrencyGuid}
+                        onChange={v => { setCurrencyGuid(v); clearError('currency') }}
                       />
+                      <FieldError msg={errors.currency} />
                     </div>
                   </div>
 
                   <div className="g2 mb-[14px]">
                     <div className="fg">
                       <div className="lbl">Deposit Date <span className="req">*</span></div>
-                      <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null) }} maxYmd={todayYmd()} hasError={!!payDateError} />
-                      {payDateError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{payDateError}</p>}
+                      <DatePicker value={payDate} onChange={v => { setPayDate(v); setPayDateError(null); clearError('payDate') }} maxYmd={todayYmd()} hasError={!!payDateError || !!errors.payDate} />
+                      <FieldError msg={payDateError || errors.payDate} />
                     </div>
                     <div className="fg">
                       <div className="lbl">Payment Method <span className="req">*</span></div>
                       <SearchSelect
                         options={Object.entries(PAY_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
                         value={payType}
-                        onChange={val => { setPayType(val); setReceiptBookGuid(''); setPayDateError(null) }}
+                        onChange={val => { setPayType(val); setReceiptBookGuid(''); setPayDateError(null); clearError('receiptBook'); clearError('bank') }}
                       />
                     </div>
                   </div>
@@ -263,8 +293,9 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                       placeholder="— Select Receipt Book —"
                       options={receiptBooks.map(r => ({ value: r.receiptBookGuid, label: r.bookCode }))}
                       value={receiptBookGuid}
-                      onChange={setReceiptBookGuid}
+                      onChange={v => { setReceiptBookGuid(v); clearError('receiptBook') }}
                     />
+                    <FieldError msg={errors.receiptBook} />
                   </div>
 
                   {showBankFields && (
@@ -273,8 +304,9 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                       <ProcBankSearchSelect
                         placeholder="— Select Bank —"
                         value={procBankGuid}
-                        onChange={setProcBankGuid}
+                        onChange={v => { setProcBankGuid(v); clearError('bank') }}
                       />
+                      <FieldError msg={errors.bank} />
                     </div>
                   )}
 
@@ -284,18 +316,15 @@ export function NewAdvanceDepositModal({ isOpen, onClose, showToast }: ModalProp
                   </div>
                 </>
               )}
-            </>
-          )}
+          </>
         </div>
 
-        {!result && (
-          <div className="modal-footer" style={{ flexShrink: 0 }}>
-            <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
-            <button className="btn btn-primary" disabled={!selectedApplicationGuid || createAdvanceDeposit.isPending || !permissions.create} onClick={handleSave}>
-              <i className="lni lni-save"></i> {createAdvanceDeposit.isPending ? 'Saving…' : 'Save Deposit'}
-            </button>
-          </div>
-        )}
+        <div className="modal-footer" style={{ flexShrink: 0 }}>
+          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={!selectedApplicationGuid || createAdvanceDeposit.isPending || !permissions.create} onClick={handleSave}>
+            <i className="lni lni-save"></i> {createAdvanceDeposit.isPending ? 'Saving…' : 'Save Deposit'}
+          </button>
+        </div>
       </div>
     </div>
   )

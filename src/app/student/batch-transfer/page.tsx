@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -82,6 +83,7 @@ function BatchTransferContent() {
   }, [eligibleBatches])
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
@@ -113,10 +115,10 @@ function BatchTransferContent() {
     executeBatchTransfer.mutate(
       { studentGuid: student.studentGuid, input: { newBatchGuid: targetBatch, remarks: remarks.trim() || null } },
       {
-        onSuccess: () => { showToast('Batch transfer executed', 'ok'); setConfirmOpen(false); setRemarks('') },
+        onSuccess: () => { setResult({ ok: true, title: 'Batch Transfer Done!', msg: 'The student has been moved to the new batch.' }); setConfirmOpen(false); setRemarks('') },
         onError: (error: Error) => {
           // A remarks validation_error goes back under the field; anything
-          // else (batch inactive, already in that batch, …) stays a toast.
+          // else (batch inactive, already in that batch, …) goes to the failure popup.
           if (/remarks/i.test(error.message || '')) {
             setConfirmOpen(false)
             const e = { remarks: error.message }
@@ -124,7 +126,7 @@ function BatchTransferContent() {
             scrollToFirstError(e)
             return
           }
-          showToast(error.message || 'Could not execute transfer', 'err')
+          setResult({ ok: false, title: "Couldn't Transfer Batch", msg: error.message || 'Could not execute transfer' })
         },
       },
     )
@@ -314,6 +316,7 @@ function BatchTransferContent() {
         </div>
       )}
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

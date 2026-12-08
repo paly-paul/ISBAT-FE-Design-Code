@@ -122,7 +122,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
-          <SuccessPopup title="Application Approved!" subtitle={`${detail.firstName} ${detail.lastName}'s provisional admission letter has been issued.`} onClose={handleClose} />
+          <SuccessPopup title="Application Approved!" subtitle={`${detail.firstName} ${detail.lastName}'s application has been approved.`} onClose={handleClose} />
         </div>
       </div>
     )
@@ -390,7 +390,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
                 )}
                 {canApprove && (
                   <button type="button" className="btn btn-success" disabled={vetApplication.isPending || !!approveBlockedReason} title={approveBlockedReason ?? undefined} onClick={handleApprove}>
-                    <i className="lni lni-checkmark" aria-hidden="true" /> {vetApplication.isPending ? 'Approving…' : 'Approve & Issue Provisional Letter'}
+                    <i className="lni lni-checkmark" aria-hidden="true" /> {vetApplication.isPending ? 'Approving…' : 'Approve'}
                   </button>
                 )}
               </div>

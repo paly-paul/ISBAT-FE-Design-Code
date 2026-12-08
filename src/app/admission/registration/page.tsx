@@ -270,6 +270,7 @@ export default function RegistrationPage() {
         onClose={() => closeModal('complete-registration-modal')}
         showToast={showToast}
         applicationGuid={selectedApplicationGuid}
+        canPrintLetter={permissions.print}
         onRegistered={(result, letter) => {
           setRegisteredResult(result)
           setRegisteredLetter(letter)

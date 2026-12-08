@@ -2,6 +2,7 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { BulkEmailJobStatus, JOB_STATUSES } from '@/hooks/student/useBulkEmail'
 import { EMPTY_LIST_FILTERS, ListFilters, MailList } from './_components/MailList'
@@ -44,6 +45,7 @@ function CommunicationsContent() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const jobGuid = searchParams.get('job')
   const composing = searchParams.get('view') === 'compose'
@@ -61,7 +63,7 @@ function CommunicationsContent() {
   function backToList() { go(listQuery(listFilters)) }
 
   function handleSent(selectedRecipients: number) {
-    showToast(`Email queued for ${selectedRecipients.toLocaleString()} students. Sending in the background.`, 'ok')
+    setResult({ ok: true, title: 'Email Queued!', msg: `Email queued for ${selectedRecipients.toLocaleString()} students. Sending in the background.` })
     // Back to the first page of the list, where the new job appears on top.
     go(listQuery({ ...listFilters, page: 1 }))
   }
@@ -91,6 +93,7 @@ function CommunicationsContent() {
         )}
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

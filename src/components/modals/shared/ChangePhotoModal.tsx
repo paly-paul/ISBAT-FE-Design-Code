@@ -1,6 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '@/lib/api/users/profile'
+import { FieldError } from '@/components/FieldError'
+import { SuccessPopupModal } from './SuccessPopup'
+import { FailurePopup } from './FailurePopup'
 
 // The stage is square, so the saved photo is exactly the framing on screen.
 const CAPTURE_SIZE = 640
@@ -10,9 +13,9 @@ type Step = 'choose' | 'camera' | 'review'
 interface ChangePhotoModalProps {
   isOpen: boolean
   onClose: () => void
-  showToast: (msg: string, type?: string) => void
   // Saves the photo. The modal stays open (showing "Saving…") until it
-  // resolves, and stays open on a rejection so the user can try another.
+  // resolves, then shows the success popup; a rejection shows the failure
+  // popup with the rejection's message, and closing it lets the user try again.
   onPhoto: (file: File) => Promise<unknown>
 }
 
@@ -24,12 +27,17 @@ function cameraErrorMessage(err: unknown) {
   return 'The camera couldn’t be started. Try again, or upload a photo instead.'
 }
 
-export function ChangePhotoModal({ isOpen, onClose, showToast, onPhoto }: ChangePhotoModalProps) {
+export function ChangePhotoModal({ isOpen, onClose, onPhoto }: ChangePhotoModalProps) {
   const [step, setStep] = useState<Step>('choose')
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [cameraReady, setCameraReady] = useState(false)
   const [captured, setCaptured] = useState<{ file: File; preview: string } | null>(null)
   const [saving, setSaving] = useState(false)
+  // A file that can't be used (wrong type / too big / capture failed), shown
+  // in the popup; and the save's own result.
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   // Bumped by Try again, which re-runs the effect below.
   const [cameraAttempt, setCameraAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -66,30 +74,46 @@ export function ChangePhotoModal({ isOpen, onClose, showToast, onPhoto }: Change
     setStep('choose')
     setCaptured(null)
     setCameraError(null)
+    setPhotoError(null)
+    setSaved(false)
+    setFailure(null)
     onClose()
   }
 
   async function finish(file: File) {
     setSaving(true)
+    setPhotoError(null)
     try {
       await onPhoto(file)
-    } catch {
-      setSaving(false)   // the page has already shown the error
+    } catch (err) {
+      setSaving(false)
+      setFailure(err instanceof Error && err.message ? err.message : 'Couldn’t save the photo. Please try again.')
       return
     }
     setSaving(false)
-    setStep('choose')
-    setCaptured(null)
-    setCameraError(null)
-    onClose()
+    setSaved(true)
+  }
+
+  if (saved) {
+    return <SuccessPopupModal title="Photo Updated!" subtitle="The new profile photo has been saved." onClose={handleClose} />
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Save Photo" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
+    )
   }
 
   function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!PHOTO_TYPES.includes(file.type)) return showToast('Photo must be a JPG or PNG image.', 'err')
-    if (file.size === 0 || file.size > PHOTO_MAX_BYTES) return showToast('Photo must be 2 MB or smaller.', 'err')
+    if (!PHOTO_TYPES.includes(file.type)) return setPhotoError('Photo must be a JPG or PNG image.')
+    if (file.size === 0 || file.size > PHOTO_MAX_BYTES) return setPhotoError('Photo must be 2 MB or smaller.')
     finish(file)
   }
 
@@ -107,7 +131,7 @@ export function ChangePhotoModal({ isOpen, onClose, showToast, onPhoto }: Change
     )
     const preview = canvas.toDataURL('image/jpeg', 0.9)
     canvas.toBlob(blob => {
-      if (!blob) return showToast('The photo couldn’t be captured. Try again.', 'err')
+      if (!blob) return setPhotoError('The photo couldn’t be captured. Try again.')
       setCaptured({ file: new File([blob], 'photo.jpg', { type: 'image/jpeg' }), preview })
       setStep('review')
     }, 'image/jpeg', 0.9)
@@ -124,6 +148,7 @@ export function ChangePhotoModal({ isOpen, onClose, showToast, onPhoto }: Change
         </div>
 
         <div style={{ padding: 20 }}>
+          <FieldError msg={photoError} />
           {saving && step === 'choose' && (
             <div className="rpt-empty" role="status" style={{ padding: '24px 0' }}>
               <i className="lni lni-spinner-arrow spin" aria-hidden="true" />

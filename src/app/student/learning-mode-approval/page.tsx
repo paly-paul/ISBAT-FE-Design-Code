@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { Pagination } from '@/components/Pagination'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import {
@@ -38,6 +39,7 @@ function LearningModeApprovalContent() {
   const searchParams = useSearchParams()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   // Success message handed over by Student Master's Learning Mode modal,
   // which redirects here (?notice=submitted) and would otherwise unmount its
@@ -82,8 +84,8 @@ function LearningModeApprovalContent() {
   function handleApprove() {
     if (!permissions.approve || !selectedGuid || !detail) return
     approve.mutate(selectedGuid, {
-      onSuccess: result => { showToast(`Approved — ${result.studentName ?? 'student'} is now in ${result.learningModeLabel ?? 'the requested mode'}.`, 'ok'); backToList() },
-      onError: (error: Error) => showToast(error.message || 'Could not approve the request.', 'error'),
+      onSuccess: res => { setResult({ ok: true, title: 'Request Approved!', msg: `${res.studentName ?? 'The student'} is now in ${res.learningModeLabel ?? 'the requested mode'}.` }); backToList() },
+      onError: (error: Error) => setResult({ ok: false, title: "Couldn't Approve Request", msg: error.message || 'Could not approve the request.' }),
     })
   }
 
@@ -238,6 +240,7 @@ function LearningModeApprovalContent() {
         )}
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
       <DocumentPreviewModal
         isOpen={docPreviewOpen && !!docUrl}
         onClose={() => setDocPreviewOpen(false)}
