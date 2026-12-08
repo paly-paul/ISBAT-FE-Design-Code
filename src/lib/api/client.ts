@@ -21,6 +21,7 @@ export class AuthError extends Error {
     // Every entry of the envelope's errors[] — `message` only carries the
     // first. Set by apiPost; e.g. a bulk import's per-row problems.
     public readonly errors?: string[],
+    public readonly status?: number,
   ) {
     super(message ?? code)
     this.name = 'AuthError'
@@ -536,9 +537,9 @@ export async function apiPatch<T>(path: string, body: unknown, retried = false):
     return envelope.data as T
   }
 
-  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
+  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
   const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message)
+  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message, undefined, res.status)
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
@@ -678,7 +679,7 @@ export async function apiGet<T>(path: string, retried = false): Promise<T> {
     return envelope.data as T
   }
 
-  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
+  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
   const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message)
+  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message, undefined, res.status)
 }

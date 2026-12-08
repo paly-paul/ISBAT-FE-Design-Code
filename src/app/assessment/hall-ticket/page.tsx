@@ -190,6 +190,7 @@ function HallTicketPageContent() {
 
   // ---- Toolbar Filters, Selection & Pagination ----------------------------
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>('all')
+  const [notIssuedOnly, setNotIssuedOnly] = useState(() => urlSearchParams.get('status') === 'not-issued')
   const [missingFilter, setMissingFilter] = useState('')
   const [searchInput, setSearchInput] = useState(initialQueryParam)
   const [page, setPage] = useState(1)
@@ -276,6 +277,7 @@ function HallTicketPageContent() {
     const needle = searchInput.trim().toLowerCase()
     return scopeRows.filter(r => {
       const examOver = isStudentExamOver(r)
+      if (notIssuedOnly && r.status === 'Issued') return false
       if (kpiFilter === 'Issued' && r.status !== 'Issued') return false
       if (kpiFilter === 'Eligible' && !(r.status === 'NotIssued' && r.eligibility === 'Eligible' && !examOver)) return false
       if (kpiFilter === 'NotEligible' && !(r.status === 'NotIssued' && (r.eligibility !== 'Eligible' || examOver))) return false
@@ -288,7 +290,7 @@ function HallTicketPageContent() {
       }
       return true
     })
-  }, [scopeReady, scopeRows, kpiFilter, missingFilter, searchInput])
+  }, [scopeReady, scopeRows, notIssuedOnly, kpiFilter, missingFilter, searchInput])
 
   // Intersect selection with currently printable rows so stale/exam-over rows are never posted.
   const printableGuidSet = useMemo(() => {
@@ -679,6 +681,7 @@ function HallTicketPageContent() {
                     type="button"
                     disabled={!scopeReady}
                     onClick={() => {
+                      setNotIssuedOnly(false)
                       setKpiFilter(card.id)
                       if (card.id === 'Issued' || card.id === 'Eligible') setMissingFilter('')
                       setPage(1)
@@ -708,6 +711,18 @@ function HallTicketPageContent() {
                   {scopeReady && !scopeError && scopeRows.length > 0 && (
                     <span className="badge badge-green">
                       {kpiCounts.issued} issued of {kpiCounts.all}
+                    </span>
+                  )}
+                  {notIssuedOnly && (
+                    <span className="badge badge-amber">
+                      Not issued only
+                      <button
+                        type="button"
+                        onClick={() => { setNotIssuedOnly(false); setPage(1) }}
+                        className="ml-1.5 underline font-normal hover:text-amber-950"
+                      >
+                        Clear
+                      </button>
                     </span>
                   )}
                   {validSelectedGuids.length > 0 && (

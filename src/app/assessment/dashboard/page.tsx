@@ -1,1396 +1,928 @@
 'use client'
+
+import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useState, useMemo, useEffect } from 'react'
-import { Pagination } from '@/components/Pagination'
-import { ScrollTable } from '@/components/ScrollTable'
-import { FilterTh } from '@/components/FilterTh'
-import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
-import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { SearchSelect } from '@/components/SearchSelect'
+import {
+  buildUniqueCourseUnitOptions,
+  CourseUnitOption,
+  DashboardPageBanner,
+  DashboardSchedulesPanel,
+  DashboardSectionError,
+  DashboardStatCard,
+  DashboardTabBar,
+  DashboardTabItem,
+  formatShortDate,
+  getWindowCountdownLabel,
+  PendingQuestionsBreakdown,
+  ScheduleRowModel,
+  useIntakeDisplayName,
+} from '@/components/assessment/DashboardBlocks'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import {
+  DashboardExamType,
+  DashboardPublishStatus,
+  DashboardScheduleFilters,
+  DashboardTermFilter,
+  useAssessmentLecturers,
   useAssessmentOverview,
+  useDashboardCampuses,
+  useDashboardFaculties,
   useHallTicketDashboard,
+  useLecturerPendingQuestions,
   useResitDashboard,
-  useLecturerDashboard,
-  type DashboardExamType,
-  type DashboardPublishStatus,
-  type DashboardScheduleFilters,
 } from '@/hooks/assessment/useAssessmentDashboard'
-import { formatDate } from '@/lib/date'
+import { useRawPagePermissions, useStrictMenuPermission } from '@/hooks/users/usePagePermissions'
+import {
+  isDashboardForbiddenError,
+  isNoActiveResitWindowError,
+  isNoCurrentIntakeError,
+} from '@/lib/api/assessment/dashboard'
+import { MenuPermissions } from '@/lib/api/users/menu'
 
-// Only Test1 (1), Coursework (2), and UniversityExam (5) appear on dashboard schedule tables.
-// Distinct from resit-schedule's examType (0 = Online, 1 = Offline).
-const DASHBOARD_EXAM_TYPE_MAP: Record<string, DashboardExamType> = {
-  'Class Test': 1,
-  'Coursework': 2,
-  'University Exam': 5,
-}
-const DASHBOARD_EXAM_TYPE_OPTS = Object.keys(DASHBOARD_EXAM_TYPE_MAP)
-const DASHBOARD_PUBLISH_STATUS_OPTS = ['Published', 'Unpublished']
+type DashboardTab = 'overview' | 'pending' | 'lecturer' | 'schedules'
 
-// Parse raw ISO date/time string without client timezone skew
-interface IsoParts {
-  year: number
-  month: number // 1-12
-  day: number
-  hour: number
-  minute: number
+function hasDashboardPerm(raw: MenuPermissions | null, key: string): boolean {
+  if (!raw) return false
+  const shortKey = key.toLowerCase()
+  const fullKey = `assessment.dashboard.${shortKey}`
+  return Object.entries(raw).some(
+    ([k, v]) => v === true && (k.toLowerCase() === shortKey || k.toLowerCase() === fullKey),
+  )
 }
 
-function parseIsoParts(isoString?: string | null): IsoParts | null {
-  if (!isoString) return null
-  const m = String(isoString).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
-  if (!m) return null
-  return {
-    year: parseInt(m[1], 10),
-    month: parseInt(m[2], 10),
-    day: parseInt(m[3], 10),
-    hour: parseInt(m[4], 10),
-    minute: parseInt(m[5], 10),
-  }
-}
+const TERM_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: '1', label: 'Term 1' },
+  { value: '2', label: 'Term 2' },
+]
 
-const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const TYPE_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: '1', label: 'Class test' },
+  { value: '2', label: 'Coursework' },
+  { value: '5', label: 'University exam' },
+]
 
-function fmt12Hour(hour: number, minute: number): string {
-  const h = hour % 12 || 12
-  const ampm = hour < 12 ? 'AM' : 'PM'
-  const m = String(minute).padStart(2, '0')
-  return `${String(h).padStart(2, '0')}:${m} ${ampm}`
-}
-
-function formatSafeTime(isoString?: string | null): string {
-  const p = parseIsoParts(isoString)
-  if (!p) return '—'
-  return fmt12Hour(p.hour, p.minute)
-}
-
-// Formats time range cleanly: same-day shows "01:00 AM – 06:00 PM", cross-day shows "29 Oct, 11:30 PM – 31 Oct, 12:30 PM"
-function formatTimeRange(start?: string | null, end?: string | null): string {
-  const p1 = parseIsoParts(start)
-  if (!p1) return '—'
-  const t1 = fmt12Hour(p1.hour, p1.minute)
-  const p2 = parseIsoParts(end)
-  if (!p2) return t1
-  const t2 = fmt12Hour(p2.hour, p2.minute)
-
-  const isSameDay = p1.year === p2.year && p1.month === p2.month && p1.day === p2.day
-  if (isSameDay) {
-    return `${t1} – ${t2}`
-  }
-
-  const m1 = MONTH_NAMES[p1.month - 1]
-  const m2 = MONTH_NAMES[p2.month - 1]
-  const capM1 = m1.charAt(0) + m1.slice(1).toLowerCase()
-  const capM2 = m2.charAt(0) + m2.slice(1).toLowerCase()
-  return `${p1.day} ${capM1}, ${t1} – ${p2.day} ${capM2}, ${t2}`
-}
-
-// Calendar day tile display: "30" for single day, "29–31" for multi-day window
-function getDayDisplay(start?: string | null, end?: string | null): string {
-  const p1 = parseIsoParts(start)
-  if (!p1) return '—'
-  const p2 = parseIsoParts(end)
-  if (!p2 || (p1.year === p2.year && p1.month === p2.month && p1.day === p2.day)) {
-    return String(p1.day)
-  }
-  return `${p1.day}–${p2.day}`
-}
-
-// Extract uppercase 3-letter month for calendar date tile directly from string
-function getMonthShort(isoString?: string | null): string {
-  const p = parseIsoParts(isoString)
-  if (!p || p.month < 1 || p.month > 12) return 'CAL'
-  return MONTH_NAMES[p.month - 1]
-}
-
-function getDayNumber(isoString?: string | null): string {
-  const p = parseIsoParts(isoString)
-  if (!p) return '—'
-  return String(p.day)
-}
-
-// Calculate duration accurately without timezone shift
-function formatDuration(start?: string | null, end?: string | null): string | null {
-  const p1 = parseIsoParts(start)
-  const p2 = parseIsoParts(end)
-  if (!p1 || !p2) return null
-  const t1 = Date.UTC(p1.year, p1.month - 1, p1.day, p1.hour, p1.minute)
-  const t2 = Date.UTC(p2.year, p2.month - 1, p2.day, p2.hour, p2.minute)
-  if (isNaN(t1) || isNaN(t2) || t2 <= t1) return null
-  const diffMinutes = Math.round((t2 - t1) / 60000)
-  const hours = Math.floor(diffMinutes / 60)
-  const mins = diffMinutes % 60
-  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`
-  if (hours > 0) return `${hours} hr${hours > 1 ? 's' : ''}`
-  return `${mins} mins`
-}
-
-interface PendingActionItem {
-  id: string
-  title: string
-  subtitle: string
-  tag: string
-  badgeClass: string
-  buttonText: string
-  onAction: () => void
-  iconClass: string
-  avatarBg: string
-  avatarColor: string
-  borderAccent: string
-  progressPercent?: number
-  pendingCount?: number
-}
-
-export default function AssessmentDashboard() {
-  const permissions = usePagePermissions()
+export default function AssessmentDashboardPage() {
   const router = useRouter()
+
+  // Strict per-section permission flags from /me/menu
+  const rawDashPerms = useRawPagePermissions(undefined, { fallbackToFullAccess: false })
+  const canOverviewAll = hasDashboardPerm(rawDashPerms, 'overviewall')
+  const canOverviewFaculty = hasDashboardPerm(rawDashPerms, 'overviewfaculty')
+  const canTotals = canOverviewAll || canOverviewFaculty
+  const canHallTicket = hasDashboardPerm(rawDashPerms, 'hallticket')
+  const canResit = hasDashboardPerm(rawDashPerms, 'resit')
+  const hasAnySectionPermission = canTotals || canHallTicket || canResit
+
+  // Target-page permissions for Pending Actions links
+  const canOpenHallTicket = useStrictMenuPermission('/assessment/hall-ticket', 'get')
+  const canVerifyQp = useStrictMenuPermission('/assessment/qp-vetting', 'verify')
+
+  // Active tab state
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview')
+
+  // Schedules tab (Resit) filter & pagination state
   const [examPage, setExamPage] = useState(1)
-  const [courseUnitFilter, setCourseUnitFilter] = useState<string[]>([])
-  const [examTypeFilter, setExamTypeFilter] = useState<string[]>([])
-  const [publishFilter, setPublishFilter] = useState<string[]>([])
-  const [openScheduleFilter, setOpenScheduleFilter] = useState<'courseUnit' | 'examType' | 'status' | null>(null)
-  const courseUnitGuid = courseUnitFilter[0] || undefined
-  const examType = examTypeFilter.length === 1 ? DASHBOARD_EXAM_TYPE_MAP[examTypeFilter[0]] : undefined
-  const publishStatus: DashboardPublishStatus | undefined =
-    publishFilter.length === 1 ? (publishFilter[0] === 'Published' ? 1 : 0) : undefined
-  const hasScheduleFilters = Boolean(courseUnitGuid || examType !== undefined || publishStatus !== undefined)
-  const scheduleFilters: DashboardScheduleFilters = useMemo(
-    () => ({ courseUnitGuid, examType, publishStatus }),
-    [courseUnitGuid, examType, publishStatus],
+  const [resitUnitGuid, setResitUnitGuid] = useState('')
+  const [resitExamType, setResitExamType] = useState<DashboardExamType | undefined>(undefined)
+  const [resitPublishStatus, setResitPublishStatus] = useState<DashboardPublishStatus | undefined>(undefined)
+
+  const resitScheduleFilters: DashboardScheduleFilters = useMemo(
+    () => ({
+      courseUnitGuid: resitUnitGuid || undefined,
+      examType: resitExamType,
+      publishStatus: resitPublishStatus,
+    }),
+    [resitUnitGuid, resitExamType, resitPublishStatus],
   )
 
-  // ---------------------------------------------------------------------------
-  // 1. Fetch live data from the 4 assessment dashboard APIs
-  // ---------------------------------------------------------------------------
-  const { data: overview, isLoading: overviewLoading } = useAssessmentOverview()
-  const { data: hallTicket, isLoading: hallTicketLoading } = useHallTicketDashboard()
-  const { data: resit, isLoading: resitLoading, isFetching: resitFetching } = useResitDashboard(examPage, 5, { filters: scheduleFilters })
-  const { data: lecturer, isLoading: lecturerLoading, isFetching: lecturerFetching } = useLecturerDashboard({ filters: scheduleFilters })
-  const { data: courseUnits = [], isLoading: courseUnitsLoading } = useCourseUnitDropdown(
-    undefined,
-    openScheduleFilter === 'courseUnit' || Boolean(courseUnitGuid),
-  )
-  const courseUnitOptions = useMemo(
-    () =>
-      courseUnits.map(u => ({
-        value: u.courseUnitGuid,
-        label:
-          u.courseUnitCode && u.courseUnitName
-            ? `${u.courseUnitCode} · ${u.courseUnitName}`
-            : (u.courseUnitName || u.courseUnitCode || u.courseUnitGuid),
-      })),
-    [courseUnits],
-  )
-
-  const liveScheduledExams = resit?.scheduledExams?.items ?? []
-  const scheduledExamsTotal = resit?.scheduledExams?.totalCount ?? 0
-  const lecturerSchedules = lecturer?.schedules ?? []
-
-  // Preserve source visibility when active column filters temporarily return 0 rows,
-  // so neither the scope toggle nor the Intake/Resit switcher disappears mid-filter.
-  const [hasUnfilteredLecturer, setHasUnfilteredLecturer] = useState(false)
-  const [hasUnfilteredResit, setHasUnfilteredResit] = useState(false)
+  // Lecturer pending work tab state (assessment.dashboard.overviewall only)
+  const [lpCampusGuid, setLpCampusGuid] = useState('')
+  const [lpFacultyGuid, setLpFacultyGuid] = useState('')
+  const [lpTerm, setLpTerm] = useState<DashboardTermFilter | undefined>(undefined)
+  const [lpLecturerGuid, setLpLecturerGuid] = useState('')
+  const [lpLecturerNameFallback, setLpLecturerNameFallback] = useState('')
+  const [lpSearchInput, setLpSearchInput] = useState('')
+  const [lpSearchDebounced, setLpSearchDebounced] = useState('')
+  const [lpCourseUnitGuid, setLpCourseUnitGuid] = useState('')
+  const [lpType, setLpType] = useState<DashboardExamType | undefined>(undefined)
 
   useEffect(() => {
-    if (!hasScheduleFilters && lecturer) {
-      setHasUnfilteredLecturer((lecturer.schedules?.length ?? 0) > 0)
-    }
-  }, [hasScheduleFilters, lecturer])
-
-  useEffect(() => {
-    if (!hasScheduleFilters && resit) {
-      setHasUnfilteredResit((resit.scheduledExams?.totalCount ?? 0) > 0)
-    }
-  }, [hasScheduleFilters, resit])
-
-  const effectiveHasLecturer = hasScheduleFilters
-    ? (hasUnfilteredLecturer || lecturerSchedules.length > 0)
-    : lecturerSchedules.length > 0
-  const effectiveHasResit = hasScheduleFilters
-    ? (hasUnfilteredResit || liveScheduledExams.length > 0)
-    : liveScheduledExams.length > 0
-
-  const isInitialLoading = overviewLoading && hallTicketLoading && resitLoading && lecturerLoading
+    const t = setTimeout(() => setLpSearchDebounced(lpSearchInput.trim()), 250)
+    return () => clearTimeout(t)
+  }, [lpSearchInput])
 
   // ---------------------------------------------------------------------------
-  // 2. Computed Metrics & Dual-View Scope (Dean-Lecturer Toggle)
+  // Parallel Dashboard Queries (only fire when user holds section permission)
   // ---------------------------------------------------------------------------
-  const hasBothViews =
-    overview != null &&
-    lecturer != null &&
-    (effectiveHasLecturer ||
-      lecturer.cwSubmissionPendingCount > 0 ||
-      lecturer.cwEvaluationPendingCount > 0)
+  const overviewQuery = useAssessmentOverview({ enabled: canTotals })
+  const hallTicketQuery = useHallTicketDashboard({ enabled: canHallTicket })
+  const resitSummaryQuery = useResitDashboard(1, 10, { enabled: canResit })
+  const resitScheduleQuery = useResitDashboard(examPage, 10, {
+    enabled: canResit && activeTab === 'schedules',
+    filters: resitScheduleFilters,
+  })
 
-  const [activeScope, setActiveScope] = useState<'overview' | 'teaching'>('overview')
+  const overview = overviewQuery.data
+  const hallTicket = hallTicketQuery.data
+  const resitSummary = resitSummaryQuery.data
+  const resitSchedules = resitScheduleQuery.data
 
-  const isRegistrar = overview?.isUniversityWide === true
-  const isDean = overview != null && overview.isUniversityWide === false
-  const isLecturerOnly = overview == null && lecturer != null
+  const totalsHasFacultyGuids =
+    Boolean(overview) && !overview!.isUniversityWide && (overview!.facultyGuids?.length ?? 0) > 0
 
-  const isViewingTeaching = activeScope === 'teaching' || isLecturerOnly
+  const overviewFacultiesQuery = useDashboardFaculties(undefined, Boolean(canTotals && totalsHasFacultyGuids))
 
-  const roleBadge = isViewingTeaching
-    ? { label: 'Lecturer', class: 'badge-green' }
-    : isRegistrar
-    ? { label: 'Registrar', class: 'bg-purple-100 text-purple-700 border border-purple-200' }
-    : isDean
-    ? { label: 'Dean', class: 'badge-blue' }
-    : { label: 'Assessment', class: 'badge-grey' }
+  // Lecturer Pending Work dropdowns & queries
+  const campusesQuery = useDashboardCampuses(canOverviewAll && activeTab === 'lecturer')
+  const lpFacultiesQuery = useDashboardFaculties(
+    lpCampusGuid || undefined,
+    canOverviewAll && activeTab === 'lecturer',
+  )
+  const lecturersQuery = useAssessmentLecturers(
+    {
+      search: lpSearchDebounced || undefined,
+      campusGuid: lpCampusGuid || undefined,
+      facultyGuid: lpFacultyGuid || undefined,
+      term: lpTerm,
+    },
+    { enabled: canOverviewAll && activeTab === 'lecturer' },
+  )
+  const hasPendingUnitOrTypeFilter = Boolean(lpCourseUnitGuid || lpType !== undefined)
+  const unfilteredPendingQuestionsQuery = useLecturerPendingQuestions(
+    {
+      lecturerGuid: lpLecturerGuid,
+      campusGuid: lpCampusGuid || undefined,
+      facultyGuid: lpFacultyGuid || undefined,
+      term: lpTerm,
+    },
+    { enabled: canOverviewAll && activeTab === 'lecturer' && Boolean(lpLecturerGuid) },
+  )
+  const pendingQuestionsQuery = useLecturerPendingQuestions(
+    {
+      lecturerGuid: lpLecturerGuid,
+      campusGuid: lpCampusGuid || undefined,
+      facultyGuid: lpFacultyGuid || undefined,
+      courseUnitGuid: lpCourseUnitGuid || undefined,
+      term: lpTerm,
+      type: lpType,
+    },
+    { enabled: canOverviewAll && activeTab === 'lecturer' && Boolean(lpLecturerGuid) },
+  )
 
-  const viewSubtitle = isViewingTeaching
-    ? 'Academic Intake · My Teaching Subjects (Personal Workload)'
-    : isRegistrar
-    ? 'Academic Intake · Academic Registrar View (University Totals)'
-    : isDean
-    ? 'Academic Intake · Faculty Dean View'
-    : 'Academic Intake Overview'
+  // Resit schedule course-unit options (supports paged schedules cleanly)
+  const { data: allCourseUnits = [] } = useCourseUnitDropdown(undefined, canResit && activeTab === 'schedules')
 
-  // Top 4 Stat metrics — adapts dynamically to active scope (Overview vs Teaching)
-  const cwEvaluationPending = isViewingTeaching
-    ? (lecturer?.cwEvaluationPendingCount ?? 0)
-    : (overview?.cwEvaluationPendingCount ?? lecturer?.cwEvaluationPendingCount ?? 0)
+  // Build Course unit dropdown options from the lecturer's unfiltered pending lists
+  const lecturerUnitOptions: CourseUnitOption[] = useMemo(() => {
+    const pq = unfilteredPendingQuestionsQuery.data
+    if (!pq) return []
+    return buildUniqueCourseUnitOptions([
+      ...(pq.classTestQuestionsPending ?? []),
+      ...(pq.courseworkQuestionsPending ?? []),
+      ...(pq.universityExamQuestionsPending ?? []),
+    ])
+  }, [unfilteredPendingQuestionsQuery.data])
 
-  const cwSubmissionPending = isViewingTeaching
-    ? (lecturer?.cwSubmissionPendingCount ?? 0)
-    : (overview?.cwSubmissionPendingCount ?? lecturer?.cwSubmissionPendingCount ?? 0)
+  // Header intake name from Academic intake dropdown
+  const firstIntakeGuid =
+    overview?.academicIntakeGuid ??
+    hallTicket?.academicIntakeGuid ??
+    resitSummary?.academicIntakeGuid ??
+    null
+  const intakeName = useIntakeDisplayName(firstIntakeGuid)
 
-  const qpVettingPending = isViewingTeaching
-    ? (lecturer?.ueQpAwaitingVettingCount ?? 0)
-    : (overview?.ueQpAwaitingVettingCount ?? lecturer?.ueQpAwaitingVettingCount ?? 0)
+  // Detect 403 runtime fallbacks cleanly
+  const overviewForbidden = overviewQuery.isError && isDashboardForbiddenError(overviewQuery.error)
+  const hallTicketForbidden = hallTicketQuery.isError && isDashboardForbiddenError(hallTicketQuery.error)
+  const resitForbidden = resitSummaryQuery.isError && isDashboardForbiddenError(resitSummaryQuery.error)
 
-  const classTestSubmissionPending = isViewingTeaching
-    ? (lecturer?.classTestSubmissionPendingCount ?? 0)
-    : (overview?.classTestSubmissionPendingCount ?? lecturer?.classTestSubmissionPendingCount ?? 0)
+  // Detect Dean with empty facultyGuids (hide Totals section)
+  const hideTotalsEmptyDeanFaculties =
+    Boolean(overview) && !overview!.isUniversityWide && (overview!.facultyGuids?.length ?? 0) === 0
 
-  // Safely find Term 1 and Term 2 records from hallTicket.terms
-  const term1 = hallTicket?.terms?.find(t => t.term === 1) ?? hallTicket?.terms?.[0]
-  const term2 = hallTicket?.terms?.find(t => t.term === 2) ?? hallTicket?.terms?.[1]
+  const showTotalsSection = canTotals && !overviewForbidden && !hideTotalsEmptyDeanFaculties
+  const showHallTicketSection = canHallTicket && !hallTicketForbidden
+  const showResitSection = canResit && !resitForbidden
 
-  const term1Pending = term1?.pendingCount ?? 0
-  const term1Issued = term1?.issuedCount ?? 0
-  const term1RequiredPct = term1?.requiredFeePercent != null ? Number(term1.requiredFeePercent) : 50
-  const term2Pending = term2?.pendingCount ?? 0
-  const term2Issued = term2?.issuedCount ?? 0
-  const term2RequiredPct = term2?.requiredFeePercent != null ? Number(term2.requiredFeePercent) : 100
-  const totalRegisteredStudents = hallTicket?.registeredStudentCount ?? 0
-  const totalPendingHallTickets = term1Pending + term2Pending
+  // Detect page-level "No current academic intake is set." 400 banner
+  const noIntakeError = [
+    overviewQuery.error,
+    hallTicketQuery.error,
+    resitSummaryQuery.error,
+    resitScheduleQuery.error,
+    lecturersQuery.error,
+    pendingQuestionsQuery.error,
+  ].find(err => err && isNoCurrentIntakeError(err))
 
-  // Clearance rate calculations
-  const term1Rate = totalRegisteredStudents > 0 ? Math.round((term1Issued / totalRegisteredStudents) * 100) : 0
-  const term2Rate = totalRegisteredStudents > 0 ? Math.round((term2Issued / totalRegisteredStudents) * 100) : 0
+  // Resolve Totals heading for University-wide vs Faculty Dean
+  const totalsHeading = useMemo(() => {
+    if (!overview) return canOverviewAll ? 'University totals' : 'Faculty totals'
+    if (overview.isUniversityWide) return 'University totals'
+    const map = new Map((overviewFacultiesQuery.data ?? []).map(f => [f.facultyGuid, f.facultyName]))
+    const names = (overview.facultyGuids ?? []).map(id => map.get(id)).filter(Boolean)
+    return names.length > 0 ? names.join(', ') : 'Faculty totals'
+  }, [overview, overviewFacultiesQuery.data, canOverviewAll])
 
-  // Workload distribution breakdown
-  const totalWorkload = cwEvaluationPending + cwSubmissionPending + classTestSubmissionPending + qpVettingPending
-  const cwEvalPct = totalWorkload > 0 ? Math.round((cwEvaluationPending / totalWorkload) * 100) : 0
-  const cwSubPct = totalWorkload > 0 ? Math.round((cwSubmissionPending / totalWorkload) * 100) : 0
-  const testPct = totalWorkload > 0 ? Math.round((classTestSubmissionPending / totalWorkload) * 100) : 0
-  const qpPct = totalWorkload > 0 ? Math.max(0, 100 - cwEvalPct - cwSubPct - testPct) : 0
+  // Pending actions rows (strictly count > 0 and permission-gated)
+  const pendingActionRows = useMemo(() => {
+    const rows: Array<{
+      id: string
+      label: string
+      count: number
+      onClick: () => void
+    }> = []
 
-  // Format resit dates dynamically and safely
-  const formatResitDates = () => {
-    if (!resit?.applicationOpenDate || !resit?.applicationCloseDate) return null
-    return `${formatDate(resit.applicationOpenDate)} – ${formatDate(resit.applicationCloseDate)}`
-  }
-
-  // ---------------------------------------------------------------------------
-  // 3. Dynamic Pending Actions List from Real API Data (Flexible, snugly sized)
-  // ---------------------------------------------------------------------------
-  const pendingActions: PendingActionItem[] = useMemo(() => {
-    const list: PendingActionItem[] = []
-
-    // Action 1: Question Papers awaiting vetting
-    if (qpVettingPending > 0) {
-      list.push({
-        id: 'qp-vetting',
-        title: `${qpVettingPending} UE Question Paper${qpVettingPending > 1 ? 's' : ''} Awaiting Vetting`,
-        subtitle: 'Vetting Committee review required on question papers before exam scheduling',
-        tag: 'Pending Vetting',
-        badgeClass: 'badge-amber',
-        buttonText: 'Review',
-        onAction: () => router.push('/assessment/qp-vetting'),
-        iconClass: 'lni lni-timer',
-        avatarBg: 'bg-amber-50',
-        avatarColor: 'text-amber-700',
-        borderAccent: 'border-l-amber-500',
-      })
-    }
-
-    // Action 2: Coursework evaluations pending (IA evaluation)
-    if (cwEvaluationPending > 0) {
-      list.push({
-        id: 'cw-eval',
-        title: `${cwEvaluationPending} Coursework Evaluation${cwEvaluationPending > 1 ? 's' : ''} Pending`,
-        subtitle: `${cwSubmissionPending.toLocaleString()} submitted coursework assignments awaiting lecturer grading`,
-        tag: 'Evaluation Due',
-        badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200',
-        buttonText: 'Evaluate',
-        onAction: () => router.push('/assessment/ia-evaluation'),
-        iconClass: 'lni lni-clipboard',
-        avatarBg: 'bg-purple-50',
-        avatarColor: 'text-purple-700',
-        borderAccent: 'border-l-purple-500',
-      })
-    }
-
-    // Action 3: Term 1 Hall Tickets Pending
-    if (term1Pending > 0) {
-      list.push({
-        id: 'ht-term-1',
-        title: `${term1Pending} Term 1 Hall Ticket${term1Pending > 1 ? 's' : ''} Not Issued`,
-        subtitle: `${totalRegisteredStudents.toLocaleString()} registered students · Fee clearance (${term1RequiredPct}%) & CW completion required`,
-        tag: 'Term 1 Pending',
-        badgeClass: 'badge-blue',
-        buttonText: 'View',
-        onAction: () => router.push('/assessment/hall-ticket'),
-        iconClass: 'lni lni-ticket',
-        avatarBg: 'bg-blue-50',
-        avatarColor: 'text-blue-700',
-        borderAccent: 'border-l-blue-500',
-      })
-    }
-
-    // Action 4: Term 2 Hall Tickets Pending
-    if (term2Pending > 0) {
-      list.push({
-        id: 'ht-term-2',
-        title: `${term2Pending} Term 2 Hall Ticket${term2Pending > 1 ? 's' : ''} Not Issued`,
-        subtitle: `${term2RequiredPct}% fee clearance required; Guild & NCHE fees too in even semesters`,
-        tag: 'Term 2 Pending',
-        badgeClass: 'badge-cyan',
-        buttonText: 'View',
-        onAction: () => router.push('/assessment/hall-ticket'),
-        iconClass: 'lni lni-ticket',
-        avatarBg: 'bg-cyan-50',
-        avatarColor: 'text-cyan-700',
-        borderAccent: 'border-l-cyan-500',
-      })
-    }
-
-    // Action 5: Lecturer Pending Resit Evaluations with Grading Progress Rate
-    if (resit?.pendingEvaluations && resit.pendingEvaluations.length > 0) {
-      for (const evalItem of resit.pendingEvaluations) {
-        const progLabel = evalItem.programmeNames?.length
-          ? evalItem.programmeNames.join(', ')
-          : 'Enrolled Programmes'
-        const evalRate =
-          evalItem.submittedCount > 0
-            ? Math.round((evalItem.evaluatedCount / evalItem.submittedCount) * 100)
-            : 0
-
-        list.push({
-          id: `resit-eval-${evalItem.courseUnitGuid}-${evalItem.category}`,
-          title: `${evalItem.unitCode} (${evalItem.unitName}) — ${evalItem.categoryLabel}`,
-          subtitle: `${evalItem.evaluatedCount} of ${evalItem.submittedCount} evaluated · ${evalItem.headCount} enrolled (${progLabel})`,
-          tag: `${evalRate}% Evaluated`,
-          badgeClass: 'badge-green',
-          buttonText: 'Evaluate',
-          progressPercent: evalRate,
-          pendingCount: evalItem.pendingCount,
-          onAction: () =>
-            router.push(
-              `/assessment/resit-evaluation?unit=${evalItem.courseUnitGuid}&intake=${resit.academicIntakeGuid}&config=${resit.resitConfigGuid}`
-            ),
-          iconClass: 'lni lni-pencil',
-          avatarBg: 'bg-emerald-50',
-          avatarColor: 'text-emerald-700',
-          borderAccent: 'border-l-emerald-500',
-        })
+    if (canHallTicket && !hallTicketForbidden && canOpenHallTicket && hallTicket?.terms) {
+      for (const t of hallTicket.terms) {
+        if (t.pendingCount > 0) {
+          rows.push({
+            id: `ht-term-${t.term}`,
+            label: `Term ${t.term} hall tickets not issued`,
+            count: t.pendingCount,
+            onClick: () => router.push(`/assessment/hall-ticket?term=${t.term}&status=not-issued`),
+          })
+        }
       }
     }
 
-    // Action 6: Class Tests Submission Pending
-    if (classTestSubmissionPending > 0) {
-      list.push({
-        id: 'class-test',
-        title: `${classTestSubmissionPending} Class Test Submission${classTestSubmissionPending > 1 ? 's' : ''} Pending`,
-        subtitle: 'Students with unsubmitted class tests past deadline',
-        tag: 'Test Overdue',
-        badgeClass: 'badge-red',
-        buttonText: 'View Tests',
-        onAction: () => router.push('/assessment/bulk-exam-scheduler'),
-        iconClass: 'lni lni-alarm-clock',
-        avatarBg: 'bg-rose-50',
-        avatarColor: 'text-rose-700',
-        borderAccent: 'border-l-rose-500',
+    if (canVerifyQp && (overview?.ueQpAwaitingVettingCount ?? 0) > 0 && !overviewForbidden) {
+      rows.push({
+        id: 'qp-vetting',
+        label: 'University exam papers waiting for vetting',
+        count: overview!.ueQpAwaitingVettingCount,
+        onClick: () => router.push('/assessment/qp-vetting?tab=vetting'),
       })
     }
 
-    return list
+    return rows
   }, [
-    qpVettingPending,
-    cwEvaluationPending,
-    cwSubmissionPending,
-    term1Pending,
-    term1RequiredPct,
-    term2Pending,
-    term2RequiredPct,
-    totalRegisteredStudents,
-    resit,
-    classTestSubmissionPending,
+    canHallTicket,
+    hallTicketForbidden,
+    canOpenHallTicket,
+    hallTicket,
+    canVerifyQp,
+    overview,
+    overviewForbidden,
     router,
   ])
 
-  // ---------------------------------------------------------------------------
-  // 4. Scheduled Exams List (100% Real Live Data Only - No Hardcoded Rows)
-  // ---------------------------------------------------------------------------
-  const [scheduleSourceTab, setScheduleSourceTab] = useState<'intake' | 'resit'>('intake')
-
-  const hasAnyScheduleSource = effectiveHasLecturer || effectiveHasResit
-  const hasBothScheduleSources = !isViewingTeaching && effectiveHasLecturer && effectiveHasResit
-
-  const showingLecturerSchedules =
-    isViewingTeaching ||
-    (effectiveHasLecturer && (!hasBothScheduleSources || scheduleSourceTab === 'intake'))
-
-  const scheduleFetching = showingLecturerSchedules ? lecturerFetching : resitFetching
-
-  const activeScheduleTotal = showingLecturerSchedules
-    ? lecturerSchedules.length
-    : scheduledExamsTotal
-  const scheduledExamsPages = Math.ceil(activeScheduleTotal / 5) || 1
-
-  useEffect(() => {
-    if (activeScheduleTotal > 0 && examPage > scheduledExamsPages) {
-      setExamPage(scheduledExamsPages)
+  // Available tabs based on permissions
+  const visibleTabs: DashboardTabItem<DashboardTab>[] = useMemo(() => {
+    const list: DashboardTabItem<DashboardTab>[] = []
+    if (hasAnySectionPermission) {
+      list.push({ id: 'overview', label: 'Overview', icon: 'lni-dashboard' })
+      list.push({
+        id: 'pending',
+        label: 'Pending actions',
+        icon: 'lni-alarm-clock',
+        count: pendingActionRows.length > 0 ? pendingActionRows.length : undefined,
+      })
     }
-  }, [activeScheduleTotal, examPage, scheduledExamsPages])
-
-  function applyScheduleFilter(setter: (vals: string[]) => void) {
-    return (vals: string[]) => {
-      setter(vals)
-      setOpenScheduleFilter(null)
-      setExamPage(1)
+    if (canOverviewAll && !overviewForbidden) {
+      list.push({ id: 'lecturer', label: 'Lecturer pending work', icon: 'lni-user' })
     }
-  }
-
-  function applyBinaryScheduleFilter(setter: (vals: string[]) => void) {
-    return (vals: string[]) => {
-      setter(vals.length === 2 ? [] : vals)
-      setOpenScheduleFilter(null)
-      setExamPage(1)
+    if (canResit && !resitForbidden) {
+      list.push({ id: 'schedules', label: 'Schedules', icon: 'lni-calendar' })
     }
-  }
+    return list
+  }, [hasAnySectionPermission, pendingActionRows.length, canOverviewAll, overviewForbidden, canResit, resitForbidden])
 
-  function clearScheduleFilters() {
-    setCourseUnitFilter([])
-    setExamTypeFilter([])
-    setPublishFilter([])
-    setOpenScheduleFilter(null)
-    setExamPage(1)
-  }
+  const effectiveTab: DashboardTab = visibleTabs.some(t => t.id === activeTab)
+    ? activeTab
+    : (visibleTabs[0]?.id ?? 'overview')
 
-  // Purely dynamic live data: displays lecturer intake schedules (with real courseUnitCode/Name & publishStatus)
-  // or resit scheduled exams when selected / when lecturer schedules are empty
-  const displayExams = useMemo(() => {
-    if (showingLecturerSchedules) {
-      const start = (examPage - 1) * 5
-      return lecturerSchedules.slice(start, start + 5).map((s: any) => ({
-        scheduleGuid: s.scheduleGuid,
-        examType: s.scheduleType ?? s.examType,
-        number: s.number ?? null,
-        courseUnitCode: s.courseUnitCode ?? s.unitCode ?? null,
-        courseUnitName: s.courseUnitName ?? s.unitName ?? null,
-        startDateTime: s.startDateTime,
-        endDateTime: s.endDateTime,
-        publishStatus: s.publishStatus ?? 0,
-        maxMark: s.maxMark,
-        isResit: false,
-      }))
+  // Resit schedule options & rows
+  const resitCourseUnitOptions: CourseUnitOption[] = useMemo(() => {
+    const merged = [
+      ...allCourseUnits,
+      ...(resitSchedules?.scheduledExams?.items ?? []).map(i => ({
+        courseUnitGuid: i.courseUnitGuid ?? '',
+        courseUnitCode: i.courseUnitCode,
+        courseUnitName: i.courseUnitName,
+      })),
+    ]
+    return buildUniqueCourseUnitOptions(merged)
+  }, [allCourseUnits, resitSchedules])
+
+  const resitScheduleRows: ScheduleRowModel[] = useMemo(
+    () =>
+      (resitSchedules?.scheduledExams?.items ?? []).map(item => ({
+        scheduleGuid: item.scheduleGuid,
+        examType: item.examType,
+        number: null,
+        courseUnitCode: item.courseUnitCode,
+        courseUnitName: item.courseUnitName,
+        startDateTime: item.startDateTime,
+        endDateTime: item.endDateTime,
+        publishStatus: item.publishStatus,
+      })),
+    [resitSchedules],
+  )
+
+  const resitSummaryNoWindow = resitSummaryQuery.isError && isNoActiveResitWindowError(resitSummaryQuery.error)
+  const resitScheduleNoWindow = resitScheduleQuery.isError && isNoActiveResitWindowError(resitScheduleQuery.error)
+
+  const isRefreshingAny =
+    overviewQuery.isFetching ||
+    hallTicketQuery.isFetching ||
+    resitSummaryQuery.isFetching ||
+    resitScheduleQuery.isFetching ||
+    lecturersQuery.isFetching ||
+    pendingQuestionsQuery.isFetching
+
+  function handleRefreshAll() {
+    if (canTotals) void overviewQuery.refetch()
+    if (canHallTicket) void hallTicketQuery.refetch()
+    if (canResit) {
+      void resitSummaryQuery.refetch()
+      if (effectiveTab === 'schedules') void resitScheduleQuery.refetch()
     }
-    if (liveScheduledExams.length > 0) {
-      return liveScheduledExams.map((item: any) => ({
-        ...item,
-        examType: item.examType ?? item.scheduleType,
-        number: item.number ?? null,
-        courseUnitCode: item.courseUnitCode ?? item.unitCode ?? null,
-        courseUnitName: item.courseUnitName ?? item.unitName ?? null,
-        publishStatus: item.publishStatus ?? 0,
-        isResit: true,
-      }))
-    }
-    return []
-  }, [showingLecturerSchedules, lecturerSchedules, liveScheduledExams, examPage])
-
-  // ---------------------------------------------------------------------------
-  const getExamTypeLabel = (type: number, num?: number | null) => {
-    switch (type) {
-      case 1:
-        return { label: num && num > 1 ? `Class Test ${num}` : 'Class Test', badgeClass: 'badge-amber' }
-      case 2:
-        if (num === 2) return { label: 'Class Activity (CW2)', badgeClass: 'badge-cyan' }
-        return { label: num === 1 ? 'Coursework 1' : 'Coursework', badgeClass: 'badge-blue' }
-      case 3:
-        return { label: 'Class Activity (CW2)', badgeClass: 'badge-cyan' }
-      case 4:
-        return { label: 'Practical / Mock', badgeClass: 'badge-grey' }
-      case 5:
-        return { label: 'University Exam', badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200' }
-      default:
-        return { label: 'Exam', badgeClass: 'badge-grey' }
+    if (canOverviewAll && effectiveTab === 'lecturer') {
+      void lecturersQuery.refetch()
+      if (lpLecturerGuid) {
+        void pendingQuestionsQuery.refetch()
+        if (hasPendingUnitOrTypeFilter) void unfilteredPendingQuestionsQuery.refetch()
+      }
     }
   }
+
+  // Lecturer pending work filter cascade handlers
+  function handleCampusChange(val: string) {
+    setLpCampusGuid(val)
+    setLpFacultyGuid('')
+    setLpLecturerGuid('')
+    setLpLecturerNameFallback('')
+    setLpCourseUnitGuid('')
+  }
+
+  function handleFacultyChange(val: string) {
+    setLpFacultyGuid(val)
+    setLpLecturerGuid('')
+    setLpLecturerNameFallback('')
+    setLpCourseUnitGuid('')
+  }
+
+  function handleTermChange(val: string) {
+    setLpTerm(val ? (Number(val) as DashboardTermFilter) : undefined)
+    setLpLecturerGuid('')
+    setLpLecturerNameFallback('')
+    setLpCourseUnitGuid('')
+  }
+
+  function handleLecturerChange(guid: string) {
+    setLpLecturerGuid(guid)
+    const picked = (lecturersQuery.data ?? []).find(l => l.lecturerGuid === guid)
+    setLpLecturerNameFallback(picked?.lecturerName || '')
+    setLpCourseUnitGuid('')
+    setLpType(undefined)
+  }
+
+  const campusOptions = useMemo(
+    () => [{ value: '', label: 'All' }, ...(campusesQuery.data ?? []).map(c => ({ value: c.campusGuid, label: c.campusName }))],
+    [campusesQuery.data],
+  )
+  const facultyOptions = useMemo(
+    () => [{ value: '', label: 'All' }, ...(lpFacultiesQuery.data ?? []).map(f => ({ value: f.facultyGuid, label: f.facultyName }))],
+    [lpFacultiesQuery.data],
+  )
+  const lecturerOptions = useMemo(
+    () =>
+      (lecturersQuery.data ?? []).map(l => ({
+        value: l.lecturerGuid,
+        label: l.lecturerName?.trim() || 'Unnamed Lecturer',
+      })),
+    [lecturersQuery.data],
+  )
 
   return (
-    <div id="page-assessment-dashboard">
-      {/* Header and Dual View Switcher */}
+    <div id="page-assessment-dashboard" className="flex flex-col gap-4">
+      {/* Page Header */}
       <div className="pg-hdr">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="pg-title mb-0">Assessment Dashboard</h1>
+            {intakeName && <span className="badge badge-blue">{intakeName}</span>}
           </div>
           <div className="pg-sub mt-1">
-            {overviewLoading ? 'Loading dashboard overview...' : viewSubtitle}
+            Assessment intake overview, pending actions, and resit schedules
           </div>
         </div>
-        <div className="flex gap-2 items-center flex-wrap">
-          {/* Dual View Toggle for Deans who also teach */}
-          {hasBothViews && (
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs mr-1">
-              <button
-                type="button"
-                onClick={() => { setActiveScope('overview'); setExamPage(1) }}
-                className={`px-3 py-1 rounded-md font-medium transition-all ${
-                  activeScope === 'overview'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {isRegistrar ? 'University Totals' : 'Faculty Overview'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveScope('teaching'); setExamPage(1) }}
-                className={`px-3 py-1 rounded-md font-medium transition-all ${
-                  activeScope === 'teaching'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                My Subjects
-              </button>
+        {hasAnySectionPermission && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-neu btn-sm"
+              onClick={handleRefreshAll}
+              disabled={isRefreshingAny}
+            >
+              <i className={`lni lni-reload ${isRefreshingAny ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{isRefreshingAny ? 'Refreshing…' : 'Refresh'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Intake missing 400 page banner */}
+      {noIntakeError && (
+        <DashboardPageBanner
+          message="No current academic intake is set."
+          onRetry={handleRefreshAll}
+          isRetrying={isRefreshingAny}
+        />
+      )}
+
+      {/* User has assessment.dashboard.get only without any section permission */}
+      {!hasAnySectionPermission ? (
+        <div className="card p-8 text-center">
+          <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-lg">
+            <i className="lni lni-lock" aria-hidden="true" />
+          </div>
+          <div className="text-sm font-semibold text-g800">No dashboard sections available</div>
+          <div className="text-xs text-g500 mt-1">
+            Your account does not currently have access to any Assessment Dashboard sections.
+          </div>
+        </div>
+      ) : (
+        <div className="card !p-0 !mb-0 overflow-hidden">
+          <DashboardTabBar
+            tabs={visibleTabs}
+            activeTab={effectiveTab}
+            onChange={setActiveTab}
+            ariaLabel="Assessment dashboard sections"
+          />
+
+          {/* ---------------------------------------------------------------
+              TAB 1: OVERVIEW
+              --------------------------------------------------------------- */}
+          {effectiveTab === 'overview' && (
+            <div key="overview" className="p-6 flex flex-col gap-6 tab-panel-in">
+              {/* Totals Section (Admin / Registrar / Dean) */}
+              {showTotalsSection && (
+                <section aria-labelledby="totals-heading" className="flex flex-col gap-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 id="totals-heading" className="text-xs font-bold uppercase tracking-wider text-g500">
+                      {totalsHeading}
+                    </h2>
+                    {overviewQuery.isFetching && !overviewQuery.isLoading && (
+                      <span className="text-[11px] text-g400">Updating…</span>
+                    )}
+                  </div>
+
+                  {overviewQuery.isError ? (
+                    !isNoCurrentIntakeError(overviewQuery.error) && (
+                      <DashboardSectionError
+                        error={overviewQuery.error}
+                        fallbackMessage="Could not load the course units. Please try again."
+                        onRetry={() => void overviewQuery.refetch()}
+                        isRetrying={overviewQuery.isFetching}
+                      />
+                    )
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
+                      <DashboardStatCard
+                        title="Coursework submissions pending"
+                        value={(overview?.cwSubmissionPendingCount ?? 0).toLocaleString()}
+                        hint="Students yet to submit for ended courseworks"
+                        iconClass="lni-upload"
+                        accentClass="[--b700:var(--amber)] [--b400:#fbbf24]"
+                        iconBgClass="bg-amber-50 text-amber-700 border border-amber-100"
+                        isLoading={overviewQuery.isLoading}
+                      />
+                      <DashboardStatCard
+                        title="Class test submissions pending"
+                        value={(overview?.classTestSubmissionPendingCount ?? 0).toLocaleString()}
+                        hint="Students yet to submit for ended class tests"
+                        iconClass="lni-pencil"
+                        iconBgClass="bg-blue-50 text-blue-700 border border-blue-100"
+                        isLoading={overviewQuery.isLoading}
+                      />
+                      <DashboardStatCard
+                        title="Coursework evaluation pending"
+                        value={(overview?.cwEvaluationPendingCount ?? 0).toLocaleString()}
+                        hint="Submitted courseworks not yet evaluated"
+                        iconClass="lni-clipboard"
+                        accentClass="[--b700:var(--purple)] [--b400:#a78bfa]"
+                        iconBgClass="bg-purple-50 text-purple-700 border border-purple-100"
+                        isLoading={overviewQuery.isLoading}
+                      />
+                      <DashboardStatCard
+                        title="UE papers awaiting vetting"
+                        value={(overview?.ueQpAwaitingVettingCount ?? 0).toLocaleString()}
+                        hint="University exam papers submitted and awaiting vetting"
+                        iconClass="lni-timer"
+                        accentClass="[--b700:var(--green)] [--b400:#34d399]"
+                        iconBgClass="bg-emerald-50 text-emerald-700 border border-emerald-100"
+                        isLoading={overviewQuery.isLoading}
+                      />
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Hall Tickets + Resit Section */}
+              {(showHallTicketSection || showResitSection) && (
+                <div className="flex flex-col gap-5">
+                  {/* Hall Tickets Card */}
+                  {showHallTicketSection && (
+                    <section className="rounded-xl border border-g200 bg-white overflow-hidden">
+                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 font-bold text-sm text-g800">
+                          <i className="lni lni-ticket text-blue-600" aria-hidden="true" />
+                          <span>Hall Tickets</span>
+                        </div>
+                        <span className="text-xs font-medium text-g600">
+                          Registered students:{' '}
+                          <strong className="text-g900 tabular-nums">
+                            {hallTicketQuery.isLoading
+                              ? '...'
+                              : (hallTicket?.registeredStudentCount ?? 0).toLocaleString()}
+                          </strong>
+                        </span>
+                      </div>
+
+                      <div className="p-4">
+                        {hallTicketQuery.isLoading ? (
+                          <div className="text-sm text-g500 py-4 text-center">Loading hall ticket summary…</div>
+                        ) : hallTicketQuery.isError ? (
+                          !isNoCurrentIntakeError(hallTicketQuery.error) && (
+                            <DashboardSectionError
+                              error={hallTicketQuery.error}
+                              fallbackMessage="Could not load the registered students. Please try again."
+                              onRetry={() => void hallTicketQuery.refetch()}
+                              isRetrying={hallTicketQuery.isFetching}
+                            />
+                          )
+                        ) : !hallTicket || (hallTicket.terms?.length ?? 0) === 0 ? (
+                          <div className="text-sm text-g500 py-3 text-center">No hall ticket term data available.</div>
+                        ) : (
+                          <div
+                            className={`grid grid-cols-1 ${
+                              hallTicket.terms.length > 1 ? 'md:grid-cols-2' : ''
+                            } gap-4`}
+                          >
+                            {hallTicket.terms.map(t => {
+                              const total = hallTicket.registeredStudentCount
+                              const pct = total > 0 ? Math.min(100, Math.round((t.issuedCount / total) * 100)) : 0
+                              return (
+                                <div
+                                  key={t.term}
+                                  className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-col gap-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-bold text-g900">Term {t.term}</span>
+                                      {t.requiredFeePercent != null && (
+                                        <span className="badge badge-grey text-[11px]">
+                                          Required fee: {t.requiredFeePercent}%
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-3 tabular-nums">
+                                      <span className="text-emerald-700 font-semibold">
+                                        Issued {t.issuedCount.toLocaleString()}
+                                      </span>
+                                      <span className="text-amber-700 font-semibold" title="No hall ticket issued yet">
+                                        Pending {t.pendingCount.toLocaleString()}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="h-2 rounded-full bg-g100 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Resit Summary Card */}
+                  {showResitSection && (
+                    <section className="rounded-xl border border-g200 bg-white overflow-hidden">
+                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 font-bold text-sm text-g800">
+                          <i className="lni lni-reload text-emerald-600" aria-hidden="true" />
+                          <span>Resit</span>
+                          {!resitSummaryNoWindow && resitSummary?.refCode && (
+                            <span className="badge badge-blue">{resitSummary.refCode}</span>
+                          )}
+                        </div>
+                        {!resitSummaryNoWindow && resitSummary && (
+                          <div className="text-xs text-g600 flex items-center gap-2 flex-wrap">
+                            {(resitSummary.applicationOpenDate || resitSummary.applicationCloseDate) && (
+                              <span>
+                                Window {formatShortDate(resitSummary.applicationOpenDate)} to{' '}
+                                {formatShortDate(resitSummary.applicationCloseDate)}
+                              </span>
+                            )}
+                            {(() => {
+                              const countdown = getWindowCountdownLabel(resitSummary.applicationCloseDate)
+                              return countdown ? (
+                                <span className="badge badge-grey">{countdown}</span>
+                              ) : null
+                            })()}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-4">
+                        {resitSummaryQuery.isLoading ? (
+                          <div className="text-sm text-g500 py-4 text-center">Loading resit summary…</div>
+                        ) : resitSummaryNoWindow ? (
+                          <div className="py-2 flex items-center justify-center gap-2 text-center flex-wrap">
+                            <span className="text-sm font-semibold text-g800">No active window</span>
+                            <span className="text-xs text-g500">
+                              — There is no active resit window in this intake.
+                            </span>
+                          </div>
+                        ) : resitSummaryQuery.isError ? (
+                          !isNoCurrentIntakeError(resitSummaryQuery.error) && (
+                            <DashboardSectionError
+                              error={resitSummaryQuery.error}
+                              fallbackMessage="Student details could not be loaded. Please try again."
+                              onRetry={() => void resitSummaryQuery.refetch()}
+                              isRetrying={resitSummaryQuery.isFetching}
+                            />
+                          )
+                        ) : !resitSummary ? (
+                          <div className="text-sm text-g500 py-3 text-center">No active window</div>
+                        ) : (
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                              <div className="text-[11px] font-medium text-g500">Students applied</div>
+                              <div className="text-lg font-extrabold text-g900 tabular-nums mt-0.5">
+                                {resitSummary.registeredStudentCount.toLocaleString()}
+                              </div>
+                            </div>
+                            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                              <div className="text-[11px] font-medium text-g500">Course units applied</div>
+                              <div className="text-lg font-extrabold text-g900 tabular-nums mt-0.5">
+                                {resitSummary.registeredCourseUnitCount.toLocaleString()}
+                              </div>
+                            </div>
+                            <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80">
+                              <div className="text-[11px] font-medium text-emerald-800">Fee cleared students</div>
+                              <div className="text-lg font-extrabold text-emerald-900 tabular-nums mt-0.5">
+                                {resitSummary.feeClearedStudentCount.toLocaleString()}
+                              </div>
+                            </div>
+                            <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80">
+                              <div className="text-[11px] font-medium text-emerald-800">Fee cleared course units</div>
+                              <div className="text-lg font-extrabold text-emerald-900 tabular-nums mt-0.5">
+                                {resitSummary.feeClearedCourseUnitCount.toLocaleString()}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          <span className={`badge ${roleBadge.class}`}>
-            {roleBadge.label}
-          </span>
-        </div>
-      </div>
-
-      {/* Top 4 KPI Stat Cards with Top Color Accent Gradient Lines & Hover Micro-Interactions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {/* Card 1: Coursework Evaluations Pending */}
-        <div
-          onClick={() => router.push('/assessment/ia-evaluation')}
-          className="stat-card [--b700:var(--purple)] [--b400:#a78bfa] flex flex-col justify-between !p-4 cursor-pointer hover:border-b300 hover:-translate-y-0.5 hover:shadow-xs transition-all duration-200 group min-h-[158px]"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-g500">
-                CW Evaluations Pending
-              </div>
-              <div className="text-2xl font-extrabold text-g900 mt-1 leading-tight">
-                {overviewLoading || lecturerLoading ? (
-                  <span className="text-g300">...</span>
-                ) : (
-                  cwEvaluationPending.toLocaleString()
-                )}
-              </div>
-            </div>
-            <span className="w-10 h-10 rounded-lg flex items-center justify-center bg-purple-50 text-purple-700 border border-purple-100 shrink-0 group-hover:scale-105 transition-transform">
-              <i className="lni lni-clipboard text-lg" />
-            </span>
-          </div>
-          <div>
-            <div className="text-[12px] text-g500 truncate mb-2">
-              {overviewLoading ? 'Loading...' : `${cwSubmissionPending.toLocaleString()} submissions awaiting grading`}
-            </div>
-            <div className="h-1.5 rounded-full bg-g100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-purple-600 transition-all duration-500"
-                style={{ width: `${Math.min(100, cwEvaluationPending > 0 ? Math.max(15, cwEvaluationPending) : 0)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: QP Awaiting Vetting */}
-        <div
-          onClick={() => router.push('/assessment/qp-vetting')}
-          className="stat-card [--b700:var(--amber)] [--b400:#fbbf24] flex flex-col justify-between !p-4 cursor-pointer hover:border-b300 hover:-translate-y-0.5 hover:shadow-xs transition-all duration-200 group min-h-[158px]"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-g500">
-                QP Awaiting Vetting
-              </div>
-              <div className="text-2xl font-extrabold text-g900 mt-1 leading-tight">
-                {overviewLoading || lecturerLoading ? (
-                  <span className="text-g300">...</span>
-                ) : (
-                  qpVettingPending.toLocaleString()
-                )}
-              </div>
-            </div>
-            <span className="w-10 h-10 rounded-lg flex items-center justify-center bg-amber-50 text-amber-700 border border-amber-100 shrink-0 group-hover:scale-105 transition-transform">
-              <i className="lni lni-timer text-lg" />
-            </span>
-          </div>
-          <div>
-            <div className="text-[12px] text-g500 truncate mb-2">
-              {qpVettingPending > 0 ? 'Vetting committee review pending' : 'All question papers vetted'}
-            </div>
-            <div className="h-1.5 rounded-full bg-g100 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${qpVettingPending > 0 ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                style={{ width: `${qpVettingPending > 0 ? Math.min(100, Math.max(20, qpVettingPending * 10)) : 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Hall Tickets Pending with Dual Term Segmented Bar */}
-        <div
-          onClick={() => router.push('/assessment/hall-ticket')}
-          className="stat-card flex flex-col justify-between !p-4 cursor-pointer hover:border-b300 hover:-translate-y-0.5 hover:shadow-xs transition-all duration-200 group min-h-[158px]"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-g500">
-                Hall Tickets Pending
-              </div>
-              <div className="text-2xl font-extrabold text-g900 mt-1 leading-tight">
-                {hallTicketLoading ? (
-                  <span className="text-g300">...</span>
-                ) : (
-                  totalPendingHallTickets.toLocaleString()
-                )}
-              </div>
-            </div>
-            <span className="w-10 h-10 rounded-lg flex items-center justify-center bg-blue-50 text-blue-700 border border-blue-100 shrink-0 group-hover:scale-105 transition-transform">
-              <i className="lni lni-ticket text-lg" />
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5 mb-2 text-[11px] flex-wrap">
-              <span className="badge badge-blue">
-                T1: {term1Pending}
-              </span>
-              <span className="badge badge-cyan">
-                T2: {term2Pending}
-              </span>
-              <span className="text-g400 text-[11px]">
-                of {totalRegisteredStudents.toLocaleString()}
-              </span>
-            </div>
-            {/* Segmented Clearance Progress */}
-            <div className="h-1.5 rounded-full bg-g100 overflow-hidden flex">
-              <div
-                className="h-full bg-blue-600 transition-all duration-500"
-                style={{ width: `${totalRegisteredStudents > 0 ? Math.round((term1Issued / (totalRegisteredStudents * 2)) * 100) : 0}%` }}
-                title={`Term 1: ${term1Rate}% issued`}
-              />
-              <div
-                className="h-full bg-cyan-500 transition-all duration-500"
-                style={{ width: `${totalRegisteredStudents > 0 ? Math.round((term2Issued / (totalRegisteredStudents * 2)) * 100) : 0}%` }}
-                title={`Term 2: ${term2Rate}% issued`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Resit Registrations */}
-        <div
-          onClick={() => router.push('/assessment/resit-configs')}
-          className="stat-card [--b700:var(--green)] [--b400:#34d399] flex flex-col justify-between !p-4 cursor-pointer hover:border-b300 hover:-translate-y-0.5 hover:shadow-xs transition-all duration-200 group min-h-[158px]"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-g500">
-                Resit Registrations
-              </div>
-              <div className="text-2xl font-extrabold text-g900 mt-1 leading-tight">
-                {resitLoading ? (
-                  <span className="text-g300">...</span>
-                ) : (
-                  (resit?.registeredStudentCount ?? 0).toLocaleString()
-                )}
-              </div>
-            </div>
-            <span className="w-10 h-10 rounded-lg flex items-center justify-center bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0 group-hover:scale-105 transition-transform">
-              <i className="lni lni-reload text-lg" />
-            </span>
-          </div>
-          <div>
-            <div className="text-[12px] text-g500 truncate mb-2">
-              {resitLoading
-                ? 'Loading...'
-                : resit
-                ? `${resit.feeClearedStudentCount} fee cleared · ${resit.registeredCourseUnitCount} units`
-                : 'No active resit window'}
-            </div>
-            <div className="h-1.5 rounded-full bg-g100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{
-                  width: `${
-                    resit && resit.registeredStudentCount > 0
-                      ? Math.round((resit.feeClearedStudentCount / resit.registeredStudentCount) * 100)
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Middle Row: Pending Actions & Upcoming Scheduled Exams (Equal Height Matching Cards with Light Gray Header) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 items-stretch">
-        {/* Left Column: Pending Actions */}
-        <div className="card adm-queue flex flex-col justify-between h-full !p-0 overflow-hidden">
-          {/* Light Gray Card Header */}
-          <div className="card-hdr !mb-0 px-5 py-3.5 bg-slate-50 border-b border-slate-200/90 flex items-center justify-between !flex-nowrap gap-2">
-            <div className="card-title flex items-center gap-2 min-w-0">
-              <i className="lni lni-alarm-clock text-amber-600 shrink-0" />
-              <span className="truncate">Pending Actions</span>
-              <span className="adm-count shrink-0 bg-white border border-slate-200 shadow-2xs">{pendingActions.length}</span>
-            </div>
-            {pendingActions.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-neu btn-sm shrink-0 ml-auto flex items-center gap-1.5 whitespace-nowrap bg-white"
-                onClick={() => pendingActions[0]?.onAction()}
-              >
-                <span>Open</span>
-                <i className="lni lni-arrow-right" />
-              </button>
-            )}
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between">
-            {isInitialLoading ? (
-              <div className="adm-queue-state flex-1 flex items-center justify-center">Loading pending actions…</div>
-            ) : pendingActions.length === 0 ? (
-              <div className="adm-queue-state flex-1 flex flex-col items-center justify-center py-6">
-                <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-2 text-lg">
-                  <i className="lni lni-checkmark-circle" />
+          {/* ---------------------------------------------------------------
+              TAB 2: PENDING ACTIONS
+              --------------------------------------------------------------- */}
+          {effectiveTab === 'pending' && (
+            <div key="pending" className="p-6 tab-panel-in">
+              {pendingActionRows.length === 0 ? (
+                <div className="py-10 text-center flex flex-col gap-2 items-center">
+                  <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+                    <i className="lni lni-checkmark-circle text-lg" aria-hidden="true" />
+                  </div>
+                  <div className="text-sm font-semibold text-g800">You are all caught up.</div>
                 </div>
-                <div className="text-sm font-semibold text-g800">No pending actions</div>
-                <div className="text-xs text-g400 mt-0.5 max-w-xs text-center">
-                  All question papers, evaluations, and tickets for this intake are current.
-                </div>
-              </div>
-            ) : (
-              <ul className="adm-qlist flex-1">
-                {pendingActions.map(action => (
-                  <li
-                    key={action.id}
-                    className="adm-qrow group"
-                    role="link"
-                    tabIndex={0}
-                    onClick={action.onAction}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') action.onAction()
-                    }}
-                  >
-                    <span className={`adm-avatar ${action.avatarBg} ${action.avatarColor} shadow-2xs group-hover:scale-105 transition-transform`} aria-hidden="true">
-                      <i className={action.iconClass} />
-                    </span>
-                    <div className="adm-qmain">
-                      <div className="adm-qname">
-                        <span className="text-g900 group-hover:text-b600 transition-colors">{action.title}</span>
-                      </div>
-                      <div className="adm-qprog" title={action.subtitle}>
-                        {action.subtitle}
-                      </div>
-
-                      {/* Grading progress bar for resit evaluations */}
-                      {action.progressPercent !== undefined && (
-                        <div className="flex items-center gap-2 mt-1.5">
-                          <div className="w-28 h-1.5 rounded-full bg-g100 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-emerald-500 transition-all"
-                              style={{ width: `${action.progressPercent}%` }}
-                            />
-                          </div>
-                          <span className="text-[10px] font-semibold text-emerald-700">
-                            {action.progressPercent}% completed
-                          </span>
-                          {action.pendingCount !== undefined && action.pendingCount > 0 && (
-                            <span className="text-[10px] text-g400">
-                              ({action.pendingCount} remaining)
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="adm-qside !flex-row !items-center !gap-2.5 shrink-0">
-                      <span className={`badge ${action.badgeClass} shrink-0 whitespace-nowrap`}>
-                        {action.tag}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          action.onAction()
-                        }}
-                        className="btn btn-neu btn-xs shrink-0 whitespace-nowrap font-medium"
-                      >
-                        {action.buttonText}
-                      </button>
-                    </div>
-                    <i className="lni lni-chevron-right adm-qchev shrink-0" aria-hidden="true" />
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-2.5 pt-2 border-t border-g100 flex items-center justify-between text-xs text-g500">
-              <span className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${pendingActions.length > 0 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                {pendingActions.length > 0 ? 'Action Required' : 'Status'}
-              </span>
-              <span className="font-semibold text-g800">
-                {pendingActions.length > 0 ? `${pendingActions.length} pending items` : 'All cleared'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Upcoming Scheduled Exams (Equal Height Matching Pending Actions) */}
-        <div className="card adm-queue flex flex-col justify-between h-full !p-0 overflow-hidden">
-          {/* Light Gray Card Header */}
-          <div className="card-hdr !mb-0 px-5 py-3.5 bg-slate-50 border-b border-slate-200/90 flex items-center justify-between !flex-nowrap gap-2">
-            <div className="card-title flex items-center gap-2 min-w-0">
-              <i className="lni lni-calendar text-indigo-600 shrink-0" />
-              <span className="truncate">Upcoming Scheduled Exams</span>
-              <span className="adm-count shrink-0 bg-white border border-slate-200 shadow-2xs">{activeScheduleTotal}</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 ml-auto">
-              {hasBothScheduleSources && (
-                <div className="flex items-center bg-white p-0.5 rounded-md border border-slate-200 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => { setScheduleSourceTab('intake'); setExamPage(1) }}
-                    className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                      scheduleSourceTab === 'intake'
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Intake ({lecturerSchedules.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setScheduleSourceTab('resit'); setExamPage(1) }}
-                    className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                      scheduleSourceTab === 'resit'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Resit ({scheduledExamsTotal})
-                  </button>
-                </div>
-              )}
-              <button
-                type="button"
-                className="btn btn-neu btn-sm flex items-center gap-1.5 whitespace-nowrap bg-white"
-                onClick={() =>
-                  router.push(
-                    showingLecturerSchedules
-                      ? '/assessment/bulk-exam-scheduler'
-                      : '/assessment/resit-scheduling'
-                  )
-                }
-              >
-                <span>Scheduler</span>
-                <i className="lni lni-arrow-right" />
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between">
-            <div className="flex-1 flex flex-col">
-              {resitLoading || lecturerLoading ? (
-                <div className="adm-queue-state flex-1 flex items-center justify-center">Loading scheduled exams…</div>
-              ) : hasAnyScheduleSource || hasScheduleFilters ? (
-                <ScrollTable
-                  className="no-sticky-col"
-                  filters={{
-                    courseUnitGuid: courseUnitFilter,
-                    examType: examTypeFilter,
-                    publishStatus: publishFilter,
-                  }}
-                  onResetFilters={clearScheduleFilters}
-                >
-                  <table className="w-full text-left border-collapse text-[13px]">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <GuidColumnFilter
-                          label="Course Unit"
-                          options={courseUnitOptions}
-                          isLoading={courseUnitsLoading}
-                          single
-                          isOpen={openScheduleFilter === 'courseUnit'}
-                          activeFilter={courseUnitFilter}
-                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'courseUnit' ? null : 'courseUnit')) }}
-                          onSelect={applyScheduleFilter(setCourseUnitFilter)}
-                          onClear={() => applyScheduleFilter(setCourseUnitFilter)([])}
-                          onClose={() => setOpenScheduleFilter(null)}
-                        />
-                        <FilterTh
-                          label="Exam Type"
-                          opts={DASHBOARD_EXAM_TYPE_OPTS}
-                          single
-                          isOpen={openScheduleFilter === 'examType'}
-                          activeFilter={examTypeFilter}
-                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'examType' ? null : 'examType')) }}
-                          onSelect={applyScheduleFilter(setExamTypeFilter)}
-                          onClear={() => applyScheduleFilter(setExamTypeFilter)([])}
-                          onClose={() => setOpenScheduleFilter(null)}
-                        />
-                        <th>Time & Duration</th>
-                        <FilterTh
-                          label="Status"
-                          opts={DASHBOARD_PUBLISH_STATUS_OPTS}
-                          isOpen={openScheduleFilter === 'status'}
-                          activeFilter={publishFilter}
-                          onToggle={e => { e.stopPropagation(); setOpenScheduleFilter(p => (p === 'status' ? null : 'status')) }}
-                          onSelect={applyBinaryScheduleFilter(setPublishFilter)}
-                          onClear={() => applyBinaryScheduleFilter(setPublishFilter)([])}
-                          onClose={() => setOpenScheduleFilter(null)}
-                        />
-                      </tr>
-                    </thead>
-                    <tbody style={{ opacity: scheduleFetching ? 0.6 : 1 }}>
-                      {displayExams.length === 0 ? (
-                        <EmptyState
-                          colSpan={5}
-                          title={hasScheduleFilters ? 'No scheduled exams match your filters' : 'No scheduled exams'}
-                          subtitle={
-                            hasScheduleFilters
-                              ? 'Try clearing a filter to see all upcoming scheduled exams.'
-                              : 'Upcoming UE exams and class tests will appear here once scheduled.'
-                          }
-                          hasFilters={hasScheduleFilters}
-                          onClearFilters={hasScheduleFilters ? clearScheduleFilters : undefined}
-                        />
-                      ) : (
-                        displayExams.map((exam, idx) => {
-                          const typeBadge = getExamTypeLabel(exam.examType, exam.number)
-                          const isPublished = exam.publishStatus === 1
-                          const durationStr = formatDuration(exam.startDateTime, exam.endDateTime)
-                          const monthShort = getMonthShort(exam.startDateTime)
-                          const dayNum = getDayDisplay(exam.startDateTime, exam.endDateTime)
-
-                          return (
-                            <tr
-                              key={exam.scheduleGuid || idx}
-                              className="border-b border-g100 hover:bg-g50/60 transition-colors group"
-                            >
-                              {/* Modern Calendar Date Tile */}
-                              <td className="py-2.5 px-3.5 align-middle">
-                                <div className="w-11 h-12 rounded-lg bg-b50 border border-b200/60 flex flex-col items-center justify-center text-center shrink-0 shadow-2xs group-hover:border-b400 transition-colors">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-b700 leading-none">
-                                    {monthShort}
-                                  </span>
-                                  <span className="text-base font-extrabold text-b900 leading-none mt-0.5">
-                                    {dayNum}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3.5 align-middle">
-                                <div className="font-semibold text-g900 text-[13px]">
-                                  {exam.courseUnitCode || '—'}
-                                </div>
-                                <div className="text-[11px] text-g500 truncate max-w-[190px]" title={exam.courseUnitName || undefined}>
-                                  {exam.courseUnitName || '—'}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3.5 align-middle">
-                                <span className={`badge ${typeBadge.badgeClass}`}>
-                                  {typeBadge.label}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3.5 align-middle text-[12px] text-g700">
-                                <div className="font-medium text-g800 flex items-center gap-1">
-                                  <i className="lni lni-timer text-g400 text-xs" />
-                                  <span className="leading-snug">
-                                    {formatTimeRange(exam.startDateTime, exam.endDateTime)}
-                                  </span>
-                                </div>
-                                {durationStr && (
-                                  <div className="mt-0.5">
-                                    <span className="badge badge-grey text-[10px] py-0 px-1.5">
-                                      {durationStr}
-                                    </span>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3.5 align-middle">
-                                <span
-                                  className={`badge ${
-                                    isPublished ? 'badge-green' : 'badge-grey'
-                                  } inline-flex items-center gap-1.5`}
-                                >
-                                  {isPublished && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  )}
-                                  {isPublished ? 'Published' : 'Unpublished'}
-                                </span>
-                              </td>
-                            </tr>
-                          )
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </ScrollTable>
               ) : (
-                <div className="adm-queue-state flex-1 flex flex-col items-center justify-center py-8">
-                  <div className="w-10 h-10 rounded-full bg-g50 border border-g200 flex items-center justify-center text-g400 mb-2 text-lg">
-                    <i className="lni lni-calendar" />
+                <ul className="divide-y divide-g100 border border-g200 rounded-xl overflow-hidden bg-white">
+                  {pendingActionRows.map(row => (
+                    <li
+                      key={row.id}
+                      role="link"
+                      tabIndex={0}
+                      onClick={row.onClick}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          row.onClick()
+                        }
+                      }}
+                      className="flex items-center justify-between gap-4 px-4 py-3.5 cursor-pointer hover:bg-b50/50 transition-colors"
+                    >
+                      <span className="text-sm font-semibold text-g900">{row.label}</span>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="badge badge-amber font-bold tabular-nums">
+                          {row.count.toLocaleString()}
+                        </span>
+                        <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* ---------------------------------------------------------------
+              TAB 3: LECTURER PENDING WORK (assessment.dashboard.overviewall only)
+              --------------------------------------------------------------- */}
+          {effectiveTab === 'lecturer' && canOverviewAll && !overviewForbidden && (
+            <div key="lecturer" className="p-6 flex flex-col gap-5 tab-panel-in">
+              {/* Row 1: Campus · Faculty · Term */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="fg mb-0">
+                  <label className="lbl">Campus</label>
+                  <SearchSelect
+                    placeholder="All"
+                    options={campusOptions}
+                    value={lpCampusGuid}
+                    onChange={handleCampusChange}
+                    isLoading={campusesQuery.isLoading}
+                  />
+                </div>
+                <div className="fg mb-0">
+                  <label className="lbl">Faculty</label>
+                  <SearchSelect
+                    placeholder="All"
+                    options={facultyOptions}
+                    value={lpFacultyGuid}
+                    onChange={handleFacultyChange}
+                    isLoading={lpFacultiesQuery.isLoading}
+                  />
+                </div>
+                <div className="fg mb-0">
+                  <label className="lbl">Term</label>
+                  <SearchSelect
+                    placeholder="All"
+                    options={TERM_OPTIONS}
+                    value={lpTerm !== undefined ? String(lpTerm) : ''}
+                    onChange={handleTermChange}
+                  />
+                </div>
+              </div>
+
+              {/* Row 2: Lecturer · Course unit · Type */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="fg mb-0">
+                  <label className="lbl">Lecturer</label>
+                  <SearchSelect
+                    placeholder="Select a lecturer…"
+                    options={lecturerOptions}
+                    value={lpLecturerGuid}
+                    onChange={handleLecturerChange}
+                    onSearch={setLpSearchInput}
+                    isLoading={lecturersQuery.isLoading || lecturersQuery.isFetching}
+                  />
+                </div>
+                <div className="fg mb-0">
+                  <label className="lbl">Course unit</label>
+                  <SearchSelect
+                    placeholder="All"
+                    options={[{ value: '', label: 'All' }, ...lecturerUnitOptions]}
+                    value={lpCourseUnitGuid}
+                    onChange={setLpCourseUnitGuid}
+                    disabled={!lpLecturerGuid}
+                  />
+                </div>
+                <div className="fg mb-0">
+                  <label className="lbl">Type</label>
+                  <SearchSelect
+                    placeholder="All"
+                    options={TYPE_OPTIONS}
+                    value={lpType !== undefined ? String(lpType) : ''}
+                    onChange={val => setLpType(val ? (Number(val) as DashboardExamType) : undefined)}
+                    disabled={!lpLecturerGuid}
+                  />
+                </div>
+              </div>
+
+              {/* Lecturer dropdown 400 error */}
+              {lecturersQuery.isError && !isNoCurrentIntakeError(lecturersQuery.error) && (
+                <DashboardSectionError
+                  error={lecturersQuery.error}
+                  fallbackMessage="Could not load the lecturers. Please try again."
+                  onRetry={() => void lecturersQuery.refetch()}
+                  isRetrying={lecturersQuery.isFetching}
+                />
+              )}
+
+              {/* Lecturer pending questions content */}
+              {!lpLecturerGuid ? (
+                <div className="py-10 text-center text-sm text-g500 border border-dashed border-g200 rounded-xl bg-slate-50/50">
+                  Select a lecturer to see their pending work.
+                </div>
+              ) : pendingQuestionsQuery.isLoading ? (
+                <div className="py-10 text-center text-sm text-g500">
+                  <span className="inline-flex items-center gap-2">
+                    <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
+                    Loading lecturer pending questions…
+                  </span>
+                </div>
+              ) : pendingQuestionsQuery.isError ? (
+                !isNoCurrentIntakeError(pendingQuestionsQuery.error) && (
+                  <DashboardSectionError
+                    error={pendingQuestionsQuery.error}
+                    fallbackMessage="Could not load the lecturer's course units. Please try again."
+                    onRetry={() => void pendingQuestionsQuery.refetch()}
+                    isRetrying={pendingQuestionsQuery.isFetching}
+                  />
+                )
+              ) : (
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-sm font-bold text-g900">
+                      {pendingQuestionsQuery.data?.lecturerName || lpLecturerNameFallback || 'Selected Lecturer'}
+                    </div>
+                    {pendingQuestionsQuery.isFetching && (
+                      <span className="text-xs text-g400">Updating…</span>
+                    )}
                   </div>
-                  <div className="text-sm font-semibold text-g800">No scheduled exams</div>
-                  <div className="text-xs text-g400 mt-0.5 max-w-xs text-center">
-                    Upcoming UE exams and class tests will appear here once scheduled.
-                  </div>
+
+                  {/* Read-only pending question rows (no links on Assessment Dashboard) */}
+                  <PendingQuestionsBreakdown
+                    classTestQuestionsPending={pendingQuestionsQuery.data?.classTestQuestionsPending}
+                    courseworkQuestionsPending={pendingQuestionsQuery.data?.courseworkQuestionsPending}
+                    universityExamQuestionsPending={pendingQuestionsQuery.data?.universityExamQuestionsPending}
+                    visibleType={lpType}
+                    onRetry={() => void pendingQuestionsQuery.refetch()}
+                    isRetrying={pendingQuestionsQuery.isFetching}
+                  />
                 </div>
               )}
             </div>
+          )}
 
-            {activeScheduleTotal > 5 && (
-              <div className="mt-3 px-3 pb-2">
-                <Pagination
-                  page={examPage}
-                  totalPages={scheduledExamsPages}
-                  totalCount={activeScheduleTotal}
-                  itemLabel="exams"
-                  onPageChange={setExamPage}
+          {/* ---------------------------------------------------------------
+              TAB 4: SCHEDULES (Resit scheduled exams — assessment.dashboard.resit)
+              --------------------------------------------------------------- */}
+          {effectiveTab === 'schedules' && canResit && !resitForbidden && (
+            <div key="schedules" className="p-6 tab-panel-in">
+              {resitScheduleNoWindow ? (
+                <div className="py-10 text-center flex flex-col gap-1 items-center">
+                  <div className="text-sm font-semibold text-g800">No active window</div>
+                  <div className="text-xs text-g500">
+                    There is no active resit window in this intake.
+                  </div>
+                </div>
+              ) : resitScheduleQuery.isError ? (
+                !isNoCurrentIntakeError(resitScheduleQuery.error) && (
+                  <DashboardSectionError
+                    error={resitScheduleQuery.error}
+                    fallbackMessage="Student details could not be loaded. Please try again."
+                    onRetry={() => void resitScheduleQuery.refetch()}
+                    isRetrying={resitScheduleQuery.isFetching}
+                  />
+                )
+              ) : (
+                <DashboardSchedulesPanel
+                  rows={resitScheduleRows}
+                  courseUnitOptions={resitCourseUnitOptions}
+                  courseUnitGuid={resitUnitGuid}
+                  examType={resitExamType}
+                  publishStatus={resitPublishStatus}
+                  onCourseUnitChange={val => {
+                    setResitUnitGuid(val)
+                    setExamPage(1)
+                  }}
+                  onExamTypeChange={val => {
+                    setResitExamType(val)
+                    setExamPage(1)
+                  }}
+                  onPublishStatusChange={val => {
+                    setResitPublishStatus(val)
+                    setExamPage(1)
+                  }}
+                  onClearFilters={() => {
+                    setResitUnitGuid('')
+                    setResitExamType(undefined)
+                    setResitPublishStatus(undefined)
+                    setExamPage(1)
+                  }}
+                  isLoading={resitScheduleQuery.isLoading}
+                  isFetching={resitScheduleQuery.isFetching}
+                  emptyTitle="No resit exams scheduled"
+                  emptySubtitle="Upcoming resit exams will appear here once scheduled."
+                  pagination={{
+                    page: resitSchedules?.scheduledExams?.pageNumber ?? examPage,
+                    pageSize: resitSchedules?.scheduledExams?.pageSize ?? 10,
+                    totalCount: resitSchedules?.scheduledExams?.totalCount ?? 0,
+                    onPageChange: setExamPage,
+                  }}
                 />
-              </div>
-            )}
-
-            <div className="mt-2.5 pt-2 border-t border-g100 flex items-center justify-between text-xs text-g500">
-              <span className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${displayExams.length > 0 ? 'bg-indigo-500' : 'bg-g400'}`} />
-                Schedule Status
-              </span>
-              <span className="font-semibold text-g800">
-                {displayExams.length > 0
-                  ? `${activeScheduleTotal} scheduled exam${activeScheduleTotal === 1 ? '' : 's'}`
-                  : 'No scheduled sessions'}
-              </span>
+              )}
             </div>
-          </div>
+          )}
         </div>
-      </div>
-
-      {/* Tertiary Cards: Equal Height Aligned Across all 3 Columns with Light Gray Header */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-stretch">
-        {/* Card 1: Hall Ticket Clearance Gate */}
-        <div className="card flex flex-col justify-between h-full !p-0 overflow-hidden">
-          <div className="card-hdr !mb-0 px-4 py-2.5 bg-slate-50 border-b border-slate-200/90 flex items-center justify-between !flex-nowrap">
-            <div className="min-w-0 pr-2">
-              <div className="card-title text-sm flex items-center gap-1.5 truncate">
-                <i className="lni lni-shield text-blue-600 shrink-0" />
-                <span>Hall Ticket Clearance Gate</span>
-              </div>
-              <div className="card-sub text-[11px] text-g400 truncate">Current Academic Intake Status</div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-neu btn-xs shrink-0 whitespace-nowrap bg-white"
-              onClick={() => router.push('/assessment/hall-ticket')}
-            >
-              View
-            </button>
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between">
-            <div>
-              {/* Visual Clearance Gauge Meter */}
-              <div className="mb-2 p-2 bg-g50/70 rounded-lg border border-g100/80">
-                <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span className="font-medium text-g600">Term 1: <strong className="text-b700 font-bold">{term1Rate}%</strong></span>
-                  <span className="font-medium text-g600">Term 2: <strong className="text-cyan-700 font-bold">{term2Rate}%</strong></span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-1.5 rounded-full bg-g200 overflow-hidden">
-                    <div className="h-full rounded-full bg-blue-600 transition-all duration-500" style={{ width: `${term1Rate}%` }} />
-                  </div>
-                  <div className="h-1.5 rounded-full bg-g200 overflow-hidden">
-                    <div className="h-full rounded-full bg-cyan-600 transition-all duration-500" style={{ width: `${term2Rate}%` }} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Registered Students</span>
-                  <span className="font-bold text-g900">
-                    {hallTicketLoading ? '...' : totalRegisteredStudents.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Term 1 Hall Tickets Issued</span>
-                  <span className="badge badge-green font-semibold">
-                    {hallTicketLoading ? '...' : term1Issued.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Term 1 Pending Clearance</span>
-                  <span className="badge badge-blue font-semibold">
-                    {hallTicketLoading ? '...' : term1Pending.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Term 2 Hall Tickets Issued</span>
-                  <span className="badge badge-green font-semibold">
-                    {hallTicketLoading ? '...' : term2Issued.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5">
-                  <span className="font-medium text-g700">Term 2 Pending Clearance</span>
-                  <span className="badge badge-cyan font-semibold">
-                    {hallTicketLoading ? '...' : term2Pending.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-2.5 pt-2 border-t border-g100 text-[11px] text-g500 flex items-center justify-between">
-              <span>Awaiting Issuance</span>
-              <span className="font-bold text-g800">
-                {hallTicketLoading ? '...' : `${totalPendingHallTickets.toLocaleString()} tickets`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Resit Summary (Equal Height Matching Card 1 & Card 3) */}
-        <div className="card flex flex-col justify-between h-full !p-0 overflow-hidden">
-          <div className="card-hdr !mb-0 px-4 py-2.5 bg-slate-50 border-b border-slate-200/90 flex items-center justify-between !flex-nowrap">
-            <div className="min-w-0 pr-2">
-              <div className="card-title text-sm flex items-center gap-1.5 truncate">
-                <i className="lni lni-reload text-emerald-600 shrink-0" />
-                <span>Resit Summary</span>
-              </div>
-              <div className="card-sub text-[11px] text-g400 truncate" title={resit?.refCode}>
-                {resitLoading ? 'Loading resit config...' : (resit?.refCode ?? 'No active resit window')}
-              </div>
-            </div>
-            {resit && (
-              <button
-                type="button"
-                className="btn btn-neu btn-xs shrink-0 whitespace-nowrap bg-white"
-                onClick={() => router.push('/assessment/resit-applications')}
-              >
-                Open
-              </button>
-            )}
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between">
-            {resitLoading ? (
-              <div className="adm-queue-state py-6">Loading resit details…</div>
-            ) : resit ? (
-              <>
-                <div>
-                  {/* Active Resit Fee Clearance Meter */}
-                  <div className="mb-2 p-2 bg-g50/70 rounded-lg border border-g100/80">
-                    <div className="flex justify-between items-center text-[11px] mb-1">
-                      <span className="font-medium text-g600">Fee Clearance Rate</span>
-                      <span className="font-bold text-emerald-700">
-                        {resit.registeredStudentCount > 0
-                          ? `${Math.round((resit.feeClearedStudentCount / resit.registeredStudentCount) * 100)}%`
-                          : '0%'}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-g200 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                        style={{
-                          width: `${
-                            resit.registeredStudentCount > 0
-                              ? Math.round((resit.feeClearedStudentCount / resit.registeredStudentCount) * 100)
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Applications Window</span>
-                      <span className="badge badge-amber font-semibold">
-                        {formatResitDates() ?? '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Registered Students</span>
-                      <span className="badge badge-blue font-semibold">
-                        {resit.registeredStudentCount.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Fee Cleared Students</span>
-                      <span className="badge badge-green font-semibold">
-                        {resit.feeClearedStudentCount.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Registered Course Units</span>
-                      <span className="badge bg-purple-50 text-purple-700 border border-purple-200 font-semibold">
-                        {resit.registeredCourseUnitCount.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5">
-                      <span className="font-medium text-g700">Fee Cleared Units</span>
-                      <span className="badge badge-green font-semibold">
-                        {resit.feeClearedCourseUnitCount.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  {/* Inactive Resit Status Meter */}
-                  <div className="mb-2 p-2 bg-g50/70 rounded-lg border border-g100/80 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs text-g600">
-                      <span className="w-2 h-2 rounded-full bg-g400 shrink-0" />
-                      <span className="font-medium">Resit Window Inactive</span>
-                    </div>
-                    <span className="text-[10px] text-g400">Current Intake</span>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Applications Window</span>
-                      <span className="badge badge-grey font-semibold">Closed</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Registered Students</span>
-                      <span className="badge badge-grey font-semibold">0</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Fee Cleared Students</span>
-                      <span className="badge badge-grey font-semibold">0</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                      <span className="font-medium text-g700">Registered Course Units</span>
-                      <span className="badge badge-grey font-semibold">0</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-0.5">
-                      <span className="font-medium text-g700">Fee Cleared Units</span>
-                      <span className="badge badge-grey font-semibold">0</span>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="mt-2.5 pt-2 border-t border-g100 text-[11px] text-g500 flex items-center justify-between">
-              <span>Schedule Status</span>
-              <span className="font-semibold text-g800">
-                {resit ? `${scheduledExamsTotal} scheduled exams` : 'Resit registration closed'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Assessment Activity Breakdown with Workload Distribution Bar */}
-        <div className="card flex flex-col justify-between h-full !p-0 overflow-hidden">
-          <div className="card-hdr !mb-0 px-4 py-2.5 bg-slate-50 border-b border-slate-200/90 flex items-center justify-between !flex-nowrap">
-            <div className="min-w-0 pr-2">
-              <div className="card-title text-sm flex items-center gap-1.5 truncate">
-                <i className="lni lni-bar-chart text-purple-600 shrink-0" />
-                <span>Assessment Activity</span>
-              </div>
-              <div className="card-sub text-[11px] text-g400 truncate">Current Intake Submissions & Workload</div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-neu btn-xs shrink-0 whitespace-nowrap bg-white"
-              onClick={() => router.push('/assessment/ia-evaluation')}
-            >
-              Details
-            </button>
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between">
-            <div>
-              {/* Segmented Workload Distribution Meter */}
-              <div className="mb-2 p-2 bg-g50/70 rounded-lg border border-g100/80">
-                <div className="flex justify-between items-center text-[11px] mb-1">
-                  <span className="font-medium text-g600">Workload Mix</span>
-                  <span className="font-bold text-g800">{totalWorkload.toLocaleString()} items</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-g200 overflow-hidden flex">
-                  <div className="h-full bg-purple-500 transition-all duration-500" style={{ width: `${cwEvalPct}%` }} title={`CW Evaluations: ${cwEvalPct}%`} />
-                  <div className="h-full bg-amber-500 transition-all duration-500" style={{ width: `${cwSubPct}%` }} title={`CW Submissions: ${cwSubPct}%`} />
-                  <div className="h-full bg-rose-500 transition-all duration-500" style={{ width: `${testPct}%` }} title={`Class Tests: ${testPct}%`} />
-                  <div className="h-full bg-indigo-500 transition-all duration-500" style={{ width: `${qpPct}%` }} title={`QP Vetting: ${qpPct}%`} />
-                </div>
-                <div className="flex items-center justify-between mt-1 text-[10px] text-g400">
-                  <span className="inline-flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-500" /> CW Eval</span>
-                  <span className="inline-flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> CW Sub</span>
-                  <span className="inline-flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Tests</span>
-                  <span className="inline-flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-indigo-500" /> QP</span>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Total Workload Items</span>
-                  <span className="font-bold text-g900">
-                    {overviewLoading || lecturerLoading ? '...' : totalWorkload.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">CW Evaluations Pending</span>
-                  <span className="badge bg-purple-50 text-purple-700 border border-purple-200 font-semibold">
-                    {overviewLoading || lecturerLoading ? '...' : cwEvaluationPending.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">CW Submissions Pending</span>
-                  <span className="badge badge-amber font-semibold">
-                    {overviewLoading || lecturerLoading ? '...' : cwSubmissionPending.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5 border-b border-g50">
-                  <span className="font-medium text-g700">Class Tests Pending</span>
-                  <span className="badge badge-red font-semibold">
-                    {overviewLoading || lecturerLoading ? '...' : classTestSubmissionPending.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs py-0.5">
-                  <span className="font-medium text-g700">QP Awaiting Vetting</span>
-                  <span className="badge badge-amber font-semibold">
-                    {overviewLoading || lecturerLoading ? '...' : qpVettingPending.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-2.5 pt-2 border-t border-g100 text-[11px] text-g500 flex items-center justify-between">
-              <span>Workload Scope</span>
-              <span className="font-semibold text-g800">
-                {isViewingTeaching ? 'Personal Teaching Subjects' : 'University Intake Totals'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      )}
     </div>
   )
 }
