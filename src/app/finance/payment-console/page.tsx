@@ -1485,8 +1485,7 @@ export default function PaymentConsolePage() {
       if (msg) { setPenaltyRowError({ rowId: r.id, msg }); return }
     }
     if (!otherCurrencyGuid) { fail('currency', 'Please select a currency.'); return }
-    // Payment Date is view-only (always today), so this is only a backstop.
-    if (!otherPayDate) { fail('general', 'Please select a payment date.'); return }
+    if (!otherPayDate) { fail('payDate', 'Payment date is required.'); return }
     const payTypeNum = Number(otherPayType)
     const showOtherBankFields = payTypeNum > 1
 
@@ -1577,6 +1576,11 @@ export default function PaymentConsolePage() {
       // the cashier can re-enter a multiple of the unit fee.
       if (currentRowId !== null && /grievance fee amount must be a multiple/i.test(msg)) {
         setGrievanceRowError({ rowId: currentRowId, msg })
+      } else if (isPayDateError(msg)) {
+        // e.g. "Cash payments must be dated today." — goes under the date.
+        const e = { payDate: msg }
+        setOtherErrors(e)
+        scrollToFirstError(e)
       } else {
         setFailure({ title: "Couldn't Save Payment", msg })
       }
@@ -1592,7 +1596,7 @@ export default function PaymentConsolePage() {
     input?.focus({ preventScroll: true })
     input?.select()
   }
-  // Receipt cards' "Close and Search Another Student": unload the student — details,
+  // Receipt cards' "Next Student": unload the student — details,
   // receipt card and forms, the same state selectStudent resets — then jump
   // to an empty search box.
   function searchAnotherStudent() {
@@ -2743,9 +2747,10 @@ export default function PaymentConsolePage() {
                       <FieldError msg={otherErrors.currency} />
                     </div>
                     <div className="fg">
-                      {/* View-only — always today. */}
-                      <div className="lbl">Payment Date</div>
-                      <input className="ctrl" readOnly value={formatDate(otherPayDate)} />
+                      {/* Defaults to today; same allowed range as the tuition payment's date. */}
+                      <div className="lbl">Payment Date <span className="req">*</span></div>
+                      <DatePicker value={otherPayDate} onChange={v => { setOtherPayDate(v); clearOtherError('payDate') }} hasError={!!otherErrors.payDate} minYmd={EARLIEST_PAYMENT_YMD} maxYmd={todayYmd()} rangeMessage={PAY_DATE_RANGE_MESSAGE} />
+                      <FieldError msg={otherErrors.payDate} />
                     </div>
                   </div>
 
@@ -2766,7 +2771,7 @@ export default function PaymentConsolePage() {
                                 checked={otherPayType === value}
                                 // Receipt books are filtered by the method's
                                 // category, and Cash has no bank — both reset.
-                                onChange={() => { setOtherPayType(value); setOtherReceiptBookGuid(''); setOtherProcBankGuid(''); clearOtherError('receiptBook'); clearOtherError('bank') }}
+                                onChange={() => { setOtherPayType(value); setOtherReceiptBookGuid(''); setOtherProcBankGuid(''); clearOtherError('receiptBook'); clearOtherError('bank'); clearOtherError('payDate') }}
                               />
                               <i className={`lni ${PAY_TYPE_ICONS[Number(value)] ?? 'lni-wallet'}`} aria-hidden="true"></i>
                               {label}
@@ -3741,7 +3746,7 @@ export default function PaymentConsolePage() {
                     </button>
                   )}
                   <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
-                    <i className="lni lni-search-alt"></i> Close and Search Another Student
+                    <i className="lni lni-search-alt"></i> Next Student
                   </button>
                   {/* Same student, blank form. */}
                   <button className="btn btn-primary flex-1 justify-center" onClick={resetPaymentForm}>← New Payment</button>
@@ -3811,7 +3816,7 @@ export default function PaymentConsolePage() {
                     </button>
                   )}
                   <button className="btn btn-neu flex-1 justify-center" onClick={searchAnotherStudent}>
-                    <i className="lni lni-search-alt"></i> Close and Search Another Student
+                    <i className="lni lni-search-alt"></i> Next Student
                   </button>
                   <button className="btn btn-primary flex-1 justify-center" onClick={() => { resetOtherForm(); setOtherReceiptCard(null) }}>← New Payment</button>
                 </div>
