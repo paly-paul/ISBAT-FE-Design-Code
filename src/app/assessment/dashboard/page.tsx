@@ -12,7 +12,6 @@ import {
   getWindowCountdownLabel,
   PendingQuestionsBreakdown,
   ScheduleRowModel,
-  useIntakeDisplayName,
 } from '@/components/assessment/DashboardBlocks'
 import {
   useAssessmentLecturers,
@@ -106,14 +105,6 @@ export default function AssessmentDashboardPage() {
     { lecturerGuid: lpLecturerGuid },
     { enabled: canOverviewAll && Boolean(lpLecturerGuid) },
   )
-
-  // Header intake name from Academic intake dropdown
-  const firstIntakeGuid =
-    overview?.academicIntakeGuid ??
-    hallTicket?.academicIntakeGuid ??
-    resit?.academicIntakeGuid ??
-    null
-  const intakeName = useIntakeDisplayName(firstIntakeGuid)
 
   // Detect 403 runtime fallbacks cleanly
   const overviewForbidden = overviewQuery.isError && isDashboardForbiddenError(overviewQuery.error)
@@ -266,27 +257,11 @@ export default function AssessmentDashboardPage() {
       {/* Page Header */}
       <div className="pg-hdr !mb-0">
         <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="pg-title mb-0">Assessment Dashboard</h1>
-            {intakeName && <span className="badge badge-blue">{intakeName}</span>}
-          </div>
+          <h1 className="pg-title mb-0">Assessment Dashboard</h1>
           <div className="pg-sub mt-1">
             Assessment intake overview, pending actions, lecturer workload, and resit schedules
           </div>
         </div>
-        {hasAnySectionPermission && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-neu btn-sm"
-              onClick={handleRefreshAll}
-              disabled={isRefreshingAny}
-            >
-              <i className={`lni lni-reload ${isRefreshingAny ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>{isRefreshingAny ? 'Refreshing…' : 'Refresh'}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Intake missing 400 page banner */}
@@ -687,15 +662,21 @@ export default function AssessmentDashboardPage() {
                             {resit.registeredCourseUnitCount.toLocaleString()}
                           </div>
                         </div>
-                        <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80">
-                          <div className="text-[11px] font-medium text-emerald-800">Fee cleared students</div>
-                          <div className="text-lg font-extrabold text-emerald-900 tabular-nums mt-0.5">
+                        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-g600">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                            <span>Fee cleared students</span>
+                          </div>
+                          <div className="text-xl font-extrabold text-g900 tabular-nums mt-1">
                             {resit.feeClearedStudentCount.toLocaleString()}
                           </div>
                         </div>
-                        <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80">
-                          <div className="text-[11px] font-medium text-emerald-800">Fee cleared course units</div>
-                          <div className="text-lg font-extrabold text-emerald-900 tabular-nums mt-0.5">
+                        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-g600">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                            <span>Fee cleared course units</span>
+                          </div>
+                          <div className="text-xl font-extrabold text-g900 tabular-nums mt-1">
                             {resit.feeClearedCourseUnitCount.toLocaleString()}
                           </div>
                         </div>
@@ -752,23 +733,23 @@ export default function AssessmentDashboardPage() {
                 )}
               </div>
 
-              <div className="p-4 flex-1 flex flex-col">
+              <div className="flex-1 flex flex-col">
                 {isPendingActionsLoading ? (
-                  <div className="flex-1 flex items-center justify-center py-6 text-sm text-g500">
+                  <div className="flex-1 flex items-center justify-center py-6 px-5 text-sm text-g500">
                     <span className="inline-flex items-center gap-2">
                       <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
                       Loading pending actions…
                     </span>
                   </div>
                 ) : pendingActionRows.length === 0 ? (
-                  <div className="flex-1 py-6 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
+                  <div className="m-5 flex-1 py-6 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
                     <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                       <i className="lni lni-checkmark text-xs" aria-hidden="true" />
                     </span>
                     <span className="text-sm font-semibold text-g800">You are all caught up.</span>
                   </div>
                 ) : (
-                  <ul className="flex-1 flex flex-col divide-y divide-g100 border border-g200 rounded-xl overflow-hidden bg-white">
+                  <ul className="flex-1 flex flex-col divide-y divide-slate-100 bg-white">
                     {pendingActionRows.map(row => (
                       <li
                         key={row.id}
@@ -781,11 +762,11 @@ export default function AssessmentDashboardPage() {
                             row.onClick()
                           }
                         }}
-                        className="flex-1 flex items-center justify-between gap-4 px-4 py-3.5 cursor-pointer hover:bg-b50/50 transition-colors"
+                        className="group flex-1 flex items-center justify-between gap-4 px-5 py-4 cursor-pointer hover:bg-slate-50/90 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
-                            className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0"
+                            className="w-9 h-9 rounded-lg bg-blue-50/80 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0"
                             aria-hidden="true"
                           >
                             <i className={`lni ${row.iconClass} text-sm`} />
@@ -796,10 +777,13 @@ export default function AssessmentDashboardPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="badge badge-amber font-bold tabular-nums">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums bg-amber-50 text-amber-800 border border-amber-200/80">
                             {row.count.toLocaleString()}
                           </span>
-                          <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />
+                          <i
+                            className="lni lni-chevron-right text-g400 text-xs group-hover:text-b600 group-hover:translate-x-0.5 transition-all"
+                            aria-hidden="true"
+                          />
                         </div>
                       </li>
                     ))}
@@ -966,22 +950,10 @@ export default function AssessmentDashboardPage() {
                       emptySubtitle="Upcoming resit exams will appear here once scheduled."
                     />
                     {resitScheduleRows.length > 0 && (
-                      <div className="flex items-center justify-between gap-2 flex-wrap pt-1 text-xs text-g500">
-                        <span>
-                          Showing {resitScheduleRows.length} of{' '}
-                          {(resit?.scheduledExams?.totalCount ?? resitScheduleRows.length).toLocaleString()}{' '}
-                          upcoming resit exams
-                        </span>
-                        {canOpenResitScheduling && (
-                          <button
-                            type="button"
-                            className="font-semibold text-b600 hover:underline inline-flex items-center gap-1"
-                            onClick={() => router.push('/assessment/resit-scheduling')}
-                          >
-                            <span>View all in Resit Scheduling</span>
-                            <i className="lni lni-arrow-right text-[10px]" aria-hidden="true" />
-                          </button>
-                        )}
+                      <div className="pt-1 text-xs text-g500">
+                        Showing {resitScheduleRows.length} of{' '}
+                        {(resit?.scheduledExams?.totalCount ?? resitScheduleRows.length).toLocaleString()}{' '}
+                        upcoming resit exams
                       </div>
                     )}
                   </>
