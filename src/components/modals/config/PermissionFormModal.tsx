@@ -28,7 +28,7 @@ function TriCheck({ checked, indeterminate, onChange, label }: { checked: boolea
   return <input ref={ref} type="checkbox" className="pm-check" checked={checked} onChange={onChange} aria-label={label} />
 }
 
-export function PermissionFormModal({ isOpen, onClose, showToast, mode, permissionGroup, createPermissionGroup, updatePermissionGroup }: PermissionFormModalProps) {
+export function PermissionFormModal({ isOpen, onClose, mode, permissionGroup, createPermissionGroup, updatePermissionGroup }: PermissionFormModalProps) {
   const isEdit = mode === 'edit'
   const {
     catalogLoaded, modules, sectionsByModule, permissionsByModule, permissionNameById, moduleByPermissionId,
@@ -78,7 +78,7 @@ export function PermissionFormModal({ isOpen, onClose, showToast, mode, permissi
   function handleCreate() {
     createPermissionGroup.mutate(
       { group: groupName.trim(), description: `Access to: ${selections.map(s => moduleLabel(s.module)).join(', ')}`, permissions: allSelectedIds },
-      { onSuccess: () => { setSaved(true); showToast('Permission group added successfully', 'success') } },
+      { onSuccess: () => setSaved(true) },
     )
   }
 
@@ -86,7 +86,7 @@ export function PermissionFormModal({ isOpen, onClose, showToast, mode, permissi
     if (!permissionGroup) return
     updatePermissionGroup.mutate(
       { id: permissionGroup.id, input: { group: groupName.trim(), description: permissionGroup.description, permissions: allSelectedIds } },
-      { onSuccess: () => { setSaved(true); showToast('Permission group updated successfully', 'success') } },
+      { onSuccess: () => setSaved(true) },
     )
   }
 

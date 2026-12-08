@@ -21,7 +21,7 @@ interface BatchTimeFormModalProps extends ModalProps {
   }
 }
 
-export function BatchTimeFormModal({ isOpen, onClose, showToast, mode, batchTimeGuid, createBatchTime, updateBatchTime }: BatchTimeFormModalProps) {
+export function BatchTimeFormModal({ isOpen, onClose, mode, batchTimeGuid, createBatchTime, updateBatchTime }: BatchTimeFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: batchTimeRecord, isLoading, isError, error } = useBatchTime(isEdit ? batchTimeGuid : null, isOpen && isEdit)
 
@@ -62,7 +62,7 @@ export function BatchTimeFormModal({ isOpen, onClose, showToast, mode, batchTime
   function handleSubmit() {
     if (!validate()) return
     const input: BatchTimeInput = { batchTime, batchTimeCode }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Batch time updated successfully' : 'Batch time added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} batch time. Please try again.`)
 
     if (isEdit && batchTimeGuid) {

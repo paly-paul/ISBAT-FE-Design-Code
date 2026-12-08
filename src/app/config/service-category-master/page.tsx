@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
 import { SERVICE_CATEGORIES_KEY, useCreateServiceCategory, useUpdateServiceCategory, useDeleteServiceCategory } from '@/hooks/student/useServiceCategories'
 import { ServiceCategoryDto, getServiceCategories } from '@/lib/api/student/serviceCategories'
@@ -33,19 +35,23 @@ export default function Page() {
 
   const [serviceCatModal, setServiceCatModal] = useState<{ mode: 'add' | 'edit'; row?: ServiceCategoryDto } | null>(null)
   const [serviceName, setServiceName] = useState('')
+  const [nameError, setNameError] = useState<string | null>(null)
+  // Save outcome. Removing a category stays a toast, like other deletes.
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
-  function openAddService() { setServiceCatModal({ mode: 'add' }); setServiceName('') }
-  function openEditService(row: ServiceCategoryDto) { setServiceCatModal({ mode: 'edit', row }); setServiceName(row.categoryName ?? '') }
+  function openAddService() { setServiceCatModal({ mode: 'add' }); setServiceName(''); setNameError(null) }
+  function openEditService(row: ServiceCategoryDto) { setServiceCatModal({ mode: 'edit', row }); setServiceName(row.categoryName ?? ''); setNameError(null) }
 
   function saveServiceCategory() {
     if (!serviceCatModal) return
     const categoryName = serviceName.trim().slice(0, 100)
-    if (!categoryName) { showToast('Category name is required', 'err'); return }
+    if (!categoryName) { setNameError('Category name is required'); return }
+    const isAdd = serviceCatModal.mode === 'add'
     const onDone = {
-      onSuccess: () => { showToast(serviceCatModal.mode === 'add' ? 'Category added' : 'Category updated', 'ok'); setServiceCatModal(null) },
-      onError: () => showToast('Could not save category — name may already be in use', 'err'),
+      onSuccess: () => { setResult({ ok: true, title: isAdd ? 'Category Added!' : 'Category Updated!', msg: `"${categoryName}" has been saved.` }); setServiceCatModal(null) },
+      onError: () => setResult({ ok: false, title: "Couldn't Save Category", msg: 'Could not save category — name may already be in use' }),
     }
     if (serviceCatModal.mode === 'add') createServiceCategory.mutate({ categoryName }, onDone)
     else updateServiceCategory.mutate({ guid: serviceCatModal.row!.serviceCategoryGuid, payload: { categoryName } }, onDone)
@@ -95,13 +101,14 @@ export default function Page() {
           <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
             <div className="modal-hdr"><div className="modal-title">{serviceCatModal.mode === 'add' ? 'Add' : 'Edit'} Category</div><button className="modal-close" onClick={() => setServiceCatModal(null)}>✕</button></div>
             <div>
-              <div className="fg"><label className="lbl">Name <span className="req">*</span></label><input className="ctrl" placeholder="Category name" maxLength={100} value={serviceName} onChange={e => setServiceName(e.target.value)} /></div>
+              <div className="fg"><label className="lbl">Name <span className="req">*</span></label><input className="ctrl" placeholder="Category name" maxLength={100} value={serviceName} aria-invalid={!!nameError} onChange={e => { setServiceName(e.target.value); setNameError(null) }} /><FieldError msg={nameError} /></div>
             </div>
             <div className="modal-footer"><button className="btn btn-neu" onClick={() => setServiceCatModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveServiceCategory}>Save</button></div>
           </div>
         </div>
       )}
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

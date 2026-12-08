@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { usePendingEmployees, useApproveEmployee } from '@/hooks/employee/useEmployees'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -25,6 +26,7 @@ export default function Page() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null)
   const [successInfo, setSuccessInfo] = useState<SuccessInfo | null>(null)
+  const [result, setResult] = useState<ActionResult | null>(null)
   const [viewingEmployeeGuid, setViewingEmployeeGuid] = useState<string | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
@@ -37,7 +39,7 @@ export default function Page() {
     if (!confirmTarget) return
     approveEmployee.mutate(confirmTarget.employeeGuid, {
       onSuccess: () => setSuccessInfo({ title: 'Employee Approved!', subtitle: `${confirmTarget.name} now has access as an active employee.` }),
-      onError: (error: Error) => showToast(error.message || 'Failed to approve employee', 'error'),
+      onError: (error: Error) => setResult({ ok: false, title: "Couldn't Approve Employee", msg: error.message || 'Failed to approve employee' }),
     })
   }
 
@@ -136,6 +138,7 @@ export default function Page() {
       )}
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

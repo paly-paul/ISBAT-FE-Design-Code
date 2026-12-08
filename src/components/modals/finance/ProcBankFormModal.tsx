@@ -24,7 +24,7 @@ interface ProcBankFormModalProps extends ModalProps {
   }
 }
 
-export function ProcBankFormModal({ isOpen, onClose, showToast, mode, procBankGuid, createProcBank, updateProcBank }: ProcBankFormModalProps) {
+export function ProcBankFormModal({ isOpen, onClose, mode, procBankGuid, createProcBank, updateProcBank }: ProcBankFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: bank, isLoading, isError, error } = useProcBank(isEdit ? procBankGuid : null, isEdit && isOpen)
   const { data: currencies = [] } = useFinanceCurrencies()
@@ -94,7 +94,7 @@ export function ProcBankFormModal({ isOpen, onClose, showToast, mode, procBankGu
       blocked,
       currencyGuid: currencyGuid || null,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Bank updated successfully' : 'Bank added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} bank. Please try again.`)
 
     if (isEdit && procBankGuid) {

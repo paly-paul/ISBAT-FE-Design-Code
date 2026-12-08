@@ -21,7 +21,7 @@ interface EnquirySourceMasterFormModalProps extends ModalProps {
   }
 }
 
-export function EnquirySourceMasterFormModal({ isOpen, onClose, showToast, mode, enquirySourceGuid, createEnquirySourceMaster, updateEnquirySourceMaster }: EnquirySourceMasterFormModalProps) {
+export function EnquirySourceMasterFormModal({ isOpen, onClose, mode, enquirySourceGuid, createEnquirySourceMaster, updateEnquirySourceMaster }: EnquirySourceMasterFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: source, isLoading, isError, error } = useEnquirySourceMaster(isEdit ? enquirySourceGuid : null, isOpen && isEdit)
 
@@ -60,7 +60,7 @@ export function EnquirySourceMasterFormModal({ isOpen, onClose, showToast, mode,
   function handleSubmit() {
     if (!validate()) return
     const input: EnquirySourceMasterInput = { enquirySourceName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Enquiry source updated successfully' : 'Enquiry source added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} enquiry source. Please try again.`)
 
     if (isEdit && enquirySourceGuid) {

@@ -31,7 +31,7 @@ const STATUS_OPTS: ReceiptBookStatus[] = ['Active', 'Inactive']
 const CATEGORY_OPTS: ReceiptCategory[] = ['Cash', 'Bank', 'Online']
 const BOOK_CATEGORY_OPTS: ReceiptBookCategory[] = ['A', 'B']
 
-export function ReceiptBookFormModal({ isOpen, onClose, showToast, mode, receiptBook, createReceiptBook, updateReceiptBook }: ReceiptBookFormModalProps) {
+export function ReceiptBookFormModal({ isOpen, onClose, mode, receiptBook, createReceiptBook, updateReceiptBook }: ReceiptBookFormModalProps) {
   const isEdit = mode === 'edit'
 
   const [saved, setSaved]           = useState(false)
@@ -83,7 +83,7 @@ export function ReceiptBookFormModal({ isOpen, onClose, showToast, mode, receipt
   function handleSubmit() {
     if (isEdit && !receiptBook) return
     if (!validate()) return
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Receipt book updated successfully' : 'Receipt book added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} receipt book. Please try again.`)
 
     if (isEdit && receiptBook) {

@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
@@ -89,6 +91,12 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Save / market-fetch outcomes. Permission warnings, locked-rate and
+  // "no unsaved changes" notices and deletes stay toasts.
+  const [result, setResult] = useState<ActionResult | null>(null)
+  // Inline checks: a row's rate (keyed like rateInputs) and the rate date.
+  const [rateErrors, setRateErrors] = useState<Record<string, string>>({})
+  const [dateError, setDateError] = useState<string | null>(null)
 
   const today = todayYmd()
   const [rateDate, setRateDate] = useState(today)
@@ -155,10 +163,10 @@ export default function Page() {
       }
       setRateInputs(prev => ({ ...prev, ...next }))
       setMarketInfo({ date: market.date, filled, missing, byGuid: next })
-      if (filled.length === 0) showToast('No market rate found for these currencies.', 'warn')
-      else showToast(`Filled ${filled.join(', ')} from market rates — review, then Save.`, 'success')
+      if (filled.length === 0) setResult({ ok: false, title: 'No Market Rates Found', msg: 'No market rate found for these currencies.' })
+      else setResult({ ok: true, title: 'Market Rates Filled!', msg: `Filled ${filled.join(', ')} from market rates — review, then Save.` })
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not fetch market rates.', 'error')
+      setResult({ ok: false, title: "Couldn't Fetch Market Rates", msg: err instanceof Error ? err.message : 'Could not fetch market rates.' })
     } finally {
       setIsFetchingMarket(false)
     }
@@ -194,7 +202,7 @@ export default function Page() {
     const key = guidKey(currencyGuid)
     const raw = rateInputs[key] ?? ''
     const num = parseFloat(raw)
-    if (!raw || !(num > 0)) { showToast(`Enter a valid rate for ${currencyCode}.`, 'warn'); return }
+    if (!raw || !(num > 0)) { setRateErrors(prev => ({ ...prev, [key]: `Enter a valid rate for ${currencyCode}.` })); return }
     // Saved as-is — the "1 {code} = ___ UGX" figure typed here IS the API's
     // own exRate convention, see the rateInputs effect above.
     const apiExRate = num
@@ -210,15 +218,15 @@ export default function Page() {
       } else {
         await createMutation.mutateAsync({ currencyGuid, exRate: apiExRate, exDate: rateDate })
       }
-      showToast(`${currencyCode} rate saved.`, 'success')
+      setResult({ ok: true, title: 'Rate Saved!', msg: `${currencyCode} rate saved for ${toDisplayDate(rateDate)}.` })
     } catch (err) {
-      showToast(err instanceof Error ? err.message : `Failed to save the ${currencyCode} rate.`, 'error')
+      setResult({ ok: false, title: "Couldn't Save Rate", msg: err instanceof Error ? err.message : `Failed to save the ${currencyCode} rate.` })
     }
   }
 
   async function handleSaveAll() {
     if (!permissions.add && !permissions.edit) { showToast('You do not have permission to save exchange rates.', 'warn'); return }
-    if (!rateDate) { showToast('Rate date is required.', 'warn'); return }
+    if (!rateDate) { setDateError('Rate date is required.'); return }
     // Only rows with unsaved changes — re-saving an unchanged rate is a
     // wasted PUT, and locked rows are skipped by isDirty itself.
     const targets = rateCurrencies.filter(c => isDirty(c.currencyGuid))
@@ -239,8 +247,12 @@ export default function Page() {
         failures.push(`${c.currencyCode}: ${err instanceof Error ? err.message : 'failed'}`)
       }
     }
-    if (failures.length === 0) showToast(`Saved rates for ${successCount} currenc${successCount === 1 ? 'y' : 'ies'}.`, 'success')
-    else showToast(`Saved ${successCount}; failed — ${failures.join('; ')}`, successCount > 0 ? 'warn' : 'error')
+    if (failures.length === 0) setResult({ ok: true, title: 'Rates Saved!', msg: `Saved rates for ${successCount} currenc${successCount === 1 ? 'y' : 'ies'}.` })
+    else setResult({
+      ok: false,
+      title: successCount > 0 ? "Some Rates Weren't Saved" : "Couldn't Save Rates",
+      msg: `${successCount > 0 ? `Saved ${successCount}; failed — ` : ''}${failures.join('; ')}`,
+    })
   }
 
   // History panel — separate filter state from the rate-entry date above;
@@ -319,12 +331,13 @@ export default function Page() {
                 <div className="er-date">
                   {/* maxYmd enforces CreateExchangeRateCommandValidator's "exDate
                       cannot be in the future" rule client-side too. */}
-                  <DatePicker value={rateDate} onChange={setRateDate} maxYmd={today} />
+                  <DatePicker value={rateDate} onChange={v => { setRateDate(v); setDateError(null); setRateErrors({}) }} maxYmd={today} hasError={!!dateError} />
+                  <FieldError msg={dateError} />
                 </div>
                 {isToday ? (
                   <span className="pcx-pill pcx-pill-green"><span className="pcx-dot" aria-hidden="true"></span>Today</span>
                 ) : (
-                  <button type="button" className="btn btn-neu btn-sm" onClick={() => setRateDate(today)}>Back to today</button>
+                  <button type="button" className="btn btn-neu btn-sm" onClick={() => { setRateDate(today); setDateError(null); setRateErrors({}) }}>Back to today</button>
                 )}
               </div>
             </div>
@@ -413,12 +426,14 @@ export default function Page() {
                                 min={0}
                                 placeholder="0.00"
                                 value={value}
-                                onChange={e => setRateInputs(prev => ({ ...prev, [key]: e.target.value }))}
+                                aria-invalid={!!rateErrors[key]}
+                                onChange={e => { setRateInputs(prev => ({ ...prev, [key]: e.target.value })); setRateErrors(prev => ({ ...prev, [key]: '' })) }}
                                 onKeyDown={e => { if (e.key === 'Enter' && dirty) saveRate(c.currencyGuid, c.currencyCode) }}
                               />
                               <span className="er-suffix">{baseCode}</span>
                             </div>
                           )}
+                          <FieldError msg={rateErrors[key]} />
                           {locked ? (
                             <span className="er-hint">This rate can&apos;t be edited any more — delete it in Rate history to re-enter.</span>
                           ) : market && market !== value ? (
@@ -546,6 +561,7 @@ export default function Page() {
         </div>
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

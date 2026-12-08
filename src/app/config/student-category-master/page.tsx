@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
 import { SPONSOR_CATEGORIES_KEY, useCreateSponsorCategory, useUpdateSponsorCategory, useDeleteSponsorCategory, isMandatoryFeeCheck } from '@/hooks/student/useSponsor'
 import { SponsorCategoryDto, getSponsorCategories } from '@/lib/api/student/sponsor'
@@ -38,12 +40,16 @@ export default function Page() {
   const [studentCatModal, setStudentCatModal] = useState<{ mode: 'add' | 'edit'; row?: SponsorCategoryDto } | null>(null)
   const [studentCatName, setStudentCatName] = useState('')
   const [studentCatMandatory, setStudentCatMandatory] = useState(false)
+  const [nameError, setNameError] = useState<string | null>(null)
+  // Save outcome. Removing a category stays a toast, like other deletes.
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
-  function openAddStudentCat() { setStudentCatModal({ mode: 'add' }); setStudentCatName(''); setStudentCatMandatory(false) }
+  function openAddStudentCat() { setStudentCatModal({ mode: 'add' }); setStudentCatName(''); setStudentCatMandatory(false); setNameError(null) }
   function openEditStudentCat(row: SponsorCategoryDto) {
     setStudentCatModal({ mode: 'edit', row })
+    setNameError(null)
     setStudentCatName(row.category)
     setStudentCatMandatory(isMandatoryFeeCheck(row.mandatoryFeeCheck))
   }
@@ -51,8 +57,12 @@ export default function Page() {
   function saveStudentCategory() {
     if (!studentCatModal) return
     const payload = { category: studentCatName.trim().slice(0, 10), mandatoryFeeCheck: studentCatMandatory ? 1 : 0 }
-    if (!payload.category) { showToast('Category name is required', 'err'); return }
-    const onDone = { onSuccess: () => { showToast(studentCatModal.mode === 'add' ? 'Category added' : 'Category updated', 'ok'); setStudentCatModal(null) }, onError: () => showToast('Could not save category', 'err') }
+    if (!payload.category) { setNameError('Category name is required'); return }
+    const isAdd = studentCatModal.mode === 'add'
+    const onDone = {
+      onSuccess: () => { setResult({ ok: true, title: isAdd ? 'Category Added!' : 'Category Updated!', msg: `"${payload.category}" has been saved.` }); setStudentCatModal(null) },
+      onError: () => setResult({ ok: false, title: "Couldn't Save Category", msg: 'Could not save category' }),
+    }
     if (studentCatModal.mode === 'add') createSponsorCategory.mutate(payload, onDone)
     else updateSponsorCategory.mutate({ guid: studentCatModal.row!.sponsorCategoryGuid, payload }, onDone)
   }
@@ -106,7 +116,8 @@ export default function Page() {
             <div>
               <div className="fg">
                 <label className="lbl">Name <span className="req">*</span></label>
-                <input className="ctrl" placeholder="e.g. HEC" maxLength={10} value={studentCatName} onChange={e => setStudentCatName(e.target.value)} />
+                <input className="ctrl" placeholder="e.g. HEC" maxLength={10} value={studentCatName} aria-invalid={!!nameError} onChange={e => { setStudentCatName(e.target.value); setNameError(null) }} />
+                <FieldError msg={nameError} />
                 <div style={{ fontSize: 11, color: 'var(--g500)', marginTop: 4 }}>Max 10 characters — a short code, not a descriptive name.</div>
               </div>
               <div className="fg">
@@ -121,6 +132,7 @@ export default function Page() {
         </div>
       )}
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

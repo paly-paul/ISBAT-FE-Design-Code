@@ -22,7 +22,7 @@ interface FacultyFormModalProps extends ModalProps {
   }
 }
 
-export function FacultyFormModal({ isOpen, onClose, showToast, mode, faculty, createFaculty, updateFaculty }: FacultyFormModalProps) {
+export function FacultyFormModal({ isOpen, onClose, mode, faculty, createFaculty, updateFaculty }: FacultyFormModalProps) {
   const isEdit = mode === 'edit'
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -60,7 +60,7 @@ export function FacultyFormModal({ isOpen, onClose, showToast, mode, faculty, cr
   function handleSubmit() {
     if (!code || !name || !campusGuid || !deanEmployeeGuid) return
     const input: FacultyInput = { facultyCode: code, facultyName: name, campusGuid, deanEmployeeGuid }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Faculty updated successfully' : 'Faculty added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => {
       // A missing record on edit usually means the faculty was deleted while the modal was open.
       const notFound = isEdit && error instanceof AuthError && error.code === 'not_found'

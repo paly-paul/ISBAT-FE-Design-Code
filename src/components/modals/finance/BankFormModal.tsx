@@ -24,7 +24,7 @@ interface BankFormModalProps extends ModalProps {
   }
 }
 
-export function BankFormModal({ isOpen, onClose, showToast, mode, bankGuid, createBank, updateBank }: BankFormModalProps) {
+export function BankFormModal({ isOpen, onClose, mode, bankGuid, createBank, updateBank }: BankFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: bank, isLoading, isError, error } = useBank(isEdit ? bankGuid : null, isEdit && isOpen)
 
@@ -78,7 +78,7 @@ export function BankFormModal({ isOpen, onClose, showToast, mode, bankGuid, crea
       branchCode: branchCode ? +branchCode : null,
       status: STATUS_VALUES[status],
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Bank updated successfully' : 'Bank added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} bank. Please try again.`)
 
     if (isEdit && bankGuid) {

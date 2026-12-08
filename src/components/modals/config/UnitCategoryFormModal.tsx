@@ -21,7 +21,7 @@ interface UnitCategoryFormModalProps extends ModalProps {
   }
 }
 
-export function UnitCategoryFormModal({ isOpen, onClose, showToast, mode, unitCatGuid, createUnitCategory, updateUnitCategory }: UnitCategoryFormModalProps) {
+export function UnitCategoryFormModal({ isOpen, onClose, mode, unitCatGuid, createUnitCategory, updateUnitCategory }: UnitCategoryFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: unitCategory, isLoading, isError, error } = useUnitCategory(isEdit ? unitCatGuid : null, isOpen && isEdit)
 
@@ -60,7 +60,7 @@ export function UnitCategoryFormModal({ isOpen, onClose, showToast, mode, unitCa
   function handleSubmit() {
     if (!validate()) return
     const input: UnitCategoryInput = { unitCatName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Unit category updated successfully' : 'Unit category added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} unit category. Please try again.`)
 
     if (isEdit && unitCatGuid) {

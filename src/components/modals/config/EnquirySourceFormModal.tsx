@@ -21,7 +21,7 @@ interface EnquirySourceFormModalProps extends ModalProps {
   }
 }
 
-export function EnquirySourceFormModal({ isOpen, onClose, showToast, mode, isbatSourceGuid, createEnquirySource, updateEnquirySource }: EnquirySourceFormModalProps) {
+export function EnquirySourceFormModal({ isOpen, onClose, mode, isbatSourceGuid, createEnquirySource, updateEnquirySource }: EnquirySourceFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: source, isLoading, isError, error } = useEnquirySource(isEdit ? isbatSourceGuid : null, isOpen && isEdit)
 
@@ -60,7 +60,7 @@ export function EnquirySourceFormModal({ isOpen, onClose, showToast, mode, isbat
   function handleSubmit() {
     if (!validate()) return
     const input: EnquirySourceInput = { sourceName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Isbat enquiry source updated successfully' : 'Isbat enquiry source added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} Isbat enquiry source. Please try again.`)
 
     if (isEdit && isbatSourceGuid) {
