@@ -33,6 +33,8 @@ export interface ExamGrievanceListItem {
   studentName: string | null
   studentNum: string | null
   programCode: string | null
+  // On the list too (get-exam-grievances.md), not only the detail.
+  programName: string | null
   batchCode: string | null
   unitCode: string | null
   unitName: string | null
@@ -43,7 +45,6 @@ export interface ExamGrievanceListItem {
 }
 
 export interface ExamGrievanceDetail extends ExamGrievanceListItem {
-  programName: string | null
   email: string | null
   universityEmail: string | null
   phone: string | null
@@ -199,7 +200,7 @@ function matchesStatus(name: string, filter: GrievanceStatusFilter) {
 
 function toListItem(g: ExamGrievanceDetail): ExamGrievanceListItem {
   const {
-    programName: _p, email: _e, universityEmail: _u, phone: _ph, matchingCode: _m,
+    email: _e, universityEmail: _u, phone: _ph, matchingCode: _m,
     grievanceText: _g, responseText: _r, respondedByName: _rb, respondedDate: _rd, ...item
   } = g
   return item

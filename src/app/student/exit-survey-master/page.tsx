@@ -6,6 +6,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { LoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import {
   useAddExitSurveyQuestion,
   useCopyPreviousExitSurvey,
@@ -93,6 +94,8 @@ export default function ExitSurveyMasterPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Save / copy outcomes. Form failures stay inline; deletes stay toasts.
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   function showToast(msg: string, type = '') {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -160,7 +163,7 @@ export default function ExitSurveyMasterPage() {
           lastServerDescRef.current = saved.description
           setDescription(saved.description)
           setHeaderErrors([])
-          showToast(wasNew ? 'Exit survey created successfully.' : 'Exit survey updated successfully.', 'ok')
+          setResult({ ok: true, title: wasNew ? 'Exit Survey Created!' : 'Exit Survey Updated!', msg: 'The exit survey has been saved.' })
         },
         onError: err => setHeaderErrors(errorLines(err, 'Could not save the exit survey.')),
       },
@@ -263,7 +266,7 @@ export default function ExitSurveyMasterPage() {
             setModalText('')
             setModalType('')
             setModalErrors([])
-            showToast('Question added successfully.', 'ok')
+            setResult({ ok: true, title: 'Question Added!', msg: 'The question has been added to the exit survey.' })
           },
           onError: err => setModalErrors(errorLines(err, 'Could not add the question.')),
         },
@@ -280,7 +283,7 @@ export default function ExitSurveyMasterPage() {
           setModalText('')
           setModalType('')
           setModalErrors([])
-          showToast('Question updated successfully.', 'ok')
+          setResult({ ok: true, title: 'Question Updated!', msg: 'The question has been saved.' })
         },
         onError: err => setModalErrors(errorLines(err, 'Could not update the question.')),
       },
@@ -340,11 +343,11 @@ export default function ExitSurveyMasterPage() {
       copyPrevious.mutate(confirm.exitSurveyGuid, {
         onSuccess: ({ message }) => {
           setConfirm(null)
-          showToast(message || 'Questions copied from previous survey successfully.', 'ok')
+          setResult({ ok: true, title: 'Questions Copied!', msg: message || 'Questions copied from previous survey successfully.' })
         },
         onError: err => {
           setConfirm(null)
-          showToast(errorLines(err, 'Could not copy questions from the previous survey.')[0], 'error')
+          setResult({ ok: false, title: "Couldn't Copy Questions", msg: errorLines(err, 'Could not copy questions from the previous survey.')[0] })
         },
       })
       return
@@ -1022,6 +1025,7 @@ export default function ExitSurveyMasterPage() {
       )}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

@@ -6,6 +6,9 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { AuthError } from '@/lib/api/client'
 import { useLearningModeOptions, useStudentLearningModeDetail, useApplyLearningModeChange } from '@/hooks/student/useLearningMode'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { FieldError } from '@/components/FieldError'
+import { FailurePopup } from '../shared/FailurePopup'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
 interface Props extends ModalProps {
   studentGuid: string | null
@@ -22,7 +25,7 @@ const REMARKS_MAX = 500
 // pulled into a modal so Student Master's row action menu can raise it in
 // place — same idea as StudentRefugeeModal. Reuses the same hooks, so the
 // page and this modal share one cache.
-export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGuid, studentName, programName, semesterName }: Props) {
+export function StudentLearningModeModal({ isOpen, onClose, studentGuid, studentName, programName, semesterName }: Props) {
   const router = useRouter()
   const lmPermissions = usePagePermissions('/student/learning-mode', { fallbackToFullAccess: false })
   const canSubmit = Boolean(lmPermissions.submit)
@@ -32,6 +35,9 @@ export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGu
   const [selectedMode, setSelectedMode] = useState('')
   const [remarks, setRemarks] = useState('')
   const [docFile, setDocFile] = useState<File | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  function clearError(field: string) { setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
 
   // Seed the picker with the student's current mode once it loads (nothing
   // selected if they've never had one — learningMode comes back null).
@@ -44,6 +50,8 @@ export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGu
     if (!isOpen) return
     setRemarks('')
     setDocFile(null)
+    setErrors({})
+    setFailure(null)
   }, [isOpen])
 
   if (!isOpen || !studentGuid) return null
@@ -61,19 +69,32 @@ export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGu
 
   function handleApply() {
     if (!studentGuid) return
-    if (!selectedMode) { showToast('Please select a learning mode.', 'warn'); return }
-    if (detail?.learningMode != null && String(detail.learningMode) === selectedMode) { showToast('The student is already in this learning mode.', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!selectedMode) e.mode = 'Please select a learning mode.'
+    else if (detail?.learningMode != null && String(detail.learningMode) === selectedMode) e.mode = 'The student is already in this learning mode.'
     // Optional on the API, required here so every request carries a reason.
-    if (!remarks.trim()) { showToast('Remarks are required.', 'warn'); return }
-    if (remarks.trim().length > REMARKS_MAX) { showToast(`Remarks must be ${REMARKS_MAX} characters or fewer.`, 'warn'); return }
-    if (!docFile) { showToast('A supporting document is required.', 'warn'); return }
+    if (!remarks.trim()) e.remarks = 'Remarks are required.'
+    else if (remarks.trim().length > REMARKS_MAX) e.remarks = `Remarks must be ${REMARKS_MAX} characters or fewer.`
+    if (!docFile) e.document = 'A supporting document is required.'
+    setErrors(e)
+    if (Object.keys(e).length || !docFile) { scrollToFirstError(e); return }
     const guid = studentGuid
     applyChange.mutate(
       { studentGuid: guid, input: { requestedLearningMode: Number(selectedMode), remarks: remarks.trim(), document: docFile } },
       {
         onSuccess: () => goToApproval(guid, 'submitted'),
-        onError: (error: Error) => showToast(error.message || 'Could not submit the request.', 'err'),
+        onError: (error: Error) => setFailure(error.message || 'Could not submit the request.'),
       },
+    )
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Submit Request" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
     )
   }
 
@@ -120,18 +141,20 @@ export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGu
                       placeholder="— Select mode —"
                       options={options.map(o => ({ value: String(o.value), label: o.label }))}
                       value={selectedMode}
-                      onChange={setSelectedMode}
+                      onChange={v => { setSelectedMode(v); clearError('mode') }}
                     />
+                    <FieldError msg={errors.mode} />
                   </div>
                   <div className="fg">
                     <label className="lbl">Remarks <span className="req">*</span></label>
-                    <textarea className="ctrl" rows={2} maxLength={REMARKS_MAX} placeholder="Reason for changing the learning mode…" value={remarks} onChange={e => setRemarks(e.target.value)} />
+                    <textarea className="ctrl" rows={2} maxLength={REMARKS_MAX} placeholder="Reason for changing the learning mode…" value={remarks} aria-invalid={!!errors.remarks} onChange={e => { setRemarks(e.target.value); clearError('remarks') }} />
+                    <FieldError msg={errors.remarks} />
                     <div style={{ fontSize: 11.5, color: 'var(--g500)', marginTop: 4, textAlign: 'right' }}>{remarks.length}/{REMARKS_MAX}</div>
                   </div>
                   <div className="fg">
                     <label className="lbl">Supporting Document <span className="req">*</span></label>
                     <div className="file-zone">
-                      <input type="file" onChange={e => setDocFile(e.target.files?.[0] ?? null)} />
+                      <input type="file" onChange={e => { setDocFile(e.target.files?.[0] ?? null); clearError('document') }} />
                       <div className="file-zone-icon"><i className="lni lni-files"></i></div>
                       {docFile
                         // .fz-uploaded is display:none by default (the old
@@ -140,6 +163,7 @@ export function StudentLearningModeModal({ isOpen, onClose, showToast, studentGu
                         : <p>Click to upload a supporting document</p>}
                       <p className="text-g400" style={{ fontSize: 'var(--fs-xs)' }}>Required — e.g. proof of relocation or an employer letter</p>
                     </div>
+                    <FieldError msg={errors.document} />
                   </div>
                 </>
               )}

@@ -8,6 +8,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Pagination } from '@/components/Pagination'
 import { PaymentSuccessModal } from '@/components/modals/finance/PaymentSuccessModal'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
+import { FieldError } from '@/components/FieldError'
 import { UpcomingSemestersModal } from '@/components/modals/finance/UpcomingSemestersModal'
 import { ViewPaymentModal } from '@/components/modals/finance/ViewPaymentModal'
 import { ViewOtherPaymentReceiptModal } from '@/components/modals/finance/ViewOtherPaymentReceiptModal'
@@ -384,6 +386,13 @@ export default function PaymentConsolePage() {
   // Other; NCHE/Guild before they were dropped from this page) — replaces
   // the plain success toast; errors still use showToast (see each submit
   // handler's own onError). null when closed.
+  // A refused save (tuition, other payment, apply advance) — shared failure popup.
+  const [failure, setFailure] = useState<{ title: string; msg: string } | null>(null)
+  // Inline field checks for the Other Payment and Apply Advance forms
+  // (tuition has its own payErrors).
+  const [otherErrors, setOtherErrors] = useState<Record<string, string>>({})
+  const [adjErrors, setAdjErrors] = useState<Record<string, string>>({})
+  function clearOtherError(field: string) { setOtherErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
   const [successModal, setSuccessModal] = useState<{ title: string; rows: [string, string][]; notices?: string[]; otherReceipts?: OtherReceiptRef[] } | null>(null)
 
   const { data: receiptBookOptions = [] } = useReceiptBookDropdown()
@@ -1352,6 +1361,7 @@ export default function PaymentConsolePage() {
     setAdjAmount('')
     setAdjustmentDate(todayYmd())
     setAdjRemarks('')
+    setAdjErrors({})
   }
 
   function resetOtherForm() {
@@ -1364,6 +1374,7 @@ export default function PaymentConsolePage() {
     setOtherProcBankGuid('')
     setOtherCurrencyGuid(getDefaultFinanceCurrencyGuid(currencies))
     setOtherRemarks('')
+    setOtherErrors({})
   }
 
   // Other Payment's own currency picker has no ledger to default off of the
@@ -1423,17 +1434,21 @@ export default function PaymentConsolePage() {
   // later row fails — only the table itself is left as-is for the cashier
   // to fix and retry the remainder.
   async function otherSaveEntry() {
-    if (!profile || !selectedApplicationGuid) { showToast('Please select a student first.', 'warn'); return }
+    if (!profile || !selectedApplicationGuid) return
+    // Field checks show inline: ledger-table problems under the ledger rows,
+    // the rest under their own field.
+    const fail = (field: string, msg: string) => { const e = { [field]: msg }; setOtherErrors(e); scrollToFirstError(e) }
+    setOtherErrors({})
 
     // Resit row checks run first — their amount is locked, so the generic
     // "needs an amount greater than 0" message below would be misleading.
     if (hasResitRow) {
-      if (!studentGuid) { showToast('The resit fee can only be collected from a registered student.', 'warn'); return }
-      if (isResitFeeLoading) { showToast('Still fetching the resit fee — please wait a moment.', 'warn'); return }
-      if (isResitFeeError) { showToast(resitFeeErrorMsg, 'error'); return }
-      if (resitFee === 0) { showToast('This student has no resit fee to pay. Remove the resit ledger row.', 'warn'); return }
+      if (!studentGuid) { fail('ledgers', 'The resit fee can only be collected from a registered student.'); return }
+      if (isResitFeeLoading) { fail('ledgers', 'Still fetching the resit fee — please wait a moment.'); return }
+      if (isResitFeeError) { fail('ledgers', resitFeeErrorMsg); return }
+      if (resitFee === 0) { fail('ledgers', 'This student has no resit fee to pay. Remove the resit ledger row.'); return }
       const currencyCode = currencies.find(c => c.currencyGuid === otherCurrencyGuid)?.currencyCode
-      if (currencyCode && currencyCode !== 'UGX') { showToast('The resit fee is in UGX — switch the currency to UGX.', 'warn'); return }
+      if (currencyCode && currencyCode !== 'UGX') { fail('currency', 'The resit fee is in UGX — switch the currency to UGX.'); return }
     }
 
     const validRows = otherLedgerRows.filter(r => r.ledgerOthersGuid && parseFloat(r.amount) > 0)
@@ -1447,14 +1462,14 @@ export default function PaymentConsolePage() {
       seenLedgers.add(r.ledgerOthersGuid)
       return false
     })
-    if (validRows.length === 0) { showToast('Add at least one ledger with an amount greater than 0.', 'warn'); return }
+    if (validRows.length === 0) { fail('ledgers', 'Add at least one ledger with an amount greater than 0.'); return }
     if (duplicateLedger) {
       const name = ledgerOthers.find(l => l.ledgerOthersGuid === duplicateLedger.ledgerOthersGuid)?.ledgerName ?? 'That ledger'
-      showToast(`${name} is added more than once — each ledger can only appear in one row.`, 'warn')
+      fail('ledgers', `${name} is added more than once — each ledger can only appear in one row.`)
       return
     }
-    if (ledgerNoAmount) { showToast('Every ledger row needs an amount greater than 0.', 'warn'); return }
-    if (amountNoLedger) { showToast('Every amount entered needs a ledger selected.', 'warn'); return }
+    if (ledgerNoAmount) { fail('ledgers', 'Every ledger row needs an amount greater than 0.'); return }
+    if (amountNoLedger) { fail('ledgers', 'Every amount entered needs a ledger selected.'); return }
     // Grievance amount must be a whole number of unit fees (the server
     // rejects anything else); caught here so the cashier fixes it in place.
     const badGrievanceRow = grievanceLedgerGuid
@@ -1469,8 +1484,9 @@ export default function PaymentConsolePage() {
       const msg = penaltyAmountError(r.ledgerOthersGuid, parseFloat(r.amount))
       if (msg) { setPenaltyRowError({ rowId: r.id, msg }); return }
     }
-    if (!otherCurrencyGuid) { showToast('Please select a currency.', 'warn'); return }
-    if (!otherPayDate) { showToast('Please select a payment date.', 'warn'); return }
+    if (!otherCurrencyGuid) { fail('currency', 'Please select a currency.'); return }
+    // Payment Date is view-only (always today), so this is only a backstop.
+    if (!otherPayDate) { fail('general', 'Please select a payment date.'); return }
     const payTypeNum = Number(otherPayType)
     const showOtherBankFields = payTypeNum > 1
 
@@ -1481,11 +1497,13 @@ export default function PaymentConsolePage() {
     // Checked against the TABLE'S TOTAL now, since every row draws from the
     // same single deposit.
     if (otherIsAdvance) {
-      if (!selectedAdvance) { showToast('Please select an advance deposit to draw from.', 'warn'); return }
-      if (otherLedgerRowsTotal > selectedAdvance.balance) { showToast(`Total exceeds this deposit's remaining balance (${selectedAdvance.balance.toLocaleString()}).`, 'warn'); return }
+      if (!selectedAdvance) { fail('advance', 'Please select an advance deposit to draw from.'); return }
+      if (otherLedgerRowsTotal > selectedAdvance.balance) { fail('advance', `Total exceeds this deposit's remaining balance (${selectedAdvance.balance.toLocaleString()}).`); return }
     } else {
-      if (!otherReceiptBookGuid) { showToast('Please select a receipt book.', 'warn'); return }
-      if (showOtherBankFields && !otherProcBankGuid) { showToast('Please select a bank.', 'warn'); return }
+      const e: Record<string, string> = {}
+      if (!otherReceiptBookGuid) e.receiptBook = 'Please select a receipt book.'
+      if (showOtherBankFields && !otherProcBankGuid) e.bank = 'Please select a bank.'
+      if (Object.keys(e).length) { setOtherErrors(e); scrollToFirstError(e); return }
     }
 
     const currencyCode = currencies.find(c => c.currencyGuid === otherCurrencyGuid)?.currencyCode ?? ''
@@ -1560,7 +1578,7 @@ export default function PaymentConsolePage() {
       if (currentRowId !== null && /grievance fee amount must be a multiple/i.test(msg)) {
         setGrievanceRowError({ rowId: currentRowId, msg })
       } else {
-        showToast(msg, 'error')
+        setFailure({ title: "Couldn't Save Payment", msg })
       }
     } finally {
       setIsSavingOtherBatch(false)
@@ -1726,10 +1744,9 @@ export default function PaymentConsolePage() {
           // the fresh receipt.
           setAmount('')
           setCurrencyGuid('')
-          // No success popup for tuition — the receipt card below already
-          // shows the same figures and notices (see the receiptRef effect,
-          // which scrolls to it). Other Payment / Apply Advance keep theirs.
-          showToast(`Payment recorded — receipt ${result.receipt}`, 'success')
+          // No success popup or toast for tuition — the receipt card below
+          // already shows the same figures and notices (see the receiptRef
+          // effect, which scrolls to it).
         },
         onError: (error: Error) => {
           // 409 reregistration_required — the student is behind on results.
@@ -1744,13 +1761,13 @@ export default function PaymentConsolePage() {
           // an overpayment. Nothing was saved: show the message and run the
           // rate check again, which offers Add exchange rate.
           if (code === 'exchange_rate_missing') {
-            showToast(error.message, 'error')
+            setFailure({ title: "Couldn't Save Payment", msg: error.message })
             recheckExchangeRates()
             return
           }
           // 400 base_currency_not_configured — a system setup problem.
           if (code === 'base_currency_not_configured') {
-            showToast(`${error.message} Please contact an administrator.`, 'error')
+            setFailure({ title: "Couldn't Save Payment", msg: `${error.message} Please contact an administrator.` })
             return
           }
           // A rejection about one field (receipt book exhausted / wrong
@@ -1765,7 +1782,7 @@ export default function PaymentConsolePage() {
           }
           // concurrent_update: useCreatePayment has already refetched the
           // outstanding grid and the preview — the message tells the cashier.
-          showToast(error.message || 'Failed to save payment. Please try again.', 'error')
+          setFailure({ title: "Couldn't Save Payment", msg: error.message || 'Failed to save payment. Please try again.' })
         },
       },
     )
@@ -1775,12 +1792,17 @@ export default function PaymentConsolePage() {
   // as-is from the standalone Payment Console Adjustments page's own
   // handleSubmit.
   function handleSubmitAdjustment() {
-    if (!profile || !selectedApplicationGuid) { showToast('Please select a student first.', 'warn'); return }
-    if (!selectedDeposit) { showToast('Please select an advance deposit to draw from.', 'warn'); return }
-    if (!adjCurrencyGuid) { showToast('Please select a currency.', 'warn'); return }
+    if (!profile || !selectedApplicationGuid) return
     const amt = parseFloat(adjAmount)
-    if (!adjAmount.trim() || isNaN(amt) || amt <= 0) { showToast('Amount must be greater than 0.', 'warn'); return }
-    if (!adjustmentDate) { showToast('Please select an adjustment date.', 'warn'); return }
+    // Currency and date are view-only (they follow the deposit / today), so
+    // those two checks are backstops shown above the buttons.
+    const e: Record<string, string> = {}
+    if (!selectedDeposit) e.general = 'Please select an advance deposit to draw from.'
+    else if (!adjCurrencyGuid) e.general = 'Please select a currency.'
+    else if (!adjustmentDate) e.general = 'Please select an adjustment date.'
+    if (!adjAmount.trim() || isNaN(amt) || amt <= 0) e.amount = 'Amount must be greater than 0.'
+    setAdjErrors(e)
+    if (Object.keys(e).length || !selectedDeposit) { scrollToFirstError(e); return }
 
     createAdjustment.mutate(
       {
@@ -1807,7 +1829,7 @@ export default function PaymentConsolePage() {
           // rate, nothing outstanding, concurrent settlement, …) all come
           // back as a plain message on the generic-failure branch — surface
           // it as-is rather than a generic "failed" toast.
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to record adjustment. Please try again.'), 'error')
+          setFailure({ title: "Couldn't Apply Advance", msg: error.message || 'Failed to record adjustment. Please try again.' })
         },
       },
     )
@@ -2556,6 +2578,7 @@ export default function PaymentConsolePage() {
                       <span style={{ color: 'var(--gold)' }}>{fmtAmt(otherLedgerRowsTotal)}</span>
                     </div>
                   </div>
+                  <FieldError msg={otherErrors.ledgers} />
 
                   {/* What the locked resit amount is for: the units applied to
                       resit, grouped by semester, each semester capped. */}
@@ -2579,6 +2602,7 @@ export default function PaymentConsolePage() {
                       deposit to draw from. */}
                   {otherIsAdvance && (
                   <div className="flex flex-col gap-2">
+                    <FieldError msg={otherErrors.advance} />
                     {advanceBalances.length > 0 && (
                       <div className="flex gap-4 flex-wrap">
                         {advanceBalances.map(b => (
@@ -2713,9 +2737,10 @@ export default function PaymentConsolePage() {
                           placeholder="— Select Currency —"
                           options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
                           value={otherCurrencyGuid}
-                          onChange={setOtherCurrencyGuid}
+                          onChange={v => { setOtherCurrencyGuid(v); clearOtherError('currency') }}
                         />
                       )}
+                      <FieldError msg={otherErrors.currency} />
                     </div>
                     <div className="fg">
                       {/* View-only — always today. */}
@@ -2741,7 +2766,7 @@ export default function PaymentConsolePage() {
                                 checked={otherPayType === value}
                                 // Receipt books are filtered by the method's
                                 // category, and Cash has no bank — both reset.
-                                onChange={() => { setOtherPayType(value); setOtherReceiptBookGuid(''); setOtherProcBankGuid('') }}
+                                onChange={() => { setOtherPayType(value); setOtherReceiptBookGuid(''); setOtherProcBankGuid(''); clearOtherError('receiptBook'); clearOtherError('bank') }}
                               />
                               <i className={`lni ${PAY_TYPE_ICONS[Number(value)] ?? 'lni-wallet'}`} aria-hidden="true"></i>
                               {label}
@@ -2757,8 +2782,9 @@ export default function PaymentConsolePage() {
                             placeholder="— Select Receipt Book —"
                             options={otherReceiptBooks.map(r => ({ value: r.receiptBookGuid, label: r.bookCode }))}
                             value={otherReceiptBookGuid}
-                            onChange={setOtherReceiptBookGuid}
+                            onChange={v => { setOtherReceiptBookGuid(v); clearOtherError('receiptBook') }}
                           />
+                          <FieldError msg={otherErrors.receiptBook} />
                         </div>
                         {Number(otherPayType) > 1 && (
                           <div className="fg">
@@ -2766,8 +2792,9 @@ export default function PaymentConsolePage() {
                             <ProcBankSearchSelect
                               placeholder="— Select Bank —"
                               value={otherProcBankGuid}
-                              onChange={setOtherProcBankGuid}
+                              onChange={v => { setOtherProcBankGuid(v); clearOtherError('bank') }}
                             />
+                            <FieldError msg={otherErrors.bank} />
                           </div>
                         )}
                       </div>
@@ -2779,6 +2806,7 @@ export default function PaymentConsolePage() {
                     <textarea className="ctrl" rows={2} placeholder="Reference number, payer name or notes" value={otherRemarks} onChange={e => setOtherRemarks(e.target.value)} />
                   </div>
 
+                  <FieldError msg={otherErrors.general} />
                   <div className="pcx-actions">
                     {/* Cancel clears the form back to its defaults — nothing has been sent. */}
                     <button type="button" className="btn btn-neu btn-lg" onClick={resetOtherForm} disabled={isSavingOtherBatch}>
@@ -3449,9 +3477,11 @@ export default function PaymentConsolePage() {
                                 type="number"
                                 placeholder="0.00"
                                 value={adjAmount}
-                                onChange={e => setAdjAmount(stripLeadingZeros(e.target.value))}
+                                aria-invalid={!!adjErrors.amount}
+                                onChange={e => { setAdjAmount(stripLeadingZeros(e.target.value)); setAdjErrors(p => ({ ...p, amount: '' })) }}
                                 disabled={!selectedDeposit}
                               />
+                              <FieldError msg={adjErrors.amount} />
                             </div>
                             <div className="fg">
                               {/* View-only per request — Currency always
@@ -3485,6 +3515,7 @@ export default function PaymentConsolePage() {
                             </div>
                           </div>
 
+                          <FieldError msg={adjErrors.general} />
                           <div className="flex gap-[10px] justify-end flex-wrap">
                             <button className="btn btn-neu" onClick={resetAdjustmentForm}><i className="lni lni-close"></i> Cancel</button>
                             <button className="btn btn-primary btn-lg" disabled={createAdjustment.isPending} onClick={handleSubmitAdjustment}>
@@ -3791,6 +3822,13 @@ export default function PaymentConsolePage() {
         </>
         )}
       </div>
+      {failure && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <FailurePopup title={failure.title} subtitle={failure.msg} onClose={() => setFailure(null)} />
+          </div>
+        </div>
+      )}
       {successModal && (
         <PaymentSuccessModal
           isOpen

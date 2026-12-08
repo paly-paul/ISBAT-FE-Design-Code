@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -30,8 +31,8 @@ const PAGE_SIZE = 10
 // Discount Allocation (the per-student assignment) both already cover.
 export default function Page() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   const { data: intakes = [] } = useIntakesDropdown()
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -48,23 +49,30 @@ export default function Page() {
   // Batch/stream/checklist all reset whenever the intake changes — a batch
   // guid from the old intake means nothing once the batch dropdown's own
   // options have been swapped out.
-  useEffect(() => { setBatchGuid(''); setStreamGuid(''); setChecked(new Set()) }, [intakeGuid])
+  useEffect(() => { setBatchGuid(''); setStreamGuid(''); setChecked(new Set()); setErrors({}) }, [intakeGuid])
   useEffect(() => { setStreamGuid(''); setChecked(new Set()); setPage(1) }, [batchGuid, setPage])
 
   function toggleStudent(guid: string) {
     setChecked(prev => { const next = new Set(prev); if (next.has(guid)) next.delete(guid); else next.add(guid); return next })
+    setErrors(p => ({ ...p, students: '' }))
   }
   function toggleAll() {
     setChecked(prev => prev.size === students.length ? new Set() : new Set(students.map(s => s.studentGuid)))
+    setErrors(p => ({ ...p, students: '' }))
   }
 
   function handleAssign() {
     if (!permissions.assign) return
-    if (!batchGuid || !streamGuid) { showToast('Select a batch and a stream first', 'warn'); return }
-    if (checked.size === 0) { showToast('Select at least one student', 'warn'); return }
+    const e: Record<string, string> = {}
+    if (!batchGuid) e.batch = 'Select a batch first.'
+    if (!streamGuid) e.stream = 'Select a stream.'
+    if (checked.size === 0) e.students = 'Select at least one student.'
+    setErrors(e)
+    if (Object.keys(e).length) return
+    const count = checked.size
     assignSpecialization.mutate({ batchGuid, streamGuid, studentGuids: [...checked] }, {
-      onSuccess: () => { showToast(`Specialization assigned to ${checked.size} student(s)`, 'ok'); setChecked(new Set()) },
-      onError: () => showToast('Could not assign specialization', 'err'),
+      onSuccess: () => { setResult({ ok: true, title: 'Specialization Assigned!', msg: `The stream has been assigned to ${count} student(s).` }); setChecked(new Set()) },
+      onError: () => setResult({ ok: false, title: "Couldn't Assign Specialization", msg: 'Could not assign specialization' }),
     })
   }
 
@@ -84,7 +92,8 @@ export default function Page() {
             </div>
             <div className="fg">
               <div className="lbl">Batch <span className="req">*</span></div>
-              <SearchSelect placeholder="— Select Batch —" disabled={!intakeGuid} options={batches.map(b => ({ value: b.batchGuid, label: b.batchCode }))} value={batchGuid} onChange={setBatchGuid} />
+              <SearchSelect placeholder="— Select Batch —" disabled={!intakeGuid} options={batches.map(b => ({ value: b.batchGuid, label: b.batchCode }))} value={batchGuid} onChange={v => { setBatchGuid(v); setErrors(p => ({ ...p, batch: '' })) }} />
+              <FieldError msg={errors.batch} />
             </div>
           </div>
 
@@ -102,8 +111,9 @@ export default function Page() {
               disabled={!batchGuid}
               options={(context?.streams ?? []).map(s => ({ value: s.streamGuid, label: `${s.streamCode} — ${s.streamName}` }))}
               value={streamGuid}
-              onChange={setStreamGuid}
+              onChange={v => { setStreamGuid(v); setErrors(p => ({ ...p, stream: '' })) }}
             />
+            <FieldError msg={errors.stream} />
           </div>
 
           <div className="sec-divider" style={{ marginTop: 0 }}>Students in Batch</div>
@@ -134,6 +144,7 @@ export default function Page() {
             </>
           )}
 
+          {errors.students && <div className="mt-3"><FieldError msg={errors.students} /></div>}
           <div className="flex justify-end mt-4">
             <button className="btn btn-primary" onClick={handleAssign} disabled={assignSpecialization.isPending || !permissions.assign}>
               <i className="lni lni-checkmark-circle"></i> {assignSpecialization.isPending ? 'Assigning…' : `Assign Specialization${checked.size ? ` (${checked.size})` : ''}`}
@@ -141,7 +152,7 @@ export default function Page() {
           </div>
         </div>
       </div>
-      <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

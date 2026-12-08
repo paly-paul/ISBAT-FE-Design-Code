@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { useAvailableRooms, useCreateTimetable, useUpdateTimetable, TimeSlotDropdownItem } from '@/hooks/academic/useTimetable'
 import { useRoomTypes } from '@/hooks/academic/useRooms'
 import type { Weekday } from '@/lib/api/academic/weekday'
@@ -51,14 +52,13 @@ function isValidMeetingUrl(value: string): boolean {
 // fields (the API requires both), pre-filled from the clicked cell. The room
 // list is the rooms free at that batch time, slot and weekday; capacity is a
 // warning only. The server reports one clash per failed save.
-export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slots, showToast }: {
+export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slots }: {
   state: SlotModalState | null
   onClose: () => void
   intakeGuid: string
   term: number
   days: Weekday[]
   slots: TimeSlotDropdownItem[]
-  showToast: (msg: string, type?: string) => void
 }) {
   const [weekDayGuid, setWeekDayGuid] = useState('')
   const [timeSlotGuid, setTimeSlotGuid] = useState('')
@@ -70,8 +70,11 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
   const [urlTouched, setUrlTouched] = useState(false)
   const urlInputRef = useRef<HTMLInputElement>(null)
   const [clash, setClash] = useState<string | null>(null)
+  // Success popup subtitle once the slot is saved ("BIT101 · Monday · 9:00–11:00 · RM-101").
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
 
   useEffect(() => {
+    setSavedMsg(null)
     if (!state) return
     setWeekDayGuid(state.weekDayGuid)
     setTimeSlotGuid(state.timeSlotGuid)
@@ -148,10 +151,24 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
     const where = `${day?.dayName ?? ''} · ${slot ? slotRange(slot.startTime, slot.endTime) : ''} · ${room?.roomCode ?? ''}`
     const onError = (err: Error) => setClash(err.message || 'Could not save this slot. Please try again.')
     if (state.mode === 'edit' && state.timetableGuid) {
-      update.mutate({ guid: state.timetableGuid, input }, { onSuccess: () => { showToast(`Updated: ${where}`, 'success'); onClose() }, onError })
+      update.mutate({ guid: state.timetableGuid, input }, { onSuccess: () => setSavedMsg(`${state.courseLabel} · ${where}`), onError })
     } else {
-      create.mutate(input, { onSuccess: () => { showToast(`Scheduled: ${state.courseLabel} · ${where}`, 'success'); onClose() }, onError })
+      create.mutate(input, { onSuccess: () => setSavedMsg(`${state.courseLabel} · ${where}`), onError })
     }
+  }
+
+  if (savedMsg) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 400 }}>
+          <SuccessPopup
+            title={state.mode === 'edit' ? 'Slot Updated!' : 'Slot Scheduled!'}
+            subtitle={savedMsg}
+            onClose={onClose}
+          />
+        </div>
+      </div>
+    )
   }
 
   const roomPlaceholder = !weekDayGuid || !timeSlotGuid

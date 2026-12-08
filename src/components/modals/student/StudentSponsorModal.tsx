@@ -4,6 +4,9 @@ import { ModalProps } from '../types'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useSponsorDetails, useSponsorCategoriesDropdown, useAssignSponsorCategory } from '@/hooks/student/useSponsor'
 import { AuthError } from '@/lib/api/client'
+import { FieldError } from '@/components/FieldError'
+import { SuccessPopupModal } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 
 interface Props extends ModalProps {
   studentGuid: string | null
@@ -16,7 +19,7 @@ interface Props extends ModalProps {
 // read-only and deep-links here. Shares useSponsor's cache, so a change here
 // shows on Profile straight away. There's no un-assign endpoint — re-posting
 // a different category is how a sponsor is changed.
-export function StudentSponsorModal({ isOpen, onClose, showToast, studentGuid, studentName }: Props) {
+export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName }: Props) {
   // An error from useSponsorDetails is a real 401
   // ("not authorized to view sponsor details for students in this campus",
   // seen live 2026-08-25), not "no assignment" (that resolves to null).
@@ -26,13 +29,39 @@ export function StudentSponsorModal({ isOpen, onClose, showToast, studentGuid, s
   const assignSponsorCategory = useAssignSponsorCategory()
 
   const [choice, setChoice] = useState('')
+  const [choiceError, setChoiceError] = useState<string | null>(null)
+  // Success popup title once saved ("assigned" flips after the refetch, so
+  // it's captured at save time); failure popup message on a refused save.
+  const [savedTitle, setSavedTitle] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isOpen) return
     setChoice(sponsorDetail?.sponsorCategoryGuid ?? '')
   }, [isOpen, sponsorDetail])
 
+  useEffect(() => {
+    if (!isOpen) return
+    setChoiceError(null)
+    setSavedTitle(null)
+    setFailure(null)
+  }, [isOpen])
+
   if (!isOpen || !studentGuid) return null
+
+  if (savedTitle) {
+    return <SuccessPopupModal title={savedTitle} subtitle="The student's sponsor category has been saved." onClose={onClose} />
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup title="Couldn't Save Sponsor Category" subtitle={failure} onClose={() => setFailure(null)} />
+        </div>
+      </div>
+    )
+  }
 
   // Only a real access denial blocks the form. Any other failure (500,
   // validation, etc.) is ignored silently and falls back to "Unassigned" —
@@ -46,12 +75,12 @@ export function StudentSponsorModal({ isOpen, onClose, showToast, studentGuid, s
 
   function handleSave() {
     if (!studentGuid) return
-    if (!choice) { showToast('Please select a sponsor category.', 'warn'); return }
+    if (!choice) { setChoiceError('Please select a sponsor category.'); return }
     assignSponsorCategory.mutate(
       { studentGuid, sponsorCategoryGuid: choice },
       {
-        onSuccess: () => { showToast(assigned ? 'Sponsor category updated' : 'Sponsor category assigned', 'ok'); onClose() },
-        onError: (err: Error) => showToast(err.message || 'Could not update sponsor category', 'err'),
+        onSuccess: () => setSavedTitle(assigned ? 'Sponsor Category Updated!' : 'Sponsor Category Assigned!'),
+        onError: (err: Error) => setFailure(err.message || 'Could not update sponsor category'),
       }
     )
   }
@@ -76,8 +105,9 @@ export function StudentSponsorModal({ isOpen, onClose, showToast, studentGuid, s
                   placeholder={isCategoriesLoading ? 'Loading categories…' : '-- Select Sponsor Category --'}
                   options={categoryOptions}
                   value={choice}
-                  onChange={setChoice}
+                  onChange={v => { setChoice(v); setChoiceError(null) }}
                 />
+                <FieldError msg={choiceError} />
               </div>
             </>
           )}

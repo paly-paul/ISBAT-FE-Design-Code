@@ -1,5 +1,8 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import { FieldError } from '@/components/FieldError'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
+import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { stripLeadingZeros } from '@/lib/errorMessages'
 import { ScrollTable } from '@/components/ScrollTable'
 import DatePicker from '@/components/DatePicker'
@@ -195,25 +198,31 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
   // profile/eligible-payments card" move, as Payment Console's own Payment
   // History button (payment-console/page.tsx's showPaymentHistory).
   const [showHistory, setShowHistory] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  function clearError(field: string) { setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
 
   function resetForm() {
     setLedgerGuid('')
     setRefundAmount('')
     setRefundDate(todayYmd())
     setRemarks('')
+    setErrors({})
   }
 
   function handleSubmit() {
     if (!permissionsCreate) { showToast('You do not have permission to create refunds.', 'warn'); return }
-    if (!selectedLine) { showToast('Please select a ledger line to refund.', 'warn'); return }
-    if (!currencyGuid) { showToast('Please select a currency.', 'warn'); return }
+    if (!selectedLine) return
     const amt = parseFloat(refundAmount)
-    if (!refundAmount.trim() || isNaN(amt) || amt <= 0) { showToast('Refund amount must be greater than 0.', 'warn'); return }
-    if (totalPaid && sameCurrency(currencyGuid, totalPaid.currencyGuid) && amt > totalPaid.amount) {
-      showToast(`Refund amount exceeds the total paid into this ledger (${fmtAmt(totalPaid.amount)}).`, 'warn')
-      return
+    const e: Record<string, string> = {}
+    if (!currencyGuid) e.currency = 'Please select a currency.'
+    if (!refundAmount.trim() || isNaN(amt) || amt <= 0) e.amount = 'Refund amount must be greater than 0.'
+    else if (totalPaid && currencyGuid && sameCurrency(currencyGuid, totalPaid.currencyGuid) && amt > totalPaid.amount) {
+      e.amount = `Refund amount exceeds the total paid into this ledger (${fmtAmt(totalPaid.amount)}).`
     }
-    if (!refundDate) { showToast('Please select a refund date.', 'warn'); return }
+    if (!refundDate) e.refundDate = 'Please select a refund date.'
+    setErrors(e)
+    if (Object.keys(e).length) { scrollToFirstError(e); return }
 
     const input = {
       ledgerGuid: selectedLine.ledgerGuid,
@@ -245,7 +254,7 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
       {
         onSuccess,
         onError: (error: Error) => {
-          showToast(error instanceof AuthError ? error.message : (error.message || 'Failed to record refund. Please try again.'), 'error')
+          setFailure(error.message || 'Failed to record refund. Please try again.')
         },
       },
     )
@@ -343,9 +352,11 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
                 type="number"
                 placeholder="0.00"
                 value={refundAmount}
-                onChange={e => setRefundAmount(stripLeadingZeros(e.target.value))}
+                aria-invalid={!!errors.amount}
+                onChange={e => { setRefundAmount(stripLeadingZeros(e.target.value)); clearError('amount') }}
                 disabled={!selectedLine}
               />
+              <FieldError msg={errors.amount} />
             </div>
             <div className="fg">
               <div className="lbl">Currency <span className="req">*</span></div>
@@ -353,16 +364,18 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
                 placeholder="— Select currency —"
                 options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
                 value={selectedCurrency?.currencyGuid ?? currencyGuid}
-                onChange={setCurrencyGuid}
+                onChange={v => { setCurrencyGuid(v); clearError('currency') }}
                 disabled={!selectedLine}
               />
+              <FieldError msg={errors.currency} />
             </div>
           </div>
 
           <div className="g2 mb-[14px]">
             <div className="fg">
               <div className="lbl">Refund Date <span className="req">*</span></div>
-              <DatePicker value={refundDate} onChange={setRefundDate} />
+              <DatePicker value={refundDate} onChange={v => { setRefundDate(v); clearError('refundDate') }} hasError={!!errors.refundDate} />
+              <FieldError msg={errors.refundDate} />
             </div>
             <div className="fg">
               <div className="lbl">Remarks</div>
@@ -378,6 +391,14 @@ export function RefundLedgerPicker({ applicationGuid, studentGuid, showToast, on
           </div>
         </div>
       </div>
+
+      {failure && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <FailurePopup title="Couldn't Record Refund" subtitle={failure} onClose={() => setFailure(null)} />
+          </div>
+        </div>
+      )}
 
       {showHistory && (
         <div className="modal-overlay open">

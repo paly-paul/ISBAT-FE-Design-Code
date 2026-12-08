@@ -24,6 +24,8 @@ import {
 import { CALC_TYPE_VALUES, CALC_TYPE_LABELS } from '@/lib/api/finance/discount'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 
 // Sketch: a Payment-Console-style split — Student Master search on the
 // left, an "Apply Discount" form on the right with Edit/Cancel Discount
@@ -228,6 +230,9 @@ function DiscountAllocationContent() {
   const [remarks, setRemarks] = useState('')
   // Inline field errors for the assign/edit forms: discountGuid, amtPer, remarks.
   const [errors, setErrors] = useState<Record<string, string>>({})
+  // Result of assign / update / cancel — shown as the shared success or
+  // failure popup instead of a toast.
+  const [result, setResult] = useState<{ ok: boolean; title: string; msg: string } | null>(null)
   function clearError(field: string) {
     setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev))
   }
@@ -271,7 +276,7 @@ function DiscountAllocationContent() {
     return null
   }
 
-  function showServerError(error: Error, fallback: string) {
+  function showServerError(error: Error, fallback: string, failTitle: string) {
     const field = errorField(error.message || '')
     if (field) {
       const e = { [field]: error.message }
@@ -279,7 +284,7 @@ function DiscountAllocationContent() {
       scrollToFirstError(e)
       return
     }
-    showToast(error.message || fallback, 'error')
+    setResult({ ok: false, title: failTitle, msg: error.message || fallback })
   }
 
   // Seeds the form from the just-loaded assignment the moment it's editable
@@ -342,8 +347,8 @@ function DiscountAllocationContent() {
         },
       },
       {
-        onSuccess: () => { showToast('Discount assigned.', 'success'); setReplacing(false) },
-        onError: (error: Error) => showServerError(error, 'Could not assign discount.'),
+        onSuccess: () => { setReplacing(false); setResult({ ok: true, title: 'Discount Assigned!', msg: 'The discount has been assigned to this student.' }) },
+        onError: (error: Error) => showServerError(error, 'Could not assign discount.', "Couldn't Assign Discount"),
       },
     )
   }
@@ -358,8 +363,8 @@ function DiscountAllocationContent() {
     updateDiscount.mutate(
       { studentGuid, payload: { calcType: CALC_TYPE_VALUES[calcType], amtPer: amt, cop: showCorporateForAssigned ? (corporate.trim() || null) : null, remarks: remarks.trim() || null } },
       {
-        onSuccess: () => { showToast('Discount updated.', 'success'); setEditing(false) },
-        onError: (error: Error) => showServerError(error, 'Could not update discount.'),
+        onSuccess: () => { setEditing(false); setResult({ ok: true, title: 'Discount Updated!', msg: 'Your changes have been saved successfully.' }) },
+        onError: (error: Error) => showServerError(error, 'Could not update discount.', "Couldn't Update Discount"),
       },
     )
   }
@@ -370,7 +375,7 @@ function DiscountAllocationContent() {
       { studentGuid, includeCurrentSemester },
       {
         onSuccess: () => {
-          showToast(includeCurrentSemester ? 'Discount cancelled immediately.' : 'Discount will be cancelled from next semester.', 'success')
+          setResult({ ok: true, title: 'Discount Cancelled!', msg: includeCurrentSemester ? 'The discount has been cancelled immediately.' : 'The discount will be cancelled from next semester.' })
           // Clears discountChoice/calcType/amtPer/corporate/remarks too —
           // without this, the Apply Discount form that reappears once
           // canAssignNew flips back to true would still be carrying
@@ -380,7 +385,7 @@ function DiscountAllocationContent() {
           // values instead of a blank form.
           resetForm()
         },
-        onError: (error: Error) => showToast(error.message || 'Could not cancel this discount.', 'error'),
+        onError: (error: Error) => { setShowCancelConfirm(false); setResult({ ok: false, title: "Couldn't Cancel Discount", msg: error.message || 'Could not cancel this discount.' }) },
       },
     )
   }
@@ -839,6 +844,14 @@ function DiscountAllocationContent() {
               <button className="btn btn-neu" disabled={cancelDiscount.isPending} onClick={() => handleCancelDiscount(false)}>Cancel from Next Semester</button>
               <button className="btn btn-danger" disabled={cancelDiscount.isPending} onClick={() => handleCancelDiscount(true)}>Cancel Immediately</button>
             </div>
+          </div>
+        </div>
+      )}
+      {result?.ok && <SuccessPopupModal title={result.title} subtitle={result.msg} onClose={() => setResult(null)} />}
+      {result && !result.ok && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <FailurePopup title={result.title} subtitle={result.msg} onClose={() => setResult(null)} />
           </div>
         </div>
       )}
