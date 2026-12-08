@@ -60,9 +60,13 @@ export function SingleQuestionModal({
   })
 
   const [questionType, setQuestionType] = useState<number>(question?.questionType ?? 1)
-  // Section (API `level`: 1 = A, 2 = B, 3 = C), required for both MCQ and
-  // Descriptive. New questions start on A; an existing question saved
-  // without one (older DQs) starts empty so a section is chosen on purpose.
+  // Section (API `level`: 1 = A, 2 = B, 3 = C). Required for MCQs in every
+  // category; a Descriptive question takes a section only in University Exam
+  // (5) — CBT and Course Work DQs are saved without one. New questions start
+  // on A; an existing question saved without one starts empty so a section is
+  // chosen on purpose.
+  const isUniversityExam = category === 5 || (question?.universityExamType !== undefined && question?.universityExamType !== null)
+  const sectionApplies = questionType === 1 || isUniversityExam
   const [level, setLevel] = useState<number | null>(question?.level ?? (isEdit ? null : 1))
   // Question text and a descriptive answer are rich text (equations, alignment,
   // bold, lists), loaded and saved as HTML like Question Paper Vetting's form.
@@ -222,7 +226,7 @@ export function SingleQuestionModal({
     e.preventDefault()
     setErrorMsg(null)
 
-    if (!level) {
+    if (sectionApplies && !level) {
       setErrorMsg('Please select a section (A, B or C).')
       return
     }
@@ -278,7 +282,7 @@ export function SingleQuestionModal({
           guid: question.questionGuid,
           payload: {
             questionType,
-            level,
+            level: sectionApplies ? level : null,
             questionText: cleanQuestionText,
             option1Text: questionType === 1 ? stripHtmlTags(option1Text) : null,
             option2Text: questionType === 1 ? stripHtmlTags(option2Text) : null,
@@ -323,7 +327,7 @@ export function SingleQuestionModal({
           category,
           intakeGuid,
           questionType,
-          level,
+          level: sectionApplies ? level : null,
           universityExamType: category === 5 ? (ueOptions.length === 1 ? ueOptions[0] : ueType) : undefined,
           questionText: cleanQuestionText,
           option1Text: questionType === 1 ? stripHtmlTags(option1Text) : null,
@@ -495,7 +499,16 @@ export function SingleQuestionModal({
                 </div>
               </div>
 
-              {/* Section applies to both MCQ and Descriptive questions. */}
+              {/* Section: MCQs always; Descriptive only for University Exam. */}
+              {!sectionApplies ? (
+                <div className="bg-white border border-slate-200 rounded-lg p-3">
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">Section</label>
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5 py-1.5">
+                    <i className="lni lni-information"></i>
+                    <span>Not applicable for Descriptive questions in {categoryName || 'this category'}.</span>
+                  </p>
+                </div>
+              ) : (
                 <div className="bg-white border border-slate-200 rounded-lg p-3">
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">
                     Section <span className="text-red-500">*</span>
@@ -536,6 +549,7 @@ export function SingleQuestionModal({
                     </button>
                   </div>
                 </div>
+              )}
             </div>
 
             {/* Question Text with side Upload Image button */}

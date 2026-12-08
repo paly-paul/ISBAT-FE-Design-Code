@@ -21,7 +21,7 @@ interface FollowUpStatusFormModalProps extends ModalProps {
   }
 }
 
-export function FollowUpStatusFormModal({ isOpen, onClose, showToast, mode, followUpStatusGuid, createFollowUpStatus, updateFollowUpStatus }: FollowUpStatusFormModalProps) {
+export function FollowUpStatusFormModal({ isOpen, onClose, mode, followUpStatusGuid, createFollowUpStatus, updateFollowUpStatus }: FollowUpStatusFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: followUpStatus, isLoading, isError, error } = useFollowUpStatus(isEdit ? followUpStatusGuid : null, isOpen && isEdit)
 
@@ -65,7 +65,7 @@ export function FollowUpStatusFormModal({ isOpen, onClose, showToast, mode, foll
   function handleSubmit() {
     if (!validate()) return
     const input: FollowUpStatusInput = { followUpStatusCode, followUpStatusName, isClose: isClose ? 1 : 0 }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Followup status updated successfully' : 'Followup status added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} followup status. Please try again.`)
 
     if (isEdit && followUpStatusGuid) {

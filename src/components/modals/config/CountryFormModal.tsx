@@ -20,7 +20,7 @@ interface CountryFormModalProps extends ModalProps {
   }
 }
 
-export function CountryFormModal({ isOpen, onClose, showToast, mode, country, createCountry, updateCountry }: CountryFormModalProps) {
+export function CountryFormModal({ isOpen, onClose, mode, country, createCountry, updateCountry }: CountryFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved]                   = useState(false)
   const [failure, setFailure]               = useState<string | null>(null)
@@ -78,7 +78,7 @@ export function CountryFormModal({ isOpen, onClose, showToast, mode, country, cr
   function handleSubmit() {
     if (!validate()) return
     const input: CountryInput = { countryCode, countryName, nationality, countryPrefix, defaultCountry: defaultCountry ? 1 : 0 }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Country updated successfully' : 'Country added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
 
     if (isEdit && country) {
       const idToPass = (country as any).intCountryCode != null

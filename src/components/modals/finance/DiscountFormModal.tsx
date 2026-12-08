@@ -23,7 +23,7 @@ interface DiscountFormModalProps extends ModalProps {
   }
 }
 
-export function DiscountFormModal({ isOpen, onClose, showToast, mode, discountGuid, createDiscount, updateDiscount }: DiscountFormModalProps) {
+export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createDiscount, updateDiscount }: DiscountFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: discount, isLoading, isError, error } = useDiscount(isEdit ? discountGuid : null, isEdit && isOpen)
 
@@ -83,7 +83,7 @@ export function DiscountFormModal({ isOpen, onClose, showToast, mode, discountGu
       cop: cop.trim() || null,
       carryForward,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Discount updated successfully' : 'Discount added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} discount. Please try again.`)
 
     if (isEdit && discountGuid) {

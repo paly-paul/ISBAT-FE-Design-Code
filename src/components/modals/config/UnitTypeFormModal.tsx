@@ -21,7 +21,7 @@ interface UnitTypeFormModalProps extends ModalProps {
   }
 }
 
-export function UnitTypeFormModal({ isOpen, onClose, showToast, mode, unitTypeGuid, createUnitType, updateUnitType }: UnitTypeFormModalProps) {
+export function UnitTypeFormModal({ isOpen, onClose, mode, unitTypeGuid, createUnitType, updateUnitType }: UnitTypeFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: unitType, isLoading, isError, error } = useUnitType(isEdit ? unitTypeGuid : null, isOpen && isEdit)
 
@@ -60,7 +60,7 @@ export function UnitTypeFormModal({ isOpen, onClose, showToast, mode, unitTypeGu
   function handleSubmit() {
     if (!validate()) return
     const input: UnitTypeInput = { unitTypeName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Unit type updated successfully' : 'Unit type added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} unit type. Please try again.`)
 
     if (isEdit && unitTypeGuid) {

@@ -21,7 +21,7 @@ interface CampusFormModalProps extends ModalProps {
   }
 }
 
-export function CampusFormModal({ isOpen, onClose, showToast, mode, campus, createCampus, updateCampus }: CampusFormModalProps) {
+export function CampusFormModal({ isOpen, onClose, mode, campus, createCampus, updateCampus }: CampusFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -72,7 +72,7 @@ export function CampusFormModal({ isOpen, onClose, showToast, mode, campus, crea
       contact: contact.trim() ? contact.trim() : '',
       isAutomated,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Campus updated successfully' : 'Campus added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => {
       // A missing record on edit usually means the campus was deleted while the modal was open.
       const notFound = isEdit && error instanceof AuthError && error.code === 'not_found'

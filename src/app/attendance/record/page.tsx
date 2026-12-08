@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { ScrollTable } from '@/components/ScrollTable'
-import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   useAttendanceSession, useSessionStudents, useOutlinesByUnit, useRecordAttendance, useTimetableForAttendance,
@@ -32,8 +32,7 @@ function initials(name: string) {
 
 export default function Page() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
 
   // ---- Which session ----
   const scope = useTimetableScope()
@@ -128,7 +127,7 @@ export default function Page() {
       outlines: isSkipped ? [] : [...topics].flatMap(outlineTlGuid => links.map(l => ({ ...l, outlineTlGuid }))),
       studentRecords: isSkipped ? [] : students.map(s => ({ studentGuid: s.studentGuid, isPresent: !!present[s.studentGuid] })),
     }, {
-      onSuccess: () => showToast('Attendance recorded successfully.', 'success'),
+      onSuccess: () => setResult({ ok: true, title: 'Attendance Recorded!', msg: 'The attendance for this class has been saved.' }),
       onError: (e: Error & { errors?: string[] }) => setErrors(e.errors?.length ? e.errors : [e.message]),
     })
   }
@@ -523,7 +522,7 @@ export default function Page() {
           </>
         )}
       </div>
-      <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

@@ -8,6 +8,7 @@ import { EmployeeFormModal, normalizeTitle } from '@/components/modals/employee/
 import { ViewEmployeeModal } from '@/components/modals/employee/ViewEmployeeModal'
 import { EmployeePermissionsFormModal } from '@/components/modals/employee/EmployeePermissionsFormModal'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -74,6 +75,8 @@ function EmployeeMasterContent() {
   const block = useBlockEmployee()
   const unblock = useUnblockEmployee()
   const [accessAction, setAccessAction] = useState<{ kind: 'block' | 'unblock'; employee: EmployeeListItem } | null>(null)
+  // Block / unblock outcome.
+  const [result, setResult] = useState<ActionResult | null>(null)
   const accessBusy = block.isPending || unblock.isPending
 
   function employeeLabel(e: EmployeeListItem) {
@@ -88,27 +91,24 @@ function EmployeeMasterContent() {
     mutation.mutate(employee.employeeGuid, {
       onSuccess: () => {
         setAccessAction(null)
-        showToast(
-          kind === 'block'
-            ? `${name} blocked. They've been signed out and can't log in until unblocked.`
-            : `${name} unblocked. They can log in again with their existing password.`,
-          'success'
-        )
+        setResult(kind === 'block'
+          ? { ok: true, title: 'Employee Blocked!', msg: `${name} has been signed out and can't log in until unblocked.` }
+          : { ok: true, title: 'Employee Unblocked!', msg: `${name} can log in again with their existing password.` })
       },
       onError: (error: Error) => {
         setAccessAction(null)
+        const title = kind === 'block' ? "Couldn't Block Employee" : "Couldn't Unblock Employee"
+        let msg: string
         if (error instanceof AuthError && error.code === 'not_found') {
-          showToast(
-            kind === 'block'
-              ? `${name} isn't active (pending or already blocked), so they can't be blocked.`
-              : `${name} isn't blocked, so there was nothing to unblock.`,
-            'info'
-          )
+          msg = kind === 'block'
+            ? `${name} isn't active (pending or already blocked), so they can't be blocked.`
+            : `${name} isn't blocked, so there was nothing to unblock.`
         } else if (error instanceof AuthError && error.code === 'forbidden') {
-          showToast(`You don’t have permission to ${kind} employees.`, 'error')
+          msg = `You don’t have permission to ${kind} employees.`
         } else {
-          showToast(error.message || `Couldn’t ${kind} this employee. Please try again.`, 'error')
+          msg = error.message || `Couldn’t ${kind} this employee. Please try again.`
         }
+        setResult({ ok: false, title, msg })
       },
     })
   }
@@ -432,6 +432,7 @@ function EmployeeMasterContent() {
       )}
 
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </div>
   )
 }

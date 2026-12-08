@@ -23,7 +23,7 @@ interface ProcGlAccountFormModalProps extends ModalProps {
   }
 }
 
-export function ProcGlAccountFormModal({ isOpen, onClose, showToast, mode, procGlAccountGuid, createProcGlAccount, updateProcGlAccount }: ProcGlAccountFormModalProps) {
+export function ProcGlAccountFormModal({ isOpen, onClose, mode, procGlAccountGuid, createProcGlAccount, updateProcGlAccount }: ProcGlAccountFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: account, isLoading, isError, error } = useProcGlAccount(isEdit ? procGlAccountGuid : null, isEdit && isOpen)
 
@@ -79,7 +79,7 @@ export function ProcGlAccountFormModal({ isOpen, onClose, showToast, mode, procG
       typeName: null,
       blocked,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'GL account updated successfully' : 'GL account added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} GL account. Please try again.`)
 
     if (isEdit && procGlAccountGuid) {

@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { usePaymentHistoryList } from '@/hooks/finance/usePaymentConsole'
 import type { PaymentHistoryFilters, PaymentHistoryListEntry } from '@/hooks/finance/usePaymentConsole'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
@@ -83,6 +84,8 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  // Receipt / view-student failures.
+  const [result, setResult] = useState<ActionResult | null>(null)
   const guard = useActionGuard(showToast)
 
   // ── Filters (all server-side, get-payment-receipts.md) ──────────────────
@@ -202,7 +205,7 @@ export default function Page() {
     const load = r.category === 1 ? () => getPaymentReceiptPdf(r.paymentGuid) : () => getPaymentOtherReceiptPdf(r.paymentGuid)
     setPrintingGuid(r.paymentGuid)
     openPdfInNewTab(load, `Receipt_${r.receiptNo || r.paymentGuid}.pdf`)
-      .catch(err => showToast(err instanceof Error && err.message ? err.message : 'Could not load the receipt.', 'error'))
+      .catch(err => setResult({ ok: false, title: "Couldn't Open Receipt", msg: err instanceof Error && err.message ? err.message : 'Could not load the receipt.' }))
       .finally(() => setPrintingGuid(null))
   }
 
@@ -218,14 +221,14 @@ export default function Page() {
       const { items } = await searchStudents(studentNo, 1, 20)
       const match = items.find(i => i.appRefNo?.trim().toLowerCase() === studentNo.toLowerCase()) ?? (items.length === 1 ? items[0] : null)
       if (!match) {
-        showToast(`${studentNo} can't be opened in the Payment Console. The student may have passed out.`, 'error')
+        setResult({ ok: false, title: "Couldn't Open Student", msg: `${studentNo} can't be opened in the Payment Console. The student may have passed out.` })
         return
       }
       const params = new URLSearchParams({ applicationGuid: match.applicationGuid, name: match.studentName || match.firstName || r.studentName || '' })
       if (match.studentGuid) params.set('studentGuid', match.studentGuid)
       router.push(`/finance/payment-console?${params.toString()}`)
     } catch (err) {
-      showToast(studentLookupErrorMessage(err, 'search', 'Could not find the student.'), 'error')
+      setResult({ ok: false, title: "Couldn't Open Student", msg: studentLookupErrorMessage(err, 'search', 'Could not find the student.') })
     } finally {
       setOpeningStudentNo(null)
     }
@@ -420,6 +423,7 @@ export default function Page() {
         onConfirm={reason => cancelPayment.mutateAsync({ category: cancelTarget!.category, guid: cancelTarget!.guid, reason })}
       />
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

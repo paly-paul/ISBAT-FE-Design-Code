@@ -21,7 +21,7 @@ interface EnquiryStatusFormModalProps extends ModalProps {
   }
 }
 
-export function EnquiryStatusFormModal({ isOpen, onClose, showToast, mode, enquiryStatusGuid, createEnquiryStatus, updateEnquiryStatus }: EnquiryStatusFormModalProps) {
+export function EnquiryStatusFormModal({ isOpen, onClose, mode, enquiryStatusGuid, createEnquiryStatus, updateEnquiryStatus }: EnquiryStatusFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: enquiryStatus, isLoading, isError, error } = useEnquiryStatus(isEdit ? enquiryStatusGuid : null, isOpen && isEdit)
 
@@ -63,7 +63,7 @@ export function EnquiryStatusFormModal({ isOpen, onClose, showToast, mode, enqui
   function handleSubmit() {
     if (!validate()) return
     const input: EnquiryStatusInput = { enquiryStatusCode, enquiryStatusName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Enquiry status updated successfully' : 'Enquiry status added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} enquiry status. Please try again.`)
 
     if (isEdit && enquiryStatusGuid) {

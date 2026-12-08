@@ -21,7 +21,7 @@ interface WeekdayFormModalProps extends ModalProps {
   }
 }
 
-export function WeekdayFormModal({ isOpen, onClose, showToast, mode, weekDayGuid, createWeekday, updateWeekday }: WeekdayFormModalProps) {
+export function WeekdayFormModal({ isOpen, onClose, mode, weekDayGuid, createWeekday, updateWeekday }: WeekdayFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: weekday, isLoading, isError, error } = useWeekday(isEdit ? weekDayGuid : null, isOpen && isEdit)
 
@@ -63,7 +63,7 @@ export function WeekdayFormModal({ isOpen, onClose, showToast, mode, weekDayGuid
   function handleSubmit() {
     if (!validate()) return
     const input: WeekdayInput = { dayCode, dayName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Weekday updated successfully' : 'Weekday added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} weekday. Please try again.`)
 
     if (isEdit && weekDayGuid) {

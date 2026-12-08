@@ -22,7 +22,7 @@ interface GenSetFormModalProps extends ModalProps {
   }
 }
 
-export function GenSetFormModal({ isOpen, onClose, showToast, mode, genSetGuid, createGenSet, updateGenSet }: GenSetFormModalProps) {
+export function GenSetFormModal({ isOpen, onClose, mode, genSetGuid, createGenSet, updateGenSet }: GenSetFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: genSet, isLoading, isError, error } = useGenSet(isEdit ? genSetGuid : null, isEdit && isOpen)
 
@@ -64,7 +64,7 @@ export function GenSetFormModal({ isOpen, onClose, showToast, mode, genSetGuid, 
     if (isEdit && !genSetGuid) return
     if (!validate()) return
     const input: GenSetInput = { type, condition }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'General setting updated successfully' : 'General setting added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} general setting. Please try again.`)
 
     if (isEdit && genSetGuid) {

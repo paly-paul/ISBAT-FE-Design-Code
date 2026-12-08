@@ -5,6 +5,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import {
   STUDENT_ATTENDANCE_TARGET, downloadStudentPctPdf, getReportCourseUnits, getReportIntakes, getReportLecturers,
@@ -39,6 +40,7 @@ type Phase = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 export default function Page() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [result, setResult] = useState<ActionResult | null>(null)
   const guard = useActionGuard(showToast)
 
   // ── Filter form ──
@@ -157,7 +159,7 @@ export default function Page() {
       const res = await getStudentPctPreview(report.filters, page, pageSize, false)
       setReport({ ...report, items: res.items, totalCount: res.totalCount, page, pageSize })
     } catch {
-      showToast('Failed to load that page. Please try again.', 'error')
+      setResult({ ok: false, title: "Couldn't Load Page", msg: 'Failed to load that page. Please try again.' })
     } finally {
       setPaging(false)
     }
@@ -171,7 +173,7 @@ export default function Page() {
         const { mock } = await downloadStudentPctPdf(report.filters)
         if (mock) showToast('Preview mode: student-attendance-percentage.pdf downloads here with the real API.')
       } catch (e) {
-        showToast(reportErrorMessage(e, 'PDF generation failed. Please try again.', 'No attendance records found for the selected filters.'), 'error')
+        setResult({ ok: false, title: "Couldn't Generate PDF", msg: reportErrorMessage(e, 'PDF generation failed. Please try again.', 'No attendance records found for the selected filters.') })
       } finally {
         setPdfBusy(false)
       }
@@ -388,6 +390,7 @@ export default function Page() {
         )}
       </div>
       <Toast toast={toast} />
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </>
   )
 }

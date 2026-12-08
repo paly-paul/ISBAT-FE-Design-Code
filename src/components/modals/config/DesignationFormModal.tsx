@@ -24,10 +24,12 @@ type Field = 'shortCode' | 'designationName' | 'minQualificationGuid' | 'jobDesc
 
 // Add / Edit Designation (designation-master-page.md). No department: a
 // designation isn't tied to one, the employee picks it separately.
-export function DesignationFormModal({ isOpen, onClose, showToast, mode, designation, onGone }: DesignationFormModalProps) {
+export function DesignationFormModal({ isOpen, onClose, mode, designation, onGone }: DesignationFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  // The record was deleted meanwhile: closing the failure popup drops the row and closes the form.
+  const [gone, setGone] = useState(false)
   const [shortCode, setShortCode]                       = useState('')
   const [designationName, setDesignationName]           = useState('')
   const [minQualificationGuid, setMinQualificationGuid] = useState('')
@@ -53,7 +55,7 @@ export function DesignationFormModal({ isOpen, onClose, showToast, mode, designa
 
   if (!isOpen || (isEdit && !designation)) return null
 
-  function handleClose() { setSaved(false); setFailure(null); onClose() }
+  function handleClose() { setSaved(false); setFailure(null); setGone(false); onClose() }
   function clearError(f: Field) { if (errors[f]) setErrors(p => ({ ...p, [f]: '' })) }
 
   function validate() {
@@ -91,9 +93,8 @@ export function DesignationFormModal({ isOpen, onClose, showToast, mode, designa
       return
     }
     if (code === 'not_found' && isEdit && designation) {
-      onGone(designation)
-      handleClose()
-      showToast('This designation no longer exists.', 'error')
+      setGone(true)
+      setFailure('This designation no longer exists.')
       return
     }
     setFailure(err.message || `Failed to ${isEdit ? 'update' : 'add'} designation. Please try again.`)
@@ -109,7 +110,7 @@ export function DesignationFormModal({ isOpen, onClose, showToast, mode, designa
       minQualificationGuid: minQualificationGuid || null,
       skillSet: skillSet.trim() || null,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Designation updated successfully' : 'Designation added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     if (isEdit && designation) {
       updateDesignation.mutate({ designationGuid: designation.designationGuid, input }, { onSuccess, onError: handleError })
     } else {
@@ -139,7 +140,7 @@ export function DesignationFormModal({ isOpen, onClose, showToast, mode, designa
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
-          <FailurePopup title={isEdit ? "Couldn't Update Designation" : "Couldn't Add Designation"} subtitle={failure} onClose={() => setFailure(null)} />
+          <FailurePopup title={isEdit ? "Couldn't Update Designation" : "Couldn't Add Designation"} subtitle={failure} onClose={() => { if (gone && designation) { onGone(designation); handleClose() } else setFailure(null) }} />
         </div>
       </div>
     )

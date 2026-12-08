@@ -14,10 +14,12 @@ interface CourseLevelFormModalProps extends ModalProps {
   onGone: (level: CourseLevel) => void
 }
 
-export function CourseLevelFormModal({ isOpen, onClose, showToast, mode, courseLevel, onGone }: CourseLevelFormModalProps) {
+export function CourseLevelFormModal({ isOpen, onClose, mode, courseLevel, onGone }: CourseLevelFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  // The record was deleted meanwhile: closing the failure popup drops the row and closes the form.
+  const [gone, setGone] = useState(false)
   const [levelName, setLevelName] = useState('')
   const [error, setError] = useState('')
 
@@ -32,7 +34,7 @@ export function CourseLevelFormModal({ isOpen, onClose, showToast, mode, courseL
 
   if (!isOpen || (isEdit && !courseLevel)) return null
 
-  function handleClose() { setSaved(false); setFailure(null); onClose() }
+  function handleClose() { setSaved(false); setFailure(null); setGone(false); onClose() }
 
   function handleError(err: Error) {
     const code = err instanceof AuthError ? err.code : undefined
@@ -43,9 +45,8 @@ export function CourseLevelFormModal({ isOpen, onClose, showToast, mode, courseL
       return
     }
     if (code === 'not_found' && isEdit && courseLevel) {
-      onGone(courseLevel)
-      handleClose()
-      showToast('This course level no longer exists.', 'error')
+      setGone(true)
+      setFailure('This course level no longer exists.')
       return
     }
     setFailure(err.message || `Failed to ${isEdit ? 'update' : 'add'} course level. Please try again.`)
@@ -55,7 +56,7 @@ export function CourseLevelFormModal({ isOpen, onClose, showToast, mode, courseL
     const name = levelName.trim()
     if (!name) { setError('Course level name is required'); return }
     if (name.length > COURSE_LEVEL_NAME_MAX) { setError(`Course level name must be ${COURSE_LEVEL_NAME_MAX} characters or fewer`); return }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Course level updated successfully' : 'Course level added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     if (isEdit && courseLevel) {
       updateLevel.mutate({ intLevel: courseLevel.intLevel, input: { levelName: name } }, { onSuccess, onError: handleError })
     } else {
@@ -83,7 +84,7 @@ export function CourseLevelFormModal({ isOpen, onClose, showToast, mode, courseL
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
-          <FailurePopup title={isEdit ? "Couldn't Update Course Level" : "Couldn't Add Course Level"} subtitle={failure} onClose={() => setFailure(null)} />
+          <FailurePopup title={isEdit ? "Couldn't Update Course Level" : "Couldn't Add Course Level"} subtitle={failure} onClose={() => { if (gone && courseLevel) { onGone(courseLevel); handleClose() } else setFailure(null) }} />
         </div>
       </div>
     )
