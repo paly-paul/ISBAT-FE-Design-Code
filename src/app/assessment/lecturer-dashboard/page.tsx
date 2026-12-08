@@ -8,7 +8,6 @@ import {
   DashboardSectionError,
   DashboardStatCard,
   ScheduleRowModel,
-  useIntakeDisplayName,
 } from '@/components/assessment/DashboardBlocks'
 import { useLecturerDashboard } from '@/hooks/assessment/useAssessmentDashboard'
 import {
@@ -47,7 +46,6 @@ export default function LecturerDashboardPage() {
   const dashboardQuery = useLecturerDashboard({ enabled: canViewDashboard })
   const data = dashboardQuery.data
 
-  const intakeName = useIntakeDisplayName(data?.academicIntakeGuid)
   const isForbidden = dashboardQuery.isError && isDashboardForbiddenError(dashboardQuery.error)
 
   const cwEvalPendingCount = data?.cwEvaluationPendingCount ?? 0
@@ -145,30 +143,11 @@ export default function LecturerDashboardPage() {
       {/* Page Header */}
       <div className="pg-hdr !mb-0">
         <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="pg-title mb-0">Lecturer Dashboard</h1>
-            {intakeName && <span className="badge badge-blue">{intakeName}</span>}
-          </div>
+          <h1 className="pg-title mb-0">Lecturer Dashboard</h1>
           <div className="pg-sub mt-1">
             My course units, pending question uploads, evaluations, and upcoming schedules
           </div>
         </div>
-        {!menuLoading && canViewDashboard && !isForbidden && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-neu btn-sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <i
-                className={`lni lni-reload ${isRefreshing ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* No Permission / 403 State (never flash while menu permissions are still loading) */}
@@ -311,27 +290,28 @@ export default function LecturerDashboardPage() {
               </div>
             </div>
 
-            <div className="p-4 flex flex-col gap-3">
+            <div>
               {/* Surface any null question-pending checks with Retry; never treat null as empty */}
               {nullQuestionAlerts.map(alert => (
-                <DashboardSectionError
-                  key={alert.key}
-                  error={null}
-                  fallbackMessage={alert.message}
-                  onRetry={handleRefresh}
-                  isRetrying={isRefreshing}
-                />
+                <div key={alert.key} className="px-5 pt-4">
+                  <DashboardSectionError
+                    error={null}
+                    fallbackMessage={alert.message}
+                    onRetry={handleRefresh}
+                    isRetrying={isRefreshing}
+                  />
+                </div>
               ))}
 
               {isInitialLoading ? (
-                <div className="py-6 text-center text-sm text-g500">
+                <div className="py-8 px-5 text-center text-sm text-g500">
                   <span className="inline-flex items-center gap-2">
                     <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
                     Loading pending actions…
                   </span>
                 </div>
               ) : (pendingRowCount ?? 0) === 0 && !hasNullList ? (
-                <div className="py-5 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
+                <div className="m-5 py-5 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
                   <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                     <i className="lni lni-checkmark text-xs" aria-hidden="true" />
                   </span>
@@ -340,7 +320,7 @@ export default function LecturerDashboardPage() {
                   </span>
                 </div>
               ) : (pendingRowCount ?? 0) > 0 ? (
-              <ul className="divide-y divide-g100 border border-g200 rounded-xl overflow-hidden bg-white">
+              <ul className="divide-y divide-slate-100 bg-white">
                 {/* Coursework evaluation row */}
                 {cwEvalPendingCount > 0 && (
                   <li
@@ -361,9 +341,9 @@ export default function LecturerDashboardPage() {
                           }
                         : undefined
                     }
-                    className={`flex items-center justify-between gap-4 px-4 py-3.5 ${
+                    className={`group flex items-center justify-between gap-4 px-5 py-3.5 ${
                       canOpenIaEvaluation
-                        ? 'cursor-pointer hover:bg-b50/50 transition-colors'
+                        ? 'cursor-pointer hover:bg-slate-50/90 transition-colors'
                         : ''
                     }`}
                   >
@@ -375,7 +355,7 @@ export default function LecturerDashboardPage() {
                         {cwEvalPendingCount.toLocaleString()} pending
                       </span>
                       {canOpenIaEvaluation && (
-                        <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />
+                        <i className="lni lni-chevron-right text-g400 text-xs group-hover:text-b600 group-hover:translate-x-0.5 transition-all" aria-hidden="true" />
                       )}
                     </div>
                   </li>
@@ -404,8 +384,8 @@ export default function LecturerDashboardPage() {
                             }
                           : undefined
                       }
-                      className={`flex items-center justify-between gap-4 px-4 py-3.5 flex-wrap ${
-                        canOpenCwQbank ? 'cursor-pointer hover:bg-b50/50 transition-colors' : ''
+                      className={`group flex items-center justify-between gap-4 px-5 py-3.5 flex-wrap ${
+                        canOpenCwQbank ? 'cursor-pointer hover:bg-slate-50/90 transition-colors' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 flex-wrap min-w-0">
@@ -421,7 +401,7 @@ export default function LecturerDashboardPage() {
                           {item.uploadedCount} / {item.requiredCount}
                         </span>
                         {canOpenCwQbank && (
-                          <i className="lni lni-chevron-right text-g400 text-xs" aria-hidden="true" />
+                          <i className="lni lni-chevron-right text-g400 text-xs group-hover:text-b600 group-hover:translate-x-0.5 transition-all" aria-hidden="true" />
                         )}
                       </div>
                     </li>
@@ -450,8 +430,8 @@ export default function LecturerDashboardPage() {
                             }
                           : undefined
                       }
-                      className={`flex items-center justify-between gap-4 px-4 py-3.5 flex-wrap ${
-                        canClickRow ? 'cursor-pointer hover:bg-b50/50 transition-colors' : ''
+                      className={`group flex items-center justify-between gap-4 px-5 py-3.5 flex-wrap ${
+                        canClickRow ? 'cursor-pointer hover:bg-slate-50/90 transition-colors' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 flex-wrap min-w-0">
@@ -475,7 +455,7 @@ export default function LecturerDashboardPage() {
                           )
                         })}
                         {canClickRow && (
-                          <i className="lni lni-chevron-right text-g400 text-xs ml-1" aria-hidden="true" />
+                          <i className="lni lni-chevron-right text-g400 text-xs ml-1 group-hover:text-b600 group-hover:translate-x-0.5 transition-all" aria-hidden="true" />
                         )}
                       </div>
                     </li>
@@ -546,20 +526,8 @@ export default function LecturerDashboardPage() {
               />
 
               {allSchedules.length > 0 && (
-                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 text-xs text-g500">
-                  <span>
-                    Showing {scheduleRows.length} of {allSchedules.length.toLocaleString()} upcoming schedules
-                  </span>
-                  {scheduleTarget && (
-                    <button
-                      type="button"
-                      className="font-semibold text-b600 hover:underline inline-flex items-center gap-1"
-                      onClick={() => router.push(scheduleTarget)}
-                    >
-                      <span>View all schedules</span>
-                      <i className="lni lni-arrow-right text-[10px]" aria-hidden="true" />
-                    </button>
-                  )}
+                <div className="pt-1 text-xs text-g500">
+                  Showing {scheduleRows.length} of {allSchedules.length.toLocaleString()} upcoming schedules
                 </div>
               )}
             </div>
