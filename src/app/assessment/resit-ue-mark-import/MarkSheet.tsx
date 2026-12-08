@@ -47,13 +47,13 @@ interface MarkSheetProps {
   // corrections are made and Import from Excel is hidden.
   resitActive: boolean
   openImportOnLoad: boolean
-  showToast: (msg: string, type?: string) => void
+  onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void
   onBack: () => void
   // "Import next exam →" from the drawer: show that exam and reopen the drawer.
   onSwitchExam: (resitScheduleGuid: string) => void
 }
 
-export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, showToast, onBack, onSwitchExam }: MarkSheetProps) {
+export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, onNotify, onBack, onSwitchExam }: MarkSheetProps) {
   const permissions = usePagePermissions()
   const marksQuery = useResitUeMarks(resitScheduleGuid)
   const sheet = marksQuery.data
@@ -81,7 +81,7 @@ export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, sh
   // 404 = the exam (or its resit) is gone: back to the list.
   useEffect(() => {
     if (marksQuery.isError && errCode(marksQuery.error) === 'not_found') {
-      showToast(errMsg(marksQuery.error, EXAM_GONE), 'error')
+      onNotify('error', 'Exam Not Found', errMsg(marksQuery.error, EXAM_GONE))
       onBack()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +157,7 @@ export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, sh
       onSuccess: row => {
         setEdit(null)
         if (filter === 1) setSticky(s => new Set(s).add(row.studentGuid))
-        showToast(`Marks saved for ${row.studentNum}.`, 'success')
+        onNotify('success', 'Marks Saved!', `Marks saved for ${row.studentNum}.`)
       },
       onError: err => {
         const code = errCode(err)
@@ -172,20 +172,20 @@ export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, sh
             else unmatched.push(e)
           }
           setEdit(e => (e && e.studentGuid === current.studentGuid ? { ...e, server } : e))
-          if (unmatched.length) showToast(unmatched[0], 'error')
+          if (unmatched.length) onNotify('error', 'Validation Error', unmatched[0])
           return
         }
-        if (code === 'forbidden') { showToast('You do not have permission to change marks.', 'error'); return }
-        if (code === 'not_found' && msg === EXAM_GONE) { showToast(msg, 'error'); setEdit(null); onBack(); return }
+        if (code === 'forbidden') { onNotify('error', 'Permission Denied', 'You do not have permission to change marks.'); return }
+        if (code === 'not_found' && msg === EXAM_GONE) { onNotify('error', 'Exam Not Found', msg); setEdit(null); onBack(); return }
         if (code === 'conflict' || code === 'not_found') {
           // Pushed meanwhile, saved by someone else, or no longer an
           // applicant: reload so the row shows its real state.
-          showToast(msg, 'error')
+          onNotify('error', 'Conflict Detected', msg)
           setEdit(null)
           marksQuery.refetch()
           return
         }
-        showToast(msg, 'error')
+        onNotify('error', 'Save Failed', msg)
       },
     })
   }
@@ -399,7 +399,7 @@ export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, sh
         <ImportDrawer
           key={exam.resitScheduleGuid}
           exam={drawerExam}
-          showToast={showToast}
+          onNotify={onNotify}
           onClose={() => { setDrawerOpen(false); marksQuery.refetch() }}
           onOpenExam={next => { setDrawerOpen(false); if (next.resitScheduleGuid) onSwitchExam(next.resitScheduleGuid) }}
           onExamGone={() => { setDrawerOpen(false); onBack() }}

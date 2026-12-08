@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useState, useMemo, useEffect } from 'react'
-import { Toast } from '@/components/Toast'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch, TableSearchResult } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -11,6 +10,7 @@ import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   useUeCourseUnits,
@@ -70,35 +70,21 @@ export default function QpUploadVettingPage() {
   // unit and UE type are selected (Theory and Practical have their own dates).
   const [examClosed, setExamClosed] = useState<{ guid: string; ueType: number; msg: string } | null>(null)
 
-  // ── Toast State ───────────────────────────────────────────────────────────
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const showToast = (msg: string, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 4500)
-  }
+  // ── Popup State ───────────────────────────────────────────────────────────
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Data Queries ──────────────────────────────────────────────────────────
   const { data: courseUnits = [], isLoading: isCuLoading, isError: isCuError, error: cuError } = useUeCourseUnits()
 
   // Auto-select first unit
-  const hasAnnouncedInitialCombined = React.useRef(false)
   useEffect(() => {
     if (courseUnits.length > 0 && !selectedCourseUnitGuid) {
-      const first = courseUnits[0]
-      setSelectedCourseUnitGuid(first.courseUnitGuid)
-      if (unitUeTypes(first).length > 1 && !hasAnnouncedInitialCombined.current) {
-        hasAnnouncedInitialCombined.current = true
-        showToast('This is a Combined Course Unit. Both Theory and Practical questions need to be verified.', 'warn')
-      }
+      setSelectedCourseUnitGuid(courseUnits[0].courseUnitGuid)
     }
   }, [courseUnits, selectedCourseUnitGuid])
 
   const handleCourseUnitSelect = (guid: string) => {
     setSelectedCourseUnitGuid(guid)
-    const cu = courseUnits.find(u => u.courseUnitGuid === guid)
-    if (cu && unitUeTypes(cu).length > 1) {
-      showToast('This is a Combined Course Unit. Both Theory and Practical questions need to be verified.', 'warn')
-    }
   }
 
   const selectedUnit = useMemo(() => {
@@ -270,13 +256,16 @@ export default function QpUploadVettingPage() {
             const msg = err?.message || 'The exam date has passed. Questions can no longer be verified.'
             setIsVerifyDialogOpen(false)
             setExamClosed({ guid: selectedCourseUnitGuid, ueType, msg })
-            showToast(msg, 'error')
+            setFailurePopup({ title: 'Verification Closed', subtitle: msg })
             return
           }
           const fallback = code === 'forbidden'
             ? 'You don’t have permission to verify question papers.'
             : 'Verification failed. Please try again.'
-          showToast(err?.message || fallback, 'error')
+          setFailurePopup({
+            title: code === 'forbidden' ? 'Permission Denied' : 'Verification Failed',
+            subtitle: err?.message || fallback,
+          })
         },
       }
     )
@@ -389,10 +378,7 @@ export default function QpUploadVettingPage() {
                           type="button"
                           className={`btn btn-sm flex-1 justify-center ${ueType === t ? 'btn-primary' : 'btn-neu'}`}
                           aria-pressed={ueType === t}
-                          onClick={() => {
-                            setUeChoice(t)
-                            showToast(`Switched to ${t === 1 ? 'Practical' : 'Theory'}. Both Theory and Practical questions need to be verified for combined units.`, 'warn')
-                          }}
+                          onClick={() => setUeChoice(t)}
                         >
                           {t === 1 ? 'Practical' : 'Theory'}
                         </button>
@@ -410,6 +396,14 @@ export default function QpUploadVettingPage() {
                   )}
                 </div>
               </div>
+              {showUeSelector && (
+                <div className="mt-3 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 text-[11.5px] text-amber-900 flex items-center gap-2">
+                  <i className="lni lni-information text-amber-600 shrink-0"></i>
+                  <span>
+                    Combined Course Unit: both <strong>Theory</strong> and <strong>Practical</strong> questions must be verified.
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Summary Metrics */}
@@ -749,9 +743,6 @@ export default function QpUploadVettingPage() {
                         setSelectedCourseUnitGuid(guid)
                         setUeChoice(type)
                         setActiveTab('faculty')
-                        if (unitUeTypes(cu).length > 1) {
-                          showToast('This is a Combined Course Unit. Both Theory and Practical questions need to be verified.', 'warn')
-                        }
                       }}
                     />
                   ))
@@ -787,7 +778,6 @@ export default function QpUploadVettingPage() {
           refetchSummary()
           refetchQuestions()
         }}
-        showToast={showToast}
       />
 
       {/* ── View Question Modal ──────────────────────────────────────────────── */}
@@ -900,8 +890,14 @@ export default function QpUploadVettingPage() {
         </div>
       )}
 
-      {/* ── Toast Notification ───────────────────────────────────────────────── */}
-      <Toast toast={toast} />
+      {/* ── Failure Notification Popup ───────────────────────────────────────── */}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

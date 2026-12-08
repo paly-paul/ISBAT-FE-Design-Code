@@ -1,13 +1,13 @@
 'use client'
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -483,13 +483,9 @@ export default function ResultModerationPage() {
   const [removeRow, setRemoveRow] = useState<ExamResultRow | null>(null)
   const [isRemovingMod, setIsRemovingMod] = useState(false)
 
-  // Toast & Success modal notifications
-  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
+  // Popup modal notifications
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-  const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 4000)
-  }, [])
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const toggleFilterPanel = () => {
     setFilterPanelOpen((prev) => !prev)
@@ -577,12 +573,9 @@ export default function ResultModerationPage() {
         },
         onError: (err: any) => {
           const errText = extractApiErrorMessage(err, 'Failed to apply moderation')
-          showToast(errText, 'error')
           const setMsg = field === 1 ? setIaModMsg : setUeModMsg
-          setMsg({
-            text: errText,
-            ok: false,
-          })
+          setMsg(null)
+          setFailureModal({ title: 'Moderation Failed', subtitle: errText })
           setConfirmBatchMod(null)
         },
       }
@@ -627,7 +620,7 @@ export default function ResultModerationPage() {
     const examResultGuid = row.examResultGuid
 
     if (!studentGuid || !examResultGuid) {
-      showToast('Could not resolve student record for saving moderation', 'error')
+      setFailureModal({ title: 'Record Error', subtitle: 'Could not resolve student record for saving moderation' })
       return { ok: false, error: 'Could not resolve student record' }
     }
 
@@ -660,7 +653,7 @@ export default function ResultModerationPage() {
     } catch (err: any) {
       if (err?.status === 404 || err?.code === 'not_found') {
         const notFoundMsg = extractApiErrorMessage(err, 'This exam result was not found. Reloading results...')
-        showToast(notFoundMsg, 'error')
+        setFailureModal({ title: 'Record Not Found', subtitle: notFoundMsg })
         setEditRow(null)
         setPage(1)
         setLoadedRows([])
@@ -681,7 +674,7 @@ export default function ResultModerationPage() {
       const examResultGuid = removeRow.examResultGuid
 
       if (!studentGuid || !examResultGuid) {
-        showToast('Could not resolve student record for removing moderation', 'error')
+        setFailureModal({ title: 'Record Error', subtitle: 'Could not resolve student record for removing moderation' })
         return
       }
 
@@ -689,7 +682,7 @@ export default function ResultModerationPage() {
         iaMod: 0,
         ueMod: 0,
       })
-      showToast('Moderation removed successfully', 'success')
+      setSuccessModal({ title: 'Moderation Removed!', subtitle: 'Moderation removed successfully.' })
 
       // Update that row in loadedRows in-place
       setLoadedRows((prev) =>
@@ -708,14 +701,17 @@ export default function ResultModerationPage() {
       setRemoveRow(null)
     } catch (err: any) {
       if (err?.status === 404 || err?.code === 'not_found') {
-        showToast(err?.message || 'This exam result was not found. Reloading results...', 'error')
+        setFailureModal({
+          title: 'Record Not Found',
+          subtitle: err?.message || 'This exam result was not found. Reloading results...',
+        })
         setRemoveRow(null)
         setPage(1)
         setLoadedRows([])
         queryClient.invalidateQueries({ queryKey: GENERATE_RESULT_KEYS.results() })
         return
       }
-      showToast(err?.message || 'Failed to remove moderation', 'error')
+      setFailureModal({ title: 'Remove Failed', subtitle: err?.message || 'Failed to remove moderation' })
     } finally {
       setIsRemovingMod(false)
     }
@@ -1513,13 +1509,18 @@ export default function ResultModerationPage() {
         </div>
       )}
 
-      {/* Toast Alert */}
-      {toast && <Toast toast={toast} />}
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}
           subtitle={successModal.subtitle}
           onClose={() => setSuccessModal(null)}
+        />
+      )}
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
         />
       )}
     </div>

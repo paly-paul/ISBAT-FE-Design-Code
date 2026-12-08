@@ -11,8 +11,8 @@ import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Pagination } from '@/components/Pagination'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { 
@@ -33,7 +33,7 @@ export default function GraduateTranscriptCollectionPage() {
   const [openFilter, setOpenFilter] = useState<'program' | 'collected' | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   
   const [recordingRow, setRecordingRow] = useState<GraduateTranscriptCollectionRow | null>(null)
 
@@ -101,14 +101,15 @@ export default function GraduateTranscriptCollectionPage() {
     setAppliedSearch('')
   }
 
-  const showToast = (msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' = 'success') => {
-    setToastMessage({ msg, type })
-    setTimeout(() => setToastMessage(null), 4000)
-  }
-
   return (
     <div className="page active">
-      <Toast toast={toastMessage} />
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
       
       {recordingRow && (
         <RecordCollectionModal 
@@ -117,7 +118,7 @@ export default function GraduateTranscriptCollectionPage() {
           onSuccess={() => {
             setRecordingRow(null)
           }}
-          onError={(msg) => showToast(msg, 'error')}
+          onError={(msg) => setFailurePopup({ title: 'Collection Error', subtitle: msg })}
         />
       )}
 

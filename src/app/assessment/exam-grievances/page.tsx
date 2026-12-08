@@ -8,8 +8,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
@@ -80,9 +80,8 @@ function errCode(err: unknown) { return (err as { code?: string } | null)?.code 
 function errMsg(err: unknown, fallback: string) { return extractApiErrorMessage(err, fallback) }
 
 export default function ExamGrievancesPage() {
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 4000) }
 
   // ── Filters ──────────────────────────────────────────────────────────────
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -392,12 +391,18 @@ export default function ExamGrievancesPage() {
           onStale={msg => {
             // 404: the student may have deleted it — close and reload.
             setOpenGuid(null)
-            showToast(msg, 'error')
+            setFailureModal({ title: 'Grievance Not Found', subtitle: msg })
               ; (isCustomMultiStatus ? multiQuery : singleQuery).refetch()
           }}
         />
       )}
-      <Toast toast={toast} />
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
+        />
+      )}
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}
@@ -421,8 +426,7 @@ interface GrievanceModalProps {
 
 function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: GrievanceModalProps) {
   const permissions = usePagePermissions()
-  const [localToast, setLocalToast] = useState<{ msg: string; type: string } | null>(null)
-  function showLocalToast(msg: string, type = 'error') { setLocalToast({ msg, type }); setTimeout(() => setLocalToast(null), 4000) }
+  const [localFailure, setLocalFailure] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const detailQuery = useExamGrievance(grievanceGuid)
   const g = detailQuery.data
@@ -474,7 +478,7 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      showLocalToast('Could not copy. Select the code and copy it manually.')
+      setLocalFailure({ title: 'Copy Failed', subtitle: 'Could not copy. Select the code and copy it manually.' })
     }
   }
 
@@ -502,7 +506,7 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
             onStale(errMsg(err, 'Grievance not found.'))
           } else if (e.code === 'forbidden') {
             setForbidden(true)
-            showLocalToast('You do not have permission to update grievances.')
+            setLocalFailure({ title: 'Permission Denied', subtitle: 'You do not have permission to update grievances.' })
           } else if (e.code === 'validation_error') {
             // Put each message under its field; keep the panel open.
             const msgs = e.errors?.length ? e.errors : [errMsg(err, 'Check the form.')]
@@ -513,7 +517,7 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
             }
             setErrors(fieldErrors)
           } else {
-            showLocalToast(errMsg(err, 'Could not save the grievance.'))
+            setLocalFailure({ title: 'Update Failed', subtitle: errMsg(err, 'Could not save the grievance.') })
           }
         },
       },
@@ -699,7 +703,15 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
           </div>
         </div>
       )}
-      <div onClick={e => e.stopPropagation()}><Toast toast={localToast} /></div>
+      {localFailure && (
+        <div onClick={e => e.stopPropagation()}>
+          <FailurePopupModal
+            title={localFailure.title}
+            subtitle={localFailure.subtitle}
+            onClose={() => setLocalFailure(null)}
+          />
+        </div>
+      )}
     </div>
   )
 }

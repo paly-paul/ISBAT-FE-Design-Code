@@ -6,7 +6,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function PendingQPUploadReport() {
@@ -15,12 +15,7 @@ export default function PendingQPUploadReport() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -40,10 +35,10 @@ export default function PendingQPUploadReport() {
           <div className="pg-sub">Track which faculty have not uploaded question papers · Send bulk reminders</div>
         </div>
         <div className="pg-actions flex items-center gap-3">
-          <button className="btn btn-primary" onClick={() => showToast('Bulk reminders sent')}>
+          <button className="btn btn-primary" onClick={() => setSuccessPopup({ title: 'Bulk reminders sent' })}>
             Send Bulk Reminder
           </button>
-          <button className="btn btn-primary" onClick={() => showToast('Exporting report...')}>
+          <button className="btn btn-primary" onClick={() => setSuccessPopup({ title: 'Exporting report...' })}>
             <i className="lni lni-download"></i> Export
           </button>
         </div>
@@ -130,7 +125,7 @@ export default function PendingQPUploadReport() {
                 <td><span className="bg-red-50 text-red-600 px-2.5 py-0.5 rounded-full text-[11px] font-bold">6 days</span></td>
                 <td><span className="bg-red-50 text-red-600 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-red-200">Overdue</span></td>
                 <td>
-                  <button className="bg-white border border-red-200 text-red-600 hover:bg-red-50 font-bold text-[11.5px] px-3 py-1 rounded-full transition-colors" onClick={() => showToast('Reminder sent to faculty')}>
+                  <button className="bg-white border border-red-200 text-red-600 hover:bg-red-50 font-bold text-[11.5px] px-3 py-1 rounded-full transition-colors" onClick={() => setSuccessPopup({ title: 'Reminder sent to faculty' })}>
                     Remind
                   </button>
                 </td>
@@ -168,7 +163,7 @@ export default function PendingQPUploadReport() {
                 <td><span className="bg-amber-50 text-amber-600 px-2.5 py-0.5 rounded-full text-[11px] font-bold">1 day</span></td>
                 <td><span className="bg-amber-50 text-amber-600 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-200">Due Soon</span></td>
                 <td>
-                  <button className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-[11.5px] px-3 py-1 rounded-full transition-colors shadow-xs" onClick={() => showToast('Reminder sent to faculty')}>
+                  <button className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-[11.5px] px-3 py-1 rounded-full transition-colors shadow-xs" onClick={() => setSuccessPopup({ title: 'Reminder sent to faculty' })}>
                     Remind
                   </button>
                 </td>
@@ -187,7 +182,7 @@ export default function PendingQPUploadReport() {
                 <td className="text-slate-400">—</td>
                 <td><span className="bg-amber-50 text-amber-600 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-200">Pending</span></td>
                 <td>
-                  <button className="text-slate-500 hover:text-slate-800 font-medium text-[11.5px] px-2 py-1 rounded-md transition-colors" onClick={() => showToast('Reminder sent to faculty')}>
+                  <button className="text-slate-500 hover:text-slate-800 font-medium text-[11.5px] px-2 py-1 rounded-md transition-colors" onClick={() => setSuccessPopup({ title: 'Reminder sent to faculty' })}>
                     Remind
                   </button>
                 </td>
@@ -201,7 +196,14 @@ export default function PendingQPUploadReport() {
           <Pagination page={page} totalPages={3} totalCount={22} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </div>
   )
 }

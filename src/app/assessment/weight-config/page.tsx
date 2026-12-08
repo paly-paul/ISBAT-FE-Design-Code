@@ -4,7 +4,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 
 export default function WeightConfigPage() {
   const [model, setModel] = useState('std')
@@ -13,12 +13,7 @@ export default function WeightConfigPage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -39,7 +34,7 @@ export default function WeightConfigPage() {
           <div className="pg-sub">Define assessment weightage per programme type — auto-applies 30/70 or 40/60 model</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-neu btn-sm" onClick={() => showToast('Configuration exported')}><i className="lni lni-download"></i> Export Config</button>
+          <button className="btn btn-neu btn-sm" onClick={() => setInfoPopup({ title: 'Configuration Exported', subtitle: 'Configuration exported' })}><i className="lni lni-download"></i> Export Config</button>
         </div>
       </div>
 
@@ -204,7 +199,13 @@ export default function WeightConfigPage() {
           </div>
         </div>
       </div>
-      <Toast toast={toast} />
+      {infoPopup && (
+        <SuccessPopupModal
+          title={infoPopup.title}
+          subtitle={infoPopup.subtitle}
+          onClose={() => setInfoPopup(null)}
+        />
+      )}
     </div>
   )
 }

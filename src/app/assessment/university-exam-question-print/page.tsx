@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useCurrentAcademicIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import {
@@ -62,8 +63,8 @@ function parseOutcome(result: any): { outcome: QpOutcome | null; message: string
 
 export default function UniversityExamTheoryQpPrintPage() {
   const perms = useUePrintPermissions('uetheoryqpprint')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState('')
   const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
@@ -74,10 +75,8 @@ export default function UniversityExamTheoryQpPrintPage() {
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
 
-  const showToast = (msg: string, type = '') => {
-    setToast({ msg, type })
-    window.setTimeout(() => setToast(null), 3500)
-  }
+  const showSuccess = (title: string, subtitle: string) => setSuccessPopup({ title, subtitle })
+  const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
   const { data: currentIntake, isLoading: currentIntakeLoading, isError: currentIntakeError } = useCurrentAcademicIntake()
   const { data: allIntakes, isLoading: allIntakesLoading, isError: allIntakesError } = useIntakesDropdown()
@@ -207,7 +206,7 @@ export default function UniversityExamTheoryQpPrintPage() {
     setSemesterGuid('')
     setCourseUnitGuid('')
     setQpType('theory')
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction(null)
     if (intakeOptions.length > 0) {
       setSelectedIntakeGuid(intakeOptions[0].value)
@@ -228,13 +227,13 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 1. Booklet Print / PDF
   const handleBookletPrint = async (confirm = false) => {
     if (!canPrintBooklet || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('booklet')
     try {
       if (!perms.canPrintBooklet) {
         const file = await downloadBooklet.mutateAsync(request())
         download(file.blob, file.filename, 'Booklet.pdf')
-        showToast('Booklet downloaded successfully.', 'success')
+        showSuccess('Booklet Ready', 'Booklet downloaded successfully.')
         return
       }
       const result = await printBooklet.mutateAsync(request(confirm))
@@ -250,20 +249,18 @@ export default function UniversityExamTheoryQpPrintPage() {
         const file = await downloadBooklet.mutateAsync(request())
         download(file.blob, file.filename, 'Booklet.pdf')
       }
-      showToast(
+      showSuccess(
+        'Booklet Ready',
         result.message || (
           result.wasReprint
             ? 'Booklet reprinted successfully.'
             : perms.canGetBooklet
               ? 'Booklet downloaded successfully.'
               : 'Booklet printed successfully.'
-        ),
-        'success'
+        )
       )
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print booklet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Booklet', extractApiErrorMessage(error, 'Failed to print booklet.'))
     } finally {
       setActiveAction(null)
     }
@@ -273,7 +270,7 @@ export default function UniversityExamTheoryQpPrintPage() {
   const handleQuestionPaperPrint = async (format: 'word' | 'pdf', confirm = false) => {
     const allowed = format === 'word' ? canPrintQuestionPaperWord : canPrintQuestionPaperPdf
     if (!allowed || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction(format === 'word' ? 'qp-word' : 'qp-pdf')
     const fallbackName = `${qpLabel}QuestionPaper`
     try {
@@ -285,7 +282,7 @@ export default function UniversityExamTheoryQpPrintPage() {
           const file = await qpWord.mutateAsync(request())
           download(file.blob, file.filename, `${fallbackName}.doc`)
         }
-        showToast('Question paper downloaded successfully.', 'success')
+        showSuccess('Question Paper Ready', 'Question paper downloaded successfully.')
         return
       }
 
@@ -301,19 +298,14 @@ export default function UniversityExamTheoryQpPrintPage() {
         return
       }
       if (outcome === 'ExamRuleNotSet') {
-        const msg = message || 'University Exam not yet Scheduled!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('University Exam Not Scheduled', message || 'University Exam not yet Scheduled!!')
         return
       }
       if (outcome === 'QuestionsNotAvailable') {
-        const msg = message || 'Questions are not yet uploaded!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('Questions Not Uploaded', message || 'Questions are not yet uploaded!!')
         return
       }
       if (outcome === 'Printed' || outcome === 'Reprinted') {
-        setValidationError(null)
         if (perms.canGet) {
           if (format === 'pdf') {
             const file = await qpPdf.mutateAsync(request())
@@ -323,15 +315,15 @@ export default function UniversityExamTheoryQpPrintPage() {
             download(file.blob, file.filename, `${fallbackName}.doc`)
           }
         }
-        showToast(
+        showSuccess(
+          'Question Paper Ready',
           message || (
             outcome === 'Reprinted'
               ? 'Question paper reprinted successfully.'
               : perms.canGet
                 ? 'Question paper downloaded successfully.'
                 : 'Question paper printed successfully.'
-          ),
-          'success'
+          )
         )
         return
       }
@@ -346,11 +338,9 @@ export default function UniversityExamTheoryQpPrintPage() {
           download(file.blob, file.filename, `${fallbackName}.doc`)
         }
       }
-      showToast(message || (perms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'), 'success')
+      showSuccess('Question Paper Ready', message || (perms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'))
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print question paper.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Question Paper', extractApiErrorMessage(error, 'Failed to print question paper.'))
     } finally {
       setActiveAction(null)
     }
@@ -359,7 +349,7 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 3. Delete Question Paper (Theory, or Practical for a Combined unit)
   const handleQuestionPaperDelete = async (confirm = false) => {
     if (!canDeleteQuestionPaper || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('qp-delete')
     try {
       const res = await qpDelete.mutateAsync(request(confirm))
@@ -373,12 +363,10 @@ export default function UniversityExamTheoryQpPrintPage() {
         return
       }
       if (res.data === true || confirm) {
-        showToast(res.message || 'Deleted successfully......!', 'success')
+        showSuccess('Question Paper Deleted', res.message || 'Question paper deleted successfully.')
       }
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Could not delete....!')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Delete Question Paper', extractApiErrorMessage(error, 'Could not delete question paper.'))
     } finally {
       setActiveAction(null)
     }
@@ -387,16 +375,14 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 4. Download Answer Key
   const handleAnswerKeyDownload = async () => {
     if (!canGetAnswerKey || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('answer-key')
     try {
       const file = await qpAnswerKey.mutateAsync(request())
       download(file.blob, file.filename, isPracticalQp ? 'PracticalAnswerKey.pdf' : 'AnswerKey.pdf')
-      showToast(`${qpLabel} answer key downloaded successfully.`, 'success')
+      showSuccess('Answer Key Downloaded', `${qpLabel} answer key downloaded successfully.`)
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, `Failed to download ${qpLabel.toLowerCase()} answer key.`)
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, `Failed to download ${qpLabel.toLowerCase()} answer key.`))
     } finally {
       setActiveAction(null)
     }
@@ -405,16 +391,14 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 5. Download Attendance Sheet
   const handleAttendanceDownload = async () => {
     if (!canGetAttendance || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('attendance')
     try {
       const file = await downloadAttendance.mutateAsync(request())
       download(file.blob, file.filename, 'AttendanceSheet.pdf')
-      showToast('Attendance sheet downloaded successfully.', 'success')
+      showSuccess('Attendance Sheet Downloaded', 'Attendance sheet downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download attendance sheet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download attendance sheet.'))
     } finally {
       setActiveAction(null)
     }
@@ -423,16 +407,14 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 6. Download Cover Letter
   const handleCoverLetterDownload = async () => {
     if (!canGetCoverLetter || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('cover')
     try {
       const file = await downloadCover.mutateAsync(request())
       download(file.blob, file.filename, 'CoverLetter.pdf')
-      showToast('Cover letter downloaded successfully.', 'success')
+      showSuccess('Cover Letter Downloaded', 'Cover letter downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download cover letter.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download cover letter.'))
     } finally {
       setActiveAction(null)
     }
@@ -441,16 +423,14 @@ export default function UniversityExamTheoryQpPrintPage() {
   // 7. Download Consolidated Mark Sheet
   const handleConsolidatedMarkSheetDownload = async () => {
     if (!canGetConsolidated || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('consolidated')
     try {
       const file = await downloadConsolidated.mutateAsync(request())
       download(file.blob, file.filename, 'ConsolidatedMarkSheet.pdf')
-      showToast('Consolidated mark sheet downloaded successfully.', 'success')
+      showSuccess('Consolidated Mark Sheet Downloaded', 'Consolidated mark sheet downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download consolidated mark sheet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download consolidated mark sheet.'))
     } finally {
       setActiveAction(null)
     }
@@ -510,7 +490,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 setSemesterGuid('')
                 setCourseUnitGuid('')
                 setQpType('theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={programsLoading || intakeLoading}
               options={(programs ?? []).map(program => ({ value: program.programGuid, label: program.programName }))}
@@ -525,7 +505,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 setSemesterGuid(guid)
                 setCourseUnitGuid('')
                 setQpType('theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={!programGuid || semestersLoading}
               options={(semesters ?? []).map(semester => ({ value: semester.semesterGuid, label: semester.semName }))}
@@ -539,7 +519,7 @@ export default function UniversityExamTheoryQpPrintPage() {
               onChange={guid => {
                 setCourseUnitGuid(guid)
                 setQpType('theory')
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={!semesterGuid || unitsLoading || !perms.canGet}
               options={(courseUnits ?? []).map(unit => ({ value: unit.courseUnitGuid, label: `${unit.courseUnitCode} - ${unit.courseUnitName}` }))}
@@ -557,7 +537,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 name="qpTypeRadio"
                 value="theory"
                 checked={qpType === 'theory'}
-                onChange={() => { setQpType('theory'); setValidationError(null) }}
+                onChange={() => { setQpType('theory'); setFailurePopup(null) }}
                 disabled={isWorking}
               />
               Theory
@@ -568,29 +548,11 @@ export default function UniversityExamTheoryQpPrintPage() {
                 name="qpTypeRadio"
                 value="practical"
                 checked={qpType === 'practical'}
-                onChange={() => { setQpType('practical'); setValidationError(null) }}
+                onChange={() => { setQpType('practical'); setFailurePopup(null) }}
                 disabled={isWorking}
               />
               Practical
             </label>
-          </div>
-        )}
-
-        {/* Real Backend API Validation Banner */}
-        {validationError && (
-          <div className="mx-5 mb-4 p-3.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
-              <span className="font-medium">{validationError}</span>
-            </div>
-            <button
-              type="button"
-              className="text-red-400 hover:text-red-700 p-1 rounded transition-colors"
-              onClick={() => setValidationError(null)}
-              title="Dismiss"
-            >
-              <i className="lni lni-close text-xs" />
-            </button>
           </div>
         )}
 
@@ -727,7 +689,20 @@ export default function UniversityExamTheoryQpPrintPage() {
           </div>
         </div>
       )}
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

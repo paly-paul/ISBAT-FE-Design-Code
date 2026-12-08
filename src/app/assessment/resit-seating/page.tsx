@@ -1,16 +1,11 @@
 'use client'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { TableSearch } from '@/components/TableSearch'
 import { useState } from 'react'
 
 export default function ResitSeatingPage() {
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [search, setSearch] = useState('')
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   return (
     <div className="page active">
@@ -20,7 +15,7 @@ export default function ResitSeatingPage() {
           <div className="pg-sub">Staggered scheduling grid · Drag-and-drop allocation · Real-time capacity indicators</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-primary whitespace-nowrap" onClick={() => showToast('Seating plan published successfully', 'success')}>
+          <button className="btn btn-primary whitespace-nowrap" onClick={() => setSuccessPopup({ title: 'Seating plan published successfully' })}>
             Publish Seating Plan
           </button>
         </div>
@@ -148,7 +143,14 @@ export default function ResitSeatingPage() {
           </div>
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </div>
   )
 }

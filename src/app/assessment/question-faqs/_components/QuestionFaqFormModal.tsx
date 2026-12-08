@@ -5,7 +5,6 @@ import { useCreateQuestionFaq, useQuestionFaq, useUpdateQuestionFaq } from '@/ho
 interface QuestionFaqFormModalProps {
   isOpen: boolean
   onClose: () => void
-  showToast: (msg: string, type?: string) => void
   editingGuid: string | null
 }
 
@@ -38,7 +37,7 @@ function validateAnswerText(val: string): string {
   return ''
 }
 
-export function QuestionFaqFormModal({ isOpen, onClose, showToast, editingGuid }: QuestionFaqFormModalProps) {
+export function QuestionFaqFormModal({ isOpen, onClose, editingGuid }: QuestionFaqFormModalProps) {
   const isEdit = !!editingGuid
   const { data: existingData, isLoading } = useQuestionFaq(editingGuid, isOpen && isEdit)
   const createMut = useCreateQuestionFaq()

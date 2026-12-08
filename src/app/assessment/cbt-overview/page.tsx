@@ -5,7 +5,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function CbtOverviewPage() {
@@ -14,12 +14,7 @@ export default function CbtOverviewPage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -125,7 +120,7 @@ export default function CbtOverviewPage() {
               <tr>
                 <td>
                   <ActionMenu>
-                    <button className="btn btn-neu btn-sm" onClick={() => showToast('Schedule opened')}><i className="lni lni-cog"></i> Schedule</button>
+                    <button className="btn btn-neu btn-sm" onClick={() => setSuccessPopup({ title: 'Schedule opened' })}><i className="lni lni-cog"></i> Schedule</button>
                   </ActionMenu>
                 </td>
                 <td>
@@ -150,7 +145,14 @@ export default function CbtOverviewPage() {
           <Pagination page={page} totalPages={3} totalCount={24} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </div>
   )
 }

@@ -7,7 +7,8 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import {
   useDownloadGraduateTranscriptPdf,
   useGenerateGraduateTranscripts,
@@ -52,8 +53,12 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
   const [examMonth, setExamMonth] = useState('')
   const [examYear, setExamYear] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = 'success') { setToast({ msg, type }); setTimeout(() => setToast(null), 4500) }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const notify = (kind: 'success' | 'error', title: string, subtitle?: string) => {
+    if (kind === 'success') setSuccessPopup({ title, subtitle })
+    else setFailurePopup({ title, subtitle })
+  }
 
   const effectiveIntake = intakeGuid || defaultIntakeGuid || ''
   const singleProgram = programFilters.length === 1 ? programFilters[0] : ''
@@ -80,20 +85,29 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
 
   function handleGenerate() {
     if (!effectiveIntake || selected.size === 0) return
-    if (!examMonth || !examYear) { showToast('Select the exam month and year to generate certificates.', 'error'); return }
+    if (!examMonth || !examYear) {
+      setFailurePopup({ title: 'Selection Required', subtitle: 'Select the exam month and year to generate certificates.' })
+      return
+    }
     generateMut.mutate({
       academicIntakeGuid: effectiveIntake,
       examMonth: Number(examMonth),
       examYear: Number(examYear),
       studentGuids: Array.from(selected),
     }, {
-      // Summary toast, not a per-student result list. The pending grid reloads
+      // Summary popup, not a per-student result list. The pending grid reloads
       // (the hook invalidates it), so generated students drop out.
       onSuccess: res => {
-        showToast(`${res.requested} requested · ${res.created} certificate${res.created === 1 ? '' : 's'} generated · ${res.refreshed} refreshed.`)
+        setSuccessPopup({
+          title: 'Certificates Generated!',
+          subtitle: `${res.requested} requested · ${res.created} certificate${res.created === 1 ? '' : 's'} generated · ${res.refreshed} refreshed.`,
+        })
         setSelected(new Set())
       },
-      onError: (err: unknown) => showToast((err as { message?: string } | null)?.message || 'Failed to generate certificates. Please try again.', 'error'),
+      onError: (err: unknown) => setFailurePopup({
+        title: 'Generation Failed',
+        subtitle: (err as { message?: string } | null)?.message || 'Failed to generate certificates. Please try again.',
+      }),
     })
   }
 
@@ -201,9 +215,22 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
         </ScrollTable>
       </div>
 
-      <GeneratedCertificates showToast={showToast} />
+      <GeneratedCertificates onNotify={notify} />
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }
@@ -211,7 +238,7 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
 // Generated students leave the pending grid and generate returns only counts,
 // so certificates are found through the transcript search (the only call that
 // returns a transcriptGuid) and downloaded from there.
-function GeneratedCertificates({ showToast }: { showToast: (msg: string, type?: string) => void }) {
+function GeneratedCertificates({ onNotify }: { onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void }) {
   const [input, setInput] = useState('')
   const [term, setTerm] = useState('')
   useEffect(() => {
@@ -227,7 +254,7 @@ function GeneratedCertificates({ showToast }: { showToast: (msg: string, type?: 
     setDownloading(transcriptGuid)
     pdfMut.mutate(transcriptGuid, {
       onSuccess: ({ blob, filename }) => saveBlob(blob, filename ?? `Graduate_Transcript_${name ?? transcriptGuid}.pdf`),
-      onError: err => showToast((err as { message?: string } | null)?.message || 'Could not download the certificate.', 'error'),
+      onError: err => onNotify('error', 'Download Failed', (err as { message?: string } | null)?.message || 'Could not download the certificate.'),
       onSettled: () => setDownloading(null),
     })
   }

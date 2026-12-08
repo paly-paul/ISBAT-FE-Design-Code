@@ -25,7 +25,6 @@ interface SingleQuestionModalProps {
   allowedUeTypes?: number[] | null
   initialUeType?: number | null
   onSuccess: () => void
-  showToast: (msg: string, type?: string) => void
 }
 
 export function SingleQuestionModal({
@@ -41,7 +40,6 @@ export function SingleQuestionModal({
   allowedUeTypes,
   initialUeType,
   onSuccess,
-  showToast,
 }: SingleQuestionModalProps) {
   const isEdit = Boolean(question?.questionGuid)
 

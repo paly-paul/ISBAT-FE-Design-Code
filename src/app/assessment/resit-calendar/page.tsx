@@ -5,7 +5,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { useState, useEffect } from 'react'
 
 export default function ResitCalendarPage() {
@@ -14,12 +14,7 @@ export default function ResitCalendarPage() {
   const [page, setPage] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -39,7 +34,7 @@ export default function ResitCalendarPage() {
           <div className="pg-sub">Define resit windows · Track applications and payment status</div>
         </div>
         <div className="pg-actions">
-          <button className="btn btn-primary whitespace-nowrap" onClick={() => showToast('Opening new resit window prompt')}>
+          <button className="btn btn-primary whitespace-nowrap" onClick={() => setInfoPopup({ title: 'Resit Window', subtitle: 'Opening new resit window prompt' })}>
             + Open Resit Window
           </button>
         </div>
@@ -205,7 +200,13 @@ export default function ResitCalendarPage() {
           <Pagination page={page} totalPages={2} totalCount={23} onPageChange={setPage} />
         </div>
       </div>
-      <Toast toast={toast} />
+      {infoPopup && (
+        <SuccessPopupModal
+          title={infoPopup.title}
+          subtitle={infoPopup.subtitle}
+          onClose={() => setInfoPopup(null)}
+        />
+      )}
     </div>
   )
 }

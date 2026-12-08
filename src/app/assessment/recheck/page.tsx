@@ -5,7 +5,7 @@ import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 
 export default function RecheckHub() {
   const [assignModalOpen, setAssignModalOpen] = useState(false)
@@ -14,12 +14,7 @@ export default function RecheckHub() {
   const [page2, setPage2] = useState(1)
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [toast, setToast] = useState<{msg: string, type: string} | null>(null)
-
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const handleFilterSelect = (col: string, vals: string[]) => {
     setFilters(prev => ({ ...prev, [col]: vals }))
@@ -213,12 +208,19 @@ export default function RecheckHub() {
 
             <div className="flex gap-2 justify-end mt-5 pt-4 border-t border-slate-200">
               <button className="btn btn-neu" onClick={closeAssignModal}>Cancel</button>
-              <button className="btn btn-danger" onClick={() => { closeAssignModal(); showToast('Recheck dispatched to auditor') }}>Confirm &amp; Dispatch Recheck</button>
+              <button className="btn btn-danger" onClick={() => { closeAssignModal(); setSuccessPopup({ title: 'Recheck dispatched to auditor' }) }}>Confirm &amp; Dispatch Recheck</button>
             </div>
           </div>
         </div>
       )}
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+          zIndex={900}
+        />
+      )}
     </>
   )
 }

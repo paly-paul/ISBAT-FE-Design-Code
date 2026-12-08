@@ -2,8 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
@@ -73,13 +73,9 @@ const STATUS_CONFIG: Record<
 
 export default function CwRectificationPage() {
   const permissions = usePagePermissions()
-  // ── Toast & Success Modal State ─────────────────────────────────────────────
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  // ── Popup State ─────────────────────────────────────────────────────────────
   const [successModal, setSuccessModal] = useState<{ title: string; subtitle?: string } | null>(null)
-  const showToast = (msg: string, type: string = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
+  const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Cascading Filter State ──────────────────────────────────────────────────
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
@@ -214,20 +210,20 @@ export default function CwRectificationPage() {
   // ── Handle Find Button Click ───────────────────────────────────────────────
   const handleFindSubmission = () => {
     if (!selectedStudentGuid) {
-      showToast('Select a valid student to find submission', 'info')
+      setFailureModal({ title: 'Selection Required', subtitle: 'Select a valid student to find submission.' })
       return
     }
     refetchSummary()
       .then((res) => {
         if (res.error) {
-          showToast((res.error as Error).message || 'Failed to fetch submission', 'error')
+          setFailureModal({ title: 'Fetch Failed', subtitle: (res.error as Error).message || 'Failed to fetch submission' })
         } else {
           const student = students.find(s => s.studentGuid === selectedStudentGuid)
-          showToast(`Refreshed submission for ${student?.studentName || 'Student'}`, 'success')
+          setSuccessModal({ title: 'Submission Refreshed', subtitle: `Refreshed submission for ${student?.studentName || 'Student'}.` })
         }
       })
       .catch((err) => {
-        showToast(err?.message || 'Failed to fetch submission', 'error')
+        setFailureModal({ title: 'Fetch Failed', subtitle: err?.message || 'Failed to fetch submission' })
       })
   }
 
@@ -255,7 +251,10 @@ export default function CwRectificationPage() {
           courseworkGuid: selectedCourseworkGuid,
           studentGuid: selectedStudentGuid,
         })
-        showToast(res.message || 'Submission deleted. Student can restart.', 'success')
+        setSuccessModal({
+          title: 'Submission Deleted!',
+          subtitle: res.message || 'Submission deleted. Student can restart.',
+        })
       } else if (confirmAction === 'reopen') {
         const res = await reopenMutation.mutateAsync({
           courseworkGuid: selectedCourseworkGuid,
@@ -276,7 +275,7 @@ export default function CwRectificationPage() {
         })
       }
     } catch (err: any) {
-      showToast(extractApiErrorMessage(err, 'Action failed. Please check network.'), 'error')
+      setFailureModal({ title: 'Action Failed', subtitle: extractApiErrorMessage(err, 'Action failed. Please check network.') })
     } finally {
       setConfirmAction(null)
       setReEvalReason('')
@@ -785,7 +784,7 @@ export default function CwRectificationPage() {
                 {currentQ.cwFileId ? (
                   <button
                     type="button"
-                    onClick={() => showToast(`Opening attachment S3 ID: ${currentQ.cwFileId}...`, 'info')}
+                    onClick={() => setSuccessModal({ title: 'Attachment', subtitle: `Opening attachment S3 ID: ${currentQ.cwFileId}...` })}
                     className="text-[#28357D] font-semibold hover:underline bg-transparent border-none p-0 cursor-pointer flex items-center gap-1"
                   >
                     <i className="lni lni-paperclip"></i> cw_file_{currentQ.cwFileId}.pdf
@@ -927,12 +926,18 @@ export default function CwRectificationPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
       {successModal && (
         <SuccessPopupModal
           title={successModal.title}
           subtitle={successModal.subtitle}
           onClose={() => setSuccessModal(null)}
+        />
+      )}
+      {failureModal && (
+        <FailurePopupModal
+          title={failureModal.title}
+          subtitle={failureModal.subtitle}
+          onClose={() => setFailureModal(null)}
         />
       )}
     </div>

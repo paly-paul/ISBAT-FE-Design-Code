@@ -14,14 +14,16 @@ import {
   useDownloadTranscriptPrintPdf, 
   useDownloadTranscriptPrintBulkPdf 
 } from '@/hooks/assessment/useTranscriptPrint'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 
 export default function TranscriptPrintPage() {
   const permissions = usePagePermissions()
   const [academicIntakeGuid, setAcademicIntakeGuid] = useState<string>('')
   const [programGuid, setProgramGuid] = useState<string>('')
   const [semesterGuid, setSemesterGuid] = useState<string>('')
-  const [toastMessage, setToastMessage] = useState<{ msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' } | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   const { data: intakes, isLoading: isLoadingIntakes } = useIntakesDropdown()
   const { data: programs, isLoading: isLoadingPrograms } = useProgramDropdown()
@@ -41,11 +43,6 @@ export default function TranscriptPrintPage() {
   const singlePrintMut = useDownloadTranscriptPrintPdf()
   const bulkPrintMut = useDownloadTranscriptPrintBulkPdf()
 
-  const showToast = (msg: string, type: 'success' | 'error' | 'warn' | 'info' | 'danger' = 'success') => {
-    setToastMessage({ msg, type })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
   const handlePrintSingle = (studentGuid: string, studentName: string) => {
     singlePrintMut.mutate(studentGuid, {
       onSuccess: (data: any) => {
@@ -57,10 +54,13 @@ export default function TranscriptPrintPage() {
         a.click()
         a.remove()
         window.URL.revokeObjectURL(url)
-        showToast(`Downloaded transcript for ${studentName}`)
+        setSuccessPopup({ title: 'Transcript Downloaded!', subtitle: `Downloaded transcript for ${studentName}.` })
       },
       onError: (err: any) => {
-        showToast(err?.message || (err?.code === 'forbidden' ? 'You do not have permission to print transcripts.' : 'Failed to download transcript. Please try again.'), 'error')
+        setFailurePopup({
+          title: 'Download Failed',
+          subtitle: err?.message || (err?.code === 'forbidden' ? 'You do not have permission to print transcripts.' : 'Failed to download transcript. Please try again.'),
+        })
       }
     })
   }
@@ -77,10 +77,13 @@ export default function TranscriptPrintPage() {
         a.click()
         a.remove()
         window.URL.revokeObjectURL(url)
-        showToast(`Downloaded bulk transcripts successfully`, 'success')
+        setSuccessPopup({ title: 'Transcripts Downloaded!', subtitle: 'Downloaded bulk transcripts successfully.' })
       },
       onError: (err: any) => {
-        showToast(err?.message || (err?.code === 'forbidden' ? 'You do not have permission to print transcripts.' : 'Failed to download bulk transcripts. Please try again.'), 'error')
+        setFailurePopup({
+          title: 'Bulk Download Failed',
+          subtitle: err?.message || (err?.code === 'forbidden' ? 'You do not have permission to print transcripts.' : 'Failed to download bulk transcripts. Please try again.'),
+        })
       }
     })
   }
@@ -90,7 +93,20 @@ export default function TranscriptPrintPage() {
 
   return (
     <div className="page active">
-      <Toast toast={toastMessage} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
 
       <div className="pg-hdr flex justify-between items-end">
         <div>

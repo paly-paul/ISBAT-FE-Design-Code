@@ -8,11 +8,10 @@ import DatePicker from '@/components/DatePicker'
 interface ResitConfigFormModalProps {
   isOpen: boolean
   onClose: () => void
-  showToast: (msg: string, type?: string) => void
   editingGuid: string | null
 }
 
-export function ResitConfigFormModal({ isOpen, onClose, showToast, editingGuid }: ResitConfigFormModalProps) {
+export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConfigFormModalProps) {
   const isEdit = !!editingGuid
   const { data: existingData, isLoading } = useResitConfig(editingGuid, isOpen && isEdit)
   const createMut = useCreateResitConfig()

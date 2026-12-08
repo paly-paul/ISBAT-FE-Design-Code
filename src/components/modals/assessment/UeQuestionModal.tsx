@@ -17,7 +17,6 @@ interface UeQuestionModalProps {
   defaultLevel?: number // 1 = Sec A, 2 = Sec B, 3 = Sec C
   question?: UeQuestionDto | null
   onSuccess: () => void
-  showToast: (msg: string, type?: string) => void
 }
 
 export function UeQuestionModal({
@@ -30,7 +29,6 @@ export function UeQuestionModal({
   defaultLevel = 1,
   question,
   onSuccess,
-  showToast,
 }: UeQuestionModalProps) {
   const isEdit = Boolean(question?.questionGuid)
 

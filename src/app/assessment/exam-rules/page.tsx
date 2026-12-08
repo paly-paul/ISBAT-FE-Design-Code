@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -24,7 +25,8 @@ const SECTION_TYPE_FILTERS: { label: string; value: number | undefined }[] = [
 
 export default function ExamRulesPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingGuid, setEditingGuid] = useState<string | null>(null)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
@@ -45,11 +47,6 @@ export default function ExamRulesPage() {
 
   // Dynamically calculate max sections across current page items to generate columns (minimum 3: A, B, C)
   const maxSectionsCount = Math.max(3, ...pageItems.map(r => r.sections?.length || 0))
-
-  function showToast(msg: string, type = '') {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
 
   function handleAddNew() {
     setEditingGuid(null)
@@ -76,11 +73,11 @@ export default function ExamRulesPage() {
     if (!deleteTarget) return
     try {
       await deleteMut.mutateAsync(deleteTarget.guid)
-      showToast('Exam Rule deleted successfully', 'success')
       setDeleteTarget(null)
+      setSuccessPopup({ title: 'Exam Rule Deleted', subtitle: 'Exam Rule deleted successfully.' })
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete', 'error')
       setDeleteTarget(null)
+      setFailurePopup({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete' })
     }
   }
 
@@ -215,7 +212,6 @@ export default function ExamRulesPage() {
       <ExamRuleFormModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        showToast={showToast}
         editingGuid={editingGuid}
       />
 
@@ -227,7 +223,20 @@ export default function ExamRulesPage() {
         canEdit={Boolean(permissions.edit)}
       />
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
 
       {deleteTarget && (
         <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setDeleteTarget(null)}>

@@ -8,10 +8,10 @@ interface ProjectProposalViewModalProps {
   onClose: () => void
   proposalGuid: string | null
   row?: ProjectProposalRow | null
-  onToast: (msg: string, type?: 'success' | 'error' | 'warn' | 'info') => void
+  onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void
 }
 
-export function ProjectProposalViewModal({ isOpen, onClose, proposalGuid, row, onToast }: ProjectProposalViewModalProps) {
+export function ProjectProposalViewModal({ isOpen, onClose, proposalGuid, row, onNotify }: ProjectProposalViewModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const { data: proposal, isLoading } = useQuery({
@@ -30,18 +30,18 @@ export function ProjectProposalViewModal({ isOpen, onClose, proposalGuid, row, o
       const data = await getProjectProposalSynopsis(proposalGuid)
       if (data && data.url) {
         window.open(data.url, '_blank')
-        onToast(`Synopsis download started for ${row?.studentName || proposal?.studentGuid || 'student'}`)
+        onNotify('success', 'Synopsis Download Started', `Synopsis download started for ${row?.studentName || proposal?.studentGuid || 'student'}`)
       } else {
-        onToast('No synopsis file found for this proposal.', 'warn')
+        onNotify('error', 'No Synopsis Found', 'No synopsis file found for this proposal.')
       }
     } catch (err: any) {
-      onToast(err?.message || 'Failed to download synopsis.', 'error')
+      onNotify('error', 'Download Failed', err?.message || 'Failed to download synopsis.')
     }
   }
 
   const handleUpload = () => {
     if (!proposalGuid || !selectedFile) {
-      onToast('Please select a document file to upload.', 'warn')
+      onNotify('error', 'File Required', 'Please select a document file to upload.')
       return
     }
 
@@ -50,10 +50,10 @@ export function ProjectProposalViewModal({ isOpen, onClose, proposalGuid, row, o
       {
         onSuccess: () => {
           setSelectedFile(null)
-          onToast('Document uploaded successfully!', 'success')
+          onNotify('success', 'Document Uploaded!', 'Document uploaded successfully!')
         },
         onError: (err: any) => {
-          onToast(err?.message || 'Failed to upload document.', 'error')
+          onNotify('error', 'Upload Failed', err?.message || 'Failed to upload document.')
         }
       }
     )

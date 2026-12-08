@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
@@ -45,12 +46,11 @@ function parseOutcome(result: any): { outcome: QpOutcome | null; message: string
 
 export default function UniversityExamPracticalQpPrintPage() {
   const perms = useUePrintPermissions('uepracticalqpprint')
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
 
-  const showToast = (msg: string, type = '') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
-  }
+  const showSuccess = (title: string, subtitle: string) => setSuccessPopup({ title, subtitle })
+  const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
   // Dropdown States
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
@@ -178,23 +178,23 @@ export default function UniversityExamPracticalQpPrintPage() {
       }
 
       if (outcome === 'ExamRuleNotSet') {
-        showToast(message || 'University Exam not yet Scheduled!!', 'error')
+        showFailure('University Exam Not Scheduled', message || 'University Exam not yet Scheduled!!')
         return
       }
 
       if (outcome === 'QuestionsNotAvailable') {
-        showToast(message || 'Questions are not yet uploaded!!', 'error')
+        showFailure('Questions Not Uploaded', message || 'Questions are not yet uploaded!!')
         return
       }
 
       if (outcome === 'Printed' || outcome === 'Reprinted') {
-        showToast(message || (outcome === 'Reprinted' ? 'Question Paper Reprinted!' : 'Question Paper Generated!'), 'success')
+        showSuccess('Question Paper Ready', message || (outcome === 'Reprinted' ? 'Question Paper Reprinted!' : 'Question Paper Generated!'))
         return
       }
 
-      showToast(message || 'Question Paper Generated!', 'success')
+      showSuccess('Question Paper Ready', message || 'Question Paper Generated!')
     } catch (err: any) {
-      showToast(err.message || 'Failed to print practical QP', 'error')
+      showFailure('Could Not Print Practical QP', err.message || 'Failed to print practical QP')
     }
   }
 
@@ -210,10 +210,10 @@ export default function UniversityExamPracticalQpPrintPage() {
         return
       }
       if (res.data === true || confirm) {
-        showToast(res.message || 'Deleted successfully!', 'success')
+        showSuccess('Question Paper Deleted', res.message || 'Deleted successfully!')
       }
     } catch (err: any) {
-      showToast(err?.message || 'Could not delete....!', 'error')
+      showFailure('Could Not Delete Question Paper', err?.message || 'Could not delete question paper.')
     }
   }
 
@@ -234,7 +234,7 @@ export default function UniversityExamPracticalQpPrintPage() {
         return
       } catch (getErr: any) {
         if (!perms.canPrint) {
-          showToast(getErr?.message || 'Question paper is not available for download.', 'error')
+          showFailure('Download Failed', getErr?.message || 'Question paper is not available for download.')
           return
         }
         // If questions haven't been printed yet (returns 404), seamlessly generate and download per MD flow
@@ -253,7 +253,7 @@ export default function UniversityExamPracticalQpPrintPage() {
       }
 
       if (outcome === 'ExamRuleNotSet' || outcome === 'QuestionsNotAvailable') {
-        showToast(message || 'Questions are not yet available for this unit.', 'error')
+        showFailure('Question Paper Unavailable', message || 'Questions are not yet available for this unit.')
         return
       }
 
@@ -264,9 +264,9 @@ export default function UniversityExamPracticalQpPrintPage() {
         const { blob, filename } = await dlPracticalWordMut.mutateAsync(req)
         downloadFile(blob, filename, 'Practical_QuestionPaper.doc')
       }
-      if (message) showToast(message, 'success')
+      if (message) showSuccess('Document Ready', message)
     } catch (innerErr: any) {
-      showToast(innerErr?.message || 'Failed to download document', 'error')
+      showFailure('Download Failed', innerErr?.message || 'Failed to download document')
     }
   }
 
@@ -447,7 +447,20 @@ export default function UniversityExamPracticalQpPrintPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

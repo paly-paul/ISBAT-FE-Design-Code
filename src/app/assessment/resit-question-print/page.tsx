@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { Toast } from '@/components/Toast'
+import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
@@ -72,13 +73,11 @@ function parseOutcome(result: any): { outcome: ResitQpOutcome | null; message: s
 
 export default function ResitQuestionPrintPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
 
-  const showToast = (msg: string, type = '') => {
-    setToast({ msg, type })
-    window.setTimeout(() => setToast(null), 3500)
-  }
+  const showSuccess = (title: string, subtitle: string) => setSuccessPopup({ title, subtitle })
+  const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
   // Dropdown States
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
@@ -203,7 +202,7 @@ export default function ResitQuestionPrintPage() {
     setSelectedIntakeGuid(guid)
     setSelectedCourseUnitGuid('')
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
   }
 
   const handleProgramChange = (guid: string) => {
@@ -211,20 +210,20 @@ export default function ResitQuestionPrintPage() {
     setSelectedSemesterGuid('')
     setSelectedCourseUnitGuid('')
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
   }
 
   const handleSemesterChange = (guid: string) => {
     setSelectedSemesterGuid(guid)
     setSelectedCourseUnitGuid('')
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
   }
 
   const handleCourseUnitChange = (guid: string) => {
     setSelectedCourseUnitGuid(guid)
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
   }
 
   const reset = () => {
@@ -233,7 +232,7 @@ export default function ResitQuestionPrintPage() {
     setSelectedCourseUnitGuid('')
     setSelectedQPIntakeGuid('')
     setCombinedType('Theory')
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction(null)
     if (currentIntake?.intakeGuid) {
       setSelectedIntakeGuid(currentIntake.intakeGuid)
@@ -264,7 +263,7 @@ export default function ResitQuestionPrintPage() {
   // 1. Booklet Print (POST /resit-booklet -> confirm if needed -> GET /resit-booklet/pdf)
   const handleBookletPrint = async (confirm = false) => {
     if (!canPrintBooklet || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('booklet')
     try {
       const result = await printBookletMut.mutateAsync(buildRequest(confirm))
@@ -278,14 +277,12 @@ export default function ResitQuestionPrintPage() {
       }
       const file = await dlBookletPdfMut.mutateAsync(buildRequest())
       downloadFile(file.blob, file.filename, 'Booklet.pdf')
-      showToast(
-        result.message || (result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet downloaded successfully.'),
-        'success'
+      showSuccess(
+        'Booklet Ready',
+        result.message || (result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet downloaded successfully.')
       )
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print booklet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Booklet', extractApiErrorMessage(error, 'Failed to print booklet.'))
     } finally {
       setActiveAction(null)
     }
@@ -295,7 +292,7 @@ export default function ResitQuestionPrintPage() {
   const handleQuestionPaperPrint = async (format: 'word' | 'pdf', confirm = false) => {
     const allowed = format === 'word' ? canPrintQuestionPaperWord : canPrintQuestionPaperPdf
     if (!allowed || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction(format === 'word' ? 'qp-word' : 'qp-pdf')
     try {
       const req = buildRequest(confirm)
@@ -314,19 +311,14 @@ export default function ResitQuestionPrintPage() {
         return
       }
       if (outcome === 'ScheduleNotSet') {
-        const msg = message || 'Resit Exam not yet Scheduled/Exam Rule not yet set!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('Resit Exam Not Scheduled', message || 'Resit Exam not yet Scheduled/Exam Rule not yet set!!')
         return
       }
       if (outcome === 'QuestionsNotAvailable') {
-        const msg = message || 'Questions are not yet uploaded!!'
-        setValidationError(msg)
-        showToast(msg, 'error')
+        showFailure('Questions Not Uploaded', message || 'Questions are not yet uploaded!!')
         return
       }
       if (outcome === 'Printed' || outcome === 'Reprinted') {
-        setValidationError(null)
         if (format === 'pdf') {
           const file = isPractical
             ? await dlPracticalPdfMut.mutateAsync(buildRequest())
@@ -338,21 +330,17 @@ export default function ResitQuestionPrintPage() {
             : await dlTheoryWordMut.mutateAsync(buildRequest())
           downloadFile(file.blob, file.filename, 'QuestionPaper.doc')
         }
-        showToast(
-          message || (outcome === 'Reprinted' ? 'Question paper reprinted successfully.' : 'Question paper downloaded successfully.'),
-          'success'
+        showSuccess(
+          'Question Paper Ready',
+          message || (outcome === 'Reprinted' ? 'Question paper reprinted successfully.' : 'Question paper downloaded successfully.')
         )
         return
       }
 
       // Any outcome not listed above is a backend validation outcome; show its message
-      const fallbackMsg = message || 'Question paper could not be generated.'
-      setValidationError(fallbackMsg)
-      showToast(fallbackMsg, 'error')
+      showFailure('Could Not Print Question Paper', message || 'Question paper could not be generated.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to print question paper.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Print Question Paper', extractApiErrorMessage(error, 'Failed to print question paper.'))
     } finally {
       setActiveAction(null)
     }
@@ -361,7 +349,7 @@ export default function ResitQuestionPrintPage() {
   // 3. Delete Question Paper (DELETE /resit-question-print/{theory|practical} with confirm=false -> confirm=true)
   const handleQuestionPaperDelete = async (confirm = false) => {
     if (!canDeleteQuestionPaper || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('qp-delete')
     try {
       const req = buildRequest(confirm)
@@ -378,12 +366,10 @@ export default function ResitQuestionPrintPage() {
         return
       }
       if (res.data === true || confirm) {
-        showToast(res.message || 'Deleted successfully......!', 'success')
+        showSuccess('Question Paper Deleted', res.message || 'Question paper deleted successfully.')
       }
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Could not delete....!')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Could Not Delete Question Paper', extractApiErrorMessage(error, 'Could not delete question paper.'))
     } finally {
       setActiveAction(null)
     }
@@ -394,17 +380,15 @@ export default function ResitQuestionPrintPage() {
   // been printed; the server's message is shown as-is).
   const handleAnswerKeyDownload = async () => {
     if (!canGetAnswerKey || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('answer-key')
     const label = isPractical ? 'Practical' : 'Theory'
     try {
       const file = await (isPractical ? dlPracticalAnswerKeyMut : dlAnswerKeyMut).mutateAsync(buildRequest())
       downloadFile(file.blob, file.filename, isPractical ? 'ResitPracticalAnswerKey.pdf' : 'AnswerKey.pdf')
-      showToast(`${label} answer key downloaded successfully.`, 'success')
+      showSuccess('Answer Key Downloaded', `${label} answer key downloaded successfully.`)
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, `Failed to download ${label.toLowerCase()} answer key.`)
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, `Failed to download ${label.toLowerCase()} answer key.`))
     } finally {
       setActiveAction(null)
     }
@@ -413,16 +397,14 @@ export default function ResitQuestionPrintPage() {
   // 5. Download Attendance Sheet
   const handleAttendanceDownload = async () => {
     if (!canGetAttendance || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('attendance')
     try {
       const file = await dlAttendanceMut.mutateAsync(buildRequest())
       downloadFile(file.blob, file.filename, 'AttendanceSheet.pdf')
-      showToast('Attendance sheet downloaded successfully.', 'success')
+      showSuccess('Attendance Sheet Downloaded', 'Attendance sheet downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download attendance sheet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download attendance sheet.'))
     } finally {
       setActiveAction(null)
     }
@@ -431,16 +413,14 @@ export default function ResitQuestionPrintPage() {
   // 6. Download Cover Letter
   const handleCoverLetterDownload = async () => {
     if (!canGetCoverLetter || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('cover')
     try {
       const file = await dlCoverMut.mutateAsync(buildRequest())
       downloadFile(file.blob, file.filename, 'CoverLetter.pdf')
-      showToast('Cover letter downloaded successfully.', 'success')
+      showSuccess('Cover Letter Downloaded', 'Cover letter downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download cover letter.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download cover letter.'))
     } finally {
       setActiveAction(null)
     }
@@ -449,16 +429,14 @@ export default function ResitQuestionPrintPage() {
   // 7. Download Consolidated Mark Sheet
   const handleConsolidatedMarkSheetDownload = async () => {
     if (!canGetConsolidated || isWorking) return
-    setValidationError(null)
+    setFailurePopup(null)
     setActiveAction('consolidated')
     try {
       const file = await dlConsolidatedMut.mutateAsync(buildRequest())
       downloadFile(file.blob, file.filename, 'ConsolidatedMarkSheet.pdf')
-      showToast('Consolidated mark sheet downloaded successfully.', 'success')
+      showSuccess('Consolidated Mark Sheet Downloaded', 'Consolidated mark sheet downloaded successfully.')
     } catch (error: any) {
-      const errMsg = extractApiErrorMessage(error, 'Failed to download consolidated mark sheet.')
-      setValidationError(errMsg)
-      showToast(errMsg, 'error')
+      showFailure('Download Failed', extractApiErrorMessage(error, 'Failed to download consolidated mark sheet.'))
     } finally {
       setActiveAction(null)
     }
@@ -550,7 +528,7 @@ export default function ResitQuestionPrintPage() {
               value={selectedQPIntakeGuid}
               onChange={guid => {
                 setSelectedQPIntakeGuid(guid)
-                setValidationError(null)
+                setFailurePopup(null)
               }}
               disabled={intakesLoading}
               options={(intakes ?? []).map(i => ({
@@ -572,31 +550,13 @@ export default function ResitQuestionPrintPage() {
                   checked={combinedType === type}
                   onChange={() => {
                     setCombinedType(type)
-                    setValidationError(null)
+                    setFailurePopup(null)
                   }}
                   className="w-4 h-4 text-primary"
                 />
                 {type}
               </label>
             ))}
-          </div>
-        )}
-
-        {/* Real Backend API Validation Banner */}
-        {validationError && (
-          <div className="mx-5 mb-4 p-3.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
-              <span className="font-medium">{validationError}</span>
-            </div>
-            <button
-              type="button"
-              className="text-red-400 hover:text-red-700 p-1 rounded transition-colors"
-              onClick={() => setValidationError(null)}
-              title="Dismiss"
-            >
-              <i className="lni lni-close text-xs" />
-            </button>
           </div>
         )}
 
@@ -732,7 +692,20 @@ export default function ResitQuestionPrintPage() {
         </div>
       )}
 
-      <Toast toast={toast} />
+      {successPopup && (
+        <SuccessPopupModal
+          title={successPopup.title}
+          subtitle={successPopup.subtitle}
+          onClose={() => setSuccessPopup(null)}
+        />
+      )}
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Pagination } from '@/components/Pagination'
-import { Toast } from '@/components/Toast'
+import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useResitConfigsDropdown } from '@/hooks/assessment/useResitConfigs'
@@ -56,8 +56,7 @@ function PercentBar({ mark, max }: { mark: number | null | undefined; max: numbe
 
 export default function ResitIaResultsPage() {
   const permissions = usePagePermissions()
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // ── Filters ──────────────────────────────────────────────────────────────
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -174,7 +173,10 @@ export default function ResitIaResultsPage() {
   const resultsNotFound = resultsQuery.isError && (resultsQuery.error as { code?: string } | null)?.code === 'not_found'
   useEffect(() => {
     if (!resultsNotFound) return
-    showToast(errMsg(resultsQuery.error, 'Resit not found for the selected academic session.'), 'error')
+    setFailurePopup({
+      title: 'Resit Not Found',
+      subtitle: errMsg(resultsQuery.error, 'Resit not found for the selected academic session.'),
+    })
     refetchResits()
     setResitConfigGuid('')
     setCourseUnitFilter([])
@@ -199,7 +201,7 @@ export default function ResitIaResultsPage() {
       const type = category === 1 ? 'ClassTest' : 'CourseWork'
       saveBlob(writeWorkbook('Resit IA Result', [header, ...body]), `Resit_IA_Result_${type}_${intake?.intakeCode ?? 'session'}.xlsx`)
     } catch (err) {
-      showToast(errMsg(err, 'Could not export the results.'), 'error')
+      setFailurePopup({ title: 'Export Failed', subtitle: errMsg(err, 'Could not export the results.') })
     } finally {
       setExporting(false)
     }
@@ -363,7 +365,13 @@ export default function ResitIaResultsPage() {
           )}
         </div>
       </div>
-      <Toast toast={toast} />
+      {failurePopup && (
+        <FailurePopupModal
+          title={failurePopup.title}
+          subtitle={failurePopup.subtitle}
+          onClose={() => setFailurePopup(null)}
+        />
+      )}
     </>
   )
 }
