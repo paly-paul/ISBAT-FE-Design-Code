@@ -458,10 +458,10 @@ export default function AssessmentDashboardPage() {
               TAB 1: OVERVIEW
               --------------------------------------------------------------- */}
           {effectiveTab === 'overview' && (
-            <div key="overview" className="p-6 flex flex-col gap-6 tab-panel-in">
+            <div key="overview" className="p-5 flex flex-col gap-5 tab-panel-in">
               {/* Totals Section (Admin / Registrar / Dean) */}
               {showTotalsSection && (
-                <section aria-labelledby="totals-heading" className="flex flex-col gap-3.5">
+                <section aria-labelledby="totals-heading" className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 id="totals-heading" className="text-xs font-bold uppercase tracking-wider text-g500">
                       {totalsHeading}
@@ -524,10 +524,13 @@ export default function AssessmentDashboardPage() {
 
               {/* Hall Tickets + Resit Section */}
               {(showHallTicketSection || showResitSection) && (
-                <div className="flex flex-col gap-5">
+                <div
+                  className={`grid grid-cols-1 ${showHallTicketSection && showResitSection ? 'lg:grid-cols-2' : ''
+                    } gap-5 items-stretch`}
+                >
                   {/* Hall Tickets Card */}
                   {showHallTicketSection && (
-                    <section className="rounded-xl border border-g200 bg-white overflow-hidden">
+                    <section className="rounded-xl border border-g200 bg-white overflow-hidden flex flex-col">
                       <div className="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 font-bold text-sm text-g800">
                           <i className="lni lni-ticket text-blue-600" aria-hidden="true" />
@@ -543,7 +546,7 @@ export default function AssessmentDashboardPage() {
                         </span>
                       </div>
 
-                      <div className="p-4">
+                      <div className="p-4 flex-1 flex flex-col justify-center">
                         {hallTicketQuery.isLoading ? (
                           <div className="text-sm text-g500 py-4 text-center">Loading hall ticket summary…</div>
                         ) : hallTicketQuery.isError ? (
@@ -558,18 +561,14 @@ export default function AssessmentDashboardPage() {
                         ) : !hallTicket || (hallTicket.terms?.length ?? 0) === 0 ? (
                           <div className="text-sm text-g500 py-3 text-center">No hall ticket term data available.</div>
                         ) : (
-                          <div
-                            className={`grid grid-cols-1 ${
-                              hallTicket.terms.length > 1 ? 'md:grid-cols-2' : ''
-                            } gap-4`}
-                          >
+                          <div className="flex flex-col gap-3">
                             {hallTicket.terms.map(t => {
                               const total = hallTicket.registeredStudentCount
                               const pct = total > 0 ? Math.min(100, Math.round((t.issuedCount / total) * 100)) : 0
                               return (
                                 <div
                                   key={t.term}
-                                  className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-col gap-2"
+                                  className="p-3 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-col gap-2"
                                 >
                                   <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                                     <div className="flex items-center gap-2">
@@ -606,7 +605,7 @@ export default function AssessmentDashboardPage() {
 
                   {/* Resit Summary Card */}
                   {showResitSection && (
-                    <section className="rounded-xl border border-g200 bg-white overflow-hidden">
+                    <section className="rounded-xl border border-g200 bg-white overflow-hidden flex flex-col">
                       <div className="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 font-bold text-sm text-g800">
                           <i className="lni lni-reload text-emerald-600" aria-hidden="true" />
@@ -618,9 +617,18 @@ export default function AssessmentDashboardPage() {
                         {!resitSummaryNoWindow && resitSummary && (
                           <div className="text-xs text-g600 flex items-center gap-2 flex-wrap">
                             {(resitSummary.applicationOpenDate || resitSummary.applicationCloseDate) && (
-                              <span>
-                                Window {formatShortDate(resitSummary.applicationOpenDate)} to{' '}
-                                {formatShortDate(resitSummary.applicationCloseDate)}
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50/70 border border-blue-200/70 text-g700">
+                                <i className="lni lni-calendar text-blue-600 text-[11px]" aria-hidden="true" />
+                                <span>
+                                  Window{' '}
+                                  <strong className="font-semibold text-g900">
+                                    {formatShortDate(resitSummary.applicationOpenDate)}
+                                  </strong>{' '}
+                                  to{' '}
+                                  <strong className="font-semibold text-g900">
+                                    {formatShortDate(resitSummary.applicationCloseDate)}
+                                  </strong>
+                                </span>
                               </span>
                             )}
                             {(() => {
@@ -633,14 +641,14 @@ export default function AssessmentDashboardPage() {
                         )}
                       </div>
 
-                      <div className="p-4">
+                      <div className="p-4 flex-1 flex flex-col justify-center">
                         {resitSummaryQuery.isLoading ? (
                           <div className="text-sm text-g500 py-4 text-center">Loading resit summary…</div>
                         ) : resitSummaryNoWindow ? (
-                          <div className="py-2 flex items-center justify-center gap-2 text-center flex-wrap">
+                          <div className="py-3 text-center flex flex-col gap-1 items-center">
                             <span className="text-sm font-semibold text-g800">No active window</span>
                             <span className="text-xs text-g500">
-                              — There is no active resit window in this intake.
+                              There is no active resit window in this intake.
                             </span>
                           </div>
                         ) : resitSummaryQuery.isError ? (
@@ -655,7 +663,7 @@ export default function AssessmentDashboardPage() {
                         ) : !resitSummary ? (
                           <div className="text-sm text-g500 py-3 text-center">No active window</div>
                         ) : (
-                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                          <div className="grid grid-cols-2 gap-3">
                             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
                               <div className="text-[11px] font-medium text-g500">Students applied</div>
                               <div className="text-lg font-extrabold text-g900 tabular-nums mt-0.5">
