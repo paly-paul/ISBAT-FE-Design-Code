@@ -21,7 +21,7 @@ interface EmployeePermissionsFormModalProps extends ModalProps {
 // don't always share ids (see PermissionGroup's comment in permissionGroup.ts).
 const namesOf = (gs: PermissionGroup[]) => new Set(gs.flatMap(g => g.permissions.map(p => p.permissionName)))
 
-export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, employee }: EmployeePermissionsFormModalProps) {
+export function EmployeePermissionsFormModal({ isOpen, onClose, employee }: EmployeePermissionsFormModalProps) {
   const { data: groups = [] } = usePermissionGroups()
   const { data: catalog = [] } = usePermissionCatalog()
   const { modules, sectionsByModule } = useMemo(() => catalogSections(catalog), [catalog])
@@ -153,7 +153,7 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, showToast, emplo
     assignPermissionGroups.mutate(
       { employeeGuid, permissionGroupGuids: assignedIds },
       {
-        onSuccess: () => { setSaved(true); showToast('Permissions updated successfully', 'success') },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => {
           // A missing record usually means the employee was deleted while the modal was open.
           const notFound = error instanceof AuthError && error.code === 'not_found'

@@ -22,7 +22,7 @@ interface SkillFormModalProps extends ModalProps {
 // No GetByGuid/GetById endpoint was given for this resource — same
 // row-passed exception receiptBook.ts's edit flow uses: seeded straight
 // from the already-loaded row instead of a fetch-by-guid.
-export function SkillFormModal({ isOpen, onClose, showToast, mode, skill, createSkill, updateSkill }: SkillFormModalProps) {
+export function SkillFormModal({ isOpen, onClose, mode, skill, createSkill, updateSkill }: SkillFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved]         = useState(false)
   const [failure, setFailure]     = useState<string | null>(null)
@@ -54,7 +54,7 @@ export function SkillFormModal({ isOpen, onClose, showToast, mode, skill, create
   function handleSubmit() {
     if (!validate()) return
     const input: SkillMasterInput = { skillName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Skill updated successfully' : 'Skill added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} skill. Please try again.`)
 
     if (isEdit && skill) {

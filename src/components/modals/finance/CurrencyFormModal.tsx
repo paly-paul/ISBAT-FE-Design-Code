@@ -23,7 +23,7 @@ interface CurrencyFormModalProps extends ModalProps {
   }
 }
 
-export function CurrencyFormModal({ isOpen, onClose, showToast, mode, currencyGuid, createCurrency, updateCurrency }: CurrencyFormModalProps) {
+export function CurrencyFormModal({ isOpen, onClose, mode, currencyGuid, createCurrency, updateCurrency }: CurrencyFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: currency, isLoading, isError, error } = useCurrency(isEdit ? currencyGuid : null, isEdit && isOpen)
 
@@ -77,7 +77,7 @@ export function CurrencyFormModal({ isOpen, onClose, showToast, mode, currencyGu
     if (isEdit && !currencyGuid) return
     if (!validate()) return
     const input: CurrencyInput = { currencyCode, currencyName, isDefault: isDefault ? 1 : 0 }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Currency updated successfully' : 'Currency added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
 
     if (isEdit && currencyGuid) {
       updateCurrency.mutate({ guid: currencyGuid, input }, { onSuccess, onError: handleError })

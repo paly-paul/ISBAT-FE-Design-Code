@@ -25,7 +25,7 @@ interface BankBranchFormModalProps extends ModalProps {
   }
 }
 
-export function BankBranchFormModal({ isOpen, onClose, showToast, mode, bankBranchGuid, createBankBranch, updateBankBranch }: BankBranchFormModalProps) {
+export function BankBranchFormModal({ isOpen, onClose, mode, bankBranchGuid, createBankBranch, updateBankBranch }: BankBranchFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: branch, isLoading, isError, error } = useBankBranch(isEdit ? bankBranchGuid : null, isEdit && isOpen)
   const { data: banks = [] } = useBanksDropdown()
@@ -91,7 +91,7 @@ export function BankBranchFormModal({ isOpen, onClose, showToast, mode, bankBran
       status: STATUS_VALUES[status],
       sortCode,
     }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Bank branch updated successfully' : 'Bank branch added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} bank branch. Please try again.`)
 
     if (isEdit && bankBranchGuid) {

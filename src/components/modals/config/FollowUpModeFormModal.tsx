@@ -21,7 +21,7 @@ interface FollowUpModeFormModalProps extends ModalProps {
   }
 }
 
-export function FollowUpModeFormModal({ isOpen, onClose, showToast, mode: formMode, followUpModeGuid, createFollowUpMode, updateFollowUpMode }: FollowUpModeFormModalProps) {
+export function FollowUpModeFormModal({ isOpen, onClose, mode: formMode, followUpModeGuid, createFollowUpMode, updateFollowUpMode }: FollowUpModeFormModalProps) {
   const isEdit = formMode === 'edit'
   const { data: mode, isLoading, isError, error } = useFollowUpMode(isEdit ? followUpModeGuid : null, isOpen && isEdit)
 
@@ -60,7 +60,7 @@ export function FollowUpModeFormModal({ isOpen, onClose, showToast, mode: formMo
   function handleSubmit() {
     if (!validate()) return
     const input: FollowUpModeInput = { followUpModeName }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Followup mode updated successfully' : 'Followup mode added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} followup mode. Please try again.`)
 
     if (isEdit && followUpModeGuid) {

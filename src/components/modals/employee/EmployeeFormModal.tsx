@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ModalProps } from '../types'
 import { AuthError } from '@/lib/api/client'
 import { SuccessPopup } from '../shared/SuccessPopup'
+import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import DatePicker from '@/components/DatePicker'
@@ -122,9 +123,12 @@ interface EmployeeFormModalProps extends ModalProps {
   employeeGuid: string | null
 }
 
-export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGuid }: EmployeeFormModalProps) {
+export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: EmployeeFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved] = useState(false)
+  // Save failure popup; closeForm = the employee can't be edited any more, so
+  // closing the popup closes the whole form too.
+  const [failure, setFailure] = useState<{ msg: string; closeForm?: boolean } | null>(null)
   // Bound straight to the guids POST/PUT /employees take, from the
   // department/designation dropdown endpoints (get-departments-dropdown.md /
   // get-designations-dropdown.md). Independent of each other.
@@ -293,7 +297,7 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
     setPhoto({ file, preview: URL.createObjectURL(file) })
   }
 
-  function handleClose() { setSaved(false); setErrors({}); onClose() }
+  function handleClose() { setSaved(false); setFailure(null); setErrors({}); onClose() }
 
   // Save errors per employee-create-edit-page.md. Returns true when handled.
   function handleSaveError(error: Error, fallback: string) {
@@ -307,18 +311,17 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
     if (code === 'bad_request') {
       // A picked country, designation or department no longer exists.
       departmentsQuery.refetch(); designationsQuery.refetch(); countriesQuery.refetch()
-      showToast(error.message || 'Invalid country, designation, or department.', 'error')
+      setFailure({ msg: error.message || 'Invalid country, designation, or department.' })
       return
     }
     if (code === 'not_found' && isEdit) {
       // The employee was blocked or deleted meanwhile.
       queryClient.invalidateQueries({ queryKey: ['employees'] })
-      handleClose()
-      showToast(error.message || 'This employee can no longer be edited.', 'error')
+      setFailure({ msg: error.message || 'This employee can no longer be edited.', closeForm: true })
       return
     }
     const list = error instanceof AuthError && error.errors?.length ? error.errors.join(' ') : ''
-    showToast(list || error.message || fallback, 'error')
+    setFailure({ msg: list || error.message || fallback })
   }
 
   function handleSubmit() {
@@ -358,13 +361,13 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
       updateEmployee.mutate(
         { id: employeeGuid, input },
         {
-          onSuccess: () => { setSaved(true); showToast('Employee updated successfully', 'success') },
+          onSuccess: () => setSaved(true),
           onError: (error: Error) => handleSaveError(error, 'Failed to update employee'),
         },
       )
     } else {
       createEmployee.mutate({ input, photo: photo?.file ?? null }, {
-        onSuccess: () => { setSaved(true); showToast('Employee added successfully', 'success') },
+        onSuccess: () => setSaved(true),
         onError: (error: Error) => handleSaveError(error, 'Failed to add employee'),
       })
     }
@@ -380,6 +383,20 @@ export function EmployeeFormModal({ isOpen, onClose, showToast, mode, employeeGu
             title={isEdit ? 'Employee Updated!' : 'Employee Added!'}
             subtitle={isEdit ? 'Your changes have been saved successfully.' : 'The new employee has been saved successfully.'}
             onClose={handleClose}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (failure) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <FailurePopup
+            title="Couldn't Save Employee"
+            subtitle={failure.msg}
+            onClose={() => { if (failure.closeForm) handleClose(); else setFailure(null) }}
           />
         </div>
       </div>

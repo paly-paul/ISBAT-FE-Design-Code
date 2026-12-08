@@ -26,7 +26,7 @@ interface CooperateFormModalProps extends ModalProps {
   }
 }
 
-export function CooperateFormModal({ isOpen, onClose, showToast, mode, cooperateGuid, createCooperate, updateCooperate }: CooperateFormModalProps) {
+export function CooperateFormModal({ isOpen, onClose, mode, cooperateGuid, createCooperate, updateCooperate }: CooperateFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: cooperate, isLoading, isError, error } = useCooperate(isEdit ? cooperateGuid : null, isEdit && isOpen)
 
@@ -74,7 +74,7 @@ export function CooperateFormModal({ isOpen, onClose, showToast, mode, cooperate
     // Sent trimmed: the server's uniqueness check runs on the untrimmed value
     // but saves it trimmed, so "MTN " would otherwise slip past it.
     const input: CooperateInput = { cooperateCode: cooperateCode.trim(), cooperateName: cooperateName.trim() }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Cooperate updated successfully' : 'Cooperate added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => {
       // "Cooperate already exists." — a duplicate code, fixable in the form.
       if (/already exists/i.test(error.message || '')) {

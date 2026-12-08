@@ -24,7 +24,7 @@ interface LedgerFormModalProps extends ModalProps {
   }
 }
 
-export function LedgerFormModal({ isOpen, onClose, showToast, mode, ledgerGuid, createLedger, updateLedger }: LedgerFormModalProps) {
+export function LedgerFormModal({ isOpen, onClose, mode, ledgerGuid, createLedger, updateLedger }: LedgerFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: ledger, isLoading, isError, error } = useLedger(isEdit ? ledgerGuid : null, isEdit && isOpen)
   const { data: glAccounts = [] } = useProcGlAccountsDropdown()
@@ -75,7 +75,7 @@ export function LedgerFormModal({ isOpen, onClose, showToast, mode, ledgerGuid, 
     if (isEdit && !ledgerGuid) return
     if (!validate()) return
     const input: LedgerInput = { ledgerCode, ledgerName, procGlAccountGuid: procGlAccountGuid || null }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Ledger updated successfully' : 'Ledger added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
     const onError = (error: Error) => setFailure(error.message || `Failed to ${isEdit ? 'update' : 'add'} ledger. Please try again.`)
 
     if (isEdit && ledgerGuid) {

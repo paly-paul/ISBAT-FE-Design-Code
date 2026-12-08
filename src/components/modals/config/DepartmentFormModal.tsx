@@ -33,7 +33,7 @@ interface DepartmentFormModalProps extends ModalProps {
   }
 }
 
-export function DepartmentFormModal({ isOpen, onClose, showToast, mode, department, createDepartment, updateDepartment }: DepartmentFormModalProps) {
+export function DepartmentFormModal({ isOpen, onClose, mode, department, createDepartment, updateDepartment }: DepartmentFormModalProps) {
   const isEdit = mode === 'edit'
   const [saved, setSaved]         = useState(false)
   const [failure, setFailure]     = useState<string | null>(null)
@@ -85,7 +85,7 @@ export function DepartmentFormModal({ isOpen, onClose, showToast, mode, departme
   function handleSubmit() {
     if (!validate()) return
     const input: DepartmentInput = { shortCode, deptName, employeeGuid: hod || null }
-    const onSuccess = () => { setSaved(true); showToast(isEdit ? 'Department updated successfully' : 'Department added successfully', 'success') }
+    const onSuccess = () => setSaved(true)
 
     if (isEdit && department) {
       updateDepartment.mutate({ id: String(department.intDept), input }, { onSuccess, onError: handleMutateError })

@@ -21,7 +21,7 @@ interface StreamFormModalProps extends ModalProps {
   }
 }
 
-export function StreamFormModal({ isOpen, onClose, showToast, mode, streamGuid, createStream, updateStream }: StreamFormModalProps) {
+export function StreamFormModal({ isOpen, onClose, mode, streamGuid, createStream, updateStream }: StreamFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: stream, isLoading, isError, error } = useStream(isEdit ? streamGuid : null, isOpen && isEdit)
 
@@ -68,12 +68,12 @@ export function StreamFormModal({ isOpen, onClose, showToast, mode, streamGuid, 
       updateStream.mutate(
         { guid: streamGuid, input },
         {
-          onSuccess: () => { setSaved(true); showToast('Stream updated successfully', 'success') },
+          onSuccess: () => setSaved(true),
           onError: (error: Error) => setFailure(error.message || 'Failed to update stream. Please try again.'),
         },
       )
     } else {
-      createStream.mutate(input, { onSuccess: () => { setSaved(true); showToast('Stream added successfully', 'success') } })
+      createStream.mutate(input, { onSuccess: () => setSaved(true) })
     }
   }
 
