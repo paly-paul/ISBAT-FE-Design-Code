@@ -264,11 +264,10 @@ export function DashboardStatCard({
           }
           : undefined
       }
-      className={`stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px] ${
-        interactive
-          ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-sm hover:-translate-y-0.5 transition-all group'
-          : ''
-      }`}
+      className={`stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px] ${interactive
+        ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-sm hover:-translate-y-0.5 transition-all group'
+        : ''
+        }`}
     >
       <div>
         <div className="flex items-start justify-between gap-3 min-h-[40px]">
@@ -505,18 +504,17 @@ export function DashboardSchedulesPanel({
                 onKeyDown={
                   clickable
                     ? e => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          onRowClick?.(row)
-                        }
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onRowClick?.(row)
                       }
+                    }
                     : undefined
                 }
-                className={`group flex items-center justify-between gap-3.5 p-3.5 rounded-xl border border-slate-200/80 bg-white transition-all ${
-                  clickable
-                    ? 'cursor-pointer hover:border-blue-300 hover:bg-blue-50/20'
-                    : ''
-                }`}
+                className={`group flex items-center justify-between gap-3.5 p-3.5 rounded-xl border border-slate-200/80 bg-white transition-all ${clickable
+                  ? 'cursor-pointer hover:border-blue-300 hover:bg-blue-50/20'
+                  : ''
+                  }`}
               >
                 <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/80 flex flex-col items-center justify-center shrink-0">
                   <span className="text-[9px] font-bold uppercase tracking-wider text-b700 leading-none">
@@ -556,16 +554,14 @@ export function DashboardSchedulesPanel({
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                      isPublished
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                        : 'bg-amber-50 text-amber-800 border-amber-200/80'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${isPublished
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                      : 'bg-amber-50 text-amber-800 border-amber-200/80'
+                      }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        isPublished ? 'bg-emerald-500' : 'bg-amber-500'
-                      }`}
+                      className={`w-1.5 h-1.5 rounded-full ${isPublished ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
                       aria-hidden="true"
                     />
                     {isPublished ? 'Published' : 'Not published'}
@@ -695,6 +691,17 @@ function SimpleQuestionPendingSection({
   )
 }
 
+const UE_SECTION_LABELS: Record<number, string> = {
+  1: 'Section A',
+  2: 'Section B',
+  3: 'Section C',
+}
+
+/** Maps a UE question section level (1/2/3) to its display label (Section A/B/C). */
+export function formatUeSectionLabel(level: number): string {
+  return UE_SECTION_LABELS[level] ?? `Section ${level}`
+}
+
 export function PendingQuestionsBreakdown({
   classTestQuestionsPending,
   courseworkQuestionsPending,
@@ -804,29 +811,32 @@ export function PendingQuestionsBreakdown({
                           tabIndex={interactive ? 0 : undefined}
                           onClick={interactive ? () => onOpenUeRow?.(item) : undefined}
                           onKeyDown={interactive ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenUeRow?.(item) } } : undefined}
-                          className={`flex flex-wrap items-center justify-between gap-3 px-2 py-2.5 rounded-lg ${interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
+                          className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-2 py-2.5 rounded-lg ${interactive ? 'cursor-pointer hover:bg-b50/60 transition-colors' : ''
                             }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                            <span className="font-semibold text-sm text-g900">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className="font-semibold text-sm text-g900 shrink-0">
                               {item.courseUnitCode || '—'}
                             </span>
-                            <span className="text-sm text-g600">
+                            <span
+                              className="text-sm text-g600 truncate"
+                              title={item.courseUnitName || 'Untitled Unit'}
+                            >
                               {item.courseUnitName || 'Untitled Unit'}
                             </span>
-                            <span className={`badge ${item.part === 1 ? 'badge-cyan' : 'badge-blue'}`}>
+                            <span className={`badge ${item.part === 1 ? 'badge-cyan' : 'badge-blue'} !px-2 !py-0.5 text-[11px] shrink-0`}>
                               {partLabel}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                          <div className="flex items-center gap-1 flex-nowrap shrink-0">
                             {(item.levels ?? []).map(lvl => {
                               const met = lvl.uploadedCount >= lvl.requiredCount
                               return (
                                 <span
                                   key={lvl.level}
-                                  className={`badge ${met ? 'badge-green' : 'badge-amber'} tabular-nums font-semibold`}
+                                  className={`badge ${met ? 'badge-green' : 'badge-amber'} !px-2 !py-0.5 text-[11px] whitespace-nowrap tabular-nums font-semibold`}
                                 >
-                                  L{lvl.level} {lvl.uploadedCount}/{lvl.requiredCount}
+                                  {formatUeSectionLabel(lvl.level)} {lvl.uploadedCount}/{lvl.requiredCount}
                                 </span>
                               )
                             })}

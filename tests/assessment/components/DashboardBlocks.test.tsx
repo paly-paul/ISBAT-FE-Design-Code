@@ -7,6 +7,7 @@ import {
   DashboardTabBar,
   formatScheduleTimeRange,
   formatShortDate,
+  formatUeSectionLabel,
   getDashboardExamTypeBadge,
   getMonthTile,
   getWindowCountdownLabel,
@@ -144,6 +145,7 @@ describe('DashboardBlocks — Shared UI components', () => {
             levels: [
               { level: 1, uploadedCount: 4, requiredCount: 10 },
               { level: 2, uploadedCount: 6, requiredCount: 6 },
+              { level: 3, uploadedCount: 0, requiredCount: 2 },
             ],
           },
         ]}
@@ -154,8 +156,10 @@ describe('DashboardBlocks — Shared UI components', () => {
     expect(screen.getByText('Could not check class test questions')).toBeInTheDocument()
     expect(screen.getByText('Nothing pending')).toBeInTheDocument()
     expect(screen.getByText('Theory')).toBeInTheDocument()
-    expect(screen.getByText('L1 4/10')).toBeInTheDocument()
-    expect(screen.getByText('L2 6/6')).toBeInTheDocument()
+    expect(screen.getByText('Section A 4/10')).toBeInTheDocument()
+    expect(screen.getByText('Section B 6/6')).toBeInTheDocument()
+    expect(screen.getByText('Section C 0/2')).toBeInTheDocument()
+    expect(formatUeSectionLabel(4)).toBe('Section 4')
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)

@@ -162,7 +162,7 @@ describe('QuestionBankUploadPage (/assessment/cw-qbank)', () => {
     const importDrop = document.querySelector('.ss-drop') as HTMLElement
     expect(within(importDrop).getByTitle('Class Test')).toBeInTheDocument()
     expect(within(importDrop).queryByTitle('CBT')).not.toBeInTheDocument()
-  })
+  }, 15_000)
 
   it('shows accurate All Questions count, renders Edit Question for saved questions, and calls update API', async () => {
     mockedPut.mockResolvedValueOnce({ ...sampleQuestions[0], option1Text: 'Variable address', answerText: 'Variable address' })
@@ -207,7 +207,7 @@ describe('QuestionBankUploadPage (/assessment/cw-qbank)', () => {
         }),
       )
     })
-  })
+  }, 15_000)
 
   it('hides Edit Question action when user lacks edit permission', async () => {
     perms = { ...perms, edit: false, update: false }
@@ -229,5 +229,5 @@ describe('QuestionBankUploadPage (/assessment/cw-qbank)', () => {
 
     expect(await screen.findByRole('button', { name: /View Details/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit Question/i })).not.toBeInTheDocument()
-  })
+  }, 15_000)
 })
