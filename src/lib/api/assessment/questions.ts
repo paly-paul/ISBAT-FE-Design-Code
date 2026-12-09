@@ -50,6 +50,12 @@ let mockQuestions: QuestionDto[] = []
 
 // ── API Functions ───────────────────────────────────────────────────────────
 
+function filterSingleQuestionCategories(items: QuestionBankCategory[] | null | undefined): QuestionBankCategory[] {
+  return (items ?? []).filter(
+    c => c.value !== 3 && c.name.trim().toLowerCase() !== 'class activity',
+  )
+}
+
 /**
  * Fetch fixed Category dropdown for single-question view/edit.
  */
@@ -58,12 +64,11 @@ export function getSingleQuestionCategories(): Promise<QuestionBankCategory[]> {
     return Promise.resolve([
       { value: 1, name: 'Class Test' },
       { value: 2, name: 'Course Work' },
-      { value: 3, name: 'Class Activity' },
       { value: 5, name: 'University Exam' }
     ])
   }
   return apiGet<QuestionBankCategory[]>('/api/v1/assessment/questions/categories')
-    .then(data => data ?? [])
+    .then(filterSingleQuestionCategories)
 }
 
 function parseAllowedUeTypes(val: any): number[] | null {

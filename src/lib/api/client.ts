@@ -1,3 +1,4 @@
+import { sanitizeGatewayErrorText } from '../errorMessages'
 import { loginUrlForCurrentPage } from '../loginNext'
 import { clearSessionIdentity } from '../session'
 
@@ -291,6 +292,21 @@ function extractErrorInfo(envelope: unknown): { code: string; message?: string }
   return { code: 'unknown', message: (joinedErrors || undefined) ?? (e.message?.trim() || undefined) ?? e.title ?? undefined }
 }
 
+function throwHttpEnvelopeError<T>(res: Response, envelope: ApiEnvelope<T> | null, responseText: string): never {
+  if (res.status === 429 && !envelope?.code) {
+    throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
+  }
+  const { code, message } = extractErrorInfo(envelope)
+  const fallbackText = sanitizeGatewayErrorText(responseText, res.status, res.headers?.get?.('content-type'))
+  const resolvedCode = res.status === 403 && code === 'unknown' ? 'forbidden' : code
+  throw new AuthError(
+    resolvedCode,
+    message || fallbackText || `HTTP ${res.status}`,
+    Array.isArray(envelope?.errors) ? envelope.errors : undefined,
+    res.status,
+  )
+}
+
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const { data, message } = await apiPostWithMessage<T>(path, body)
   if (data && typeof data === 'object' && !Array.isArray(data) && message) {
@@ -386,8 +402,7 @@ export async function apiPostForm<T>(path: string, formData: FormData, retried =
     return envelope.data as T
   }
 
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message || responseText || `HTTP ${res.status}`, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  throwHttpEnvelopeError(res, envelope, responseText)
 }
 
 // Same as apiPostForm, but also returns the envelope's `message` — for
@@ -426,8 +441,7 @@ export async function apiPostFormWithMessage<T>(path: string, formData: FormData
     return { data: envelope.data as T, message: envelope.message }
   }
 
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message || responseText || `HTTP ${res.status}`, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  throwHttpEnvelopeError(res, envelope, responseText)
 }
 
 // multipart/form-data variant of apiPut — mirrors apiPostForm for endpoints
@@ -471,8 +485,7 @@ export async function apiPutForm<T>(path: string, formData: FormData, retried = 
     return envelope.data as T
   }
 
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message || responseText || `HTTP ${res.status}`)
+  throwHttpEnvelopeError(res, envelope, responseText)
 }
 
 export async function apiPut<T>(path: string, body: unknown, retried = false): Promise<T> {
@@ -509,8 +522,7 @@ export async function apiPut<T>(path: string, body: unknown, retried = false): P
     return envelope.data as T
   }
 
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message || responseText || `HTTP ${res.status}`, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  throwHttpEnvelopeError(res, envelope, responseText)
 }
 
 export async function apiPatch<T>(path: string, body: unknown, retried = false): Promise<T> {
