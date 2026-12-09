@@ -210,12 +210,11 @@ function DiscountAllocationContent() {
   const assignDiscount = useAssignStudentDiscount()
   const updateDiscount = useUpdateStudentDiscount()
   const cancelDiscount = useCancelStudentDiscount()
-  // Corporate is a dropdown sourced from Finance's own Cooperates catalogue
-  // (/finance/cooperates) rather than free text — the value stored/sent as
-  // `cop` is the cooperate's GUID (confirmed 2026-09-02 — a cooperate NAME
-  // sent as `cop` 400'd on assign; the field wants cooperateGuid). The list
-  // itself is loaded further down, once it's known whether a corporate
-  // discount is involved.
+  // Corporate is a dropdown sourced from Finance's Cooperates dropdown
+  // (/finance/cooperates/dropdown) — the value sent is `cooperateGuid`
+  // (student-discount-page.md; the old numeric `cop` is gone from the
+  // assign/update payloads and responses). The list itself is loaded further
+  // down, once it's known whether a corporate discount is involved.
 
   const [editing, setEditing] = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
@@ -256,10 +255,12 @@ function DiscountAllocationContent() {
   // Validator (post-assign-student-discount.md, put-student-discount.md) —
   // identical except that only assign takes a discountGuid. Amount/% are
   // read-only (copied from the discount), so a failure there points at the
-  // discount's own configuration rather than anything typed here.
-  function validateTerms(requireDiscount: boolean): Record<string, string> {
+  // discount's own configuration rather than anything typed here. A corporate
+  // discount needs its sponsor on assign and on every update.
+  function validateTerms(requireDiscount: boolean, requireCorporate: boolean): Record<string, string> {
     const e: Record<string, string> = {}
     if (requireDiscount && !discountChoice) e.discountGuid = 'Please select a discount.'
+    if (requireCorporate && !corporate.trim()) e.cooperateGuid = 'This discount requires a corporate sponsor.'
     const amt = amtPer.trim() ? Number(amtPer) : null
     if (amt != null && isNaN(amt)) e.amtPer = 'Amount/Percentage must be a number.'
     else if (amt != null && amt <= 0) e.amtPer = 'Amount/Percentage must be greater than 0.'
@@ -273,6 +274,7 @@ function DiscountAllocationContent() {
     if (/percentage|amtper|amount/i.test(msg)) return 'amtPer'
     if (/remarks/i.test(msg)) return 'remarks'
     if (/discount ?guid|select a discount/i.test(msg)) return 'discountGuid'
+    if (/corporate sponsor/i.test(msg)) return 'cooperateGuid'
     return null
   }
 
@@ -294,7 +296,7 @@ function DiscountAllocationContent() {
     if (!discountDetail) return
     setCalcType(discountDetail.calcType === CALC_TYPE_VALUES.Amount ? 'Amount' : 'Percentage')
     setAmtPer(discountDetail.amtPer != null ? String(discountDetail.amtPer) : '')
-    setCorporate(discountDetail.cop ?? '')
+    setCorporate(discountDetail.cooperateGuid ?? '')
     setRemarks(discountDetail.remarks ?? '')
     setErrors({})
     setEditing(true)
@@ -323,7 +325,7 @@ function DiscountAllocationContent() {
     if (!permissions.add) { showToast('You do not have permission to assign discounts.', 'warn'); return }
     if (!profile || !selectedApplicationGuid) { showToast('Please select a student first.', 'warn'); return }
     if (!studentGuid) { showToast("This applicant hasn't been registered as a student yet — discounts can only be assigned to enrolled students.", 'warn'); return }
-    const errs = validateTerms(true)
+    const errs = validateTerms(true, showCorporateForChoice)
     setErrors(errs)
     if (Object.keys(errs).length) { scrollToFirstError(errs); return }
     const amt = amtPer.trim() ? Number(amtPer) : null
@@ -335,10 +337,9 @@ function DiscountAllocationContent() {
           discountGuid: discountChoice,
           calcType: CALC_TYPE_VALUES[calcType],
           amtPer: amt,
-          // Only sent when the chosen discount actually wants one — see
-          // discountWantsCorporate's own comment. Sending a cop value for a
-          // discount that isn't flagged this way 400'd (confirmed live).
-          cop: showCorporateForChoice ? (corporate.trim() || null) : null,
+          // Only sent when the chosen discount is a corporate one (cop: 1);
+          // the backend ignores it for other discounts.
+          cooperateGuid: showCorporateForChoice ? (corporate.trim() || null) : null,
           // No program-scoped semester picker to build a dropdown from (see
           // AssignStudentDiscountRequest's own comment) — defaults to the
           // student's current semester off the already-loaded profile.
@@ -355,13 +356,15 @@ function DiscountAllocationContent() {
 
   function handleSaveEdit() {
     if (!permissions.edit || !studentGuid) return
-    const errs = validateTerms(false)
+    const errs = validateTerms(false, showCorporateForAssigned)
     setErrors(errs)
     if (Object.keys(errs).length) { scrollToFirstError(errs); return }
     const amt = amtPer.trim() ? Number(amtPer) : null
 
     updateDiscount.mutate(
-      { studentGuid, payload: { calcType: CALC_TYPE_VALUES[calcType], amtPer: amt, cop: showCorporateForAssigned ? (corporate.trim() || null) : null, remarks: remarks.trim() || null } },
+      // cooperateGuid is prefilled from the Get response in startEdit() and
+      // sent on every update of a corporate discount, even when unchanged.
+      { studentGuid, payload: { calcType: CALC_TYPE_VALUES[calcType], amtPer: amt, cooperateGuid: showCorporateForAssigned ? (corporate.trim() || null) : null, remarks: remarks.trim() || null } },
       {
         onSuccess: () => { setEditing(false); setResult({ ok: true, title: 'Discount Updated!', msg: 'Your changes have been saved successfully.' }) },
         onError: (error: Error) => showServerError(error, 'Could not update discount.', "Couldn't Update Discount"),
@@ -429,15 +432,11 @@ function DiscountAllocationContent() {
   const chosenIsOneSemester = chosenDiscount?.carryForward === false
   const busy = assignDiscount.isPending || updateDiscount.isPending || cancelDiscount.isPending
 
-  // The Corporate field only applies to discounts flagged as corporate/
-  // agent discounts on the Finance discount record itself — Discount.cop
-  // (finance/discount.ts) is that flag, "1" meaning yes (confirmed
-  // 2026-09-02: sending a `cop` value on the assign/update payload for a
-  // discount NOT flagged this way 400'd; the field is only accepted at all
-  // when the underlying discount calls for it). Not the same `cop` as the
-  // one on the *assignment* (StudentDiscountDto.cop / this form's own
-  // `corporate` state) — that one holds the chosen cooperateGuid, this one
-  // is just a yes/no switch on the discount definition.
+  // The Corporate field only applies to discounts flagged as corporate on
+  // the Finance discount record itself — Discount.cop (finance/discount.ts)
+  // is that flag, 1 meaning yes (unchanged by the cooperateGuid switch). The
+  // chosen sponsor is a separate value: this form's `corporate` state, sent
+  // as cooperateGuid.
   const discountWantsCorporate = (d: { cop: string | null } | undefined) => String(d?.cop ?? '') === '1'
   const showCorporateForChoice = discountWantsCorporate(chosenDiscount)
   const assignedDiscount = discountDetail ? discountCatalogue.find(d => d.discountGuid === discountDetail.discountGuid) : undefined
@@ -675,13 +674,14 @@ function DiscountAllocationContent() {
                         discountWantsCorporate's own comment above. */}
                     {showCorporateForChoice && (
                       <div className="fg mb-[14px]">
-                        <div className="lbl">Corporate <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>
+                        <div className="lbl">Corporate <span className="req">*</span></div>
                         <SearchSelect
                           placeholder="— Select Corporate —"
                           options={cooperates.map(c => ({ value: c.cooperateGuid, label: `${c.cooperateCode} — ${c.cooperateName}` }))}
                           value={corporate}
-                          onChange={setCorporate}
+                          onChange={v => { setCorporate(v); clearError('cooperateGuid') }}
                         />
+                        {fieldErr('cooperateGuid')}
                       </div>
                     )}
                     <div className="fg mb-4">
@@ -720,7 +720,7 @@ function DiscountAllocationContent() {
                       <div className="receipt-row"><span className="text-muted">Applies to</span><span>{semName ? `${semName} only` : 'This semester only'}</span></div>
                     )}
                     {showCorporateForAssigned && (
-                      <div className="receipt-row"><span className="text-muted">Corporate</span><span>{discountDetail.cop ? (cooperates.find(c => c.cooperateGuid === discountDetail.cop)?.cooperateName ?? discountDetail.cop) : '—'}</span></div>
+                      <div className="receipt-row"><span className="text-muted">Corporate</span><span>{discountDetail.cooperateGuid ? [discountDetail.cooperateCode, discountDetail.cooperateName].filter(Boolean).join(' — ') || '—' : '—'}</span></div>
                     )}
                     <div className="receipt-row"><span className="text-muted">Remarks</span><span>{discountDetail.remarks ?? '—'}</span></div>
 
@@ -779,13 +779,14 @@ function DiscountAllocationContent() {
                     </div>
                     {showCorporateForAssigned && (
                       <div className="fg mb-[14px]">
-                        <div className="lbl">Corporate <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>
+                        <div className="lbl">Corporate <span className="req">*</span></div>
                         <SearchSelect
                           placeholder="— Select Corporate —"
                           options={cooperates.map(c => ({ value: c.cooperateGuid, label: `${c.cooperateCode} — ${c.cooperateName}` }))}
                           value={corporate}
-                          onChange={setCorporate}
+                          onChange={v => { setCorporate(v); clearError('cooperateGuid') }}
                         />
+                        {fieldErr('cooperateGuid')}
                       </div>
                     )}
                     <div className="fg mb-4">

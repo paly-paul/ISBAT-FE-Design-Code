@@ -23,7 +23,11 @@ export interface StudentDiscountDto {
   discountName: string
   calcType: number | null
   amtPer: number | null
-  cop: string | null
+  // Corporate sponsor (get-student-discount.md): replaces the old numeric
+  // `cop`. All three are null when there's no sponsor.
+  cooperateGuid: string | null
+  cooperateCode: string | null
+  cooperateName: string | null
   discountStatus: number
   discountEffectiveFromSemesterGuid: string | null
   discountCancelledAtSemesterGuid: string | null
@@ -80,7 +84,8 @@ export interface AssignStudentDiscountRequest {
   discountGuid: string
   calcType?: number | null
   amtPer?: number | null
-  cop?: string | null
+  // Required for a corporate discount (discount cop: 1); ignored otherwise.
+  cooperateGuid?: string | null
   // Nullable and unvalidated per the docs, but "behaviour when omitted is
   // decided by resolution logic in Finance" — sent explicitly. There's no
   // program-scoped semester list available from StudentDto/StudentDetailDto
@@ -94,7 +99,9 @@ export interface AssignStudentDiscountRequest {
 export interface UpdateStudentDiscountRequest {
   calcType?: number | null
   amtPer?: number | null
-  cop?: string | null
+  // Required for a corporate discount on every update, even when the sponsor
+  // isn't changing; ignored otherwise.
+  cooperateGuid?: string | null
   remarks?: string | null
 }
 
@@ -124,7 +131,9 @@ export function assignStudentDiscount(studentGuid: string, payload: AssignStuden
         discountName: discount?.discountName ?? '',
         calcType: payload.calcType ?? null,
         amtPer: payload.amtPer ?? null,
-        cop: payload.cop ?? null,
+        cooperateGuid: payload.cooperateGuid ?? null,
+        cooperateCode: null,
+        cooperateName: null,
         discountStatus: oneSemester ? DISCOUNT_STATUS_VALUES.Cancelled : DISCOUNT_STATUS_VALUES.Active,
         discountEffectiveFromSemesterGuid: payload.effectiveFromSemesterGuid,
         discountCancelledAtSemesterGuid: oneSemester ? payload.effectiveFromSemesterGuid : null,

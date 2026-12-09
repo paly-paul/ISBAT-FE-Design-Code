@@ -803,7 +803,7 @@ export default function PaymentConsolePage() {
   // Sent with the Payment Date and Currency Received, and refetched when
   // either changes (2026-12-01): the figures are for that date, and each
   // ledger carries inSelectedCurrency amounts for the Fee Breakdown.
-  const { data: currentSemesterPayable, isLoading: isLedgersLoading } = useCurrentSemesterPayable(selectedApplicationGuid, !!selectedApplicationGuid, studentGuid, payDate || null, currencyGuid || null)
+  const { data: currentSemesterPayable, isLoading: isLedgersLoading, isPlaceholderData: isPayablePlaceholder } = useCurrentSemesterPayable(selectedApplicationGuid, !!selectedApplicationGuid, studentGuid, payDate || null, currencyGuid || null)
   const currentLedgers = currentSemesterPayable?.ledgers ?? []
   // Current semester paid up → the cashier can bill the next semester that
   // still owes. This only changes which ledgers Fee Breakdown shows: the
@@ -868,18 +868,24 @@ export default function PaymentConsolePage() {
   // "Convert to Currency" picker above the ledger table in favour of
   // reusing that one field, rather than asking the cashier to keep two
   // currency pickers in sync on one form.
+  //
+  // Default (payment-console-page.md step 3, Currency Received default): the
+  // student's fee-structure currency, as current-semester-payable returns it
+  // (feeStructureCurrencyGuid) on the call made without a currencyGuid.
+  // Picking it changes the query key, so the endpoint is called again with
+  // that currencyGuid (the converted amounts are null until it's sent), and
+  // the exchange rate check and preview run off it as for a cashier's pick.
+  // Null fields (or a 404 "No outstanding ledgers found.") leave the dropdown
+  // unselected. Once the cashier picks a currency it is never overwritten;
+  // the flag clears when the form is reset.
+  const currencyTouchedRef = useRef(false)
   useEffect(() => {
-    if (currencies.length === 0) return
-    if (currencyGuid && currencies.some(c => c.currencyGuid === currencyGuid)) return
-    // Always Finance's default currency (UGX) on a fresh form — the first
-    // payment, after a payment, and after New Payment alike — same as the
-    // Other Payment tab's otherCurrencyGuid default below. It used to prefer
-    // the currency the student's ledgers are billed in, which only ever won
-    // after New Payment (by then the ledgers had loaded), so a USD-billed
-    // student's second payment silently started on USD. Only runs when the
-    // selection is empty/no longer valid, so it never fights the cashier's pick.
-    setCurrencyGuid(getDefaultFinanceCurrencyGuid(currencies))
-  }, [currencies, currencyGuid])
+    if (currencyGuid || currencyTouchedRef.current) return
+    // Placeholder data is the previous student's or date's — not this one's.
+    if (!currentSemesterPayable || isPayablePlaceholder) return
+    const feeCurrencyGuid = currentSemesterPayable.feeStructureCurrencyGuid
+    if (feeCurrencyGuid && currencies.some(c => c.currencyGuid === feeCurrencyGuid)) setCurrencyGuid(feeCurrencyGuid)
+  }, [currentSemesterPayable, isPayablePlaceholder, currencies, currencyGuid])
   // Converts Scheduled Bill/Outstanding (regardless of a given ledger's own
   // original currency) into whichever currency is picked above — per
   // request (2026-09-04). Scheduled Amt and Paid deliberately do NOT
@@ -1345,6 +1351,7 @@ export default function PaymentConsolePage() {
   function resetPaymentForm() {
     setAmount('')
     setCurrencyGuid('')
+    currencyTouchedRef.current = false
     setPayDate(todayYmd())
     setPayType('1')
     setReceiptBookGuid('')
@@ -1748,6 +1755,7 @@ export default function PaymentConsolePage() {
           // the fresh receipt.
           setAmount('')
           setCurrencyGuid('')
+          currencyTouchedRef.current = false
           // No success popup or toast for tuition — the receipt card below
           // already shows the same figures and notices (see the receiptRef
           // effect, which scrolls to it).
@@ -3272,7 +3280,7 @@ export default function PaymentConsolePage() {
                                 placeholder="— Select Currency —"
                                 options={currencies.map(c => ({ value: c.currencyGuid, label: `${c.currencyCode} — ${c.currencyName}` }))}
                                 value={currencyGuid}
-                                onChange={v => { setCurrencyGuid(v); clearPayError('currencyGuid') }}
+                                onChange={v => { currencyTouchedRef.current = true; setCurrencyGuid(v); clearPayError('currencyGuid') }}
                               />
                               {payErr('currencyGuid')}
                             </div>
