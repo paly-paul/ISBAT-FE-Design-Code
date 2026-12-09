@@ -73,6 +73,22 @@ const COUNTRY_CODES  = [
   { value: '+1',   label: '+1 · USA/Canada' },
 ]
 
+// The application has one free-text phone field and no separate dial code
+// (post-application-general.md), so the code is saved with the number —
+// "+254 712345678" — and Vetting shows it exactly as entered. Reading it
+// back splits off a known code: written with "+", or a bare 11+ digit number
+// that starts with one (e.g. "256772100038"). Anything else is the number
+// alone (code: null), so the picker keeps its default.
+const DIAL_CODES_LONGEST_FIRST = COUNTRY_CODES.map(c => c.value).sort((a, b) => b.length - a.length)
+function splitSavedPhone(raw: string | null | undefined): { code: string | null; number: string } {
+  const compact = (raw ?? '').replace(/[\s-]/g, '')
+  if (!compact || compact === 'null') return { code: null, number: '' }
+  const digits = compact.replace(/^\+/, '')
+  const code = DIAL_CODES_LONGEST_FIRST.find(c => digits.startsWith(c.slice(1)))
+  if (code && (compact.startsWith('+') || digits.length >= 11)) return { code, number: digits.slice(code.length - 1) }
+  return { code: null, number: digits }
+}
+
 interface QualRow {
   id: number
   institution: string
@@ -413,7 +429,9 @@ export default function FilingPage() {
     setCountryGuid(a.countryGuid ?? '')
     setNationalId(a.nationalId ?? '')
     setEmail(a.emailId ?? '')
-    setPhone(a.phone ?? '')
+    const savedPhone = splitSavedPhone(a.phone)
+    setPhone(savedPhone.number)
+    setPhoneCode(savedPhone.code ?? '+256')
     setPassportNo(a.passportNo ?? '')
     setIsRefugee(a.refugee === 1)
     setRefugeeId(a.refugeeId ?? '')
@@ -612,7 +630,11 @@ export default function FilingPage() {
       if (!firstName && orNull(applicationDetail.firstName)) setFirstName(applicationDetail.firstName as string)
       if (!lastName && orNull(applicationDetail.lastName)) setLastName(applicationDetail.lastName as string)
       if (!email && orNull(applicationDetail.emailId)) setEmail(applicationDetail.emailId as string)
-      if (!phone && orNull(applicationDetail.phone)) setPhone(applicationDetail.phone as string)
+      if (!phone && orNull(applicationDetail.phone)) {
+        const savedPhone = splitSavedPhone(applicationDetail.phone)
+        setPhone(savedPhone.number)
+        if (savedPhone.code) setPhoneCode(savedPhone.code)
+      }
       if (!dob && applicationDetail.dob) setDob(applicationDetail.dob.slice(0, 10))
       // by-payment can send only genderLabel ("Female"/"Male") with no
       // numeric gender — fall back to the label so the field isn't left blank.
@@ -733,7 +755,9 @@ export default function FilingPage() {
         lastName: lastName.trim() || null,
         gender: genderToCode(gender),
         countryGuid: countryGuid || null,
-        phone: phone.trim() || null,
+        // Saved with its dial code (see splitSavedPhone) so Vetting shows the
+        // number exactly as entered, not as a Ugandan one.
+        phone: phone.trim() ? `${phoneCode} ${phone.trim()}` : null,
         nationalId: nationalId.trim() || null,
         nationalIdFile,
         passportNo: passportNo.trim() || null,
@@ -1709,7 +1733,7 @@ export default function FilingPage() {
                         <DocRow label="Refugee Certificate" file={refugeeFile} savedName={null} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
                       )}
                       {qualRows.map((row, i) => (
-                        <DocRow key={row.id} label={`Qualification Proof #${i + 1}`} file={row.proofFile} savedName={row.savedProofName} onView={viewDocument} onAdd={() => setActiveTab('qualifications')} addLabel="Add in Qualifications" />
+                        <DocRow key={row.id} label={`Qualification Proof #${i + 1}`} file={row.proofFile} savedName={row.savedProofName ?? (row.savedId != null ? 'Proof document' : null)} onView={viewDocument} onAdd={() => setActiveTab('qualifications')} addLabel="Add in Qualifications" />
                       ))}
                     </div>
 

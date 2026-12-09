@@ -46,13 +46,14 @@ export function PhotoLightbox({ src, name, subtitle, onClose, action }: PhotoLig
 
   return createPortal(
     <div className="photo-lb" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Photo of ${name}`}>
-      <button ref={closeRef} type="button" className="photo-lb-close" onClick={onClose} aria-label="Close photo">
-        <i className="lni lni-close" aria-hidden="true"></i>
-      </button>
       <figure className="photo-lb-figure">
         {/* The caption sits inside the white frame: the backdrop is only a
-            blur of the page, so text on it would have no reliable contrast. */}
+            blur of the page, so text on it would have no reliable contrast.
+            ✕ sits on the frame's top-right corner, next to the photo. */}
         <div className="photo-lb-frame">
+          <button ref={closeRef} type="button" className="photo-lb-close" onClick={onClose} aria-label="Close photo">
+            <i className="lni lni-close" aria-hidden="true"></i>
+          </button>
           {failed
             ? <div className="photo-lb-error" role="status">This photo couldn’t be loaded.</div>
             : <img src={src} alt={`Photo of ${name}`} onError={() => setFailed(true)} />}
