@@ -35,6 +35,8 @@ export interface EnquiryReportRow {
   enquiryDate: string            // calendar date, time 00:00:00
   intakeName: string | null
   campusName: string | null
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string | null
   studentName: string
   gender: string | null          // Male / Female / Other

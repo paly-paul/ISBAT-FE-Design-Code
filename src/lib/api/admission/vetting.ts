@@ -11,6 +11,8 @@ export interface VettingQueueItem {
   appRefNo: string
   studentName: string
   programGuid: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string
   intakeGuid?: string
   intakeName?: string
@@ -154,6 +156,8 @@ export interface VettingWaitingItem {
   phone: string | null
   emailId: string | null
   programGuid: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string | null
   // "Direct" or "ODL"
   type: string
@@ -352,6 +356,8 @@ export interface VettingRejectionItem {
   phone: string | null
   emailId: string | null
   programGuid: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string
   // "Direct" or "ODL"
   type: string

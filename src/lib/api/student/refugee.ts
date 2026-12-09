@@ -71,6 +71,8 @@ export interface PendingRefugeeApprovalRow {
   studentRegNo: string | null
   studentName: string | null
   programGuid: string | null
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string | null
   semesterGuid: string | null
   semesterName: string | null

@@ -128,6 +128,8 @@ export interface StudentSearchResultDto {
   studentNum: string
   studentName: string
   programCode: string | null
+  // Added 2026-12-07 (post-search.md); null when the programme isn't found.
+  programName: string | null
   batchCode: string | null
   semName: string | null
   schoolName: string | null
@@ -234,7 +236,8 @@ export function searchBulkEmailStudents(filters: StudentSearchFilters): Promise<
       studentRegNo: s.studentRegNo ?? '',
       studentNum: s.studentNum ?? '',
       studentName: s.studentName ?? '',
-      programCode: s.programCode ?? s.programName ?? null,
+      programCode: s.programCode ?? null,
+      programName: s.programName || null,
       batchCode: s.batchCode ?? null,
       semName: s.semName ?? s.semesterName ?? null,
       schoolName: s.schoolName ?? null,

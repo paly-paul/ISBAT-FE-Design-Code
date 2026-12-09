@@ -17,6 +17,8 @@ export interface PaidStudent {
   email: string | null
   mobile: number | null
   programGuid: string | null
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string | null
   campusGuid: string | null
   campusName: string | null

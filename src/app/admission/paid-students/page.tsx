@@ -15,6 +15,7 @@ import { APPLICATION_STAGES, STAGE_IN_PROGRESS } from '@/lib/api/admission/appli
 import { AuthError } from '@/lib/api/client'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { openPdfInNewTab } from '@/lib/openPdf'
+import { codeName } from '@/lib/codeName'
 
 // Paid Students — GET /admissions/application-payments/paid-students
 // (application-payment/get-paid-students.md). Everyone who paid (or was
@@ -225,7 +226,7 @@ export default function PaidStudentsPage() {
                       </div>
                     </td>
                     <td>
-                      <div>{clean(r.programName) || <span className="text-g400">—</span>}</div>
+                      <div>{codeName(clean(r.programCode), clean(r.programName)) || <span className="text-g400">—</span>}</div>
                       <div className="text-g500" style={{ fontSize: 'var(--fs-xs)' }}>{clean(r.campusName)}</div>
                     </td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>

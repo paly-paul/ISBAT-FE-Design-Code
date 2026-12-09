@@ -13,6 +13,8 @@ export interface RegistrarDeskQueueItem {
   applicationGuid: string
   appRefNo: string
   studentName: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string
   intakeName: string
   regPaid: boolean
