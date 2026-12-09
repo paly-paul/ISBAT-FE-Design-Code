@@ -142,7 +142,8 @@ export default function ExamRulesPage() {
                   // Add a light left border for visual separation of sections
                   const borderClass = "border-l border-slate-200"
                   return [
-                    <th key={`sec-${secChar}-max`} className={`text-right ${borderClass}`} style={{ whiteSpace: 'normal', minWidth: 100 }}>Sec. {secChar}<br/>Max Qns</th>,
+                    <th key={`sec-${secChar}-total`} className={`text-right ${borderClass}`} style={{ whiteSpace: 'normal', minWidth: 100 }}>Sec. {secChar}<br/>Total Qns</th>,
+                    <th key={`sec-${secChar}-max`} className="text-right" style={{ whiteSpace: 'normal', minWidth: 100 }}>Sec. {secChar}<br/>Max Qns</th>,
                     <th key={`sec-${secChar}-mark`} className="text-right" style={{ whiteSpace: 'normal', minWidth: 100 }}>Sec. {secChar}<br/>Marks/Qn</th>,
                     <th key={`sec-${secChar}-type`} style={{ whiteSpace: 'normal', minWidth: 100 }}>Sec. {secChar}<br/>Type</th>
                   ]
@@ -151,9 +152,9 @@ export default function ExamRulesPage() {
             </thead>
             <tbody>
               {loading
-                ? <TableLoadingState colSpan={3 + (maxSectionsCount * 3)} />
+                ? <TableLoadingState colSpan={3 + (maxSectionsCount * 4)} />
                 : pageItems.length === 0
-                  ? <EmptyState colSpan={3 + (maxSectionsCount * 3)} hasFilters={!!term || sectionType !== undefined} onClearFilters={() => { setSearch(''); setSectionType(undefined); setPage(1) }} />
+                  ? <EmptyState colSpan={3 + (maxSectionsCount * 4)} hasFilters={!!term || sectionType !== undefined} onClearFilters={() => { setSearch(''); setSectionType(undefined); setPage(1) }} />
                   : null}
               {pageItems.map(r => {
                 const getTypeLabel = (t: number | null | undefined) => {
@@ -188,8 +189,9 @@ export default function ExamRulesPage() {
                       const secChar = String.fromCharCode(65 + i)
                       const borderClass = "border-l border-slate-200"
                       return [
-                        <td key={`val-${secChar}-max`} className={`text-right ${borderClass}`}>{sec?.attemptQuestions || 0}</td>,
-                        <td key={`val-${secChar}-mark`} className="text-right">{sec?.mark || 0}</td>,
+                        <td key={`val-${secChar}-total`} className={`text-right ${borderClass}`}>{sec?.maxQuestions ?? 0}</td>,
+                        <td key={`val-${secChar}-max`} className="text-right">{sec?.attemptQuestions ?? 0}</td>,
+                        <td key={`val-${secChar}-mark`} className="text-right">{sec?.mark ?? 0}</td>,
                         <td key={`val-${secChar}-type`}>{getTypeLabel(sec?.type)}</td>
                       ]
                     })}

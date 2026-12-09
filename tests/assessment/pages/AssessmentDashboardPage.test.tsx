@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AssessmentDashboardPage from '@/app/assessment/dashboard/page'
 import { AuthError } from '@/lib/api/client'
 import * as dashboardHooks from '@/hooks/assessment/useAssessmentDashboard'
@@ -32,8 +32,7 @@ vi.mock('@/hooks/assessment/useAssessmentDashboard', () => ({
   useAssessmentOverview: vi.fn(),
   useHallTicketDashboard: vi.fn(),
   useResitDashboard: vi.fn(),
-  useAssessmentLecturers: vi.fn(),
-  useLecturerPendingQuestions: vi.fn(),
+  usePendingLecturers: vi.fn(),
   useDashboardFaculties: vi.fn(),
 }))
 
@@ -116,9 +115,19 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
         },
       }),
     )
-    vi.mocked(dashboardHooks.useAssessmentLecturers).mockReturnValue(queryResult({ data: [] }))
-    vi.mocked(dashboardHooks.useLecturerPendingQuestions).mockReturnValue(queryResult())
+    vi.mocked(dashboardHooks.usePendingLecturers).mockReturnValue(
+      queryResult({
+        data: {
+          lecturers: { items: [], totalCount: 0, pageNumber: 1, pageSize: 10 },
+          pendingUnitCount: 0,
+        },
+      }),
+    )
     vi.mocked(dashboardHooks.useDashboardFaculties).mockReturnValue(queryResult({ data: [] }))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('shows empty state when user only holds assessment.dashboard.get', () => {
@@ -218,5 +227,86 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
 
     renderPage()
     expect(screen.getByText('No current academic intake is set.')).toBeInTheDocument()
+  })
+
+  it('expands pending lecturers, debounces search 300ms, filters by type pill, and paginates', () => {
+    vi.useFakeTimers()
+    vi.mocked(dashboardHooks.usePendingLecturers).mockReturnValue(
+      queryResult({
+        data: {
+          lecturers: {
+            items: [
+              {
+                lecturerGuid: 'lec-1',
+                lecturerName: 'HERBERT BULEGA',
+                units: [
+                  {
+                    courseUnitGuid: 'u1',
+                    courseUnitCode: 'DMA2221',
+                    courseUnitName: 'Lighting and Rendering',
+                    classTest: null,
+                    coursework: null,
+                    universityExam: [
+                      {
+                        part: 0,
+                        levels: [{ level: 1, uploadedCount: 0, requiredCount: 10 }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            totalCount: 25,
+            pageNumber: 1,
+            pageSize: 10,
+          },
+          pendingUnitCount: 36,
+        },
+      }),
+    )
+
+    renderPage()
+    expect(screen.getByText('25 lecturers')).toBeInTheDocument()
+
+    // Expand lecturer bar
+    fireEvent.click(screen.getByRole('button', { name: /HERBERT BULEGA/i }))
+    expect(screen.getByText('DMA2221')).toBeInTheDocument()
+    expect(screen.getByText('L1 0/10')).toBeInTheDocument()
+
+    // Filter pill resets page=1 & sets type=1
+    fireEvent.click(screen.getByRole('button', { name: 'Class test' }))
+    expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 10, search: undefined, type: 1 },
+      { enabled: true },
+    )
+
+    // Search input debounces 300ms
+    fireEvent.change(screen.getByLabelText('Search lecturer or course unit'), { target: { value: 'herbert' } })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 10, search: 'herbert', type: 1 },
+      { enabled: true },
+    )
+
+    // Paginate to page 2
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+    expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
+      { page: 2, pageSize: 10, search: 'herbert', type: 1 },
+      { enabled: true },
+    )
+  })
+
+  it('hides Lecturer pending work card completely when pending-lecturers returns HTTP 403', () => {
+    vi.mocked(dashboardHooks.usePendingLecturers).mockReturnValue(
+      queryResult({
+        isError: true,
+        error: new AuthError('forbidden', 'Forbidden', undefined, 403),
+      }),
+    )
+
+    renderPage()
+    expect(screen.queryByText('Lecturer pending work')).not.toBeInTheDocument()
   })
 })

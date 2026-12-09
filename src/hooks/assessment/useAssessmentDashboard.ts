@@ -12,6 +12,7 @@ import {
   getHallTicketDashboard,
   getLecturerDashboard,
   getLecturerPendingQuestions,
+  getPendingLecturers,
   getResitDashboard,
   HallTicketDashboardDto,
   isDashboardForbiddenError,
@@ -20,6 +21,8 @@ import {
   LecturerDashboardDto,
   LecturerPendingQuestionsDto,
   LecturerPendingQuestionsParams,
+  PendingLecturersParams,
+  PendingLecturersResponseDto,
   ResitDashboardDto,
 } from '@/lib/api/assessment/dashboard'
 import { CampusDropdownItem, getCampusDropdown } from '@/lib/api/academic/campus'
@@ -58,6 +61,18 @@ export const ASSESSMENT_DASHBOARD_KEYS = {
       params?.courseUnitGuid ?? '',
       params?.term ?? null,
       params?.type ?? null,
+    ] as const,
+  pendingLecturers: (params?: PendingLecturersParams) =>
+    [
+      ...ASSESSMENT_DASHBOARD_KEYS.all,
+      'pending-lecturers',
+      params?.page ?? 1,
+      params?.pageSize ?? 10,
+      params?.search?.trim() ?? '',
+      params?.type ?? null,
+      params?.term ?? null,
+      params?.campusGuid ?? '',
+      params?.facultyGuid ?? '',
     ] as const,
   lecturer: (filters?: DashboardScheduleFilters) =>
     [
@@ -150,6 +165,20 @@ export function useLecturerPendingQuestions(
   })
 }
 
+export function usePendingLecturers(
+  params?: PendingLecturersParams,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<PendingLecturersResponseDto>({
+    queryKey: ASSESSMENT_DASHBOARD_KEYS.pendingLecturers(params),
+    queryFn: () => getPendingLecturers(params),
+    placeholderData: keepPreviousData,
+    enabled: options?.enabled ?? true,
+    staleTime: 60_000,
+    retry: shouldRetryDashboardQuery,
+  })
+}
+
 export function useLecturerDashboard(options?: { enabled?: boolean; filters?: DashboardScheduleFilters }) {
   const filters = options?.filters
   return useQuery<LecturerDashboardDto>({
@@ -196,6 +225,13 @@ export type {
   LecturerPendingQuestionsDto,
   LecturerPendingQuestionsParams,
   LecturerScheduleItem,
+  PendingLecturerCountDto,
+  PendingLecturerItemDto,
+  PendingLecturersPagedDto,
+  PendingLecturersParams,
+  PendingLecturersResponseDto,
+  PendingLecturerUePartDto,
+  PendingLecturerUnitDto,
   QuestionPendingItemDto,
   ResitDashboardDto,
   ScheduledResitExamItem,

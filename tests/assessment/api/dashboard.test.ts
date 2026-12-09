@@ -7,6 +7,7 @@ import {
   getHallTicketDashboard,
   getLecturerDashboard,
   getLecturerPendingQuestions,
+  getPendingLecturers,
   getResitDashboard,
   isDashboardForbiddenError,
   isNoActiveResitWindowError,
@@ -67,6 +68,34 @@ describe('Assessment & Lecturer Dashboard API layer', () => {
     })
     expect(mockedApiGet).toHaveBeenCalledWith(
       '/api/v1/assessment/assessment-overview/pending-questions?lecturerGuid=22222222-2222-2222-2222-222222222222&term=2&type=5',
+    )
+  })
+
+  it('calls pending-lecturers with default pagination and clamped/trimmed filters', async () => {
+    mockedApiGet.mockResolvedValueOnce({
+      lecturers: { items: [], totalCount: 0, pageNumber: 1, pageSize: 10 },
+      pendingUnitCount: 0,
+    })
+    await getPendingLecturers()
+    expect(mockedApiGet).toHaveBeenCalledWith(
+      '/api/v1/assessment/assessment-overview/pending-lecturers?page=1&pageSize=10',
+    )
+
+    mockedApiGet.mockResolvedValueOnce({
+      lecturers: { items: [], totalCount: 25, pageNumber: 1, pageSize: 100 },
+      pendingUnitCount: 36,
+    })
+    await getPendingLecturers({
+      page: 0,
+      pageSize: 200,
+      search: '  bulega ',
+      type: 5,
+      term: 1,
+      campusGuid: '11111111-1111-1111-1111-111111111111',
+      facultyGuid: '',
+    })
+    expect(mockedApiGet).toHaveBeenCalledWith(
+      '/api/v1/assessment/assessment-overview/pending-lecturers?page=1&pageSize=100&search=bulega&type=5&term=1&campusGuid=11111111-1111-1111-1111-111111111111',
     )
   })
 

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { SearchSelect } from '@/components/SearchSelect'
 import {
   DashboardPageBanner,
   DashboardSchedulesPanel,
@@ -10,15 +9,14 @@ import {
   DashboardStatCard,
   formatShortDate,
   getWindowCountdownLabel,
-  PendingQuestionsBreakdown,
+  PendingLecturersPanel,
   ScheduleRowModel,
 } from '@/components/assessment/DashboardBlocks'
 import {
-  useAssessmentLecturers,
   useAssessmentOverview,
   useDashboardFaculties,
   useHallTicketDashboard,
-  useLecturerPendingQuestions,
+  usePendingLecturers,
   useResitDashboard,
 } from '@/hooks/assessment/useAssessmentDashboard'
 import {
@@ -28,6 +26,7 @@ import {
 } from '@/hooks/users/usePagePermissions'
 import { useMenu } from '@/hooks/users/useMenu'
 import {
+  DashboardExamType,
   isDashboardForbiddenError,
   isNoActiveResitWindowError,
   isNoCurrentIntakeError,
@@ -70,14 +69,21 @@ export default function AssessmentDashboardPage() {
   const canOpenExamScheduleReport = useStrictMenuPermission('/assessment/reports/exam-schedule', 'get')
 
   const SCHEDULE_PREVIEW_LIMIT = 10
+  const PENDING_LECTURERS_PAGE_SIZE = 10
 
-  // Lecturer pending work selector (minimum filter — only required lecturer picker)
-  const [lpLecturerGuid, setLpLecturerGuid] = useState('')
+  const [lpPage, setLpPage] = useState(1)
   const [lpSearchInput, setLpSearchInput] = useState('')
   const [lpSearchDebounced, setLpSearchDebounced] = useState('')
+  const [lpType, setLpType] = useState<DashboardExamType | undefined>(undefined)
 
   useEffect(() => {
-    const t = setTimeout(() => setLpSearchDebounced(lpSearchInput.trim()), 250)
+    const t = setTimeout(() => {
+      const next = lpSearchInput.trim()
+      setLpSearchDebounced(prev => {
+        if (prev !== next) setLpPage(1)
+        return next
+      })
+    }, 300)
     return () => clearTimeout(t)
   }, [lpSearchInput])
 
@@ -97,19 +103,22 @@ export default function AssessmentDashboardPage() {
 
   const overviewFacultiesQuery = useDashboardFaculties(undefined, Boolean(canTotals && totalsHasFacultyGuids))
 
-  const lecturersQuery = useAssessmentLecturers(
-    { search: lpSearchDebounced || undefined },
+  const pendingLecturersQuery = usePendingLecturers(
+    {
+      page: lpPage,
+      pageSize: PENDING_LECTURERS_PAGE_SIZE,
+      search: lpSearchDebounced || undefined,
+      type: lpType,
+    },
     { enabled: canOverviewAll },
-  )
-  const pendingQuestionsQuery = useLecturerPendingQuestions(
-    { lecturerGuid: lpLecturerGuid },
-    { enabled: canOverviewAll && Boolean(lpLecturerGuid) },
   )
 
   // Detect 403 runtime fallbacks cleanly
   const overviewForbidden = overviewQuery.isError && isDashboardForbiddenError(overviewQuery.error)
   const hallTicketForbidden = hallTicketQuery.isError && isDashboardForbiddenError(hallTicketQuery.error)
   const resitForbidden = resitQuery.isError && isDashboardForbiddenError(resitQuery.error)
+  const pendingLecturersForbidden =
+    pendingLecturersQuery.isError && isDashboardForbiddenError(pendingLecturersQuery.error)
 
   // Detect Dean with empty facultyGuids (hide Totals section)
   const hideTotalsEmptyDeanFaculties =
@@ -118,15 +127,14 @@ export default function AssessmentDashboardPage() {
   const showTotalsSection = canTotals && !overviewForbidden && !hideTotalsEmptyDeanFaculties
   const showHallTicketSection = canHallTicket && !hallTicketForbidden
   const showResitSection = canResit && !resitForbidden
-  const showLecturerSection = canOverviewAll && !overviewForbidden
+  const showLecturerSection = canOverviewAll && !overviewForbidden && !pendingLecturersForbidden
 
   // Detect page-level "No current academic intake is set." 400 banner
   const noIntakeError = [
     overviewQuery.error,
     hallTicketQuery.error,
     resitQuery.error,
-    lecturersQuery.error,
-    pendingQuestionsQuery.error,
+    pendingLecturersQuery.error,
   ].find(err => err && isNoCurrentIntakeError(err))
 
   // Resolve Totals heading for University-wide vs Faculty Dean
@@ -212,31 +220,32 @@ export default function AssessmentDashboardPage() {
     overviewQuery.isFetching ||
     hallTicketQuery.isFetching ||
     resitQuery.isFetching ||
-    lecturersQuery.isFetching ||
-    pendingQuestionsQuery.isFetching
+    pendingLecturersQuery.isFetching
 
   function handleRefreshAll() {
     if (canTotals) void overviewQuery.refetch()
     if (canHallTicket) void hallTicketQuery.refetch()
     if (canResit) void resitQuery.refetch()
-    if (showLecturerSection) {
-      void lecturersQuery.refetch()
-      if (lpLecturerGuid) void pendingQuestionsQuery.refetch()
-    }
+    if (showLecturerSection) void pendingLecturersQuery.refetch()
   }
 
-  function handleLecturerChange(guid: string) {
-    setLpLecturerGuid(guid)
+  function handleClearLecturerSearchImmediate() {
+    setLpSearchInput('')
+    setLpSearchDebounced('')
+    setLpPage(1)
   }
 
-  const lecturerOptions = useMemo(
-    () =>
-      (lecturersQuery.data ?? []).map(l => ({
-        value: l.lecturerGuid,
-        label: l.lecturerName?.trim() || 'Unnamed Lecturer',
-      })),
-    [lecturersQuery.data],
-  )
+  function handleLecturerTypeChange(nextType: DashboardExamType | undefined) {
+    setLpType(nextType)
+    setLpPage(1)
+  }
+
+  function handleClearAllLecturerFilters() {
+    setLpSearchInput('')
+    setLpSearchDebounced('')
+    setLpType(undefined)
+    setLpPage(1)
+  }
 
   // KPI Card target redirects (strictly gated to permitted routes)
   const cwSubTarget = canOpenIaReport
@@ -708,8 +717,11 @@ export default function AssessmentDashboardPage() {
               } gap-5 items-stretch`}
           >
             {/* Pending Actions Card */}
-            <section className="card !p-0 !mb-0 overflow-hidden flex flex-col">
-              <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap">
+            <section
+              className={`card !p-0 !mb-0 overflow-hidden flex flex-col ${showLecturerSection ? 'lg:h-[460px]' : ''
+                }`}
+            >
+              <div className="px-5 py-3.5 min-h-[68px] bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span
                     className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center shrink-0"
@@ -733,23 +745,23 @@ export default function AssessmentDashboardPage() {
                 )}
               </div>
 
-              <div className="flex-1 flex flex-col">
+              <div className="flex-1 min-h-0 flex flex-col">
                 {isPendingActionsLoading ? (
-                  <div className="flex-1 flex items-center justify-center py-6 px-5 text-sm text-g500">
+                  <div className="flex-1 py-6 px-5 flex items-center justify-center text-sm text-g500">
                     <span className="inline-flex items-center gap-2">
                       <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
                       Loading pending actions…
                     </span>
                   </div>
                 ) : pendingActionRows.length === 0 ? (
-                  <div className="m-5 flex-1 py-6 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
+                  <div className="m-4 flex-1 py-6 px-4 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-center gap-2.5 text-center">
                     <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                       <i className="lni lni-checkmark text-xs" aria-hidden="true" />
                     </span>
                     <span className="text-sm font-semibold text-g800">You are all caught up.</span>
                   </div>
                 ) : (
-                  <ul className="flex-1 flex flex-col divide-y divide-slate-100 bg-white">
+                  <ul className="flex-1 min-h-0 flex flex-col divide-y divide-slate-100 bg-white overflow-y-auto">
                     {pendingActionRows.map(row => (
                       <li
                         key={row.id}
@@ -762,11 +774,11 @@ export default function AssessmentDashboardPage() {
                             row.onClick()
                           }
                         }}
-                        className="group flex-1 flex items-center justify-between gap-4 px-5 py-4 cursor-pointer hover:bg-slate-50/90 transition-colors"
+                        className="group flex-1 min-h-[64px] flex items-center justify-between gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 sm:py-4 cursor-pointer hover:bg-slate-50/90 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
-                            className="w-9 h-9 rounded-lg bg-blue-50/80 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0"
+                            className="w-8 h-8 rounded-lg bg-blue-50/80 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0"
                             aria-hidden="true"
                           >
                             <i className={`lni ${row.iconClass} text-sm`} />
@@ -792,10 +804,10 @@ export default function AssessmentDashboardPage() {
               </div>
             </section>
 
-            {/* Lecturer Pending Work Card (no filters — pick lecturer from all) */}
+            {/* Lecturer Pending Work Card (matched height with internal scroll) */}
             {showLecturerSection && (
-              <section className="card !p-0 !mb-0 overflow-hidden flex flex-col">
-                <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap">
+              <section className="card !p-0 !mb-0 overflow-hidden flex flex-col lg:h-[460px]">
+                <div className="px-5 py-3.5 min-h-[68px] bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span
                       className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 border border-purple-100 flex items-center justify-center shrink-0"
@@ -811,7 +823,7 @@ export default function AssessmentDashboardPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {pendingQuestionsQuery.isFetching && !pendingQuestionsQuery.isLoading && (
+                    {pendingLecturersQuery.isFetching && !pendingLecturersQuery.isLoading && (
                       <span className="text-xs text-g400">Updating…</span>
                     )}
                     {canOpenCwQbank && (
@@ -827,58 +839,28 @@ export default function AssessmentDashboardPage() {
                   </div>
                 </div>
 
-                <div className="p-4 flex-1 flex flex-col gap-3.5">
-                  <SearchSelect
-                    placeholder="Select a lecturer…"
-                    options={lecturerOptions}
-                    value={lpLecturerGuid}
-                    onChange={handleLecturerChange}
-                    onSearch={setLpSearchInput}
-                    isLoading={lecturersQuery.isLoading || lecturersQuery.isFetching}
+                <div className="p-3.5 flex-1 min-h-0 flex flex-col">
+                  <PendingLecturersPanel
+                    items={pendingLecturersQuery.data?.lecturers?.items ?? []}
+                    totalCount={pendingLecturersQuery.data?.lecturers?.totalCount ?? 0}
+                    pendingUnitCount={pendingLecturersQuery.data?.pendingUnitCount ?? 0}
+                    page={lpPage}
+                    pageSize={pendingLecturersQuery.data?.lecturers?.pageSize ?? PENDING_LECTURERS_PAGE_SIZE}
+                    searchInput={lpSearchInput}
+                    typeFilter={lpType}
+                    hasActiveFilter={Boolean(lpSearchDebounced) || lpType !== undefined}
+                    isLoading={pendingLecturersQuery.isLoading && !pendingLecturersQuery.data}
+                    isFetching={pendingLecturersQuery.isFetching}
+                    isError={pendingLecturersQuery.isError}
+                    error={pendingLecturersQuery.error}
+                    suppressError={isNoCurrentIntakeError(pendingLecturersQuery.error)}
+                    onSearchInputChange={setLpSearchInput}
+                    onClearSearchImmediate={handleClearLecturerSearchImmediate}
+                    onTypeFilterChange={handleLecturerTypeChange}
+                    onClearAllFilters={handleClearAllLecturerFilters}
+                    onPageChange={setLpPage}
+                    onRetry={() => void pendingLecturersQuery.refetch()}
                   />
-
-                  {/* Lecturer dropdown 400 error */}
-                  {lecturersQuery.isError && !isNoCurrentIntakeError(lecturersQuery.error) && (
-                    <DashboardSectionError
-                      error={lecturersQuery.error}
-                      fallbackMessage="Could not load the lecturers. Please try again."
-                      onRetry={() => void lecturersQuery.refetch()}
-                      isRetrying={lecturersQuery.isFetching}
-                    />
-                  )}
-
-                  {/* Lecturer pending questions content */}
-                  {!lpLecturerGuid ? (
-                    <div className="flex-1 py-6 px-4 flex items-center justify-center text-center text-sm text-g500 border border-dashed border-g200 rounded-xl bg-slate-50/50">
-                      Select a lecturer to see their pending work.
-                    </div>
-                  ) : pendingQuestionsQuery.isLoading ? (
-                    <div className="flex-1 py-7 flex items-center justify-center text-center text-sm text-g500">
-                      <span className="inline-flex items-center gap-2">
-                        <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
-                        Loading lecturer pending questions…
-                      </span>
-                    </div>
-                  ) : pendingQuestionsQuery.isError ? (
-                    !isNoCurrentIntakeError(pendingQuestionsQuery.error) && (
-                      <DashboardSectionError
-                        error={pendingQuestionsQuery.error}
-                        fallbackMessage="Could not load the lecturer's course units. Please try again."
-                        onRetry={() => void pendingQuestionsQuery.refetch()}
-                        isRetrying={pendingQuestionsQuery.isFetching}
-                      />
-                    )
-                  ) : (
-                    <div className="lg:max-h-[260px] lg:overflow-y-auto lg:pr-1">
-                      <PendingQuestionsBreakdown
-                        classTestQuestionsPending={pendingQuestionsQuery.data?.classTestQuestionsPending}
-                        courseworkQuestionsPending={pendingQuestionsQuery.data?.courseworkQuestionsPending}
-                        universityExamQuestionsPending={pendingQuestionsQuery.data?.universityExamQuestionsPending}
-                        onRetry={() => void pendingQuestionsQuery.refetch()}
-                        isRetrying={pendingQuestionsQuery.isFetching}
-                      />
-                    </div>
-                  )}
                 </div>
               </section>
             )}

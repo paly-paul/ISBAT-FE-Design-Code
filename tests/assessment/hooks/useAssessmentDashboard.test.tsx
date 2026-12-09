@@ -9,6 +9,7 @@ import {
   useAssessmentOverview,
   useLecturerDashboard,
   useLecturerPendingQuestions,
+  usePendingLecturers,
   useResitDashboard,
 } from '@/hooks/assessment/useAssessmentDashboard'
 
@@ -21,6 +22,7 @@ vi.mock('@/lib/api/assessment/dashboard', async () => {
     getAssessmentOverview: vi.fn(),
     getAssessmentLecturers: vi.fn(),
     getLecturerPendingQuestions: vi.fn(),
+    getPendingLecturers: vi.fn(),
     getResitDashboard: vi.fn(),
     getLecturerDashboard: vi.fn(),
   }
@@ -74,5 +76,22 @@ describe('useAssessmentDashboard custom hooks', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(dashboardApi.getResitDashboard).toHaveBeenCalledTimes(1)
+  })
+
+  it('respects enabled flag and does not retry 403 on usePendingLecturers', async () => {
+    renderHook(() => usePendingLecturers({ page: 1, pageSize: 10 }, { enabled: false }), {
+      wrapper: createWrapper(),
+    })
+    expect(dashboardApi.getPendingLecturers).not.toHaveBeenCalled()
+
+    vi.mocked(dashboardApi.getPendingLecturers).mockRejectedValue(
+      new AuthError('forbidden', 'Forbidden', undefined, 403),
+    )
+
+    const { result } = renderHook(() => usePendingLecturers({ page: 1, pageSize: 10 }), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(dashboardApi.getPendingLecturers).toHaveBeenCalledTimes(1)
   })
 })
