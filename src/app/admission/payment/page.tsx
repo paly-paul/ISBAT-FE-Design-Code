@@ -402,7 +402,12 @@ function PaymentPageContent() {
   const defaultCountryGuid = homeCountry?.countryGuid ?? ''
   const defaultPhoneCode = (homeCountry ? dialCode(homeCountry) : '') || initialForm.phoneCode
 
+  // Set when the user clears Country with its ✕, so the defaulting effects
+  // below leave it empty (placeholder shown) instead of refilling Uganda.
+  const countryClearedRef = useRef(false)
+
   function clearedEnquiryFields(): Partial<FormData> {
+    countryClearedRef.current = false
     return {
       enquiryGuid: '',
       firstName: '',
@@ -543,6 +548,7 @@ function PaymentPageContent() {
 
     if (isNewEnquiry) {
       appliedEnquiryGuidRef.current = enquiryGuid
+      countryClearedRef.current = false
       const [firstName, ...rest] = (selectedEnquiry.studentName || '').trim().split(/\s+/)
 
       // An enquiry with no country comes back as the all-zero guid — treat
@@ -584,7 +590,7 @@ function PaymentPageContent() {
         phoneCode: phoneDial || defaultPhoneCode,
         remarks: selectedEnquiry.remarks ?? '',
       }))
-    } else if (allCountries.length > 0 && !form.countryGuid) {
+    } else if (allCountries.length > 0 && !form.countryGuid && !countryClearedRef.current) {
       // In case countries finished loading after selectedEnquiry was processed
       const matchedCountry = findMatchingCountry(selectedEnquiry, allCountries)
       if (matchedCountry) {
@@ -599,7 +605,7 @@ function PaymentPageContent() {
 
   // Pre-select the home country (Uganda) on page load once it's loaded
   useEffect(() => {
-    if (homeCountry && !form.countryGuid && !form.enquiryGuid) {
+    if (homeCountry && !form.countryGuid && !form.enquiryGuid && !countryClearedRef.current) {
       setForm(prev => ({
         ...prev,
         countryGuid: homeCountry.countryGuid,
@@ -681,6 +687,7 @@ function PaymentPageContent() {
   function handleCountryChange(guid: string) {
     const match = countries.find(c => c.countryGuid === guid)
     const nextDial = match ? dialCode(match) : ''
+    countryClearedRef.current = !guid
     setForm(prev => ({
       ...prev,
       countryGuid: guid,
