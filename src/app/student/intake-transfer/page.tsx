@@ -18,6 +18,7 @@ import type { DropoutStudentDto } from '@/lib/api/student/dropoutRejoin'
 import { useDropoutStudents, useRejoinCandidate, useRejoinBatches, useRejoinStudent } from '@/hooks/student/useDropoutRejoin'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { codeName } from '@/lib/codeName'
 
 // Ported from isbat_student_module.html's Intake Transfer page. Only the
 // "Dropout Rejoin" reason has a real backend contract — students/dropout-
@@ -247,7 +248,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                     <tr key={d.studentGuid}>
                       <td className="font-bold" style={{ textAlign: 'left' }}>{d.studentName}</td>
                       <td className="font-mono">{d.studentRegNo}</td>
-                      <td>{d.programName || '—'}</td>
+                      <td>{codeName(d.programCode, d.programName) || '—'}</td>
                       <td>{d.semesterName || '—'}</td>
                       <td>{d.batchCode || '—'}</td>
                       <td>

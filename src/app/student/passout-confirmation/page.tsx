@@ -13,6 +13,7 @@ import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { usePassoutCandidates, usePassoutCandidateDetail, useConfirmPassout } from '@/hooks/student/usePassoutConfirmation'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
+import { codeName } from '@/lib/codeName'
 
 const PAGE_SIZE = 10
 const PROGRAM_GROUPS = [
@@ -168,7 +169,7 @@ function PassoutConfirmationContent() {
                         <tr key={c.studentGuid}>
                           <td className="font-bold" style={{ textAlign: 'left' }}>{c.studentName}</td>
                           <td className="font-mono">{c.studentRegNo}</td>
-                          <td>{c.programName || '—'}</td>
+                          <td>{codeName(c.programCode, c.programName) || '—'}</td>
                           <td><span className="badge badge-blue">{c.programGroup}</span></td>
                           <td>{c.batchCode || '—'}</td>
                           <td><button className="btn btn-neu btn-sm" onClick={() => handlePick(c.studentGuid)}><i className="lni lni-arrow-right"></i> Review</button></td>

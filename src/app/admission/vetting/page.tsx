@@ -20,6 +20,7 @@ import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { formatDate } from '@/lib/date'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { ActionMenu } from '@/components/ActionMenu'
+import { codeName } from '@/lib/codeName'
 
 // Intake and Campus filters read their dropdown APIs (GET /intakes/dropdown,
 // /campus/dropdown) — one call per search, no paging.
@@ -370,7 +371,7 @@ export default function VettingPage() {
                       <td><ReviewButton onClick={() => handleReview(row.applicationGuid)} name={row.studentName} /></td>
                       <td className="text-sm tabular-nums">{orDash(row.appRefNo)}</td>
                       <td><NameButton name={row.studentName} onClick={() => handleReview(row.applicationGuid)} /></td>
-                      <td>{orDash(row.programName)}</td>
+                      <td>{orDash(codeName(row.programCode, row.programName))}</td>
                       <td>{orDash(row.type) === '—' ? '—' : <span className={`badge badge-${row.type === 'ODL' ? 'cyan' : 'blue'}`}>{row.type}</span>}</td>
                       <td><DocsChip uploaded={row.documentsUploaded} total={row.documentsTotal} /></td>
                       <td><When date={row.submittedDate} /></td>
@@ -453,7 +454,7 @@ export default function VettingPage() {
                           {!w.phone && !w.emailId && <span className="text-g400">—</span>}
                         </div>
                       </td>
-                      <td>{orDash(w.programName)}</td>
+                      <td>{orDash(codeName(w.programCode, w.programName))}</td>
                       <td>{orDash(w.type) === '—' ? '—' : <span className={`badge badge-${w.type === 'ODL' ? 'cyan' : 'blue'}`}>{w.type}</span>}</td>
                       <td><When date={w.submittedDate} /></td>
                       <td><When date={w.waitingDate} /></td>
@@ -544,7 +545,7 @@ export default function VettingPage() {
                           {!r.phone && !r.emailId && <span className="text-g400">—</span>}
                         </div>
                       </td>
-                      <td>{orDash(r.programName)}</td>
+                      <td>{orDash(codeName(r.programCode, r.programName))}</td>
                       <td>{orDash(r.type) === '—' ? '—' : <span className={`badge badge-${r.type === 'ODL' ? 'cyan' : 'blue'}`}>{r.type}</span>}</td>
                       <td><When date={r.submittedDate} /></td>
                       <td><When date={r.rejectedDate} /></td>

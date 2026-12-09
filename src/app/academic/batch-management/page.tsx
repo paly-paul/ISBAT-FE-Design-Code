@@ -18,6 +18,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { IntakeDropdownItem } from '@/lib/api/academic/intake'
 import { EMPTY_GUID, type BatchColumnFilters } from '@/lib/api/academic/batch'
+import { codeName } from '@/lib/codeName'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -343,7 +344,7 @@ export default function Page() {
                             </td>
                             <td className="text-g500 tabular-nums">{slNo}</td>
                             <td><span className="font-bold text-blue tabular-nums">{r.batchCode || '—'}</span></td>
-                            <td>{r.programName || r.programCode ? <>{r.programName || r.programCode}{r.programName && r.programCode && <span className="text-g400"> ({r.programCode})</span>}</> : '—'}</td>
+                            <td>{codeName(r.programCode, r.programName) || '—'}</td>
                             <td>{semesterName(r)}</td>
                             <td>{r.streamName || '—'}</td>
                             <td>{r.batchTimeName || '—'}</td>

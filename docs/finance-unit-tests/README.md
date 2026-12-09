@@ -11,6 +11,9 @@ Each file follows the same five parts: small calculations (utility functions), f
 These docs were written from the app's current code, so they describe what the page does today.
 When reviewing, mark any row where the page should behave differently. Those rows are the bugs.
 
+App changes made after the tests were written are listed, with dates, in
+[Pending Test Updates](PENDING_TEST_UPDATES.md). Those tests and docs still need updating.
+
 ## 1. Finance → General
 
 - [Dashboard](1-general/FINANCE_DASHBOARD_UNIT_TESTS.md)

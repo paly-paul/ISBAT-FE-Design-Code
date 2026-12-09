@@ -14,6 +14,7 @@ import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
+import { codeName } from '@/lib/codeName'
 
 // Approval queue for learning-mode change requests raised on
 // /student/learning-mode or from Student Master's row menu. Same list → review shape as Dropout Rejoin:
@@ -142,7 +143,7 @@ function LearningModeApprovalContent() {
                         </div>
                       </div>
                       <div className="appr-prog">
-                        <div>{r.programName ?? '—'}</div>
+                        <div>{codeName(r.programCode, r.programName) || '—'}</div>
                         {(r.semesterName || r.batchCode) && <div className="appr-prog-sub">{[r.semesterName, r.batchCode].filter(Boolean).join(' · ')}</div>}
                       </div>
                       <div className="appr-change" aria-label={`${r.currentLearningModeLabel ?? 'Current mode'} to ${r.requestedLearningModeLabel ?? 'requested mode'}`}>

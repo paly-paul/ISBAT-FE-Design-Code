@@ -14,6 +14,7 @@ import {
   exportEnquiryReport, getEnquiryReportPreview, getEnquiryStatusDropdown, getFollowUpStatusDropdown,
 } from '@/lib/api/admission/enquiryReport'
 import { fmtReportCount, fmtReportDate, reportErrorMessage } from '@/lib/reportFormat'
+import { codeName } from '@/lib/codeName'
 
 // Enquiry Report — erp-docs/pages/admission/enquiry-report-page.md.
 // Works like the finance report pages: Process → page 1 (summary + 15 rows)
@@ -283,7 +284,7 @@ export default function EnquiryReportPage() {
                       <td>{fmtReportDate(r.enquiryDate)}</td>
                       <td>{r.intakeName ?? '—'}</td>
                       <td>{r.campusName ?? '—'}</td>
-                      <td>{r.programName ?? '—'}</td>
+                      <td>{codeName(r.programCode, r.programName) || '—'}</td>
                       <td>{r.studentName}</td>
                       <td className="rpt-mono">{r.mobile ?? '—'}</td>
                       <td>{r.email ?? '—'}</td>

@@ -19,6 +19,7 @@ import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useBatchesForIntakes } from '@/hooks/academic/useBatches'
 import { useSemesterCodeGroups } from '@/hooks/academic/useSemesters'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { codeName } from '@/lib/codeName'
 
 const PAGE_SIZE = 10
 
@@ -435,7 +436,7 @@ function StudentMasterContent() {
                     <td><strong>{r.studentName}</strong></td>
                     <td className="font-mono">{r.academicIntake || '—'}</td>
                     <td>{r.joinedIntakeName || '—'}</td>
-                    <td>{r.programName || '—'}</td>
+                    <td>{codeName(r.programCode, r.programName) || '—'}</td>
                     <td>{r.semesterName || '—'}</td>
                     <td>{r.batchCode || '—'}</td>
                     <td>{r.regStatusName ? <span className={`badge ${regStatusBadge(r.regStatusName).badge}`}>{regStatusBadge(r.regStatusName).label}</span> : '—'}</td>

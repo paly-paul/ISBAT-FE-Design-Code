@@ -437,6 +437,9 @@ export interface ApplicantListItem {
   name: string | null
   phone: string | null
   email: string | null
+  // Both resolved from the Academic service; null when unresolvable
+  // (get-all-applicants.md, programCode added 2026-12-07).
+  programCode: string | null
   programName: string | null
   intakeCode: string | null
   status: ApplicantStatus | null
@@ -462,6 +465,7 @@ export function getApplicants(page = 1, pageSize = 10, search = '', filters: App
       name: `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || null,
       phone: a.phone,
       email: a.emailId,
+      programCode: null,
       programName: a.programName ?? null,
       intakeCode: a.intakeCode,
       status: 'Submitted',

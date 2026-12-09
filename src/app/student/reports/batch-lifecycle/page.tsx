@@ -14,6 +14,7 @@ import {
   BatchLifecycleFilters, BatchLifecycleRow, exportBatchLifecycleReport, getBatchLifecyclePreview,
 } from '@/lib/api/student/batchLifecycleReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
+import { codeName } from '@/lib/codeName'
 
 // Batch Lifecycle Report — erp-docs/pages/students/batch-lifecycle-report-page.md.
 // Follows the students admitted in the chosen intakes and shows, per starting
@@ -267,7 +268,7 @@ export default function BatchLifecycleReportPage() {
                 <tbody>
                   {rows.map(r => (
                     <tr key={r.programGuid}>
-                      <td className="bl-prog">{r.programName || '—'}</td>
+                      <td className="bl-prog">{codeName(r.programCode, r.programName) || '—'}</td>
                       <td className="num bl-started">{fmtReportCount(r.started)}</td>
                       <Count n={r.passedOut} />
                       <Count n={r.stillStudying} />

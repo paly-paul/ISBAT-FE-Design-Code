@@ -22,6 +22,7 @@ import {
   type GrievanceStatusFilter,
   type GrievanceStatusOption,
 } from '@/hooks/student/useExamGrievances'
+import { codeName } from '@/lib/codeName'
 
 // Exam Grievance Management (exam-grievance-management-page.md). The exam
 // office works through the exam grievances students raise from the portal:
@@ -352,8 +353,8 @@ export default function ExamGrievancesPage() {
                           <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--g500)' }}>{g.studentNum ?? '—'}</div>
                         </td>
                         <td>
-                          <div className="truncate" style={{ maxWidth: 240 }} title={g.programName ?? undefined}>{g.programName ?? '—'}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--g500)' }}><span className="font-mono">{g.programCode ?? '—'}</span> · {g.batchCode ?? '—'}</div>
+                          <div className="truncate" style={{ maxWidth: 240 }} title={codeName(g.programCode, g.programName) || undefined}>{codeName(g.programCode, g.programName) || '—'}</div>
+                          <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--g500)' }}>{g.batchCode ?? '—'}</div>
                         </td>
                         <td style={{ maxWidth: 260 }}>
                           <div className="truncate" title={g.unitName ?? undefined}>{g.unitName ?? '—'}</div>
@@ -580,7 +581,7 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
                   <div className="text-base font-semibold text-slate-900">{g.studentName ?? '—'}</div>
                   <div className="font-mono text-sm text-slate-500">{g.studentNum ?? '—'}</div>
                 </div>
-                <div className="text-sm text-slate-600 mt-0.5">{g.programName ?? '—'} · {g.batchCode ?? '—'}</div>
+                <div className="text-sm text-slate-600 mt-0.5">{codeName(g.programCode, g.programName) || '—'} · {g.batchCode ?? '—'}</div>
                 {(g.email || g.universityEmail || g.phone) && (
                   <div className="flex flex-col gap-1 mt-3 text-sm">
                     {g.email && <a href={`mailto:${g.email}`} className="text-b700 hover:underline truncate"><i className="lni lni-envelope mr-1.5"></i>{g.email}</a>}
