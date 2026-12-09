@@ -3346,9 +3346,9 @@ export default function PaymentConsolePage() {
                             </div>
                           )}
 
-                          {/* Fills the semester's outstanding in the Currency
-                              Received — before discounts — so what's due after
-                              a discount is shown beside it. */}
+                          {/* Quick fills for the amount, in the Currency
+                              Received: the semester's outstanding before
+                              discounts, and what's due after them. */}
                           {fullSemesterBalance != null && fullSemesterBalance > 0 && (
                             <div className="pcx-quick">
                               <button
@@ -3360,9 +3360,14 @@ export default function PaymentConsolePage() {
                                 Full semester balance · {currentSemesterPayable?.selectedCurrencyCode ?? payCurrencyCode} {fmtAmt(fullSemesterBalance)}
                               </button>
                               {availableDiscount > 0 && netPayableInSelected != null && (
-                                <span className="text-g500" style={{ fontSize: 12 }}>
+                                <button
+                                  type="button"
+                                  className={`pcx-quick-btn${payAmountNum === netPayableInSelected ? ' active' : ''}`}
+                                  disabled={rateMissing}
+                                  onClick={() => { setAmount(String(netPayableInSelected)); clearPayError('amount') }}
+                                >
                                   Due after discount · {payCurrencyCode} {fmtAmt(netPayableInSelected)}
-                                </span>
+                                </button>
                               )}
                             </div>
                           )}
