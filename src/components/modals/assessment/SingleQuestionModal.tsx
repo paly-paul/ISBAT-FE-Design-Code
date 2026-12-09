@@ -62,7 +62,7 @@ export function SingleQuestionModal({
   const [questionType, setQuestionType] = useState<number>(question?.questionType ?? 1)
   // Section (API `level`: 1 = A, 2 = B, 3 = C). Required for MCQs in every
   // category; a Descriptive question takes a section only in University Exam
-  // (5) — CBT and Course Work DQs are saved without one. New questions start
+  // (5) — Class Test and Course Work DQs are saved without one. New questions start
   // on A; an existing question saved without one starts empty so a section is
   // chosen on purpose.
   const isUniversityExam = category === 5 || (question?.universityExamType !== undefined && question?.universityExamType !== null)
@@ -107,17 +107,19 @@ export function SingleQuestionModal({
 
       const ans = stripHtmlTags(question.answerText)
       if (ans && question.questionType === 1) {
-        const o1 = stripHtmlTags(question.option1Text)
-        const o2 = stripHtmlTags(question.option2Text)
-        const o3 = stripHtmlTags(question.option3Text)
-        const o4 = stripHtmlTags(question.option4Text)
-        if (ans === o1) setSelectedCorrectOptionIndex(0)
-        else if (ans === o2) setSelectedCorrectOptionIndex(1)
-        else if (ans === o3) setSelectedCorrectOptionIndex(2)
-        else if (ans === o4) setSelectedCorrectOptionIndex(3)
-        else setSelectedCorrectOptionIndex(0)
+        const opts = [
+          stripHtmlTags(question.option1Text),
+          stripHtmlTags(question.option2Text),
+          stripHtmlTags(question.option3Text),
+          stripHtmlTags(question.option4Text),
+        ]
+        const exactIdx = opts.indexOf(ans)
+        const ciIdx = exactIdx >= 0 ? exactIdx : opts.findIndex(o => o.toLowerCase() === ans.toLowerCase())
+        setSelectedCorrectOptionIndex(ciIdx >= 0 ? ciIdx : 0)
+        setDescriptiveAnswer('')
       } else {
         // Descriptive: keep the answer's formatting.
+        setSelectedCorrectOptionIndex(0)
         setDescriptiveAnswer(question.answerText ?? '')
       }
 
@@ -391,8 +393,8 @@ export function SingleQuestionModal({
                 <span className="font-semibold text-slate-500">Category:</span>
                 <span className="badge badge-purple">{categoryName || 'Assessment'}</span>
                 {(category === 5 || (question?.universityExamType !== undefined && question?.universityExamType !== null)) && (
-                  <span className={`badge ${question?.universityExamType === 1 ? 'badge-amber' : 'badge-cyan'} font-bold`}>
-                    {question?.universityExamType === 1 ? 'Practical' : 'Theory'}
+                  <span className={`badge ${(question?.universityExamType ?? ueType) === 1 ? 'badge-amber' : 'badge-cyan'} font-bold`}>
+                    {(question?.universityExamType ?? ueType) === 1 ? 'Practical' : 'Theory'}
                   </span>
                 )}
               </div>

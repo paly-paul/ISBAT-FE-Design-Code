@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
 import { TableSearch } from '@/components/TableSearch'
+import { ActionMenu } from '@/components/ActionMenu'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { QuestionDto } from '@/lib/api/assessment/questions'
 
@@ -38,11 +39,13 @@ interface ExistingQuestionsTableProps {
   onUploadClick: () => void
   onDeleteBankClick: () => void
   onViewQuestion: (q: QuestionDto) => void
+  onEditQuestion?: (q: QuestionDto) => void
   courseUnitCode?: string | null
   courseUnitName?: string | null
   categoryName?: string | null
   intakeCode?: string | number | null
   canAdd?: boolean
+  canEdit?: boolean
   canDelete?: boolean
 }
 
@@ -57,11 +60,13 @@ export function ExistingQuestionsTable({
   onUploadClick,
   onDeleteBankClick,
   onViewQuestion,
+  onEditQuestion,
   courseUnitCode,
   courseUnitName,
   categoryName,
   intakeCode,
   canAdd = true,
+  canEdit = true,
   canDelete = true,
 }: ExistingQuestionsTableProps) {
   const [typeFilters, setTypeFilters] = useState<string[]>([])
@@ -284,14 +289,35 @@ export function ExistingQuestionsTable({
                 <tr key={q.questionGuid || idx} className="hover:bg-slate-50/80 transition-colors">
                   {/* Action */}
                   <td style={{ textAlign: 'center' }}>
-                    <button
-                      type="button"
-                      className="btn btn-neu btn-xs"
-                      onClick={() => onViewQuestion(q)}
-                      title="View full question details"
-                    >
-                      <i className="lni lni-eye"></i> View
-                    </button>
+                    {canEdit && onEditQuestion ? (
+                      <ActionMenu tooltip="Question Actions">
+                        <button
+                          type="button"
+                          className="btn btn-neu btn-sm flex items-center gap-1.5"
+                          onClick={() => onViewQuestion(q)}
+                        >
+                          <i className="lni lni-eye text-indigo-600"></i>
+                          <span>View Details</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-neu btn-sm flex items-center gap-1.5"
+                          onClick={() => onEditQuestion(q)}
+                        >
+                          <i className="lni lni-pencil-alt text-amber-600"></i>
+                          <span>Edit Question</span>
+                        </button>
+                      </ActionMenu>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-neu btn-xs"
+                        onClick={() => onViewQuestion(q)}
+                        title="View full question details"
+                      >
+                        <i className="lni lni-eye"></i> View
+                      </button>
+                    )}
                   </td>
 
                   {/* # */}

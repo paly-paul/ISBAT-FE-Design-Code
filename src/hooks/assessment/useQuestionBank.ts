@@ -23,7 +23,7 @@ export const QUESTION_BANK_KEYS = {
 }
 
 /**
- * Fetch fixed Category options (CBT, Course Work, University Exam).
+ * Fetch fixed Category options (Class Test, Course Work, University Exam).
  */
 export function useQuestionBankCategories(enabled = true) {
   return useQuery<QuestionBankCategory[]>({

@@ -49,7 +49,7 @@ export interface QuestionBankImportResult {
 // ── Mock data for fallback testing ──────────────────────────────────────────
 
 const mockCategories: QuestionBankCategory[] = [
-  { value: 1, name: 'CBT' },
+  { value: 1, name: 'Class Test' },
   { value: 2, name: 'Course Work' },
   { value: 5, name: 'University Exam' },
 ]
@@ -109,15 +109,23 @@ const mockPreviewQuestions: QuestionPreviewItem[] = [
 
 // ── API Functions ───────────────────────────────────────────────────────────
 
+function normalizeQuestionBankCategories(items: QuestionBankCategory[] | null | undefined): QuestionBankCategory[] {
+  return (items ?? []).map(c =>
+    c.value === 1 || c.name.trim().toUpperCase() === 'CBT'
+      ? { ...c, name: 'Class Test' }
+      : c,
+  )
+}
+
 /**
- * Fetch fixed Category dropdown: CBT (1), Course Work (2), University Exam (5).
+ * Fetch fixed Category dropdown: Class Test (1), Course Work (2), University Exam (5).
  */
 export function getQuestionBankCategories(): Promise<QuestionBankCategory[]> {
   if (MOCK_AUTH) {
     return Promise.resolve(mockCategories)
   }
   return apiGet<QuestionBankCategory[]>('/api/v1/assessment/question-bank/categories')
-    .then(data => data ?? [])
+    .then(normalizeQuestionBankCategories)
 }
 
 /**

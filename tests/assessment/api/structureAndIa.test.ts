@@ -3,7 +3,11 @@ import * as client from '@/lib/api/client'
 import { isHtmlEmpty, sanitizeRichContent, stripHtmlTags } from '@/components/RichTextEditor'
 import { getSectionFilterOpts, questionSectionLabel } from '@/app/assessment/cw-qbank/ExistingQuestionsTable'
 import { deleteQuestionBank, getQuestionBankCategories, postQuestionBankPreview } from '@/lib/api/assessment/questionBank'
-import { getQuestions, getSingleQuestionCourseUnits } from '@/lib/api/assessment/questions'
+import {
+  getQuestions,
+  getSingleQuestionCategories,
+  getSingleQuestionCourseUnits,
+} from '@/lib/api/assessment/questions'
 import { getBulkCwSchedulePreview, getBulkMockSchedulePreview } from '@/lib/api/assessment/iaBulkSchedule'
 import {
   finalizeStudent,
@@ -59,6 +63,29 @@ describe('Group 2 — Assessment Structure (Utilities & APIs)', () => {
   it('handles Question Bank categories, UE preview FormData, and delete params', async () => {
     vi.mocked(client.apiGet).mockResolvedValueOnce(null)
     expect(await getQuestionBankCategories()).toEqual([])
+
+    vi.mocked(client.apiGet).mockResolvedValueOnce([
+      { value: 1, name: 'CBT' },
+      { value: 2, name: 'Course Work' },
+      { value: 5, name: 'University Exam' },
+    ])
+    expect(await getQuestionBankCategories()).toEqual([
+      { value: 1, name: 'Class Test' },
+      { value: 2, name: 'Course Work' },
+      { value: 5, name: 'University Exam' },
+    ])
+
+    vi.mocked(client.apiGet).mockResolvedValueOnce([
+      { value: 1, name: 'Class Test' },
+      { value: 2, name: 'Course Work' },
+      { value: 3, name: 'Class Activity' },
+      { value: 5, name: 'University Exam' },
+    ])
+    expect(await getSingleQuestionCategories()).toEqual([
+      { value: 1, name: 'Class Test' },
+      { value: 2, name: 'Course Work' },
+      { value: 5, name: 'University Exam' },
+    ])
 
     vi.mocked(client.apiPostForm).mockResolvedValueOnce([])
     const file = new File(['dummy'], 'qb.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
