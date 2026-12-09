@@ -316,7 +316,7 @@ export default function QuestionBankUploadPage() {
         }
       },
       onError: (err) => {
-        setFailureModal({ title: 'Sheet Load Failed', subtitle: err.message || 'Failed to inspect workbook sheets.' })
+        setFailureModal({ title: 'Sheet Load Failed', subtitle: extractApiErrorMessage(err, 'Failed to inspect workbook sheets.') })
       },
     })
   }
@@ -470,8 +470,8 @@ export default function QuestionBankUploadPage() {
         refetchQuestions()
         refetchImportExistingQuestions()
       },
-      onError: (err: any) => {
-        setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question.' })
+      onError: (err) => {
+        setFailureModal({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete question.') })
       },
     })
   }
@@ -501,7 +501,7 @@ export default function QuestionBankUploadPage() {
           })
         },
         onError: (err) => {
-          setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question bank.' })
+          setFailureModal({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete question bank.') })
         },
       },
     )
@@ -514,7 +514,7 @@ export default function QuestionBankUploadPage() {
         setSuccessModal({ title: 'Template Downloaded', subtitle: 'Template download started.' })
       },
       onError: (err) => {
-        setFailureModal({ title: 'Download Failed', subtitle: err.message || 'Failed to generate template download link.' })
+        setFailureModal({ title: 'Download Failed', subtitle: extractApiErrorMessage(err, 'Failed to generate template download link.') })
       },
     })
   }
