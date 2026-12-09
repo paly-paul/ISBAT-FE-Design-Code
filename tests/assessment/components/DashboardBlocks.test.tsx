@@ -12,6 +12,7 @@ import {
   getMonthTile,
   getWindowCountdownLabel,
   parseIsoParts,
+  PendingLecturersPanel,
   PendingQuestionsBreakdown,
 } from '@/components/assessment/DashboardBlocks'
 
@@ -224,5 +225,115 @@ describe('DashboardBlocks — Shared UI components', () => {
     expect(screen.getByText('BIT101')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
     expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders PendingLecturersPanel accordions, chips with green/amber rules, empty state, errors, and pagination without search or tabs', () => {
+    const onRetry = vi.fn()
+    const onPageChange = vi.fn()
+
+    const { rerender } = render(
+      <PendingLecturersPanel
+        items={[
+          {
+            lecturerGuid: 'lec-1',
+            lecturerName: 'HERBERT BULEGA',
+            units: [
+              {
+                courseUnitGuid: 'u1',
+                courseUnitCode: 'DSE2117',
+                courseUnitName: 'Programming - Lab2',
+                classTest: { uploadedCount: 30, requiredCount: 60 },
+                coursework: { uploadedCount: 2, requiredCount: 2 },
+                universityExam: [
+                  {
+                    part: 0,
+                    levels: [
+                      { level: 1, uploadedCount: 20, requiredCount: 10 },
+                      { level: 2, uploadedCount: 0, requiredCount: 6 },
+                    ],
+                  },
+                  {
+                    part: 1,
+                    levels: [{ level: 1, uploadedCount: 0, requiredCount: 2 }],
+                  },
+                ],
+              },
+            ],
+          },
+        ]}
+        totalCount={25}
+        pendingUnitCount={36}
+        page={1}
+        pageSize={10}
+        isLoading={false}
+        isFetching={false}
+        isError={false}
+        error={null}
+        onPageChange={onPageChange}
+        onRetry={onRetry}
+      />,
+    )
+
+    expect(screen.queryByPlaceholderText(/Search/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /Assessment type filter/i })).not.toBeInTheDocument()
+    expect(screen.getByText('25 lecturers still to upload questions · 36 course units')).toBeInTheDocument()
+    const bar = screen.getByRole('button', { name: /HERBERT BULEGA/i })
+    expect(screen.getByText('1 unit')).toBeInTheDocument()
+    expect(screen.queryByText('DSE2117')).not.toBeInTheDocument()
+
+    // Expanding shows units without calling any extra fetch/retry handler
+    fireEvent.click(bar)
+    expect(onRetry).not.toHaveBeenCalled()
+    expect(screen.getByText('DSE2117')).toBeInTheDocument()
+    expect(screen.getByText('Class test 30/60')).toHaveClass('badge-amber')
+    expect(screen.getByText('Coursework 2/2')).toHaveClass('badge-green')
+    expect(screen.getByText('Theory')).toBeInTheDocument()
+    expect(screen.getByText('Section A 20/10')).toHaveClass('badge-green')
+    expect(screen.getByText('Section B 0/6')).toHaveClass('badge-amber')
+    expect(screen.getByText('Practical')).toBeInTheDocument()
+    expect(screen.getByText('Section A 0/2')).toHaveClass('badge-amber')
+
+    // Pagination renders computed totalPages (ceil(25 / 10) = 3)
+    expect(screen.getByText('Page 1 of 3 · 25 lecturers')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+    expect(onPageChange).toHaveBeenCalledWith(2)
+
+    // Empty state
+    rerender(
+      <PendingLecturersPanel
+        items={[]}
+        totalCount={0}
+        pendingUnitCount={0}
+        page={1}
+        pageSize={10}
+        isLoading={false}
+        isFetching={false}
+        isError={false}
+        error={null}
+        onPageChange={onPageChange}
+        onRetry={onRetry}
+      />,
+    )
+    expect(screen.getByText('All lecturers: Nothing pending')).toBeInTheDocument()
+
+    // Error state with Try again button
+    rerender(
+      <PendingLecturersPanel
+        items={[]}
+        totalCount={0}
+        pendingUnitCount={0}
+        page={1}
+        pageSize={10}
+        isLoading={false}
+        isFetching={false}
+        isError
+        error={new Error('Could not check the questions. Please try again.')}
+        onPageChange={onPageChange}
+        onRetry={onRetry}
+      />,
+    )
+    expect(screen.getByText('Could not check the questions. Please try again.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Try again/i }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 })

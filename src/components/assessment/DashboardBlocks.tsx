@@ -7,6 +7,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
   DashboardExamType,
   DashboardPublishStatus,
+  PendingLecturerItemDto,
   QuestionPendingItemDto,
   UeQuestionPendingItemDto,
 } from '@/lib/api/assessment/dashboard'
@@ -333,11 +334,13 @@ export function DashboardSectionError({
   fallbackMessage,
   onRetry,
   isRetrying,
+  retryLabel = 'Retry',
 }: {
   error: unknown
   fallbackMessage: string
   onRetry: () => void
   isRetrying?: boolean
+  retryLabel?: string
 }) {
   const message = extractApiErrorMessage(error, fallbackMessage)
   return (
@@ -353,7 +356,7 @@ export function DashboardSectionError({
         disabled={isRetrying}
       >
         <i className="lni lni-reload" aria-hidden="true" />
-        <span>{isRetrying ? 'Retrying…' : 'Retry'}</span>
+        <span>{isRetrying ? 'Retrying…' : retryLabel}</span>
       </button>
     </div>
   )
@@ -852,6 +855,249 @@ export function PendingQuestionsBreakdown({
           </div>
         )
       })()}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Combined Paginated Pending Lecturers Panel (Assessment Dashboard)
+// ---------------------------------------------------------------------------
+function getQuotaBadgeClass(uploadedCount: number, requiredCount: number): string {
+  return uploadedCount >= requiredCount ? 'badge-green' : 'badge-amber'
+}
+
+function getLecturerInitials(name?: string | null): string {
+  const cleaned = (name ?? '')
+    .trim()
+    .replace(/^(DR\.?|PROF\.?|MR\.?|MRS\.?|MS\.?)\s+/i, '')
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+export interface PendingLecturersPanelProps {
+  items: PendingLecturerItemDto[]
+  totalCount: number
+  pendingUnitCount: number
+  page: number
+  pageSize: number
+  isLoading: boolean
+  isFetching: boolean
+  isError: boolean
+  error: unknown
+  suppressError?: boolean
+  onPageChange: (page: number) => void
+  onRetry: () => void
+}
+
+/** Renders the paginated, expandable lecturer pending work panel. */
+export function PendingLecturersPanel({
+  items,
+  totalCount,
+  pendingUnitCount,
+  page,
+  pageSize,
+  isLoading,
+  isFetching,
+  isError,
+  error,
+  suppressError = false,
+  onPageChange,
+  onRetry,
+}: PendingLecturersPanelProps) {
+  // Open/closed accordion state stays purely client-side per lecturerGuid.
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({})
+
+  function toggleLecturer(lecturerGuid: string) {
+    setExpandedMap(prev => ({ ...prev, [lecturerGuid]: !prev[lecturerGuid] }))
+  }
+
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
+      {/* Content Body */}
+      {isError ? (
+        !suppressError && (
+          <DashboardSectionError
+            error={error}
+            fallbackMessage="Could not check the questions. Please try again."
+            retryLabel="Try again"
+            onRetry={onRetry}
+            isRetrying={isFetching}
+          />
+        )
+      ) : isLoading ? (
+        <div className="flex-1 py-7 flex items-center justify-center text-center text-sm text-g500">
+          <span className="inline-flex items-center gap-2">
+            <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
+            Loading pending lecturers…
+          </span>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="py-3.5 px-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-900">
+            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <i className="lni lni-checkmark text-xs" aria-hidden="true" />
+            </span>
+            All lecturers: Nothing pending
+          </span>
+          <span className="badge badge-green">Nothing pending</span>
+        </div>
+      ) : (
+        <>
+          <div className="shrink-0 flex items-center gap-2 px-0.5 text-xs font-medium text-g600 tabular-nums">
+            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+            <span>
+              {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'} still to upload questions ·{' '}
+              {pendingUnitCount.toLocaleString()} {pendingUnitCount === 1 ? 'course unit' : 'course units'}
+            </span>
+          </div>
+
+          <div className="flex-1 min-h-0 max-h-[300px] lg:max-h-none rounded-xl border border-slate-200/90 bg-white overflow-y-auto divide-y divide-slate-100 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+            {items.map(lec => {
+              const isOpen = Boolean(expandedMap[lec.lecturerGuid])
+              const units = lec.units ?? []
+              return (
+                <div key={lec.lecturerGuid} className="bg-white">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleLecturer(lec.lecturerGuid)}
+                    className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
+                      isOpen
+                        ? 'bg-b50/50 border-l-2 border-l-b600'
+                        : 'bg-white hover:bg-slate-50/90'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={`w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 border transition-colors ${
+                          isOpen
+                            ? 'bg-b600 text-white border-b600'
+                            : 'bg-purple-50 text-purple-700 border-purple-200/80'
+                        }`}
+                      >
+                        {getLecturerInitials(lec.lecturerName)}
+                      </span>
+                      <span className="text-[13px] font-semibold text-g900 truncate leading-snug">
+                        {lec.lecturerName?.trim() || 'Unnamed Lecturer'}
+                      </span>
+                    </span>
+
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
+                          isOpen
+                            ? 'bg-white text-b700 border-b200'
+                            : 'bg-slate-100/90 text-g700 border-slate-200/80'
+                        }`}
+                      >
+                        {units.length} {units.length === 1 ? 'unit' : 'units'}
+                      </span>
+                      <i
+                        className={`lni lni-chevron-right text-[11px] transition-transform duration-150 ${
+                          isOpen ? 'rotate-90 text-b600' : 'text-g400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+
+                  {isOpen && units.length > 0 && (
+                    <ol className="border-t border-slate-100 bg-slate-50/45 divide-y divide-slate-100">
+                      {units.map((unit, unitIndex) => {
+                        const simpleChips = [
+                          unit.classTest ? { key: 'ct', label: 'Class test', data: unit.classTest } : null,
+                          unit.coursework ? { key: 'cw', label: 'Coursework', data: unit.coursework } : null,
+                        ].filter((x): x is { key: string; label: string; data: { uploadedCount: number; requiredCount: number } } => Boolean(x))
+
+                        const ueParts = unit.universityExam ?? []
+
+                        return (
+                          <li
+                            key={`${lec.lecturerGuid}-${unit.courseUnitGuid}-${unitIndex}`}
+                            className="flex items-start gap-2.5 px-3.5 py-2.5 hover:bg-white/80 transition-colors"
+                          >
+                            <span className="w-7 flex justify-center pt-0.5 shrink-0" aria-hidden="true">
+                              <span className="w-5 h-5 rounded-full bg-white border border-slate-200/90 text-[10px] font-bold text-g600 flex items-center justify-center tabular-nums">
+                                {unitIndex + 1}
+                              </span>
+                            </span>
+
+                            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-bold text-[11px] text-g800 bg-white border border-slate-200/90 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                                  {unit.courseUnitCode || '—'}
+                                </span>
+                                <span
+                                  className="text-xs font-medium text-g700 truncate"
+                                  title={unit.courseUnitName || 'Untitled Unit'}
+                                >
+                                  {unit.courseUnitName || 'Untitled Unit'}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-start gap-1.5">
+                                {simpleChips.map(chip => (
+                                  <span
+                                    key={chip.key}
+                                    className={`badge ${getQuotaBadgeClass(chip.data.uploadedCount, chip.data.requiredCount)} !px-2 !py-0.5 text-[11px] leading-tight whitespace-nowrap tabular-nums font-semibold`}
+                                  >
+                                    {chip.label} {chip.data.uploadedCount}/{chip.data.requiredCount}
+                                  </span>
+                                ))}
+
+                                {ueParts.map(ue => {
+                                  const partLabel = ue.part === 1 ? 'Practical' : 'Theory'
+                                  return (
+                                    <span
+                                      key={`${unit.courseUnitGuid}-part-${ue.part}`}
+                                      className="inline-flex flex-wrap items-center gap-1"
+                                    >
+                                      <span
+                                        className={`badge ${ue.part === 1 ? 'badge-cyan' : 'badge-blue'} !px-2 !py-0.5 text-[11px] leading-tight shrink-0`}
+                                      >
+                                        {partLabel}
+                                      </span>
+                                      {(ue.levels ?? []).map(lvl => (
+                                        <span
+                                          key={lvl.level}
+                                          className={`badge ${getQuotaBadgeClass(lvl.uploadedCount, lvl.requiredCount)} !px-2 !py-0.5 text-[11px] leading-tight whitespace-nowrap tabular-nums font-semibold`}
+                                        >
+                                          {formatUeSectionLabel(lvl.level)} {lvl.uploadedCount}/{lvl.requiredCount}
+                                        </span>
+                                      ))}
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {totalCount > pageSize && (
+            <div className="shrink-0 pt-2 border-t border-slate-100 [&>*]:!mt-0 [&>*]:flex-wrap [&>*]:gap-2">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                totalCount={totalCount}
+                itemLabel="lecturers"
+                onPageChange={onPageChange}
+              />
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

@@ -9,11 +9,12 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // 1. GET /api/v1/assessment/assessment-overview
 // 2. GET /api/v1/assessment/assessment-overview/lecturers
 // 3. GET /api/v1/assessment/assessment-overview/pending-questions
-// 4. GET /api/v1/assessment/hall-ticket-dashboard
-// 5. GET /api/v1/assessment/resit-dashboard
+// 4. GET /api/v1/assessment/assessment-overview/pending-lecturers
+// 5. GET /api/v1/assessment/hall-ticket-dashboard
+// 6. GET /api/v1/assessment/resit-dashboard
 //
 // Lecturer Dashboard (Lecturers):
-// 6. GET /api/v1/assessment/lecturer-dashboard
+// 7. GET /api/v1/assessment/lecturer-dashboard
 
 export type DashboardExamType = 1 | 2 | 5
 export type DashboardPublishStatus = 0 | 1
@@ -196,6 +197,174 @@ export function getLecturerPendingQuestions(
   }
   return apiGet<LecturerPendingQuestionsDto>(
     `/api/v1/assessment/assessment-overview/pending-questions?${params.toString()}`,
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 2b. Combined Paginated Pending Lecturers (Admin / Registrar)
+// ---------------------------------------------------------------------------
+export interface PendingLecturerCountDto {
+  uploadedCount: number
+  requiredCount: number
+}
+
+export interface PendingLecturerUePartDto {
+  part: number // 0: Theory, 1: Practical
+  levels: UeQuestionLevelPendingDto[]
+}
+
+export interface PendingLecturerUnitDto {
+  courseUnitGuid: string
+  courseUnitCode: string | null
+  courseUnitName: string | null
+  classTest: PendingLecturerCountDto | null
+  coursework: PendingLecturerCountDto | null
+  universityExam: PendingLecturerUePartDto[]
+}
+
+export interface PendingLecturerItemDto {
+  lecturerGuid: string
+  lecturerName: string | null
+  units: PendingLecturerUnitDto[]
+}
+
+export interface PendingLecturersPagedDto {
+  items: PendingLecturerItemDto[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+export interface PendingLecturersResponseDto {
+  lecturers: PendingLecturersPagedDto
+  pendingUnitCount: number
+}
+
+export interface PendingLecturersParams {
+  page?: number
+  pageSize?: number
+  search?: string
+  type?: DashboardExamType
+  term?: DashboardTermFilter
+  campusGuid?: string
+  facultyGuid?: string
+}
+
+export function getPendingLecturers(
+  paramsInput?: PendingLecturersParams,
+): Promise<PendingLecturersResponseDto> {
+  const safePage = Math.max(1, Math.trunc(paramsInput?.page ?? 1) || 1)
+  const safePageSize = Math.min(100, Math.max(1, Math.trunc(paramsInput?.pageSize ?? 10) || 10))
+
+  if (MOCK_AUTH) {
+    const sample: PendingLecturerItemDto[] = [
+      {
+        lecturerGuid: '291fdcf0-7386-4516-96e3-0eef0931c0a6',
+        lecturerName: 'HERBERT BULEGA',
+        units: [
+          {
+            courseUnitGuid: '2fc3aa46-c6f5-42a2-a16e-1e7b3a237707',
+            courseUnitCode: 'DMA2221',
+            courseUnitName: 'Lighting and Rendering',
+            classTest: null,
+            coursework: null,
+            universityExam: [
+              {
+                part: 0,
+                levels: [
+                  { level: 1, uploadedCount: 0, requiredCount: 10 },
+                  { level: 2, uploadedCount: 0, requiredCount: 6 },
+                  { level: 3, uploadedCount: 0, requiredCount: 2 },
+                ],
+              },
+            ],
+          },
+          {
+            courseUnitGuid: '02ca8bd3-c270-4a6b-be3e-a315a9ec5137',
+            courseUnitCode: 'DSE2117',
+            courseUnitName: 'Programming - Lab2',
+            classTest: { uploadedCount: 30, requiredCount: 60 },
+            coursework: { uploadedCount: 1, requiredCount: 2 },
+            universityExam: [
+              {
+                part: 1,
+                levels: [{ level: 1, uploadedCount: 0, requiredCount: 2 }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        lecturerGuid: '6f1c2a9e-3b7d-4e58-9a21-0c5d8e4f7b13',
+        lecturerName: 'JANE DOE',
+        units: [
+          {
+            courseUnitGuid: '383eaf93-1188-4fdd-a3e7-6c44ca4b7772',
+            courseUnitCode: 'BIT103',
+            courseUnitName: 'Security',
+            classTest: { uploadedCount: 30, requiredCount: 60 },
+            coursework: null,
+            universityExam: [],
+          },
+        ],
+      },
+    ]
+
+    const q = paramsInput?.search?.trim().toLowerCase() ?? ''
+    const typeFilter = paramsInput?.type
+    const filtered = sample
+      .map(lec => {
+        const unitsForType = lec.units.filter(u => {
+          if (typeFilter === 1) return u.classTest !== null
+          if (typeFilter === 2) return u.coursework !== null
+          if (typeFilter === 5) return u.universityExam.length > 0
+          return true
+        })
+        return { ...lec, units: unitsForType }
+      })
+      .filter(lec => {
+        if (lec.units.length === 0) return false
+        if (!q) return true
+        const nameMatch = (lec.lecturerName ?? '').toLowerCase().includes(q)
+        const unitMatch = lec.units.some(
+          u =>
+            (u.courseUnitCode ?? '').toLowerCase().includes(q) ||
+            (u.courseUnitName ?? '').toLowerCase().includes(q),
+        )
+        return nameMatch || unitMatch
+      })
+
+    const start = (safePage - 1) * safePageSize
+    const pagedItems = filtered.slice(start, start + safePageSize)
+    const pendingUnitCount = filtered.reduce((acc, l) => acc + l.units.length, 0)
+
+    return Promise.resolve({
+      lecturers: {
+        items: pagedItems,
+        totalCount: filtered.length,
+        pageNumber: safePage,
+        pageSize: safePageSize,
+      },
+      pendingUnitCount,
+    })
+  }
+
+  const params = new URLSearchParams({
+    page: String(safePage),
+    pageSize: String(safePageSize),
+  })
+  if (paramsInput?.search?.trim()) params.set('search', paramsInput.search.trim())
+  if (paramsInput?.type === 1 || paramsInput?.type === 2 || paramsInput?.type === 5) {
+    params.set('type', String(paramsInput.type))
+  }
+  if (paramsInput?.term === 1 || paramsInput?.term === 2) {
+    params.set('term', String(paramsInput.term))
+  }
+  appendGuidParam(params, 'campusGuid', paramsInput?.campusGuid)
+  appendGuidParam(params, 'facultyGuid', paramsInput?.facultyGuid)
+
+  return apiGet<PendingLecturersResponseDto>(
+    `/api/v1/assessment/assessment-overview/pending-lecturers?${params.toString()}`,
   )
 }
 
