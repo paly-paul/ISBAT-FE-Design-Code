@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AssessmentDashboardPage from '@/app/assessment/dashboard/page'
 import { AuthError } from '@/lib/api/client'
 import * as dashboardHooks from '@/hooks/assessment/useAssessmentDashboard'
@@ -126,6 +126,10 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     vi.mocked(dashboardHooks.useDashboardFaculties).mockReturnValue(queryResult({ data: [] }))
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('shows empty state when user only holds assessment.dashboard.get', () => {
     vi.mocked(permHooks.useRawPagePermissions).mockReturnValue({ get: true })
     renderPage()
@@ -225,7 +229,8 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     expect(screen.getByText('No current academic intake is set.')).toBeInTheDocument()
   })
 
-  it('expands pending lecturers and paginates without search bar or filter tabs', () => {
+  it('expands pending lecturers, debounces search 300ms, filters by type pill, and paginates', () => {
+    vi.useFakeTimers()
     vi.mocked(dashboardHooks.usePendingLecturers).mockReturnValue(
       queryResult({
         data: {
@@ -261,19 +266,34 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     )
 
     renderPage()
-    expect(screen.queryByPlaceholderText(/Search lecturer/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: /Assessment type filter/i })).not.toBeInTheDocument()
-    expect(screen.getByText('25 lecturers still to upload questions · 36 course units')).toBeInTheDocument()
+    expect(screen.getByText('25 lecturers')).toBeInTheDocument()
 
     // Expand lecturer bar
     fireEvent.click(screen.getByRole('button', { name: /HERBERT BULEGA/i }))
     expect(screen.getByText('DMA2221')).toBeInTheDocument()
-    expect(screen.getByText('Section A 0/10')).toBeInTheDocument()
+    expect(screen.getByText('L1 0/10')).toBeInTheDocument()
+
+    // Filter pill resets page=1 & sets type=1
+    fireEvent.click(screen.getByRole('button', { name: 'Class test' }))
+    expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 10, search: undefined, type: 1 },
+      { enabled: true },
+    )
+
+    // Search input debounces 300ms
+    fireEvent.change(screen.getByLabelText('Search lecturer or course unit'), { target: { value: 'herbert' } })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 10, search: 'herbert', type: 1 },
+      { enabled: true },
+    )
 
     // Paginate to page 2
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
     expect(dashboardHooks.usePendingLecturers).toHaveBeenLastCalledWith(
-      { page: 2, pageSize: 10 },
+      { page: 2, pageSize: 10, search: 'herbert', type: 1 },
       { enabled: true },
     )
   })

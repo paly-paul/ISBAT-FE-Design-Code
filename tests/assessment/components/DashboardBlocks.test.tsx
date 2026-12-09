@@ -227,8 +227,9 @@ describe('DashboardBlocks — Shared UI components', () => {
     expect(onClearFilters).toHaveBeenCalledTimes(1)
   })
 
-  it('renders PendingLecturersPanel accordions, chips with green/amber rules, empty state, errors, and pagination without search or tabs', () => {
+  it('renders PendingLecturersPanel matching HTML mock: tools, grey bars, green/amber chips, empty states, errors, legend, and pagination', () => {
     const onRetry = vi.fn()
+    const onClearAllFilters = vi.fn()
     const onPageChange = vi.fn()
 
     const { rerender } = render(
@@ -265,40 +266,52 @@ describe('DashboardBlocks — Shared UI components', () => {
         pendingUnitCount={36}
         page={1}
         pageSize={10}
+        searchInput=""
+        typeFilter={undefined}
+        hasActiveFilter={false}
         isLoading={false}
         isFetching={false}
         isError={false}
         error={null}
+        onSearchInputChange={() => {}}
+        onClearSearchImmediate={() => {}}
+        onTypeFilterChange={() => {}}
+        onClearAllFilters={onClearAllFilters}
         onPageChange={onPageChange}
         onRetry={onRetry}
       />,
     )
 
-    expect(screen.queryByPlaceholderText(/Search/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: /Assessment type filter/i })).not.toBeInTheDocument()
-    expect(screen.getByText('25 lecturers still to upload questions · 36 course units')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search lecturer or course unit')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('25 lecturers')).toBeInTheDocument()
+    expect(screen.getByText('Uploaded / required')).toBeInTheDocument()
+    expect(screen.getByText('enough')).toBeInTheDocument()
+    expect(screen.getByText('still needed')).toBeInTheDocument()
+
     const bar = screen.getByRole('button', { name: /HERBERT BULEGA/i })
-    expect(screen.getByText('1 unit')).toBeInTheDocument()
     expect(screen.queryByText('DSE2117')).not.toBeInTheDocument()
 
     // Expanding shows units without calling any extra fetch/retry handler
     fireEvent.click(bar)
     expect(onRetry).not.toHaveBeenCalled()
     expect(screen.getByText('DSE2117')).toBeInTheDocument()
-    expect(screen.getByText('Class test 30/60')).toHaveClass('badge-amber')
-    expect(screen.getByText('Coursework 2/2')).toHaveClass('badge-green')
+    expect(screen.getAllByText('Class test')).toHaveLength(2)
+    expect(screen.getByText('30/60')).toHaveClass('bg-[#fef3c7]')
+    expect(screen.getAllByText('Coursework')).toHaveLength(2)
+    expect(screen.getByText('2/2')).toHaveClass('bg-[#dcfce7]')
     expect(screen.getByText('Theory')).toBeInTheDocument()
-    expect(screen.getByText('Section A 20/10')).toHaveClass('badge-green')
-    expect(screen.getByText('Section B 0/6')).toHaveClass('badge-amber')
+    expect(screen.getByText('L1 20/10')).toHaveClass('bg-[#dcfce7]')
+    expect(screen.getByText('L2 0/6')).toHaveClass('bg-[#fef3c7]')
     expect(screen.getByText('Practical')).toBeInTheDocument()
-    expect(screen.getByText('Section A 0/2')).toHaveClass('badge-amber')
+    expect(screen.getByText('L1 0/2')).toHaveClass('bg-[#fef3c7]')
 
     // Pagination renders computed totalPages (ceil(25 / 10) = 3)
-    expect(screen.getByText('Page 1 of 3 · 25 lecturers')).toBeInTheDocument()
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
     expect(onPageChange).toHaveBeenCalledWith(2)
 
-    // Empty state
+    // Unfiltered empty state
     rerender(
       <PendingLecturersPanel
         items={[]}
@@ -306,15 +319,50 @@ describe('DashboardBlocks — Shared UI components', () => {
         pendingUnitCount={0}
         page={1}
         pageSize={10}
+        searchInput=""
+        typeFilter={undefined}
+        hasActiveFilter={false}
         isLoading={false}
         isFetching={false}
         isError={false}
         error={null}
+        onSearchInputChange={() => {}}
+        onClearSearchImmediate={() => {}}
+        onTypeFilterChange={() => {}}
+        onClearAllFilters={onClearAllFilters}
         onPageChange={onPageChange}
         onRetry={onRetry}
       />,
     )
-    expect(screen.getByText('All lecturers: Nothing pending')).toBeInTheDocument()
+    expect(screen.getByText('All lecturers')).toBeInTheDocument()
+    expect(screen.getByText('Nothing pending')).toBeInTheDocument()
+
+    // Filtered empty state
+    rerender(
+      <PendingLecturersPanel
+        items={[]}
+        totalCount={0}
+        pendingUnitCount={0}
+        page={1}
+        pageSize={10}
+        searchInput="unknown"
+        typeFilter={1}
+        hasActiveFilter
+        isLoading={false}
+        isFetching={false}
+        isError={false}
+        error={null}
+        onSearchInputChange={() => {}}
+        onClearSearchImmediate={() => {}}
+        onTypeFilterChange={() => {}}
+        onClearAllFilters={onClearAllFilters}
+        onPageChange={onPageChange}
+        onRetry={onRetry}
+      />,
+    )
+    expect(screen.getByText('No lecturers match')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(onClearAllFilters).toHaveBeenCalledTimes(1)
 
     // Error state with Try again button
     rerender(
@@ -324,10 +372,17 @@ describe('DashboardBlocks — Shared UI components', () => {
         pendingUnitCount={0}
         page={1}
         pageSize={10}
+        searchInput=""
+        typeFilter={undefined}
+        hasActiveFilter={false}
         isLoading={false}
         isFetching={false}
         isError
         error={new Error('Could not check the questions. Please try again.')}
+        onSearchInputChange={() => {}}
+        onClearSearchImmediate={() => {}}
+        onTypeFilterChange={() => {}}
+        onClearAllFilters={onClearAllFilters}
         onPageChange={onPageChange}
         onRetry={onRetry}
       />,

@@ -862,18 +862,17 @@ export function PendingQuestionsBreakdown({
 // ---------------------------------------------------------------------------
 // Combined Paginated Pending Lecturers Panel (Assessment Dashboard)
 // ---------------------------------------------------------------------------
-function getQuotaBadgeClass(uploadedCount: number, requiredCount: number): string {
-  return uploadedCount >= requiredCount ? 'badge-green' : 'badge-amber'
-}
+const PENDING_LECTURER_TYPE_BUTTONS: Array<{ label: string; value: DashboardExamType | undefined }> = [
+  { label: 'All', value: undefined },
+  { label: 'Class test', value: 1 },
+  { label: 'Coursework', value: 2 },
+  { label: 'University exam', value: 5 },
+]
 
-function getLecturerInitials(name?: string | null): string {
-  const cleaned = (name ?? '')
-    .trim()
-    .replace(/^(DR\.?|PROF\.?|MR\.?|MRS\.?|MS\.?)\s+/i, '')
-  const parts = cleaned.split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+function getChipToneClass(uploadedCount: number, requiredCount: number): string {
+  return uploadedCount >= requiredCount
+    ? 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0]'
+    : 'bg-[#fef3c7] text-[#92400e] border-[#fde68a]'
 }
 
 export interface PendingLecturersPanelProps {
@@ -882,27 +881,41 @@ export interface PendingLecturersPanelProps {
   pendingUnitCount: number
   page: number
   pageSize: number
+  searchInput: string
+  typeFilter: DashboardExamType | undefined
+  hasActiveFilter: boolean
   isLoading: boolean
   isFetching: boolean
   isError: boolean
   error: unknown
   suppressError?: boolean
+  onSearchInputChange: (value: string) => void
+  onClearSearchImmediate: () => void
+  onTypeFilterChange: (type: DashboardExamType | undefined) => void
+  onClearAllFilters: () => void
   onPageChange: (page: number) => void
   onRetry: () => void
 }
 
-/** Renders the paginated, expandable lecturer pending work panel. */
+/** Renders the searchable, type-filtered, expandable lecturer pending work panel. */
 export function PendingLecturersPanel({
   items,
   totalCount,
   pendingUnitCount,
   page,
   pageSize,
+  searchInput,
+  typeFilter,
+  hasActiveFilter,
   isLoading,
   isFetching,
   isError,
   error,
   suppressError = false,
+  onSearchInputChange,
+  onClearSearchImmediate,
+  onTypeFilterChange,
+  onClearAllFilters,
   onPageChange,
   onRetry,
 }: PendingLecturersPanelProps) {
@@ -916,7 +929,52 @@ export function PendingLecturersPanel({
   const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2">
+    <div className="flex-1 min-h-0 flex flex-col gap-3">
+      {/* Tools: Search input + 4 pill filter buttons */}
+      <div className="shrink-0 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[190px]">
+          <input
+            type="text"
+            className="ctrl w-full !px-3 !py-2 text-sm rounded-[8px] border border-[#d1d5db] pr-8"
+            placeholder="Search lecturer or course unit"
+            aria-label="Search lecturer or course unit"
+            value={searchInput}
+            onChange={e => onSearchInputChange(e.target.value)}
+          />
+          {searchInput && (
+            <button
+              type="button"
+              aria-label="Clear search text"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-g400 hover:text-g700 text-xs p-0.5"
+              onClick={onClearSearchImmediate}
+            >
+              <i className="lni lni-close" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Assessment type filter">
+          {PENDING_LECTURER_TYPE_BUTTONS.map(btn => {
+            const active = typeFilter === btn.value
+            return (
+              <button
+                key={btn.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onTypeFilterChange(btn.value)}
+                className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-colors ${
+                  active
+                    ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
+                    : 'bg-white border-[#d1d5db] text-g700 hover:bg-slate-50'
+                }`}
+              >
+                {btn.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {/* Content Body */}
       {isError ? (
         !suppressError && (
@@ -936,70 +994,63 @@ export function PendingLecturersPanel({
           </span>
         </div>
       ) : items.length === 0 ? (
-        <div className="py-3.5 px-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-900">
-            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <i className="lni lni-checkmark text-xs" aria-hidden="true" />
+        hasActiveFilter ? (
+          <div className="py-4 px-4 rounded-[14px] border border-[#e5e7eb] bg-[#f8fafc] flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-sm font-medium text-g700">No lecturers match</span>
+            <button
+              type="button"
+              className="btn btn-neu btn-xs bg-white shrink-0"
+              onClick={onClearAllFilters}
+            >
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <div className="py-3.5 px-4 rounded-[14px] bg-[#f8fafc] border border-[#e5e7eb] flex items-center justify-between gap-2 flex-wrap">
+            <span className="font-bold uppercase tracking-[.02em] text-[13px] text-[#374151]">
+              All lecturers
             </span>
-            All lecturers: Nothing pending
-          </span>
-          <span className="badge badge-green">Nothing pending</span>
-        </div>
-      ) : (
-        <>
-          <div className="shrink-0 flex items-center gap-2 px-0.5 text-xs font-medium text-g600 tabular-nums">
-            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-            <span>
-              {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'} still to upload questions ·{' '}
-              {pendingUnitCount.toLocaleString()} {pendingUnitCount === 1 ? 'course unit' : 'course units'}
+            <span className="bg-[#e7f8ee] text-[#047857] border border-[#b7ebcf] rounded-full px-3 py-0.5 font-semibold text-[13px]">
+              Nothing pending
             </span>
           </div>
+        )
+      ) : (
+        <>
+          <div className="shrink-0 text-[13px] text-[#6b7280] px-0.5 tabular-nums">
+            <span className="font-bold text-[#9a3412]">
+              {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'}
+            </span>{' '}
+            still to upload questions · {pendingUnitCount.toLocaleString()}{' '}
+            {pendingUnitCount === 1 ? 'course unit' : 'course units'}
+          </div>
 
-          <div className="flex-1 min-h-0 max-h-[300px] lg:max-h-none rounded-xl border border-slate-200/90 bg-white overflow-y-auto divide-y divide-slate-100 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+          <div className="flex-1 min-h-0 max-h-[300px] lg:max-h-none overflow-y-auto pr-1 flex flex-col gap-2.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
             {items.map(lec => {
               const isOpen = Boolean(expandedMap[lec.lecturerGuid])
               const units = lec.units ?? []
               return (
-                <div key={lec.lecturerGuid} className="bg-white">
+                <div
+                  key={lec.lecturerGuid}
+                  className="shrink-0 bg-[#f8fafc] border border-[#e5e7eb] rounded-[14px] overflow-hidden"
+                >
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleLecturer(lec.lecturerGuid)}
-                    className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
-                      isOpen
-                        ? 'bg-b50/50 border-l-2 border-l-b600'
-                        : 'bg-white hover:bg-slate-50/90'
-                    }`}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-2.5 text-left cursor-pointer hover:bg-slate-100/70 transition-colors"
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        aria-hidden="true"
-                        className={`w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 border transition-colors ${
-                          isOpen
-                            ? 'bg-b600 text-white border-b600'
-                            : 'bg-purple-50 text-purple-700 border-purple-200/80'
-                        }`}
-                      >
-                        {getLecturerInitials(lec.lecturerName)}
-                      </span>
-                      <span className="text-[13px] font-semibold text-g900 truncate leading-snug">
-                        {lec.lecturerName?.trim() || 'Unnamed Lecturer'}
-                      </span>
+                    <span className="font-bold tracking-[.02em] uppercase text-[13px] text-[#374151] truncate">
+                      {lec.lecturerName?.trim() || 'Unnamed Lecturer'}
                     </span>
 
-                    <span className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
-                          isOpen
-                            ? 'bg-white text-b700 border-b200'
-                            : 'bg-slate-100/90 text-g700 border-slate-200/80'
-                        }`}
-                      >
-                        {units.length} {units.length === 1 ? 'unit' : 'units'}
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="bg-[#eef0f4] text-[#4b5563] rounded-full min-w-[28px] text-center px-2.5 py-0.5 font-semibold text-[13px] tabular-nums">
+                        {units.length}
                       </span>
                       <i
-                        className={`lni lni-chevron-right text-[11px] transition-transform duration-150 ${
-                          isOpen ? 'rotate-90 text-b600' : 'text-g400'
+                        className={`lni lni-chevron-right text-[11px] text-[#9ca3af] transition-transform duration-150 ${
+                          isOpen ? 'rotate-90' : ''
                         }`}
                         aria-hidden="true"
                       />
@@ -1007,96 +1058,130 @@ export function PendingLecturersPanel({
                   </button>
 
                   {isOpen && units.length > 0 && (
-                    <ol className="border-t border-slate-100 bg-slate-50/45 divide-y divide-slate-100">
+                    <div className="bg-white border-t border-[#e5e7eb] px-4 py-1 divide-y divide-[#f0f1f3]">
                       {units.map((unit, unitIndex) => {
-                        const simpleChips = [
-                          unit.classTest ? { key: 'ct', label: 'Class test', data: unit.classTest } : null,
-                          unit.coursework ? { key: 'cw', label: 'Coursework', data: unit.coursework } : null,
-                        ].filter((x): x is { key: string; label: string; data: { uploadedCount: number; requiredCount: number } } => Boolean(x))
-
                         const ueParts = unit.universityExam ?? []
 
                         return (
-                          <li
+                          <div
                             key={`${lec.lecturerGuid}-${unit.courseUnitGuid}-${unitIndex}`}
-                            className="flex items-start gap-2.5 px-3.5 py-2.5 hover:bg-white/80 transition-colors"
+                            className="flex flex-wrap items-center justify-between gap-2.5 py-2.5"
                           >
-                            <span className="w-7 flex justify-center pt-0.5 shrink-0" aria-hidden="true">
-                              <span className="w-5 h-5 rounded-full bg-white border border-slate-200/90 text-[10px] font-bold text-g600 flex items-center justify-center tabular-nums">
-                                {unitIndex + 1}
-                              </span>
-                            </span>
-
-                            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-bold text-[11px] text-g800 bg-white border border-slate-200/90 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
-                                  {unit.courseUnitCode || '—'}
-                                </span>
-                                <span
-                                  className="text-xs font-medium text-g700 truncate"
-                                  title={unit.courseUnitName || 'Untitled Unit'}
-                                >
-                                  {unit.courseUnitName || 'Untitled Unit'}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-start gap-1.5">
-                                {simpleChips.map(chip => (
-                                  <span
-                                    key={chip.key}
-                                    className={`badge ${getQuotaBadgeClass(chip.data.uploadedCount, chip.data.requiredCount)} !px-2 !py-0.5 text-[11px] leading-tight whitespace-nowrap tabular-nums font-semibold`}
-                                  >
-                                    {chip.label} {chip.data.uploadedCount}/{chip.data.requiredCount}
-                                  </span>
-                                ))}
-
-                                {ueParts.map(ue => {
-                                  const partLabel = ue.part === 1 ? 'Practical' : 'Theory'
-                                  return (
-                                    <span
-                                      key={`${unit.courseUnitGuid}-part-${ue.part}`}
-                                      className="inline-flex flex-wrap items-center gap-1"
-                                    >
-                                      <span
-                                        className={`badge ${ue.part === 1 ? 'badge-cyan' : 'badge-blue'} !px-2 !py-0.5 text-[11px] leading-tight shrink-0`}
-                                      >
-                                        {partLabel}
-                                      </span>
-                                      {(ue.levels ?? []).map(lvl => (
-                                        <span
-                                          key={lvl.level}
-                                          className={`badge ${getQuotaBadgeClass(lvl.uploadedCount, lvl.requiredCount)} !px-2 !py-0.5 text-[11px] leading-tight whitespace-nowrap tabular-nums font-semibold`}
-                                        >
-                                          {formatUeSectionLabel(lvl.level)} {lvl.uploadedCount}/{lvl.requiredCount}
-                                        </span>
-                                      ))}
-                                    </span>
-                                  )
-                                })}
-                              </div>
+                            <div className="text-[13px] text-g900 min-w-0">
+                              <b className="mr-2 font-bold">{unit.courseUnitCode || '—'}</b>
+                              <span>{unit.courseUnitName || 'Untitled Unit'}</span>
                             </div>
-                          </li>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {unit.classTest && (
+                                <>
+                                  <span className="text-xs text-[#6b7280] mr-0.5">Class test</span>
+                                  <span
+                                    className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                      unit.classTest.uploadedCount,
+                                      unit.classTest.requiredCount,
+                                    )}`}
+                                  >
+                                    {unit.classTest.uploadedCount}/{unit.classTest.requiredCount}
+                                  </span>
+                                </>
+                              )}
+
+                              {unit.coursework && (
+                                <>
+                                  <span className="text-xs text-[#6b7280] mr-0.5">Coursework</span>
+                                  <span
+                                    className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                      unit.coursework.uploadedCount,
+                                      unit.coursework.requiredCount,
+                                    )}`}
+                                  >
+                                    {unit.coursework.uploadedCount}/{unit.coursework.requiredCount}
+                                  </span>
+                                </>
+                              )}
+
+                              {ueParts.map(ue => {
+                                const isPractical = ue.part === 1
+                                const partLabel = isPractical ? 'Practical' : 'Theory'
+                                return (
+                                  <span
+                                    key={`${unit.courseUnitGuid}-part-${ue.part}`}
+                                    className="inline-flex flex-wrap items-center gap-1.5"
+                                  >
+                                    <span
+                                      className={`text-xs font-semibold rounded-full px-2.5 py-0.5 ${
+                                        isPractical
+                                          ? 'bg-[#e0f2fe] text-[#075985]'
+                                          : 'bg-[#e0efff] text-[#1e4f8f]'
+                                      }`}
+                                    >
+                                      {partLabel}
+                                    </span>
+                                    {(ue.levels ?? []).map(lvl => (
+                                      <span
+                                        key={lvl.level}
+                                        className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                          lvl.uploadedCount,
+                                          lvl.requiredCount,
+                                        )}`}
+                                      >
+                                        L{lvl.level} {lvl.uploadedCount}/{lvl.requiredCount}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )
+                              })}
+                            </div>
+                          </div>
                         )
                       })}
-                    </ol>
+                    </div>
                   )}
                 </div>
               )
             })}
           </div>
-
-          {totalCount > pageSize && (
-            <div className="shrink-0 pt-2 border-t border-slate-100 [&>*]:!mt-0 [&>*]:flex-wrap [&>*]:gap-2">
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                totalCount={totalCount}
-                itemLabel="lecturers"
-                onPageChange={onPageChange}
-              />
-            </div>
-          )}
         </>
+      )}
+
+      {/* Footer: Chip legend + Pagination */}
+      {!isError && !isLoading && (
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 text-xs text-[#6b7280]">
+          <span className="inline-flex items-center gap-1.5 flex-wrap">
+            <span>Uploaded / required</span>
+            <span className="rounded-[10px] px-2.5 py-0.5 text-xs font-bold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
+              enough
+            </span>
+            <span className="rounded-[10px] px-2.5 py-0.5 text-xs font-bold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
+              still needed
+            </span>
+          </span>
+
+          {totalCount > 0 && (
+            <span className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                className="border border-[#d1d5db] bg-white rounded-[8px] px-2.5 py-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={page <= 1}
+                onClick={() => onPageChange(Math.max(1, page - 1))}
+              >
+                &lsaquo; Previous
+              </button>
+              <span className="tabular-nums">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className="border border-[#d1d5db] bg-white rounded-[8px] px-2.5 py-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+              >
+                Next &rsaquo;
+              </button>
+            </span>
+          )}
+        </div>
       )}
     </div>
   )

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   DashboardPageBanner,
@@ -26,6 +26,7 @@ import {
 } from '@/hooks/users/usePagePermissions'
 import { useMenu } from '@/hooks/users/useMenu'
 import {
+  DashboardExamType,
   isDashboardForbiddenError,
   isNoActiveResitWindowError,
   isNoCurrentIntakeError,
@@ -71,6 +72,20 @@ export default function AssessmentDashboardPage() {
   const PENDING_LECTURERS_PAGE_SIZE = 10
 
   const [lpPage, setLpPage] = useState(1)
+  const [lpSearchInput, setLpSearchInput] = useState('')
+  const [lpSearchDebounced, setLpSearchDebounced] = useState('')
+  const [lpType, setLpType] = useState<DashboardExamType | undefined>(undefined)
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = lpSearchInput.trim()
+      setLpSearchDebounced(prev => {
+        if (prev !== next) setLpPage(1)
+        return next
+      })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [lpSearchInput])
 
   // ---------------------------------------------------------------------------
   // Parallel Dashboard Queries (filterless single-page overview + redirects)
@@ -92,6 +107,8 @@ export default function AssessmentDashboardPage() {
     {
       page: lpPage,
       pageSize: PENDING_LECTURERS_PAGE_SIZE,
+      search: lpSearchDebounced || undefined,
+      type: lpType,
     },
     { enabled: canOverviewAll },
   )
@@ -210,6 +227,24 @@ export default function AssessmentDashboardPage() {
     if (canHallTicket) void hallTicketQuery.refetch()
     if (canResit) void resitQuery.refetch()
     if (showLecturerSection) void pendingLecturersQuery.refetch()
+  }
+
+  function handleClearLecturerSearchImmediate() {
+    setLpSearchInput('')
+    setLpSearchDebounced('')
+    setLpPage(1)
+  }
+
+  function handleLecturerTypeChange(nextType: DashboardExamType | undefined) {
+    setLpType(nextType)
+    setLpPage(1)
+  }
+
+  function handleClearAllLecturerFilters() {
+    setLpSearchInput('')
+    setLpSearchDebounced('')
+    setLpType(undefined)
+    setLpPage(1)
   }
 
   // KPI Card target redirects (strictly gated to permitted routes)
@@ -683,7 +718,7 @@ export default function AssessmentDashboardPage() {
           >
             {/* Pending Actions Card */}
             <section
-              className={`card !p-0 !mb-0 overflow-hidden flex flex-col ${showLecturerSection ? 'lg:h-[420px]' : ''
+              className={`card !p-0 !mb-0 overflow-hidden flex flex-col ${showLecturerSection ? 'lg:h-[460px]' : ''
                 }`}
             >
               <div className="px-5 py-3.5 min-h-[68px] bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap shrink-0">
@@ -771,7 +806,7 @@ export default function AssessmentDashboardPage() {
 
             {/* Lecturer Pending Work Card (matched height with internal scroll) */}
             {showLecturerSection && (
-              <section className="card !p-0 !mb-0 overflow-hidden flex flex-col lg:h-[420px]">
+              <section className="card !p-0 !mb-0 overflow-hidden flex flex-col lg:h-[460px]">
                 <div className="px-5 py-3.5 min-h-[68px] bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 flex-wrap shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span
@@ -811,11 +846,18 @@ export default function AssessmentDashboardPage() {
                     pendingUnitCount={pendingLecturersQuery.data?.pendingUnitCount ?? 0}
                     page={lpPage}
                     pageSize={pendingLecturersQuery.data?.lecturers?.pageSize ?? PENDING_LECTURERS_PAGE_SIZE}
+                    searchInput={lpSearchInput}
+                    typeFilter={lpType}
+                    hasActiveFilter={Boolean(lpSearchDebounced) || lpType !== undefined}
                     isLoading={pendingLecturersQuery.isLoading && !pendingLecturersQuery.data}
                     isFetching={pendingLecturersQuery.isFetching}
                     isError={pendingLecturersQuery.isError}
                     error={pendingLecturersQuery.error}
                     suppressError={isNoCurrentIntakeError(pendingLecturersQuery.error)}
+                    onSearchInputChange={setLpSearchInput}
+                    onClearSearchImmediate={handleClearLecturerSearchImmediate}
+                    onTypeFilterChange={handleLecturerTypeChange}
+                    onClearAllFilters={handleClearAllLecturerFilters}
                     onPageChange={setLpPage}
                     onRetry={() => void pendingLecturersQuery.refetch()}
                   />
