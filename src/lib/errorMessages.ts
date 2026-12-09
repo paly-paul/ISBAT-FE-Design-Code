@@ -73,41 +73,107 @@ export function validatePassword(pw: string): string | null {
   return null
 }
 
+const HTML_ERROR_DOC_RE =
+  /^\s*(?:<!doctype\s+html\b|<html[\s>])|<(?:html|head|body|title)[\s>][\s\S]*<\/(?:html|head|body|title)>/i
+
+function isHtmlErrorResponse(text: string, contentType?: string | null): boolean {
+  if (contentType && /\btext\/html\b/i.test(contentType)) return true
+  return HTML_ERROR_DOC_RE.test(text)
+}
+
+function inferHtmlErrorStatus(text: string, status?: number): number | undefined {
+  if (status && status >= 400) return status
+  const match =
+    text.match(/<(?:h1|h2|title)[^>]*>[^<]*\b([45]\d{2})\b/i) ??
+    text.match(/\b([45]\d{2})\s+(?:error|forbidden|bad gateway|gateway time-?out|service unavailable|too many requests|payload too large)\b/i)
+  return match ? Number(match[1]) : status
+}
+
+/**
+ * Replaces raw HTML gateway/CDN error pages (e.g. CloudFront 403 or 502/504 HTML)
+ * with a concise user-facing message, while keeping plain text and inline validation
+ * tags untouched.
+ */
+export function sanitizeGatewayErrorText(raw: string, status?: number, contentType?: string | null): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  if (!isHtmlErrorResponse(trimmed, contentType)) return trimmed
+
+  const httpStatus = inferHtmlErrorStatus(trimmed, status)
+  const isCloudFront = /\bcloudfront\b/i.test(trimmed)
+
+  if (isCloudFront && (httpStatus === 403 || /\brequest blocked\b/i.test(trimmed))) {
+    return 'Request was blocked by the server security gateway (CloudFront 403). Please try again or contact IT support.'
+  }
+  if (httpStatus === 403) {
+    return 'Access was blocked by the server security gateway (HTTP 403). Please contact IT support.'
+  }
+  if (httpStatus === 413) {
+    return 'The uploaded file is too large for the server to accept (HTTP 413). Please try a smaller file.'
+  }
+  if (httpStatus === 429) {
+    return 'Too many requests right now. Please wait a minute and try again.'
+  }
+  if (httpStatus && [502, 503, 504].includes(httpStatus)) {
+    return `The server is temporarily unreachable through the gateway (HTTP ${httpStatus}). Please try again shortly.`
+  }
+  return httpStatus
+    ? `The server returned an unexpected gateway error (HTTP ${httpStatus}). Please try again or contact support.`
+    : 'The server returned an unexpected gateway error. Please try again or contact support.'
+}
+
 /**
  * Extracts the actual error message from API responses (handles ApiEnvelope errors[],
  * AuthError, field errors map, nested response payloads).
  */
 export function extractApiErrorMessage(err: unknown, fallback = 'An unexpected error occurred.'): string {
   if (!err) return fallback
-  if (typeof err === 'string' && err.trim()) return err.trim()
   const e = err as any
+  const status =
+    typeof e?.status === 'number'
+      ? e.status
+      : typeof e?.response?.status === 'number'
+        ? e.response.status
+        : undefined
+  const clean = (raw: string) => sanitizeGatewayErrorText(raw, status)
+
+  if (typeof err === 'string') {
+    const cleaned = clean(err)
+    return cleaned || fallback
+  }
 
   // 1. Array of error strings in err.errors (AuthError.errors or ApiEnvelope.errors)
   if (Array.isArray(e.errors) && e.errors.length > 0) {
-    const valid = e.errors.filter(Boolean)
-    if (valid.length > 0) return valid.join(' ')
+    const cleaned = clean(e.errors.filter(Boolean).join(' '))
+    if (cleaned) return cleaned
   }
 
   // 2. Nested response payload (e.response.data.errors / e.data.errors / e.response.data.message)
   const resData = e.response?.data || e.data
-  if (resData) {
+  if (typeof resData === 'string') {
+    const cleaned = clean(resData)
+    if (cleaned) return cleaned
+  } else if (resData) {
     if (Array.isArray(resData.errors) && resData.errors.length > 0) {
-      const valid = resData.errors.filter(Boolean)
-      if (valid.length > 0) return valid.join(' ')
+      const cleaned = clean(resData.errors.filter(Boolean).join(' '))
+      if (cleaned) return cleaned
     }
     if (resData.errors && typeof resData.errors === 'object' && !Array.isArray(resData.errors)) {
       const msgs = Object.values(resData.errors).flat().filter(Boolean)
-      if (msgs.length > 0) return (msgs as string[]).join(' ')
+      const cleaned = clean((msgs as string[]).join(' '))
+      if (cleaned) return cleaned
     }
-    if (typeof resData.message === 'string' && resData.message.trim()) {
-      return resData.message.trim()
+    if (typeof resData.message === 'string') {
+      const cleaned = clean(resData.message)
+      if (cleaned) return cleaned
     }
   }
 
   // 3. Object of field errors: { [field]: string[] }
   if (e.errors && typeof e.errors === 'object' && !Array.isArray(e.errors)) {
     const msgs = Object.values(e.errors).flat().filter(Boolean)
-    if (msgs.length > 0) return (msgs as string[]).join(' ')
+    const cleaned = clean((msgs as string[]).join(' '))
+    if (cleaned) return cleaned
   }
 
   // 4. e.message from Error or AuthError
@@ -118,7 +184,8 @@ export function extractApiErrorMessage(err: unknown, fallback = 'An unexpected e
     e.message !== 'validation_error' &&
     e.message !== 'unknown'
   ) {
-    return e.message.trim()
+    const cleaned = clean(e.message)
+    if (cleaned) return cleaned
   }
 
   return fallback

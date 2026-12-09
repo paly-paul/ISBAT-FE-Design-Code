@@ -66,7 +66,7 @@ export default function QuestionBankUploadPage() {
   const [loggedInUserName, setLoggedInUserName] = useState<string>(() => getSessionIdentity()?.displayName || '')
 
   // ── Tab 1: Question Repository Scope (Single Question API) ──────────────────
-  // Categories: Class Test (1), Course Work (2), Class Activity (3)
+  // Categories: Class Test (1), Course Work (2), University Exam (5)
   const [repoCategory, setRepoCategory] = useState<string>('')
   const [repoCourseUnitGuid, setRepoCourseUnitGuid] = useState<string>('')
   const [repoTypeFilters, setRepoTypeFilters] = useState<string[]>([])
@@ -81,7 +81,7 @@ export default function QuestionBankUploadPage() {
   const [repoSearch, setRepoSearch] = useState<string>('')
 
   // ── Tab 2: Bulk Excel Import Scope (Question Bank API) ──────────────────────
-  // Categories: CBT (1), Course Work (2), University Exam (5)
+  // Categories: Class Test (1), Course Work (2), University Exam (5)
   const [importCategory, setImportCategory] = useState<string>('')
   const [importCourseUnitGuid, setImportCourseUnitGuid] = useState<string>('')
   const [importUeType, setImportUeType] = useState<number | null>(null)
@@ -316,7 +316,7 @@ export default function QuestionBankUploadPage() {
         }
       },
       onError: (err) => {
-        setFailureModal({ title: 'Sheet Load Failed', subtitle: err.message || 'Failed to inspect workbook sheets.' })
+        setFailureModal({ title: 'Sheet Load Failed', subtitle: extractApiErrorMessage(err, 'Failed to inspect workbook sheets.') })
       },
     })
   }
@@ -468,9 +468,10 @@ export default function QuestionBankUploadPage() {
         setSuccessModal({ title: 'Question Deleted', subtitle: 'Question deleted successfully!' })
         setQuestionToDelete(null)
         refetchQuestions()
+        refetchImportExistingQuestions()
       },
-      onError: (err: any) => {
-        setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question.' })
+      onError: (err) => {
+        setFailureModal({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete question.') })
       },
     })
   }
@@ -500,7 +501,7 @@ export default function QuestionBankUploadPage() {
           })
         },
         onError: (err) => {
-          setFailureModal({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete question bank.' })
+          setFailureModal({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete question bank.') })
         },
       },
     )
@@ -513,7 +514,7 @@ export default function QuestionBankUploadPage() {
         setSuccessModal({ title: 'Template Downloaded', subtitle: 'Template download started.' })
       },
       onError: (err) => {
-        setFailureModal({ title: 'Download Failed', subtitle: err.message || 'Failed to generate template download link.' })
+        setFailureModal({ title: 'Download Failed', subtitle: extractApiErrorMessage(err, 'Failed to generate template download link.') })
       },
     })
   }
@@ -575,7 +576,6 @@ export default function QuestionBankUploadPage() {
     const defaultList = [
       { value: 1, name: 'Class Test' },
       { value: 2, name: 'Course Work' },
-      { value: 3, name: 'Class Activity' },
       { value: 5, name: 'University Exam' },
     ]
     const list = singleCategories && singleCategories.length > 0 ? singleCategories : defaultList
@@ -586,13 +586,22 @@ export default function QuestionBankUploadPage() {
   const selectedImportCategoryObj = useMemo(() => {
     if (!importCategory) return null
     const defaultList = [
-      { value: 1, name: 'CBT' },
+      { value: 1, name: 'Class Test' },
       { value: 2, name: 'Course Work' },
       { value: 5, name: 'University Exam' },
     ]
     const list = bankCategories && bankCategories.length > 0 ? bankCategories : defaultList
     return list.find(c => String(c.value) === String(importCategory)) || null
   }, [bankCategories, importCategory])
+
+  // Shared active-tab context for View Details & Edit Question modals (used across both tabs)
+  const activeModalUnitGuid = activeTab === 'import' ? importCourseUnitGuid : repoCourseUnitGuid
+  const activeModalCategory = Number(activeTab === 'import' ? importCategory : repoCategory)
+  const activeModalUnit = activeTab === 'import' ? selectedImportUnit : selectedRepoUnit
+  const activeModalCategoryObj = activeTab === 'import' ? selectedImportCategoryObj : selectedRepoCategoryObj
+  const activeModalInitialUeType = activeTab === 'import'
+    ? effectiveImportUeType
+    : (repoUeFilterType === 'THEORY' ? UE_TYPE.Theory : UE_TYPE.Practical)
 
   // ── Global Lookups ──────────────────────────────────────────────────────────
   const selectedIntake = useMemo(() => {
@@ -798,9 +807,6 @@ export default function QuestionBankUploadPage() {
                 placeholder={isLoadingIntakes ? 'Loading intakes...' : 'Select intake'}
                 disabled={isLoadingIntakes}
               />
-              <div className="text-[11px] text-slate-400 mt-1 truncate">
-                {selectedIntake ? `Active: ${selectedIntake.intakeCode}` : 'Choose an intake period'}
-              </div>
             </div>
 
             {/* Col 2: Assessment Category (Shows loading spinner on tab change) */}
@@ -859,28 +865,18 @@ export default function QuestionBankUploadPage() {
                   (activeTab === 'repository' ? isLoadingSingleCategories : isLoadingBankCategories)
                 }
               />
-              <div className="text-[11px] text-slate-400 mt-1 truncate">
-                {(activeTab === 'repository' ? isSingleCategoriesError : isBankCategoriesError) ? (
-                  <span className="text-red-600">
-                    Failed to load categories.{' '}
-                    <button
-                      type="button"
-                      className="underline font-semibold hover:text-red-700"
-                      onClick={() => (activeTab === 'repository' ? refetchSingleCategories() : refetchBankCategories())}
-                    >
-                      Retry
-                    </button>
-                  </span>
-                ) : activeTab === 'repository' ? (
-                  singleCategories && singleCategories.length > 0
-                    ? `Options: ${singleCategories.map(c => c.name).join(', ')}`
-                    : 'Choose an assessment category'
-                ) : bankCategories && bankCategories.length > 0 ? (
-                  `Options: ${bankCategories.map(c => c.name).join(', ')}`
-                ) : (
-                  'Choose an assessment category'
-                )}
-              </div>
+              {(activeTab === 'repository' ? isSingleCategoriesError : isBankCategoriesError) && (
+                <div className="text-[11px] text-red-600 mt-1 truncate">
+                  Failed to load categories.{' '}
+                  <button
+                    type="button"
+                    className="underline font-semibold hover:text-red-700"
+                    onClick={() => (activeTab === 'repository' ? refetchSingleCategories() : refetchBankCategories())}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Col 3: Course Unit */}
@@ -932,9 +928,6 @@ export default function QuestionBankUploadPage() {
                   (activeTab === 'repository' ? repoUnitsQuery.isLoading : importUnitsQuery.isLoading)
                 }
               />
-              <div className="text-[11px] text-slate-400 mt-1 truncate">
-                {(activeTab === 'repository' ? repoCourseUnits : importCourseUnits)?.length ?? 0} course unit(s) available
-              </div>
             </div>
           </div>
 
@@ -1121,7 +1114,7 @@ export default function QuestionBankUploadPage() {
                 {/* Header Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between pb-3 mb-3 border-b border-slate-100 gap-3">
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-base text-slate-800 mb-1 flex items-center gap-2 flex-wrap">
+                    <div className={`font-semibold text-base text-slate-800 ${selectedRepoUnit ? 'mb-1' : ''} flex items-center gap-2 flex-wrap`}>
                       <span className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs font-bold">
                         <i className="lni lni-list"></i>
                       </span>
@@ -1132,11 +1125,17 @@ export default function QuestionBankUploadPage() {
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-500 leading-relaxed">
-                      Course: <strong className="text-slate-800">{selectedRepoUnit?.courseUnitName || 'Select a course unit'}</strong>
-                      {' • '}
-                      Intake: <strong className="text-slate-800">{selectedIntake?.intakeCode || 'Active Intake'}</strong>
-                    </div>
+                    {selectedRepoUnit && (
+                      <div className="text-xs text-slate-500 leading-relaxed">
+                        Course: <strong className="text-slate-800">{selectedRepoUnit.courseUnitName || 'Untitled Unit'}</strong>
+                        {selectedIntake && (
+                          <>
+                            {' • '}
+                            Intake: <strong className="text-slate-800">{selectedIntake.intakeCode}</strong>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto sm:ml-auto">
@@ -1192,11 +1191,9 @@ export default function QuestionBankUploadPage() {
                       >
                         <span>All Questions</span>
                         <span className="badge badge-neu text-[11px] font-bold px-1.5 py-0.2">
-                          {repoUeFilterType === 'THEORY'
-                            ? repoTheoryCount
-                            : repoUeFilterType === 'PRACTICAL'
-                              ? repoPracticalCount
-                              : (liveQuestions?.length ?? 0)}
+                          {isRepoUniversityExam
+                            ? (repoUeFilterType === 'THEORY' ? repoTheoryCount : repoPracticalCount)
+                            : (liveQuestions?.length ?? 0)}
                         </span>
                       </button>
                       <button
@@ -1371,6 +1368,16 @@ export default function QuestionBankUploadPage() {
                                   <i className="lni lni-eye text-indigo-600"></i>
                                   <span>View Details</span>
                                 </button>
+                                {permissions.edit && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-neu btn-sm flex items-center gap-1.5"
+                                    onClick={() => setEditingQuestion(q)}
+                                  >
+                                    <i className="lni lni-pencil-alt text-amber-600"></i>
+                                    <span>Edit Question</span>
+                                  </button>
+                                )}
                                 {permissions.delete && (
                                   <button
                                     type="button"
@@ -1483,6 +1490,7 @@ export default function QuestionBankUploadPage() {
               {currentImportQuestions && currentImportQuestions.length > 0 && !showUploadBox ? (
                 <ExistingQuestionsTable
                   canAdd={permissions.import}
+                  canEdit={permissions.edit}
                   canDelete={permissions.delete}
                   questions={currentImportQuestions}
                   allQuestions={importExistingQuestions ?? []}
@@ -1494,6 +1502,7 @@ export default function QuestionBankUploadPage() {
                   onUploadClick={() => setShowUploadBox(true)}
                   onDeleteBankClick={() => setShowDeleteBankModal(true)}
                   onViewQuestion={setViewingQuestion}
+                  onEditQuestion={setEditingQuestion}
                   courseUnitCode={selectedImportUnit?.courseUnitCode}
                   courseUnitName={selectedImportUnit?.courseUnitName}
                   categoryName={selectedImportCategoryObj?.name}
@@ -1515,12 +1524,7 @@ export default function QuestionBankUploadPage() {
                       <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
                         <i className="lni lni-cloud-upload"></i>
                       </span>
-                      <div>
-                        <div className="card-title mb-0">Upload Questions via Excel (.xlsx)</div>
-                        <div className="text-xs text-slate-500">
-                          Target: <strong className="text-slate-800 font-mono">{selectedImportUnit?.courseUnitCode || 'Select Course Unit'}</strong>
-                        </div>
-                      </div>
+                      <div className="card-title mb-0">Upload Questions via Excel (.xlsx)</div>
                     </div>
 
                     {/* Back to existing questions toggle if bank already has questions for current type */}
@@ -1947,16 +1951,19 @@ export default function QuestionBankUploadPage() {
         <SingleQuestionModal
           isOpen={Boolean(editingQuestion)}
           onClose={() => setEditingQuestion(null)}
-          courseUnitGuid={repoCourseUnitGuid}
-          category={Number(repoCategory)}
+          courseUnitGuid={activeModalUnitGuid}
+          category={activeModalCategory}
           intakeGuid={intakeGuid}
           question={editingQuestion}
-          courseUnitCode={selectedRepoUnit?.courseUnitCode || ''}
-          courseUnitName={selectedRepoUnit?.courseUnitName || ''}
-          categoryName={selectedRepoCategoryObj?.name || ''}
-          allowedUeTypes={selectedRepoUnit?.allowedUeTypes}
-          initialUeType={repoUeFilterType === 'THEORY' ? 0 : 1}
-          onSuccess={() => refetchQuestions()}
+          courseUnitCode={activeModalUnit?.courseUnitCode || ''}
+          courseUnitName={activeModalUnit?.courseUnitName || ''}
+          categoryName={activeModalCategoryObj?.name || ''}
+          allowedUeTypes={activeModalUnit?.allowedUeTypes}
+          initialUeType={activeModalInitialUeType}
+          onSuccess={() => {
+            refetchQuestions()
+            refetchImportExistingQuestions()
+          }}
         />
       )}
 
@@ -2015,7 +2022,7 @@ export default function QuestionBankUploadPage() {
                 </div>
 
                 <div className="text-xs text-slate-500 font-mono font-medium">
-                  {selectedRepoUnit?.courseUnitCode} • {selectedRepoCategoryObj?.name}
+                  {activeModalUnit?.courseUnitCode} • {activeModalCategoryObj?.name}
                 </div>
               </div>
 
@@ -2104,7 +2111,21 @@ export default function QuestionBankUploadPage() {
               </div>
             </div>
 
-            <div className="modal-footer shrink-0 flex items-center justify-end p-4 bg-white border-t border-slate-200">
+            <div className="modal-footer shrink-0 flex items-center justify-end gap-2 p-4 bg-white border-t border-slate-200">
+              {permissions.edit && (
+                <button
+                  type="button"
+                  className="btn btn-primary flex items-center gap-1.5"
+                  onClick={() => {
+                    const target = viewingQuestion
+                    setViewingQuestion(null)
+                    setEditingQuestion(target)
+                  }}
+                >
+                  <i className="lni lni-pencil-alt"></i>
+                  <span>Edit Question</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-neu"
