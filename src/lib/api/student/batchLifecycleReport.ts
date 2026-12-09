@@ -44,6 +44,8 @@ interface BatchLifecycleCounts {
 
 export interface BatchLifecycleRow extends BatchLifecycleCounts {
   programGuid: string
+  // Programme code (added 2026-12-07); null when it can't be found.
+  programCode?: string | null
   programName: string | null   // the programme the students started in
 }
 

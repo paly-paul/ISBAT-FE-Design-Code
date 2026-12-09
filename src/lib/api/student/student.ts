@@ -10,6 +10,8 @@ export interface StudentDto {
   studentRegNo: string
   studentNum: string
   studentName: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string
   semesterName: string
   batchCode: string
@@ -42,6 +44,10 @@ export interface StudentDetailDto extends StudentDto {
   studActive: number
   regDate: string | null
   discountGuid: string | null
+  // Name of the assigned discount, e.g. "Staff dependant 10%"
+  // (get-student-by-guid.md, 2026-12-08). null — or '' as seen live — when
+  // none is assigned or Finance didn't answer in time.
+  discountName?: string | null
   calcType: string | null
   amtPer: number | null
   intSem: number | null

@@ -78,11 +78,10 @@ export function searchStudentsAdvanced(filters: StudentSearchFilters): Promise<P
 }
 
 // The live search items (confirmed 2026-12-01) don't use StudentDto's
-// names: the semester comes as semName, and there's no programName at all,
-// only programCode (e.g. "BSc.VFXS22"). Backfill the StudentDto fields so
-// every StudentLookup page (Refugee Status, transfers, Learning Mode…) shows
-// them. programCode is the closest the search gives for the programme until
-// the backend adds programName.
+// names: the semester comes as semName. programName was added alongside
+// programCode on 2026-12-07 (post-search.md); the code stays the fallback
+// for an older response. Backfill the StudentDto fields so every
+// StudentLookup page (Refugee Status, transfers, Learning Mode…) shows them.
 type StudentSearchItem = Omit<StudentDto, 'programName' | 'semesterName'> & {
   programName?: string | null
   semesterName?: string | null

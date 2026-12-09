@@ -14,6 +14,7 @@ import { useAllRegistrarDeskApplications, useRegistrarDeskApplications, useRegis
 import { useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { codeName } from '@/lib/codeName'
 
 const PAGE_SIZE = 10
 
@@ -255,7 +256,7 @@ export default function RegistrationPage() {
                       ? <button type="button" className="vd-name-btn" onClick={() => handleRegister(r.applicationGuid)}>{orDash(r.studentName)}</button>
                       : <span className="font-semibold text-g900">{orDash(r.studentName)}</span>}
                   </td>
-                  <td>{orDash(r.programName)}</td>
+                  <td>{orDash(codeName(r.programCode, r.programName))}</td>
                   <td><span className={r.regPaid ? 'badge badge-green' : 'badge badge-red'}>{r.regPaid ? 'Paid' : 'Not Paid'}</span></td>
                 </tr>
               ))}

@@ -8,6 +8,7 @@ import { Pagination } from '@/components/Pagination'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useLearningModeOptions, useLearningModeReport, LearningModeReportFilters } from '@/hooks/student/useLearningMode'
+import { codeName } from '@/lib/codeName'
 
 // Campus-wide learning-mode roster (GET /students/learning-mode/report).
 // Split out of the Learning Mode page into its own report page, 2026-09-29 —
@@ -101,7 +102,7 @@ export default function Page() {
                         <tr key={r.studentGuid}>
                           <td className="font-mono">{r.studentNum ?? '—'}</td>
                           <td><strong>{r.studentName ?? '—'}</strong></td>
-                          <td>{r.programName ?? '—'}</td>
+                          <td>{codeName(r.programCode, r.programName) || '—'}</td>
                           <td>{r.semesterName ?? '—'}</td>
                           <td>{r.batchCode ?? '—'}</td>
                           <td><span className="pill pill-blue">{r.learningModeLabel}</span></td>

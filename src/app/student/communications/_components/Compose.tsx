@@ -29,6 +29,7 @@ import {
   useSendBulkEmail,
 } from '@/hooks/student/useBulkEmail'
 import { StudentSearchFilters } from '@/lib/api/student/studentSearch'
+import { codeName } from '@/lib/codeName'
 
 // Campus, Intake and Nationality read their dropdown APIs (GET /campus,
 // /intakes, /countries .../dropdown) — one call per search, no paging.
@@ -429,7 +430,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="cm-stu-name"><span className="cm-stu-reg">{s.studentRegNo}</span>{s.studentName}</div>
                   <div className="cm-stu-meta">
-                    {[s.programCode, s.batchCode, s.semName].filter(Boolean).join(' · ') || '—'}
+                    {[codeName(s.programCode, s.programName), s.batchCode, s.semName].filter(Boolean).join(' · ') || '—'}
                     {' · '}
                     {s.emailId ? <span>{s.emailId}</span> : <span className="badge badge-amber">⚠ No email</span>}
                   </div>

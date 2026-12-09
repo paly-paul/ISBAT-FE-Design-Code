@@ -15,6 +15,7 @@ import {
   exportApplicationStatusReport, getApplicationStatusPreview,
 } from '@/lib/api/admission/applicationStatusReport'
 import { fmtReportCount, fmtReportDate, reportErrorMessage } from '@/lib/reportFormat'
+import { codeName } from '@/lib/codeName'
 
 // Application Status Report — erp-docs/pages/admission/application-status-report-page.md.
 // Works like the Enquiry Report: Process → page 1 (stage counts + 15 rows) →
@@ -322,7 +323,7 @@ export default function ApplicationStatusReportPage() {
                         <td className="rpt-mono">{r.phone ?? '—'}</td>
                         <td>{r.intakeName ?? '—'}</td>
                         <td>{r.campusName ?? '—'}</td>
-                        <td>{r.programName ?? '—'}</td>
+                        <td>{codeName(r.programCode, r.programName) || '—'}</td>
                         <td><span className={`badge ${STAGE_BADGE[r.stage] ?? 'badge-blue'}`}>{stageText(r)}</span></td>
                         <td>{!r.advisorGuid || r.assignedTo === NOT_ASSIGNED
                           ? <span className="text-g400">{NOT_ASSIGNED}</span>

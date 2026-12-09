@@ -16,6 +16,7 @@ import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
+import { codeName } from '@/lib/codeName'
 
 // Approval queue for refugee-status requests raised from Student Master /
 // Finance > Refugee Status. Same list → review shape as Learning Mode Approval:
@@ -159,8 +160,8 @@ function RefugeeApprovalContent() {
                         <div className="person-row-name">{r.studentName ?? '—'}</div>
                         <div className="person-row-sub">
                           {(r.studentNum || r.studentRegNo) && <span className="font-mono">{r.studentNum || r.studentRegNo}</span>}
-                          {(r.studentNum || r.studentRegNo) && (r.programName || r.semesterName || r.batchCode) && ' · '}
-                          {[r.programName, r.semesterName, r.batchCode].filter(Boolean).join(' · ')}
+                          {(r.studentNum || r.studentRegNo) && (r.programCode || r.programName || r.semesterName || r.batchCode) && ' · '}
+                          {[codeName(r.programCode, r.programName), r.semesterName, r.batchCode].filter(Boolean).join(' · ')}
                         </div>
                         <div className="person-row-meta">
                           <span className="badge badge-blue font-mono">{r.refugeeId ?? '—'}</span>

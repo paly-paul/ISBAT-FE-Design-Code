@@ -54,6 +54,8 @@ export interface ApplicationStatusRow {
   email: string | null
   intakeName: string | null
   campusName: string | null
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string | null
   stage: number                    // 0 = Unknown (unexpected status)
   stageName: string

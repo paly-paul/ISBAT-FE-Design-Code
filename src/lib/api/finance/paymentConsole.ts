@@ -518,6 +518,11 @@ export interface CurrentSemesterPayableResult {
   // null without a currency or a needed rate.
   currentSemesterOutstandingInSelectedCurrency: number | null
   selectedCurrencyCode: string | null
+  // The currency of the student's fee structure — the Currency Received
+  // default. Used as returned; all three null when there isn't one.
+  feeStructureCurrencyGuid: string | null
+  feeStructureCurrencyCode: string | null
+  feeStructureCurrencyName: string | null
 }
 
 const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
@@ -533,6 +538,9 @@ const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
   currentSemesterRemainingPercentage: 0,
   currentSemesterOutstandingInSelectedCurrency: null,
   selectedCurrencyCode: null,
+  feeStructureCurrencyGuid: null,
+  feeStructureCurrencyCode: null,
+  feeStructureCurrencyName: null,
 }
 
 // studentGuid is optional, same reasoning as getOutstandingLedgers' own —
@@ -575,6 +583,9 @@ export function getCurrentSemesterPayable(
         currentSemesterRemainingPercentage: data.currentSemesterRemainingPercentage ?? 0,
         currentSemesterOutstandingInSelectedCurrency: data.currentSemesterOutstandingInSelectedCurrency ?? null,
         selectedCurrencyCode: data.selectedCurrencyCode ?? null,
+        feeStructureCurrencyGuid: data.feeStructureCurrencyGuid ?? null,
+        feeStructureCurrencyCode: data.feeStructureCurrencyCode ?? null,
+        feeStructureCurrencyName: data.feeStructureCurrencyName ?? null,
       }
     })
     // Same "empty result surfaces as a 404" behavior as getOutstandingLedgers

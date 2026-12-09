@@ -96,11 +96,17 @@ function formatDiscountValue(amtPer: number, isPercentage: boolean, isAmount: bo
 // same field for whatever discount is already resolved onto the student.
 // A one-semester discount is stored as Cancelled but still applies to its
 // own semester — shown, labelled, until the student moves on.
-function formatDiscount(detail: Pick<StudentDetailDto, 'discountStatus' | 'calcType' | 'amtPer' | 'discountEffectiveFromSemesterGuid' | 'discountCancelledAtSemesterGuid' | 'currentSemesterGuid'> | undefined) {
-  if (!detail?.discountStatus) return 'None'
+// The discount's name (discountName, get-student-by-guid.md 2026-12-08) is
+// shown when the API sends one; the rate is the fallback when it doesn't
+// (null or ''). That doc lists only discountGuid/discountName, so a name with
+// no discountStatus alongside it is still shown.
+function formatDiscount(detail: Pick<StudentDetailDto, 'discountName' | 'discountStatus' | 'calcType' | 'amtPer' | 'discountEffectiveFromSemesterGuid' | 'discountCancelledAtSemesterGuid' | 'currentSemesterGuid'> | undefined) {
+  const name = detail?.discountName?.trim()
+  if (!detail?.discountStatus) return name || 'None'
   const oneSemester = oneSemesterDiscountInForce(detail, detail.currentSemesterGuid)
   if (!oneSemester && (detail.discountStatus === 'Cancelled' || detail.discountStatus === 'CancelledImmediate')) return 'None'
-  const value = detail.amtPer != null ? formatDiscountValue(detail.amtPer, detail.calcType === '2', detail.calcType === '1') : detail.discountStatus
+  const value = name
+    || (detail.amtPer != null ? formatDiscountValue(detail.amtPer, detail.calcType === '2', detail.calcType === '1') : detail.discountStatus)
   return oneSemester ? `${value} · one semester` : value
 }
 

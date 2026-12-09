@@ -20,6 +20,7 @@ import {
   intakeOptionLabel, isOverCapacity, entryUnits, entryBatches, studentCount, roomWithType, TimetableMatrix, TtCard,
 } from '@/components/timetable/ttShared'
 import { TimetableSlotModal, SlotModalState, SlotBatch } from '@/components/timetable/TimetableSlotModal'
+import { codeName } from '@/lib/codeName'
 
 // Schedule Timetable (timetable-page.md §1, isbat_tt_v2.html "tt-schedule").
 // Set the Allocation Context on the left, then click an open cell on the
@@ -388,7 +389,7 @@ export default function SchedulePage() {
                         <input type="checkbox" checked={checked.has(k)} onChange={() => toggleBatch(k)} />
                         <span className="tt-batch-main">
                           <span className="tt-batch-code">{b.batchCode}</span>
-                          <span className="tt-batch-sub">{b.courseUnitCode ?? ''}{unitName ? ` – ${unitName}` : ''}{b.semesterName ? ` · ${b.semesterName}` : ''}</span>
+                          <span className="tt-batch-sub">{[codeName(b.courseUnitCode, unitName), b.semesterName].filter(Boolean).join(' · ')}</span>
                         </span>
                         <span className="tt-batch-pax">{studentCount(b.studentCount)}</span>
                       </label>

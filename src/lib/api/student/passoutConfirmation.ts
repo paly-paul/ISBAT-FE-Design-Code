@@ -13,6 +13,8 @@ export interface PassoutConfirmationCandidateDto {
   studentRegNo: string
   studentName: string
   programGuid: string
+  // Programme code (added 2026-12-07); null when it can't be resolved.
+  programCode?: string | null
   programName: string
   programGroup: string
   batchGuid: string

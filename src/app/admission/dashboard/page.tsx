@@ -15,6 +15,7 @@ import { useRegistrarDeskApplications } from '@/hooks/admission/useRegistrarDesk
 import { useAdmissionDashboard, AdmissionDashboard, AdmissionSourceMixEntry, AdmissionConversionStep } from '@/hooks/admission/useAdmissionDashboard'
 import { useMenuPagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
+import { codeName } from '@/lib/codeName'
 
 const PAGE_SIZE = 6
 
@@ -443,7 +444,7 @@ export default function DashboardPage() {
                       </button>
                     </td>
                     <td className="py-2.5 pr-4 text-g600">{app.phone || '—'}</td>
-                    <td className="py-2.5 pr-4 text-g700">{app.programName || '—'}</td>
+                    <td className="py-2.5 pr-4 text-g700">{codeName(app.programCode, app.programName) || '—'}</td>
                     <td className="py-2.5 pr-4 text-g600">{app.intakeCode || '—'}</td>
                     <td className="py-2.5 pr-4">{renderApplicantStatus(app)}</td>
                     <td className="py-2.5 pr-4 text-g500" style={{ fontSize: 'var(--fs-xs)' }}>
@@ -499,7 +500,7 @@ export default function DashboardPage() {
                         <span>{item.studentName || item.appRefNo}</span>
                         <span className="adm-qref">{item.appRefNo}</span>
                       </div>
-                      <div className="adm-qprog" title={item.programName || undefined}>{item.programName || '—'}</div>
+                      <div className="adm-qprog" title={codeName(item.programCode, item.programName) || undefined}>{codeName(item.programCode, item.programName) || '—'}</div>
                     </div>
                     <div className="adm-qside">
                       <span className={`adm-docs${complete ? ' is-complete' : ''}`}>
@@ -552,7 +553,7 @@ export default function DashboardPage() {
                       <span>{item.studentName || item.appRefNo}</span>
                       <span className="adm-qref">{item.appRefNo}</span>
                     </div>
-                    <div className="adm-qprog" title={item.programName || undefined}>{item.programName || '—'}</div>
+                    <div className="adm-qprog" title={codeName(item.programCode, item.programName) || undefined}>{codeName(item.programCode, item.programName) || '—'}</div>
                   </div>
                   <div className="adm-qside">
                     <span className={`adm-fee${item.regPaid ? ' is-paid' : ''}`}>

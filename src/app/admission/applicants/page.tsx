@@ -15,6 +15,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { ViewApplicantModal } from '@/components/modals/admission/ViewApplicantModal'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { AuthError } from '@/lib/api/client'
+import { codeName } from '@/lib/codeName'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { useMenuPagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -225,7 +226,7 @@ export default function ApplicantsPage() {
                   <td className="py-2.5 text-g800 font-medium">{a.name || '—'}</td>
                   <td className="py-2.5 text-g600">{a.phone || '—'}</td>
                   <td className="py-2.5 text-g600">{a.email || '—'}</td>
-                  <td className="py-2.5">{a.programName || '—'}</td>
+                  <td className="py-2.5">{codeName(a.programCode, a.programName) || '—'}</td>
                   <td className="py-2.5 text-g600">{a.intakeCode || '—'}</td>
                   <td className="py-2.5">{renderApplicantStatus(a)}</td>
                   <td className="py-2.5 text-g500 text-xs">{a.applicationDate ? a.applicationDate.slice(0, 10) : '—'}</td>

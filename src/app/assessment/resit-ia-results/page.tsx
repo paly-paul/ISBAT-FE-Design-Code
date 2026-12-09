@@ -16,6 +16,7 @@ import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useResitIaResultCourseUnits, useResitIaResults } from '@/hooks/assessment/useResitIaResults'
 import { getAllResitIaResults, type ResitIaCategory } from '@/lib/api/assessment/resitIaResults'
 import { saveBlob, writeWorkbook } from '@/lib/xlsx'
+import { codeName } from '@/lib/codeName'
 
 // Resit IA Result (resit-ia-results/get-resit-ia-results.md) — read-only
 // list of submitted resit IA marks for an academic session, filtered by
@@ -334,8 +335,7 @@ export default function ResitIaResultsPage() {
                         </td>
                         <td>{r.programCode ?? '—'}</td>
                         <td>
-                          <div className="truncate max-w-[280px]" title={r.unitName ?? undefined}>{r.unitName ?? <span className="text-g400">Unit unavailable</span>}</div>
-                          {r.unitCode && <div className="text-xs text-g500 font-mono">{r.unitCode}</div>}
+                          <div className="truncate max-w-[280px]" title={codeName(r.unitCode, r.unitName) || undefined}>{codeName(r.unitCode, r.unitName) || <span className="text-g400">Unit unavailable</span>}</div>
                         </td>
                         <td className="font-mono" style={{ textAlign: 'right', minWidth: 130 }}>
                           <strong>{fmtMark(r.mark)}</strong> <span className="text-g400">/ {fmtMark(r.maxMark)}</span>

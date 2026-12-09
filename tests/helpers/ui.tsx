@@ -58,7 +58,7 @@ export function fakeMutation<V = unknown, R = unknown>() {
   })
   return {
     mutate,
-    mutateAsync: vi.fn(async () => { if (answer.ok) return answer.value as R; throw answer.error }),
+    mutateAsync: vi.fn(async (_vars?: V) => { if (answer.ok) return answer.value as R; throw answer.error }),
     get isPending() { return state.isPending },
     set isPending(v: boolean) { state.isPending = v },
     succeedWith(value?: R) { answer = { ok: true, value } },
