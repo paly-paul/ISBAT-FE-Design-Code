@@ -120,6 +120,8 @@ describe('DashboardBlocks — Shared UI components', () => {
 
     rerender(
       <DashboardStatCard
+        variant="left"
+        leftAccentClass="bg-emerald-500"
         title="UE papers awaiting vetting"
         value="62"
         hint="Submitted and awaiting vetting"
@@ -306,8 +308,8 @@ describe('DashboardBlocks — Shared UI components', () => {
     expect(screen.getByText('Practical')).toBeInTheDocument()
     expect(screen.getByText('L1 0/2')).toHaveClass('bg-[#fef3c7]')
 
-    // Pagination renders computed totalPages (ceil(25 / 10) = 3)
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
+    // Shared Pagination renders page summary, Go to input, and Next button (ceil(25 / 10) = 3)
+    expect(screen.getByText(/Page 1 of 3\s*·\s*25 lecturers/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
     expect(onPageChange).toHaveBeenCalledWith(2)
 

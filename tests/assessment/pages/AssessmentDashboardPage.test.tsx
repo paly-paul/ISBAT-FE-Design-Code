@@ -200,6 +200,9 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     renderPage()
     expect(screen.getByText('No active window')).toBeInTheDocument()
     expect(screen.getByText('There is no active resit window in this intake.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Resit Master/i }))
+    expect(pushMock).toHaveBeenCalledWith('/assessment/resit-configs')
   })
 
   it('renders Pending actions rows directly on the page and navigates on click', () => {

@@ -19,7 +19,10 @@ interface TableSearchProps {
   onSelect?: (result: TableSearchResult) => void
   onEnter?: () => void
   placeholder?: string
+  ariaLabel?: string
   className?: string
+  inputClassName?: string
+  onClear?: () => void
   emptyLabel?: string
   // Set while the caller's own `results` source is still being fetched (e.g.
   // a page that only loads its full, unpaginated list once a search term is
@@ -68,7 +71,10 @@ export function TableSearch({
   onSelect,
   onEnter,
   placeholder = 'Search…',
+  ariaLabel,
   className,
+  inputClassName,
+  onClear,
   emptyLabel = 'No matches',
   loading = false,
   minChars = 1,
@@ -102,13 +108,15 @@ export function TableSearch({
   }
 
   const safeValue = value ?? ''
+  const showClearBtn = Boolean(onClear && safeValue && !disabled)
 
   return (
     <div ref={wrapRef} className={`inp-wrap${className ? ` ${className}` : ''}`}>
       <span className="inp-icon"><i className="lni lni-search-alt"></i></span>
       <input
-        className="ctrl"
+        className={`ctrl${showClearBtn ? ' !pr-8' : ''}${inputClassName ? ` ${inputClassName}` : ''}`}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         disabled={disabled}
         value={safeValue}
         onChange={e => { onChange(e.target.value); setOpen(true) }}
@@ -120,6 +128,19 @@ export function TableSearch({
           }
         }}
       />
+      {showClearBtn && (
+        <button
+          type="button"
+          aria-label="Clear search text"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-g400 hover:text-g700 text-xs p-0.5 cursor-pointer"
+          onClick={() => {
+            onClear?.()
+            setOpen(false)
+          }}
+        >
+          <i className="lni lni-close" aria-hidden="true" />
+        </button>
+      )}
       {open && results !== undefined && safeValue.trim().length >= minChars && (
         <div
           className="absolute left-0 right-0 top-full mt-1 bg-white border border-g200 rounded-lg shadow-lg z-100 max-h-56 overflow-y-auto"
