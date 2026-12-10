@@ -3,6 +3,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Pagination } from '@/components/Pagination'
 import { SearchSelect } from '@/components/SearchSelect'
+import { TableSearch } from '@/components/TableSearch'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
   DashboardExamType,
@@ -233,7 +234,9 @@ export function DashboardStatCard({
   hint,
   iconClass,
   accentClass,
+  leftAccentClass,
   iconBgClass,
+  variant = 'top',
   isLoading,
   onClick,
   actionLabel,
@@ -243,12 +246,15 @@ export function DashboardStatCard({
   hint: string
   iconClass: string
   accentClass?: string
+  leftAccentClass?: string
   iconBgClass: string
+  variant?: 'top' | 'left'
   isLoading?: boolean
   onClick?: () => void
   actionLabel?: string
 }) {
   const interactive = Boolean(onClick && !isLoading)
+  const isLeftAccent = variant === 'left'
 
   return (
     <div
@@ -265,29 +271,44 @@ export function DashboardStatCard({
           }
           : undefined
       }
-      className={`stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px] ${interactive
-        ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-sm hover:-translate-y-0.5 transition-all group'
-        : ''
-        }`}
+      className={
+        isLeftAccent
+          ? `relative overflow-hidden rounded-2xl bg-white border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.04)] h-full flex flex-col justify-between p-5 pl-6 min-h-[144px] ${
+              interactive
+                ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-[0_8px_24px_rgba(37,99,235,0.08)] hover:-translate-y-0.5 transition-all duration-150 group'
+                : ''
+            }`
+          : `stat-card ${accentClass ?? ''} h-full flex flex-col justify-between !p-5 min-h-[144px] ${
+              interactive
+                ? 'cursor-pointer hover:border-blue-300/90 hover:shadow-sm hover:-translate-y-0.5 transition-all group'
+                : ''
+            }`
+      }
     >
+      {isLeftAccent && (
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-0 left-0 w-1 ${leftAccentClass ?? 'bg-blue-500'}`}
+        />
+      )}
       <div>
-        <div className="flex items-start justify-between gap-3 min-h-[40px]">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-g500 leading-snug pt-0.5">
+        <div className="flex items-start justify-between gap-3 min-h-[38px]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-snug pt-0.5">
             {title}
           </div>
           <span
-            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${iconBgClass}`}
+            className={`w-9 h-9 ${isLeftAccent ? 'rounded-full' : 'rounded-lg'} flex items-center justify-center shrink-0 ${iconBgClass}`}
             aria-hidden="true"
           >
             <i className={`lni ${iconClass} text-base`} />
           </span>
         </div>
-        <div className="text-3xl font-extrabold text-g900 mt-2 leading-none tabular-nums">
+        <div className="text-[28px] sm:text-3xl font-extrabold text-slate-900 mt-2 leading-none tabular-nums tracking-tight">
           {isLoading ? <span className="text-g300">...</span> : value}
         </div>
       </div>
       <div className="flex items-end justify-between gap-2 mt-4">
-        <div className="text-[12px] text-g500 leading-snug">{hint}</div>
+        <div className="text-[12px] text-slate-500 leading-snug">{hint}</div>
         {interactive && (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-b600 opacity-85 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0">
             {actionLabel ?? 'Open'}
@@ -930,30 +951,19 @@ export function PendingLecturersPanel({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
-      {/* Tools: Search input + 4 pill filter buttons */}
-      <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[190px]">
-          <input
-            type="text"
-            className="ctrl w-full !px-3 !py-2 text-sm rounded-[8px] border border-[#d1d5db] pr-8"
-            placeholder="Search lecturer or course unit"
-            aria-label="Search lecturer or course unit"
-            value={searchInput}
-            onChange={e => onSearchInputChange(e.target.value)}
-          />
-          {searchInput && (
-            <button
-              type="button"
-              aria-label="Clear search text"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-g400 hover:text-g700 text-xs p-0.5"
-              onClick={onClearSearchImmediate}
-            >
-              <i className="lni lni-close" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+      {/* Tools: Shared TableSearch + 4 pill filter buttons (single row on xl desktop) */}
+      <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2">
+        <TableSearch
+          className="flex-1 min-w-[180px]"
+          inputClassName="!rounded-xl !border-slate-200 !bg-slate-50/60 focus:!bg-white !py-1.5 text-[13px]"
+          placeholder="Search lecturer or course unit"
+          ariaLabel="Search lecturer or course unit"
+          value={searchInput}
+          onChange={onSearchInputChange}
+          onClear={onClearSearchImmediate}
+        />
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Assessment type filter">
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5" role="group" aria-label="Assessment type filter">
           {PENDING_LECTURER_TYPE_BUTTONS.map(btn => {
             const active = typeFilter === btn.value
             return (
@@ -962,10 +972,10 @@ export function PendingLecturersPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onTypeFilterChange(btn.value)}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
-                    : 'bg-white border-[#d1d5db] text-g700 hover:bg-slate-50'
+                    ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white shadow-xs'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {btn.label}
@@ -987,7 +997,7 @@ export function PendingLecturersPanel({
           />
         )
       ) : isLoading ? (
-        <div className="flex-1 py-7 flex items-center justify-center text-center text-sm text-g500">
+        <div className="flex-1 py-7 flex items-center justify-center text-center text-sm text-slate-500">
           <span className="inline-flex items-center gap-2">
             <i className="lni lni-spinner-arrow animate-spin" aria-hidden="true" />
             Loading pending lecturers…
@@ -995,8 +1005,8 @@ export function PendingLecturersPanel({
         </div>
       ) : items.length === 0 ? (
         hasActiveFilter ? (
-          <div className="py-4 px-4 rounded-[14px] border border-[#e5e7eb] bg-[#f8fafc] flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-sm font-medium text-g700">No lecturers match</span>
+          <div className="py-4 px-4 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-sm font-medium text-slate-700">No lecturers match</span>
             <button
               type="button"
               className="btn btn-neu btn-xs bg-white shrink-0"
@@ -1006,23 +1016,34 @@ export function PendingLecturersPanel({
             </button>
           </div>
         ) : (
-          <div className="py-3.5 px-4 rounded-[14px] bg-[#f8fafc] border border-[#e5e7eb] flex items-center justify-between gap-2 flex-wrap">
-            <span className="font-bold uppercase tracking-[.02em] text-[13px] text-[#374151]">
+          <div className="py-3.5 px-4 rounded-xl bg-slate-50/70 border border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+            <span className="font-bold tracking-[.02em] text-[13px] text-slate-700">
               All lecturers
             </span>
-            <span className="bg-[#e7f8ee] text-[#047857] border border-[#b7ebcf] rounded-full px-3 py-0.5 font-semibold text-[13px]">
+            <span className="bg-[#e7f8ee] text-[#047857] border border-[#b7ebcf] rounded-full px-3 py-0.5 font-semibold text-xs">
               Nothing pending
             </span>
           </div>
         )
       ) : (
         <>
-          <div className="shrink-0 text-[13px] text-[#6b7280] px-0.5 tabular-nums">
-            <span className="font-bold text-[#9a3412]">
-              {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'}
-            </span>{' '}
-            still to upload questions · {pendingUnitCount.toLocaleString()}{' '}
-            {pendingUnitCount === 1 ? 'course unit' : 'course units'}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-0.5 tabular-nums">
+            <div>
+              <span className="font-semibold text-[#9a3412]">
+                {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'}
+              </span>{' '}
+              still to upload questions · {pendingUnitCount.toLocaleString()}{' '}
+              {pendingUnitCount === 1 ? 'course unit' : 'course units'}
+            </div>
+            <span className="inline-flex items-center gap-1.5 flex-wrap">
+              <span>Uploaded / required</span>
+              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
+                enough
+              </span>
+              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
+                still needed
+              </span>
+            </span>
           </div>
 
           <div className="flex-1 min-h-0 max-h-[300px] lg:max-h-none overflow-y-auto pr-1 flex flex-col gap-2.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
@@ -1032,25 +1053,25 @@ export function PendingLecturersPanel({
               return (
                 <div
                   key={lec.lecturerGuid}
-                  className="shrink-0 bg-[#f8fafc] border border-[#e5e7eb] rounded-[14px] overflow-hidden"
+                  className="shrink-0 bg-slate-50/70 border border-slate-200/80 rounded-xl overflow-hidden"
                 >
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleLecturer(lec.lecturerGuid)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-2.5 text-left cursor-pointer hover:bg-slate-100/70 transition-colors"
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-100/75 transition-colors"
                   >
-                    <span className="font-bold tracking-[.02em] uppercase text-[13px] text-[#374151] truncate">
+                    <span className="font-semibold tracking-[.01em] text-[13px] text-slate-800 truncate">
                       {lec.lecturerName?.trim() || 'Unnamed Lecturer'}
                     </span>
 
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="bg-[#eef0f4] text-[#4b5563] rounded-full min-w-[28px] text-center px-2.5 py-0.5 font-semibold text-[13px] tabular-nums">
-                        {units.length}
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="bg-white text-slate-600 border border-slate-200/80 rounded-full min-w-[28px] text-center px-2.5 py-0.5 font-semibold text-xs tabular-nums">
+                        {units.length} {units.length === 1 ? 'unit' : 'units'}
                       </span>
                       <i
-                        className={`lni lni-chevron-right text-[11px] text-[#9ca3af] transition-transform duration-150 ${
-                          isOpen ? 'rotate-90' : ''
+                        className={`lni lni-chevron-right text-[11px] text-slate-400 transition-transform duration-150 ${
+                          isOpen ? 'rotate-90 text-blue-600' : ''
                         }`}
                         aria-hidden="true"
                       />
@@ -1058,7 +1079,7 @@ export function PendingLecturersPanel({
                   </button>
 
                   {isOpen && units.length > 0 && (
-                    <div className="bg-white border-t border-[#e5e7eb] px-4 py-1 divide-y divide-[#f0f1f3]">
+                    <div className="bg-white border-t border-slate-200/80 px-4 py-1 divide-y divide-slate-100">
                       {units.map((unit, unitIndex) => {
                         const ueParts = unit.universityExam ?? []
 
@@ -1067,17 +1088,17 @@ export function PendingLecturersPanel({
                             key={`${lec.lecturerGuid}-${unit.courseUnitGuid}-${unitIndex}`}
                             className="flex flex-wrap items-center justify-between gap-2.5 py-2.5"
                           >
-                            <div className="text-[13px] text-g900 min-w-0">
-                              <b className="mr-2 font-bold">{unit.courseUnitCode || '—'}</b>
-                              <span>{unit.courseUnitName || 'Untitled Unit'}</span>
+                            <div className="text-[13px] text-slate-900 min-w-0">
+                              <b className="mr-2 font-bold text-slate-800">{unit.courseUnitCode || '—'}</b>
+                              <span className="text-slate-600">{unit.courseUnitName || 'Untitled Unit'}</span>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               {unit.classTest && (
                                 <>
-                                  <span className="text-xs text-[#6b7280] mr-0.5">Class test</span>
+                                  <span className="text-xs text-slate-500 mr-0.5">Class test</span>
                                   <span
-                                    className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                    className={`rounded-lg px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
                                       unit.classTest.uploadedCount,
                                       unit.classTest.requiredCount,
                                     )}`}
@@ -1089,9 +1110,9 @@ export function PendingLecturersPanel({
 
                               {unit.coursework && (
                                 <>
-                                  <span className="text-xs text-[#6b7280] mr-0.5">Coursework</span>
+                                  <span className="text-xs text-slate-500 mr-0.5">Coursework</span>
                                   <span
-                                    className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                    className={`rounded-lg px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
                                       unit.coursework.uploadedCount,
                                       unit.coursework.requiredCount,
                                     )}`}
@@ -1121,7 +1142,7 @@ export function PendingLecturersPanel({
                                     {(ue.levels ?? []).map(lvl => (
                                       <span
                                         key={lvl.level}
-                                        className={`rounded-[10px] px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
+                                        className={`rounded-lg px-2.5 py-1 text-xs font-bold border tabular-nums ${getChipToneClass(
                                           lvl.uploadedCount,
                                           lvl.requiredCount,
                                         )}`}
@@ -1145,42 +1166,16 @@ export function PendingLecturersPanel({
         </>
       )}
 
-      {/* Footer: Chip legend + Pagination */}
-      {!isError && !isLoading && (
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 text-xs text-[#6b7280]">
-          <span className="inline-flex items-center gap-1.5 flex-wrap">
-            <span>Uploaded / required</span>
-            <span className="rounded-[10px] px-2.5 py-0.5 text-xs font-bold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
-              enough
-            </span>
-            <span className="rounded-[10px] px-2.5 py-0.5 text-xs font-bold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
-              still needed
-            </span>
-          </span>
-
-          {totalCount > 0 && (
-            <span className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                className="border border-[#d1d5db] bg-white rounded-[8px] px-2.5 py-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={page <= 1}
-                onClick={() => onPageChange(Math.max(1, page - 1))}
-              >
-                &lsaquo; Previous
-              </button>
-              <span className="tabular-nums">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                className="border border-[#d1d5db] bg-white rounded-[8px] px-2.5 py-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={page >= totalPages}
-                onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-              >
-                Next &rsaquo;
-              </button>
-            </span>
-          )}
+      {/* Footer: Shared Pagination component */}
+      {!isError && !isLoading && totalCount > 0 && (
+        <div className="shrink-0 border-t border-slate-100 [&>div]:!mt-2.5">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            itemLabel={totalCount === 1 ? 'lecturer' : 'lecturers'}
+            onPageChange={onPageChange}
+          />
         </div>
       )}
     </div>

@@ -66,6 +66,7 @@ export interface GraduateTranscriptPendingRow {
   studentNumber: string | null
   studentName: string | null
   programGuid: string | null
+  programCode?: string | null
   programName: string | null
 }
 
@@ -118,6 +119,7 @@ export interface GraduateTranscriptCollectionRow {
   studentGuid: string | null
   studentNumber: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string | null
   collectionDate: string | null
   collectedByName: string | null

@@ -35,6 +35,7 @@ export interface ResitMarkUpdateItem {
   studentNum: string
   studentRegNo: string
   studentName: string
+  programCode?: string | null
   programmeName: string
   courseUnitGuid: string
   unitCode: string

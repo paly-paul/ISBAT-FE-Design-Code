@@ -4,6 +4,7 @@ export interface HallTicketSearchResultDto {
   studentGuid: string
   studentRegNo: string
   studentName: string
+  programCode?: string | null
   programName: string
   semCode: string
   batchCode: string

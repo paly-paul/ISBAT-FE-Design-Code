@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useMemo, useEffect } from 'react'
+import { codeName } from '@/lib/codeName'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
@@ -1018,9 +1019,9 @@ export default function IaEvaluationPage() {
                   <span className="badge badge-purple text-[10.5px] font-semibold">
                     {selectedCoursework.categoryLabel}
                   </span>
-                  {studentsResponse?.programmeName && (
+                  {(studentsResponse?.programmeName || studentsResponse?.programCode) && (
                     <span className="badge badge-neu text-[10.5px] font-semibold">
-                      {studentsResponse.programmeName}
+                      {codeName(studentsResponse.programCode, studentsResponse.programmeName)}
                     </span>
                   )}
                   {studentsResponse?.semesterName && (

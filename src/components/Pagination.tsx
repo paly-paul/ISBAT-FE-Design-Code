@@ -36,9 +36,9 @@ export function Pagination({ page, totalPages, totalCount, itemLabel = 'results'
   }
 
   return (
-    <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
+    <div className="flex flex-wrap items-center justify-between gap-2 mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
       <span>Page {page} of {totalPages} · {totalCount.toLocaleString()} {itemLabel}</span>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))}>
           <i className="lni lni-chevron-left" /> Previous
         </button>

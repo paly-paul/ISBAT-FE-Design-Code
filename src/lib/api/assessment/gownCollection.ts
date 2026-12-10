@@ -8,6 +8,7 @@ export interface GownCollectionRow {
   studentGuid: string
   studentNumber: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string | null
   batchCode: string | null
   isGownCollected: boolean

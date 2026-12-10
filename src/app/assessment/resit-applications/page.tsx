@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { useResitAppCourseUnits, useResitApplications, useResitApplicationsMulti } from '@/hooks/assessment/useResitApplications'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
@@ -354,7 +355,7 @@ export default function ResitApplicationsListPage() {
                     <tr key={app.resitApplicationGuid}>
                       <td className="font-mono whitespace-nowrap" style={{ textAlign: 'left' }}>{app.studentRegNo || '—'}</td>
                       <td><strong>{app.studentName || '—'}</strong></td>
-                      <td><div className="truncate max-w-[220px]" title={app.programName}>{app.programName || '—'}</div></td>
+                      <td><div className="truncate max-w-[220px]" title={codeName(app.programCode, app.programName)}>{codeName(app.programCode, app.programName) || '—'}</div></td>
                       <td><div className="truncate max-w-[180px]" title={app.campusName}>{app.campusName || '—'}</div></td>
                       <td className="font-mono whitespace-nowrap">{app.unitCode}</td>
                       <td><div className="truncate max-w-[220px]" title={app.unitName}>{app.unitName}</div></td>

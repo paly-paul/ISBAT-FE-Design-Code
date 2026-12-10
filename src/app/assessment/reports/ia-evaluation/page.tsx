@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -157,7 +158,7 @@ function UnitSummary({ units }: { units: IaEvaluationUnitSummary[] }) {
                 <tr key={`${u.programName}-${u.semesterName}-${u.unitCode ?? i}`}>
                   <th scope="row" className="iar-unit">
                     <span className={`iar-unit-name${unitLabel ? '' : ' is-missing'}`}>{unitLabel ?? 'Unit name not available'}</span>
-                    <span className="iar-unit-sub">{[u.programName, u.semesterName].filter(Boolean).join(' · ') || '—'}</span>
+                    <span className="iar-unit-sub">{[codeName(u.programCode, u.programName), u.semesterName].filter(Boolean).join(' · ') || '—'}</span>
                   </th>
                   <td>{fmtReportCount(u.enrolledStudents)}</td>
                   <td>{fmtReportCount(u.submittedStudents)}</td>
@@ -593,7 +594,7 @@ export default function IaEvaluationReportPage() {
                       <td className="rpt-mono">{dash(r.studentNumber)}</td>
                       <td className="iar-name">{dash(r.studentName)}</td>
                       <td>{dash(r.campusName ?? r.campusCode)}</td>
-                      <td className="iar-wrap">{dash(r.programName)}</td>
+                      <td className="iar-wrap">{dash(codeName(r.programCode, r.programName))}</td>
                       <td className="iar-nowrap">{dash(r.semesterName)}</td>
                       <td className="rpt-mono">{dash(r.batchCode)}</td>
                       <td>{dash(r.sponsorCategory)}</td>

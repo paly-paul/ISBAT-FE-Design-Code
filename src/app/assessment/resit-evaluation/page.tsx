@@ -2,6 +2,7 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
@@ -526,7 +527,7 @@ export default function ResitEvaluationPage() {
           <div className="text-g900" style={{ fontWeight: 700 }}>
             {selectedStudent.studentName ?? 'Student details unavailable'} · <span className="font-mono">{selectedStudent.studentRegNo ?? '—'}</span>
           </div>
-          <div className="text-xs text-g500 mt-0.5">{selectedStudent.programmeName ?? '—'}</div>
+          <div className="text-xs text-g500 mt-0.5">{codeName(selectedStudent.programCode, selectedStudent.programmeName) || '—'}</div>
           <div className="flex items-center justify-between flex-wrap gap-2 mt-2 text-sm">
             <span style={{ color: minReached ? 'var(--green)' : 'var(--g600)' }}>
               Marked {markedCount} of {questions.length} · at least {minQuestion} needed

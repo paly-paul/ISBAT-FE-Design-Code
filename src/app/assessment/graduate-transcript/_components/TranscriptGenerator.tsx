@@ -2,6 +2,7 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
@@ -206,7 +207,7 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
                     </td>
                     <td className="font-mono text-slate-700">{s.studentNumber ?? '—'}</td>
                     <td className="font-medium text-slate-800">{s.studentName ?? '—'}</td>
-                    <td className="text-sm text-slate-500">{s.programName ?? '—'}</td>
+                    <td className="text-sm text-slate-500">{codeName(s.programCode, s.programName) || '—'}</td>
                   </tr>
                 ))
               )}
@@ -299,7 +300,7 @@ function GeneratedCertificates({ onNotify }: { onNotify: (kind: 'success' | 'err
                   </td>
                   <td className="font-mono text-slate-700">{r.studentNumber ?? '—'}</td>
                   <td className="font-medium text-slate-800">{r.studentName ?? '—'}</td>
-                  <td className="text-sm text-slate-500">{r.programName ?? '—'}</td>
+                  <td className="text-sm text-slate-500">{codeName(r.programCode, r.programName) || '—'}</td>
                 </tr>
               ))
             )}
