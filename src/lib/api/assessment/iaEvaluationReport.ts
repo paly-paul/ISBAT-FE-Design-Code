@@ -46,6 +46,7 @@ export interface IaEvaluationReportFilters {
 // ── Preview ────────────────────────────────────────────────────────────────
 
 export interface IaEvaluationUnitSummary {
+  programCode?: string | null
   programName: string | null
   semesterName: string | null
   // Can be null until the academic unit-names call allows the Assessment
@@ -74,6 +75,7 @@ export interface IaEvaluationReportRow {
   studentName: string | null
   campusCode: string | null
   campusName: string | null
+  programCode?: string | null
   programName: string | null
   semesterName: string | null
   batchCode: string | null

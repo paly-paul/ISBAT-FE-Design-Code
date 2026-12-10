@@ -27,6 +27,7 @@ export interface PendingEvaluationDto {
  */
 export interface StudentsForEvaluationResponseDto {
   unitName: string | null
+  programCode?: string | null
   programmeName: string | null
   semesterName: string | null
   students: StudentForEvaluationDto[]
@@ -432,6 +433,7 @@ export async function getStudentsForEvaluation(
   const payload = rawRes?.data ?? rawRes
   return {
     unitName: payload?.unitName ?? payload?.UnitName ?? null,
+    programCode: payload?.programCode ?? payload?.ProgramCode ?? null,
     programmeName: payload?.programmeName ?? payload?.ProgrammeName ?? null,
     semesterName: payload?.semesterName ?? payload?.SemesterName ?? null,
     students: Array.isArray(payload?.students) ? payload.students.map(normalizeStudent) : [],

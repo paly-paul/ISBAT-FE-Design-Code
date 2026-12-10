@@ -15,6 +15,7 @@ export interface ExamCancelStudentHit {
   studentGuid: string
   studentRegNo: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string | null
   batchCode: string | null
   semesterCode: string | null
@@ -26,6 +27,7 @@ export interface ExamCancelStudent {
   studentRegNo: string | null
   studentName: string | null
   programGuid: string | null
+  programCode?: string | null
   programName: string | null
   semesterGuid: string | null
   semesterName: string | null

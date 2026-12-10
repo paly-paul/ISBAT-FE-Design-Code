@@ -1,6 +1,7 @@
 'use client'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useEffect, useMemo } from 'react'
+import { codeName } from '@/lib/codeName'
 import {
   useResitEligibleStudents,
   useResitDropdownUnits,
@@ -282,7 +283,7 @@ export default function ResitApplyPage() {
                         </td>
                         <td className="text-blue font-bold font-mono">{s.studentRegNo || '—'}</td>
                         <td><strong>{s.studentName || '—'}</strong></td>
-                        <td>{s.programName || '—'}</td>
+                        <td>{codeName(s.programCode, s.programName) || '—'}</td>
                         <td>{s.batchCode || '—'}</td>
                         <td>{s.semesterName || '—'}</td>
                       </tr>
@@ -337,7 +338,7 @@ export default function ResitApplyPage() {
                 <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-x-6 gap-y-3 mt-4 pt-4 border-t border-slate-200">
                   <div className="min-w-0 col-span-2 md:col-span-1">
                     <div className="text-[11px] font-bold text-g500 uppercase tracking-wide mb-0.5">Programme</div>
-                    <div className="text-sm text-g900">{selectedStudent.programName || '—'}</div>
+                    <div className="text-sm text-g900">{codeName(selectedStudent.programCode, selectedStudent.programName) || '—'}</div>
                   </div>
                   <div className="min-w-0">
                     <div className="text-[11px] font-bold text-g500 uppercase tracking-wide mb-0.5">Batch</div>

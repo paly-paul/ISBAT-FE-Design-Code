@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { MultiSelect } from '@/components/MultiSelect'
@@ -853,7 +854,7 @@ export default function ExamScheduleReportPage() {
                       <td>{fmtPlainTime(r.startTime)}</td>
                       <td>{fmtEndTime(r.startTime, r.endTime)}</td>
                       <td>{r.intakeName ?? '—'}</td>
-                      <td>{r.programName ?? '—'}</td>
+                      <td>{codeName(r.programCode, r.programName) || '—'}</td>
                       <td>{r.semesterName ?? '—'}</td>
                       <td className="rpt-mono">{r.unitCode ?? '—'}</td>
                       <td>{r.unitName ?? '—'}</td>
