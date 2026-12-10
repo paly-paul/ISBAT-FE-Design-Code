@@ -948,12 +948,16 @@ export default function PaymentConsolePage() {
   const convertedTotalOutstanding = convertedLedgers.reduce((sum, l) => sum + (l.convOutstanding ?? 0), 0)
   // What the ledgers offer (discountAmount), earned or not.
   const availableDiscount = ledgers.reduce((sum, l) => sum + (l.inSelectedCurrency?.discountAmount ?? 0), 0)
-  // What's due once the discounts are earned (each ledger's netPayable, which
-  // already includes the UGX last-fee rounding) — shown beside Full semester
-  // balance, which is the amount before discounts.
-  const netPayableInSelected = ledgers.every(l => l.inSelectedCurrency)
-    ? ledgers.reduce((sum, l) => sum + (l.inSelectedCurrency?.netPayable ?? 0), 0)
-    : null
+  // Total Payable / Due after discount: the server's semester total after
+  // discount, in the selected currency — never added up here. null without a
+  // currency or a needed rate; then no amount is shown. Placeholder data is
+  // from an earlier call (another currency), so it's never used here.
+  const netPayableInSelected = isPayablePlaceholder ? null : payingNextSemester
+    ? nextSemester.semesterNetPayable ?? null
+    : currentSemesterPayable?.currentSemesterNetPayable ?? null
+  // Decides which shortcut button shows: Due after discount or Full semester
+  // balance, never both.
+  const hasDiscount = ledgers.some(l => l.discountAmount > 0)
   // Full semester balance: the server's figure for the current semester
   // (before discounts, UGX last-fee rounding included). For an upcoming
   // semester there's no such figure, so its ledgers' outstanding in the
@@ -1233,9 +1237,10 @@ export default function PaymentConsolePage() {
   // already in the same currency. Paying more than this semester owes is
   // allowed (it carries on to later semesters), so a negative balance shows as
   // "beyond this semester", not an error.
-  const totalPayable = Math.max(0, convertedTotalOutstanding - earnedDiscount)
-  const balanceAfterPayment = totalPayable - payAmountNum
-  const paymentCoverage = totalPayable > 0 ? Math.min(1, payAmountNum / totalPayable) : 0
+  const totalPayable = netPayableInSelected
+  const payableCurrencyCode = currentSemesterPayable?.selectedCurrencyCode ?? payCurrencyCode
+  const balanceAfterPayment = totalPayable != null ? totalPayable - payAmountNum : null
+  const paymentCoverage = totalPayable != null && totalPayable > 0 ? Math.min(1, payAmountNum / totalPayable) : 0
 
   const createPayment = useCreatePayment()
   const { data: ledgerOthers = [] } = useLedgerOthers()
@@ -2967,7 +2972,7 @@ export default function PaymentConsolePage() {
                           <div className="pcx-coverage-hdr">
                             <span className="pcx-coverage-title">Balance coverage after this payment</span>
                             <span className="pcx-coverage-of">
-                              <b>{(paymentCoverage * 100).toFixed(1).replace(/\.0$/, '')}%</b> of {payCurrencyCode} {fmtAmt(totalPayable)}
+                              <b>{(paymentCoverage * 100).toFixed(1).replace(/\.0$/, '')}%</b> of {totalPayable != null ? `${payableCurrencyCode} ${fmtAmt(totalPayable)}` : '—'}
                             </span>
                           </div>
                           <div
@@ -2978,9 +2983,11 @@ export default function PaymentConsolePage() {
                             <span style={{ width: `${paymentCoverage * 100}%` }}></span>
                           </div>
                           <dl className="pcx-coverage-grid">
-                            <div><dt>Total payable</dt><dd>{fmtAmt(totalPayable)}</dd></div>
+                            <div><dt>Total payable</dt><dd>{totalPayable != null ? fmtAmt(totalPayable) : '—'}</dd></div>
                             <div><dt><span className="pcx-key" aria-hidden="true"></span>This payment</dt><dd>{fmtAmt(payAmountNum)}</dd></div>
-                            {balanceAfterPayment >= 0 ? (
+                            {balanceAfterPayment == null ? (
+                              <div><dt>Balance after</dt><dd>—</dd></div>
+                            ) : balanceAfterPayment >= 0 ? (
                               <div><dt>Balance after</dt><dd className="text-amber">{fmtAmt(balanceAfterPayment)}</dd></div>
                             ) : (
                               <div><dt>{billedLabel ? 'Beyond billed fees' : 'Beyond this semester'}</dt><dd className="text-blue">{fmtAmt(-balanceAfterPayment)}</dd></div>
@@ -2992,7 +2999,7 @@ export default function PaymentConsolePage() {
                       {hasUnconvertibleLedger && (
                         <div className="warn-box mb-3">
                           <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 15, flexShrink: 0, marginTop: 1 }}></i>
-                          <div>Some ledgers can&apos;t be shown in {targetCurrencyName || 'the selected currency'} — no exchange rate is on file for the payment date. Those rows show their own currency below; the totals only include what is shown in {targetCurrencyName || 'the selected currency'}.</div>
+                          <div>Some ledgers can&apos;t be shown in {targetCurrencyName || 'the selected currency'} — no exchange rate is on file for the payment date. Those rows show their own currency below; Total Payable can&apos;t be shown.</div>
                         </div>
                       )}
                       <div className="recgrid pcx-ledgers">
@@ -3090,8 +3097,9 @@ export default function PaymentConsolePage() {
                             class and would otherwise win over it. Discount
                             always shows, even at 0. Until the payment earns it,
                             the available discount shows greyed and without a
-                            minus, as Total Payable doesn't deduct it; once
-                            earned (allocation preview) it's green with one. */}
+                            minus; once earned (allocation preview) it's green
+                            with one. Information only: Total Payable is
+                            already after discount. */}
                         <div className="recgrid-foot recgrid-total pcx-disc-row">
                           <span>
                             {/* Why no discount is applied yet, and what earns it. */}
@@ -3108,13 +3116,12 @@ export default function PaymentConsolePage() {
                           </span>
                         </div>
                         <div className="recgrid-foot recgrid-total">
-                          {/* Outstanding less the Discount row above it, so
-                              the rows add up. Relabeled to "Total Payable" so
+                          {/* The server's total after discount. Labeled to "Total Payable" so
                               it doesn't read as the same "Outstanding"
                               figure the per-ledger column above already
                               shows pre-discount. */}
-                          <span>Total Payable {targetCurrencyName && `(${targetCurrencyName})`}</span>
-                          <span style={{ color: 'var(--gold)' }}>{fmtAmt(totalPayable)}</span>
+                          <span>Total Payable {payableCurrencyCode && `(${payableCurrencyCode})`}</span>
+                          <span style={{ color: 'var(--gold)' }}>{totalPayable != null ? fmtAmt(totalPayable) : '—'}</span>
                         </div>
                       </div>
 
@@ -3347,9 +3354,21 @@ export default function PaymentConsolePage() {
                           )}
 
                           {/* Quick fills for the amount, in the Currency
-                              Received: the semester's outstanding before
-                              discounts, and what's due after them. */}
-                          {fullSemesterBalance != null && fullSemesterBalance > 0 && (
+                              Received: what's due after the discount when the
+                              student has one, else the full semester
+                              balance. */}
+                          {hasDiscount ? netPayableInSelected != null && netPayableInSelected > 0 && (
+                            <div className="pcx-quick">
+                              <button
+                                type="button"
+                                className={`pcx-quick-btn${payAmountNum === netPayableInSelected ? ' active' : ''}`}
+                                disabled={rateMissing}
+                                onClick={() => { setAmount(String(netPayableInSelected)); clearPayError('amount') }}
+                              >
+                                Due after discount · {payableCurrencyCode} {fmtAmt(netPayableInSelected)}
+                              </button>
+                            </div>
+                          ) : fullSemesterBalance != null && fullSemesterBalance > 0 && (
                             <div className="pcx-quick">
                               <button
                                 type="button"
@@ -3359,16 +3378,6 @@ export default function PaymentConsolePage() {
                               >
                                 Full semester balance · {currentSemesterPayable?.selectedCurrencyCode ?? payCurrencyCode} {fmtAmt(fullSemesterBalance)}
                               </button>
-                              {availableDiscount > 0 && netPayableInSelected != null && (
-                                <button
-                                  type="button"
-                                  className={`pcx-quick-btn${payAmountNum === netPayableInSelected ? ' active' : ''}`}
-                                  disabled={rateMissing}
-                                  onClick={() => { setAmount(String(netPayableInSelected)); clearPayError('amount') }}
-                                >
-                                  Due after discount · {payCurrencyCode} {fmtAmt(netPayableInSelected)}
-                                </button>
-                              )}
                             </div>
                           )}
 
@@ -3441,9 +3450,11 @@ export default function PaymentConsolePage() {
                           </div>
 
                           <dl className="pcx-summary">
-                            <div><dt>{billedLabel ? 'Payable (billed to date)' : 'Payable this semester'}</dt><dd>{fmtAmt(totalPayable)}</dd></div>
+                            <div><dt>{billedLabel ? 'Payable (billed to date)' : 'Payable this semester'}</dt><dd>{totalPayable != null ? fmtAmt(totalPayable) : '—'}</dd></div>
                             <div><dt>This payment</dt><dd>− {fmtAmt(payAmountNum)}</dd></div>
-                            {balanceAfterPayment >= 0 ? (
+                            {balanceAfterPayment == null ? (
+                              <div className="pcx-summary-total"><dt>Balance after</dt><dd>—</dd></div>
+                            ) : balanceAfterPayment >= 0 ? (
                               <div className="pcx-summary-total"><dt>Balance after</dt><dd className="text-amber">{payCurrencyCode} {fmtAmt(balanceAfterPayment)}</dd></div>
                             ) : (
                               <div className="pcx-summary-total"><dt>{billedLabel ? 'Beyond billed fees' : 'Beyond this semester'}</dt><dd className="text-blue">{payCurrencyCode} {fmtAmt(-balanceAfterPayment)}</dd></div>
@@ -3897,6 +3908,8 @@ export default function PaymentConsolePage() {
         showToast={showToast}
         upcomingSemesters={currentSemesterPayable?.upcomingSemesters ?? []}
         totalProgramOutstanding={totalProgramOutstanding}
+        selectedCurrencyCode={currentSemesterPayable?.selectedCurrencyCode ?? null}
+        rateMessage={rateMissing ? rateCheck.data?.message ?? null : null}
       />
 
       {/* Ledger breakdown for one Payment Adjustment History row

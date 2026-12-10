@@ -5,6 +5,9 @@ import type { CurrentSemesterUpcomingSemester } from '@/hooks/finance/usePayment
 interface UpcomingSemestersModalProps extends ModalProps {
   upcomingSemesters: CurrentSemesterUpcomingSemester[]
   totalProgramOutstanding: number
+  selectedCurrencyCode: string | null
+  // exchange-rate-check's message, when a rate is missing.
+  rateMessage: string | null
 }
 
 function fmtAmt(n: number) {
@@ -45,10 +48,10 @@ function TotalLines({ totals, prefix = '' }: { totals: { code: string; total: nu
 // .recgrid-4col variant — Ledger/Scheduled Amt/Paid/Outstanding, no
 // Scheduled Bill column, since nothing here goes through that table's
 // Currency Received conversion step (these ledgers aren't being paid from
-// this modal). Discount/Total Payable footer rows are summed client-side
-// per semester from its own ledgers, same "sum what the API gives per-row"
-// pattern the main table's own ledgerTotals uses.
-export function UpcomingSemestersModal({ isOpen, onClose, upcomingSemesters }: UpcomingSemestersModalProps) {
+// this modal). The Discount footer row is summed client-side per
+// semester from its own ledgers; Total Payable is the server's
+// semesterNetPayable, in the selected currency.
+export function UpcomingSemestersModal({ isOpen, onClose, upcomingSemesters, selectedCurrencyCode, rateMessage }: UpcomingSemestersModalProps) {
   if (!isOpen) return null
 
   // The API's totalProgramOutstanding is one number that adds every currency
@@ -78,7 +81,6 @@ export function UpcomingSemestersModal({ isOpen, onClose, upcomingSemesters }: U
           ) : (
             upcomingSemesters.map(sem => {
               const discountTotals = sumByCurrency(sem.ledgers, l => l.discountAmount).filter(t => t.total > 0)
-              const netPayableTotals = sumByCurrency(sem.ledgers, l => l.netPayable)
               return (
                 <div key={sem.semesterGuid} className="mb-4">
                   <div className="font-bold text-g700 mb-2" style={{ fontSize: 13 }}>{sem.semesterName}</div>
@@ -136,8 +138,11 @@ export function UpcomingSemestersModal({ isOpen, onClose, upcomingSemesters }: U
                       </span>
                     </div>
                     <div className="recgrid-foot recgrid-total">
-                      <span>Total Payable</span>
-                      <span style={{ color: 'var(--amber)' }}><TotalLines totals={netPayableTotals} /></span>
+                      <span>
+                        Total Payable
+                        {sem.semesterNetPayable == null && rateMessage && <span className="pcx-disc-msg">{rateMessage}</span>}
+                      </span>
+                      <span style={{ color: 'var(--amber)' }}>{sem.semesterNetPayable != null ? fmtTotal({ code: selectedCurrencyCode ?? '', total: sem.semesterNetPayable }) : '—'}</span>
                     </div>
                   </div>
                 </div>
