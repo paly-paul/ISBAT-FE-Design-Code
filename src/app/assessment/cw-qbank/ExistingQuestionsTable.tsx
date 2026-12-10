@@ -34,8 +34,8 @@ interface ExistingQuestionsTableProps {
   /** UE types the course unit has (0 Theory, 1 Practical); a single-type unit shows only its own bank count. */
   allowedUeTypes?: number[]
   isLoading: boolean
-  isFetching: boolean
-  onRefresh: () => void
+  isFetching?: boolean
+  onRefresh?: () => void
   onUploadClick: () => void
   onDeleteBankClick: () => void
   onViewQuestion: (q: QuestionDto) => void
@@ -55,8 +55,6 @@ export function ExistingQuestionsTable({
   selectedUeType,
   allowedUeTypes,
   isLoading,
-  isFetching,
-  onRefresh,
   onUploadClick,
   onDeleteBankClick,
   onViewQuestion,
@@ -143,17 +141,6 @@ export function ExistingQuestionsTable({
             <span>Upload / Replace via Excel</span>
           </button>
           )}
-
-          <button
-            type="button"
-            className="btn btn-neu btn-sm flex items-center gap-1.5"
-            onClick={onRefresh}
-            disabled={isFetching}
-            title="Refresh question bank from database"
-          >
-            <i className={`lni lni-reload ${isFetching ? 'animate-spin' : ''}`}></i>
-            <span>Refresh</span>
-          </button>
 
           {canDelete && (
           <button
