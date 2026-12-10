@@ -11,6 +11,7 @@ export interface ResitEligibleStudentDto {
   studentGuid: string
   studentRegNo: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string
   batchCode: string
   semesterName: string

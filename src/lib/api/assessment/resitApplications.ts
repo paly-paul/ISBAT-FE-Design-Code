@@ -47,6 +47,7 @@ export interface ResitAppItem {
   studentRegNo: string
   studentNum: string
   studentName: string
+  programCode?: string | null
   programName: string
   campusName: string
   courseUnitGuid: string

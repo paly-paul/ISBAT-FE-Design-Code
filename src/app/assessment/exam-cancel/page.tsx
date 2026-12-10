@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { codeName } from '@/lib/codeName'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
@@ -221,7 +222,7 @@ export default function ExamCancelPage() {
               <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-x-6 gap-y-3 mt-4 pt-4 border-t border-slate-200">
                 <div className="min-w-0">
                   <div className="text-[11px] font-bold text-g500 uppercase tracking-wide mb-0.5">Programme</div>
-                  <div className="text-sm text-g900">{student.programName ?? '—'}</div>
+                  <div className="text-sm text-g900">{codeName(student.programCode, student.programName) || '—'}</div>
                 </div>
                 <div>
                   <div className="text-[11px] font-bold text-g500 uppercase tracking-wide mb-0.5">Semester</div>

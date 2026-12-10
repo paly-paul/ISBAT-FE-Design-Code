@@ -32,6 +32,7 @@ export interface ResitEvaluationStudent {
   studentGuid: string
   studentRegNo: string | null
   studentName: string | null
+  programCode?: string | null
   programmeName: string | null
   evaluationStatus: number
   questionCount: number

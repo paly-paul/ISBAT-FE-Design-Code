@@ -93,6 +93,7 @@ export interface ExamScheduleReportRow {
   startTime: string | null       // HH:mm:ss, plain time
   endTime: string | null         // HH:mm:ss, plain time
   intakeName: string | null
+  programCode?: string | null
   programName: string | null
   semesterName: string | null
   unitCode: string | null

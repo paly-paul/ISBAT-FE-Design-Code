@@ -2,6 +2,7 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useEffect } from 'react'
+import { codeName } from '@/lib/codeName'
 import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -93,7 +94,7 @@ export default function GownCollectionPage() {
                     </td>
                     <td className="font-mono text-slate-700">{row.studentNumber || '-'}</td>
                     <td className="font-medium text-slate-800">{row.studentName || '-'}</td>
-                    <td className="text-sm text-slate-500 max-w-xs truncate" title={row.programName || ''}>{row.programName || '-'}</td>
+                    <td className="text-sm text-slate-500 max-w-xs truncate" title={codeName(row.programCode, row.programName)}>{codeName(row.programCode, row.programName) || '-'}</td>
                     <td className="text-sm text-slate-600">{row.batchCode || '-'}</td>
                     <td>
                       {row.isGownCollected ? (
@@ -189,7 +190,7 @@ function RecordCollectionModal({
                 <span className="text-slate-500">Student:</span> <span className="font-semibold text-slate-800">{row.studentName} ({row.studentNumber})</span>
               </div>
               <div className="text-sm mt-1">
-                <span className="text-slate-500">Programme:</span> <span className="font-medium text-slate-700">{row.programName}</span>
+                <span className="text-slate-500">Programme:</span> <span className="font-medium text-slate-700">{codeName(row.programCode, row.programName) || '—'}</span>
               </div>
             </div>
           </div>

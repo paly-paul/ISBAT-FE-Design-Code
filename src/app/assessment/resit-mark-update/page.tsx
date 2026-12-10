@@ -2,6 +2,7 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useState, useEffect, useMemo } from 'react'
+import { codeName } from '@/lib/codeName'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
@@ -423,7 +424,7 @@ export default function ResitMarkUpdatePage() {
                         </div>
                       )}
                     </td>
-                    <td>{row.programmeName || '—'}</td>
+                    <td>{codeName(row.programCode, row.programmeName) || '—'}</td>
                     <td>
                       <div className="font-medium text-gray-800">{row.unitCode} · {row.unitTypeName}</div>
                       <div className="text-sm text-gray-600">{row.unitName}</div>

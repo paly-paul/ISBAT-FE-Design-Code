@@ -134,6 +134,7 @@ export interface HallTicketScopeStudentDto {
   studentGuid: string
   studentRegNo: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string
   semCode: string
   batchCode: string

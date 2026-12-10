@@ -1,6 +1,7 @@
 'use client'
 
 import { StudentAvatar } from '@/components/StudentAvatar'
+import { codeName } from '@/lib/codeName'
 import {
   useHallTicketEligibility,
   HallTicketTerm,
@@ -11,6 +12,7 @@ export interface SelectedHallTicketStudent {
   studentGuid: string
   studentRegNo: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string
   semCode: string
   batchCode: string
@@ -121,7 +123,7 @@ export function StudentClearanceModal({
               {student.studentRegNo && <span className="ht-reg" title="Reg No.">{student.studentRegNo}</span>}
             </div>
             <dl className="ht-meta">
-              <div><dt>Programme</dt><dd>{student.programName || '—'}</dd></div>
+              <div><dt>Programme</dt><dd>{codeName(student.programCode, student.programName) || '—'}</dd></div>
               <div><dt>Semester</dt><dd>{student.semCode || '—'}</dd></div>
               <div><dt>Batch</dt><dd>{student.batchCode || '—'}</dd></div>
             </dl>
