@@ -8,7 +8,10 @@ import DatePicker from '@/components/DatePicker'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { codeName } from '@/lib/codeName'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
+import { useFinanceEnum } from '@/hooks/finance/useFinanceEnum'
 import {
   DiscountReportFilters, DiscountReportRow,
   DISCOUNT_REPORT_MAX_PROGRAMMES, DISCOUNT_REPORT_MAX_SEARCH,
@@ -26,9 +29,10 @@ interface FormState {
   intakeGuid: string
   discountGuid: string
   programGuids: string[]
+  status: string             // '' | '1' | '2' | '3'; sent as a number
   search: string
 }
-const EMPTY_FORM: FormState = { fromDate: '', toDate: '', intakeGuid: '', discountGuid: '', programGuids: [], search: '' }
+const EMPTY_FORM: FormState = { fromDate: '', toDate: '', intakeGuid: '', discountGuid: '', programGuids: [], status: '', search: '' }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -49,6 +53,7 @@ function fmtAmount(n: number | null | undefined): string {
 function fmtCount(n: number): string { return n.toLocaleString('en-US') }
 
 const SOURCE_LABEL: Record<number, string> = { 1: 'Direct payment', 2: 'Advance adjustment' }
+const STATUS_LABEL: Record<number, string> = { 1: 'Applied', 2: 'Not applied', 3: 'Cancelled' }
 const PAYMODE_LABEL: Record<number, string> = { 1: 'Cash', 2: 'Cheque', 3: 'Bank', 4: 'Demand draft', 5: 'Online' }
 
 // Turn the form into the filters the API takes: trimmed, empties dropped.
@@ -60,6 +65,7 @@ function toFilters(f: FormState): DiscountReportFilters {
     intakeGuid: f.intakeGuid || undefined,
     discountGuid: f.discountGuid || undefined,
     programGuids: f.programGuids.length ? f.programGuids : undefined,
+    status: f.status ? Number(f.status) : undefined,
     search: search || undefined,
   }
 }
@@ -82,10 +88,13 @@ export default function DiscountReportPage() {
   const intakesQuery = useIntakesDropdown()
   const programsQuery = useProgramDropdown()
   const discountsQuery = useQuery({ queryKey: ['finance', 'discounts', 'dropdown'], queryFn: getDiscountDropdown })
+  const statusesQuery = useFinanceEnum('discount-report-statuses')
 
   const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` })), [intakesQuery.data])
   const programOptions = useMemo(() => (programsQuery.data ?? []).map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` })), [programsQuery.data])
   const discountOptions = useMemo(() => (discountsQuery.data ?? []).map(d => ({ value: d.discountGuid, label: `${d.discountName} (${d.discountCode})` })), [discountsQuery.data])
+
+  const statusOptions = useMemo(() => (statusesQuery.data ?? []).map(s => ({ value: String(s.value), label: STATUS_LABEL[s.value] ?? s.name })), [statusesQuery.data])
 
   // ── Process: the saved copy of the filters ──────────────────────────────
   // Every later page and the export reuse THIS, not the live form, so editing
@@ -94,6 +103,12 @@ export default function DiscountReportPage() {
   // Bumped on every Process so pressing it again with identical filters still
   // fetches a fresh, consistent result (rows can shift during a long scroll).
   const [runId, setRunId] = useState(0)
+
+  // Column filters on the result table: re-run the saved report with them.
+  const columns = useReportColumnFilters('discount-report-sources', f => {
+    setSaved(prev => (prev ? { ...prev, ...f } : prev))
+    setRunId(r => r + 1)
+  })
 
   function validate(): boolean {
     const e: Partial<Record<keyof FormState, string>> = {}
@@ -107,7 +122,7 @@ export default function DiscountReportPage() {
 
   function handleProcess() {
     if (!validate()) return
-    setSaved(toFilters(form))
+    setSaved({ ...toFilters(form), ...columns.filters })
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
@@ -167,9 +182,10 @@ export default function DiscountReportPage() {
     if (saved.programGuids?.length) {
       chips.push({ label: 'Programmes', value: saved.programGuids.length === 1 ? (programOptions.find(o => o.value === saved.programGuids![0])?.label ?? '1 selected') : `${saved.programGuids.length} selected` })
     }
+    if (saved.status) chips.push({ label: 'Status', value: statusOptions.find(o => o.value === String(saved.status))?.label ?? 'Selected' })
     if (saved.search) chips.push({ label: 'Student', value: `“${saved.search}”` })
     return chips
-  }, [saved, intakeOptions, discountOptions, programOptions])
+  }, [saved, intakeOptions, discountOptions, programOptions, statusOptions])
 
   // Export: the shared ReportExportControls (same as the Transaction /
   // Outstanding reports) — permission check, progress and error toasts.
@@ -206,7 +222,11 @@ export default function DiscountReportPage() {
                 <label className="lbl">Discount</label>
                 <SearchSelect placeholder="All discounts" options={discountOptions} value={form.discountGuid} onChange={v => setField('discountGuid', v)} isLoading={discountsQuery.isLoading} />
               </div>
-              <div className="fg m-0 span2">
+              <div className="fg m-0">
+                <label className="lbl">Status</label>
+                <SearchSelect placeholder="All statuses" options={statusOptions} value={form.status} onChange={v => setField('status', v)} isLoading={statusesQuery.isLoading} />
+              </div>
+              <div className="fg m-0">
                 <label className="lbl">Programme <span className="text-g400" style={{ fontWeight: 400 }}>· up to {DISCOUNT_REPORT_MAX_PROGRAMMES}</span></label>
                 <MultiSelect placeholder="All programmes" options={programOptions} value={form.programGuids} onChange={v => setField('programGuids', v)} isLoading={programsQuery.isLoading} />
                 {errors.programGuids && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.programGuids}</p>}
@@ -241,9 +261,9 @@ export default function DiscountReportPage() {
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
             <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.length === 0
+              {recap.length === 0 && !columns.isActive
                 ? <span className="rpt-chip">All discounts, all dates</span>
-                : recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+                : [...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
             </div>
             <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
               <i className="lni lni-pencil" aria-hidden="true" /> Change filters
@@ -277,6 +297,9 @@ export default function DiscountReportPage() {
             <i className="lni lni-search-alt" aria-hidden="true" />
             <div className="rpt-empty-title">No discounts match these filters</div>
             <div style={{ fontSize: 13 }}>Try a wider date range or fewer filters.</div>
+            {columns.isActive && (
+              <button type="button" className="btn btn-neu btn-sm mt-3" onClick={columns.clear}><i className="lni lni-close" aria-hidden="true" /> Clear column filters</button>
+            )}
           </div>
         ) : (
           <>
@@ -296,7 +319,7 @@ export default function DiscountReportPage() {
                 <thead>
                   <tr>
                     <th>Date</th><th>Receipt</th><th>Student No</th><th>Student Name</th><th>Programme</th>
-                    <th>Semester</th><th>Discount</th><th>Source</th><th>Paymode</th><th>Currency</th>
+                    <th>Semester</th><th>Discount</th>{columns.header('sources')}{columns.header('payTypes')}{columns.header('currencyGuids')}
                     <th className="num">Discount Amount</th>
                   </tr>
                 </thead>
@@ -309,7 +332,7 @@ export default function DiscountReportPage() {
                       <td className="rpt-mono">{r.receipt}</td>
                       <td className="rpt-mono">{r.studentNumber}</td>
                       <td>{r.studentName}</td>
-                      <td>{r.programName}</td>
+                      <td>{codeName(r.programCode, r.programName)}</td>
                       <td>{r.semesterName}</td>
                       <td>{r.discountName === 'Unknown discount' ? <span className="text-g400">Unknown discount</span> : r.discountName}</td>
                       <td>

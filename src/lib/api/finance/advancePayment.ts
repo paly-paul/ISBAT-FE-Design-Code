@@ -106,7 +106,7 @@ export function createAdjustment(paymentAdvanceGuid: string, input: CreateAdjust
 export interface UpdateAdvanceDepositInput {
   amount: number
   payDate: string
-  bankGuid: string | null
+  bankGuid?: string | null  // left out for a cash deposit, which can't have one
   remarks: string | null
 }
 

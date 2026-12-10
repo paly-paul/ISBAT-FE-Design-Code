@@ -25,6 +25,7 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { CancelPaymentModal } from '@/components/modals/finance/CancelPaymentModal'
 import { CancelledBadge } from '@/components/finance/CancelledBadge'
+import { codeName } from '@/lib/codeName'
 import { useCancelPayment /* , useCancelPermissions */ } from '@/hooks/finance/usePaymentCancel'
 import { CancellableCategory, isCancellableCategory } from '@/lib/api/finance/paymentCancel'
 
@@ -391,7 +392,7 @@ export default function Page() {
                     <td className="text-muted">{formatDate(r.payDate)}</td>
                     <td className="font-mono text-blue">{r.studentNo || '—'}</td>
                     <td><strong>{r.studentName || '—'}</strong></td>
-                    <td>{r.programName || '—'}</td>
+                    <td>{codeName(r.programCode, r.programName) || '—'}</td>
                     <td>{r.feeType ? <span className={`badge ${feeTypeBadge(r.category)}`}>{r.feeType}</span> : <span className="text-g400">—</span>}</td>
                     <td className="text-green font-bold">{fmtAmount(r.amount)}</td>
                     <td>{r.currencyCode ? <span className="badge badge-gold">{r.currencyCode}</span> : <span className="text-g400">—</span>}</td>

@@ -6,10 +6,12 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import DatePicker from '@/components/DatePicker'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
 import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummary'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { REPORT_MAX_BATCHES, REPORT_MAX_SEMESTERS, useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { codeName } from '@/lib/codeName'
 import { getReceiptBookDropdown } from '@/lib/api/finance/receiptBook'
 import { getLedgerDropdown } from '@/lib/api/finance/ledger'
 import { searchVettedRegisteredApplications } from '@/lib/api/admission/applicationFiling'
@@ -223,13 +225,22 @@ export default function TransactionReportPage() {
   // Bumped on every Process so pressing it again still fetches fresh rows.
   const [runId, setRunId] = useState(0)
 
+  // Column filters on the result table: re-run the saved report with them.
+  const columns = useReportColumnFilters('transaction-report-sources', f => {
+    setSaved(prev => (prev ? { ...prev, sources: f.sources, currencyGuids: f.currencyGuids } : prev))
+    setRunId(r => r + 1)
+  })
+
   function validate(): boolean {
     const e: Partial<Record<keyof FormState, string>> = {}
     if (form.fromDate && form.toDate && form.fromDate > form.toDate) e.toDate = 'To date can’t be before the from date'
     if (form.receiptBookGuids.length > TRANSACTION_REPORT_MAX_RECEIPT_BOOKS) e.receiptBookGuids = `Select at most ${TRANSACTION_REPORT_MAX_RECEIPT_BOOKS} receipt books (now ${form.receiptBookGuids.length})`
     if (form.ledgerGuids.length > TRANSACTION_REPORT_MAX_LEDGERS) e.ledgerGuids = `Select at most ${TRANSACTION_REPORT_MAX_LEDGERS} fee ledgers (now ${form.ledgerGuids.length})`
     else if (form.otherLedgerGuids.length > TRANSACTION_REPORT_MAX_OTHER_LEDGERS) e.ledgerGuids = `Select at most ${TRANSACTION_REPORT_MAX_OTHER_LEDGERS} other ledgers (now ${form.otherLedgerGuids.length})`
-    if (form.semesterGuids.length > REPORT_MAX_SEMESTERS) e.semesterGuids = `Select at most ${REPORT_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
+    // Until the backend's programme lookup is fixed, a programme on its own
+    // returns nothing.
+    if (form.programGuid && !form.semesterGuids.length) e.semesterGuids = 'Select at least one semester for this programme'
+    else if (form.semesterGuids.length > REPORT_MAX_SEMESTERS) e.semesterGuids = `Select at most ${REPORT_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
     if (form.batchGuids.length > REPORT_MAX_BATCHES) e.batchGuids = `Select at most ${REPORT_MAX_BATCHES} batches (now ${form.batchGuids.length})`
     setErrors(e)
     if (Object.keys(e).length) { scrollToFirstError(e); return false }
@@ -238,7 +249,7 @@ export default function TransactionReportPage() {
 
   function handleProcess() {
     if (!validate()) return
-    setSaved(toFilters(form))
+    setSaved({ ...toFilters(form), sources: columns.filters.sources, currencyGuids: columns.filters.currencyGuids })
     setSavedStudentLabel(chosenStudent?.label ?? null)
     setRunId(r => r + 1)
     setFiltersOpen(false)
@@ -434,9 +445,9 @@ export default function TransactionReportPage() {
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
             <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.length === 0
+              {recap.length === 0 && !columns.isActive
                 ? <span className="rpt-chip">All transactions, all dates</span>
-                : recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+                : [...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
             </div>
             <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
               <i className="lni lni-pencil" aria-hidden="true" /> Change filters
@@ -470,6 +481,9 @@ export default function TransactionReportPage() {
             <i className="lni lni-search-alt" aria-hidden="true" />
             <div className="rpt-empty-title">No transactions match these filters</div>
             <div style={{ fontSize: 13 }}>Try a wider date range or fewer filters.</div>
+            {columns.isActive && (
+              <button type="button" className="btn btn-neu btn-sm mt-3" onClick={columns.clear}><i className="lni lni-close" aria-hidden="true" /> Clear column filters</button>
+            )}
           </div>
         ) : (
           <>
@@ -490,7 +504,7 @@ export default function TransactionReportPage() {
                 <thead>
                   <tr>
                     <th>Date</th><th>Receipt</th><th>Receipt Book</th><th>Student No</th><th>Student Name</th>
-                    <th>Programme</th><th>Semester</th><th>Ledger</th><th>Paymode</th><th>Source</th><th>Currency</th>
+                    <th>Programme</th><th>Semester</th><th>Ledger</th><th>Paymode</th>{columns.header('sources')}{columns.header('currencyGuids')}
                     <th className="num">Amount</th><th className="num">Discount</th><th className="num">Net</th>
                   </tr>
                 </thead>
@@ -508,7 +522,7 @@ export default function TransactionReportPage() {
                         <td className="rpt-mono">{dash(r.receiptBook)}</td>
                         <td className="rpt-mono">{r.studentNumber}</td>
                         <td>{r.studentName}</td>
-                        <td>{dash(r.programName)}</td>
+                        <td>{codeName(r.programCode, r.programName) || '—'}</td>
                         <td>{dash(r.semesterName)}</td>
                         <td>{r.ledgerCode ? `${r.ledgerCode} - ${r.ledgerName}` : r.ledgerName}</td>
                         <td>{r.payMode ? (REPORT_PAYMODE_LABEL[r.payMode.value] ?? r.payMode.name) : '—'}</td>

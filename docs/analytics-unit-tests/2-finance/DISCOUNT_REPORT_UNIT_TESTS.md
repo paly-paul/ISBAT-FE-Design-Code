@@ -1,6 +1,6 @@
 # Discount Report: Unit Test Cases
 
-**Page:** Finance → Reports → Discount Report
+**Page:** Analytics → Finance → Discount Report
 
 Every fee discount given on a payment: who got it, on which receipt and semester, and the total per
 currency. Staff set filters and press Process. The first 15 rows load with a summary, and more load
@@ -67,6 +67,7 @@ how the result is shown.*
 | Nothing found | "No discounts match these filters" and "Try a wider date range or fewer filters." |
 | Count | "{rows} rows · {students} students" |
 | Row | Date, Receipt, Student No, Student Name, Programme, Semester, Discount, Source, Paymode, Currency, Discount Amount |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; blank if both are |
 | Date | "dd/Mon/yyyy"; "—" when missing |
 | "Unknown discount" | Shown muted |
 | Source | Direct payment (grey) or Advance adjustment (amber); "—" when missing |

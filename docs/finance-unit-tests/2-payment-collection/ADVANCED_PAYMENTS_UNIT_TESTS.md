@@ -22,7 +22,7 @@ and checks the output.*
 
 ## 2. The forms and pop-ups (Components)
 
-*The Cancelled badge and the Cancel Payment pop-up are already covered in the Payment History doc (3-analytics-finance).*
+*The Cancelled badge and the Cancel Payment pop-up are already covered in the Payment History doc (docs/analytics-unit-tests/2-finance).*
 
 ### New Advance Deposit pop-up (`NewAdvanceDepositModal`)
 

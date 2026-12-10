@@ -473,7 +473,7 @@ describe('NewAdvanceDepositModal', () => {
 
 // ── Edit Advance Deposit ────────────────────────────────────────────────────
 
-const deposit: EditableAdvanceDeposit = { paymentAdvanceGuid: 'g1', advPaymentCode: 'ADV-1', amount: 100, balance: 100, payDate: '2026-12-01T00:00:00', bankGuid: null, remarks: 'early', currencyCode: 'USD', studentLabel: 'Alice Tumukunde · STU1' }
+const deposit: EditableAdvanceDeposit = { paymentAdvanceGuid: 'g1', advPaymentCode: 'ADV-1', amount: 100, balance: 100, baseAmount: 100, payType: 3, payDate: '2026-12-01T00:00:00', bankGuid: null, remarks: 'early', currencyCode: 'USD', studentLabel: 'Alice Tumukunde · STU1' }
 function openEditDeposit(over: Partial<typeof deposit> = {}) {
   const onClose = vi.fn()
   const r = renderUi(<EditAdvanceDepositModal isOpen onClose={onClose} showToast={vi.fn()} target={{ ...deposit, ...over }} />)

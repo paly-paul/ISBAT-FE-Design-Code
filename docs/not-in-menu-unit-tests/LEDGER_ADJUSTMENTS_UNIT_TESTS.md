@@ -1,6 +1,6 @@
 # Ledger Adjustments: Unit Test Cases
 
-**Page:** Finance → Payment Collection → Ledger Adjustments
+**Page:** Ledger Adjustments (not in the menu)
 
 **This page is still a demo.** It has no server behind it: the five students and two ledger rows are
 built into the page, and saving an adjustment only shows a message. The tests check the screen as

@@ -8,6 +8,7 @@ import { Pagination } from '@/components/Pagination'
 import { useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
 import { useDashboardBlockedStudents, useDashboardClearedStudents } from '@/hooks/finance/useFinanceDashboard'
 import { fmtReportAmount, fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
+import { codeName } from '@/lib/codeName'
 import type {
   DashboardBlockedStudent, DashboardBlockedStudents, DashboardClearedStudent, DashboardClearedStudents, DashboardStudentListParams,
 } from '@/lib/api/finance/dashboard'
@@ -264,7 +265,7 @@ export function StudentListModal({ kind, intakeGuid, intakeLabel, onClose }: {
                       ? (data.items as DashboardClearedStudent[]).map(s => (
                         <tr key={s.studentGuid}>
                           <td className="text-left"><Student s={s} /></td>
-                          <td className="text-left">{s.programName ?? <span className="text-muted">—</span>}</td>
+                          <td className="text-left">{codeName(s.programCode, s.programName) || <span className="text-muted">—</span>}</td>
                           <td className="text-right tabular-nums"><CurrencyLines amounts={s.amounts} field="fee" /></td>
                           <td className="text-right tabular-nums"><CurrencyLines amounts={s.amounts} field="discount" /></td>
                           <td className="text-right tabular-nums"><CurrencyLines amounts={s.amounts} field="collected" strong /></td>
@@ -273,7 +274,7 @@ export function StudentListModal({ kind, intakeGuid, intakeLabel, onClose }: {
                       : (data.items as DashboardBlockedStudent[]).map(s => (
                         <tr key={s.studentGuid}>
                           <td className="text-left"><Student s={s} /></td>
-                          <td className="text-left">{s.programName ?? <span className="text-muted">—</span>}</td>
+                          <td className="text-left">{codeName(s.programCode, s.programName) || <span className="text-muted">—</span>}</td>
                           <td className="text-left"><Clearance value={s.clearancePercent} below={blocked?.blockedBelowPercent ?? 50} /></td>
                           <td className="text-right tabular-nums"><CurrencyLines amounts={s.amounts} field="fee" /></td>
                           <td className="text-right tabular-nums"><CurrencyLines amounts={s.amounts} field="collected" /></td>

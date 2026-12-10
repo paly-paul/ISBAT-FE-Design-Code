@@ -197,10 +197,7 @@ export default function EnquiryListPage() {
       {/* Backed by GET /api/v1/admissions/enquiries/counts — a dedicated
           summary endpoint, independent of the paginated list query, and
           scoped live to the same filters as the table (everything but
-          status). 5 cards now (Closed added) — overrides the
-          shared .stats-row's fixed 4-column grid just for this page rather
-          than touching the class every other stats-row page relies on
-          staying at 4. */}
+          status). */}
       <div className="stats-row">
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-1"><i className="lni lni-users text-b500" /><span className="text-sm text-g500">Total Enquiries</span></div>
@@ -213,10 +210,6 @@ export default function EnquiryListPage() {
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-1"><i className="lni lni-timer text-clr-amber" /><span className="text-sm text-g500">Pending Follow-up</span></div>
           <p className="text-2xl font-semibold text-g900">{counts ? counts.pendingFollowUpCount.toLocaleString() : '—'}</p>
-        </div>
-        <div className="stat-card">
-          <div className="flex items-center gap-2 mb-1"><i className="lni lni-world text-clr-purple" /><span className="text-sm text-g500">ODL Specific</span></div>
-          <p className="text-2xl font-semibold text-g900">{counts ? counts.odelSourceCount.toLocaleString() : '—'}</p>
         </div>
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-1"><i className="lni lni-close text-clr-red" /><span className="text-sm text-g500">Closed</span></div>
