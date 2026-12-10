@@ -264,11 +264,8 @@ export default function AssessmentDashboardPage() {
   return (
     <div id="page-assessment-dashboard" className="flex flex-col gap-5">
       {/* Page Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="pg-hdr !mb-0">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-blue-600 mb-1">
-            Assessment control centre
-          </div>
           <h1 className="pg-title mb-0">Assessment Dashboard</h1>
           <div className="pg-sub mt-1">
             Assessment intake overview, pending actions, lecturer workload, and resit schedules
