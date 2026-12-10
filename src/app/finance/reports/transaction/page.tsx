@@ -10,6 +10,7 @@ import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummar
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { REPORT_MAX_BATCHES, REPORT_MAX_SEMESTERS, useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { codeName } from '@/lib/codeName'
 import { getReceiptBookDropdown } from '@/lib/api/finance/receiptBook'
 import { getLedgerDropdown } from '@/lib/api/finance/ledger'
 import { searchVettedRegisteredApplications } from '@/lib/api/admission/applicationFiling'
@@ -508,7 +509,7 @@ export default function TransactionReportPage() {
                         <td className="rpt-mono">{dash(r.receiptBook)}</td>
                         <td className="rpt-mono">{r.studentNumber}</td>
                         <td>{r.studentName}</td>
-                        <td>{dash(r.programName)}</td>
+                        <td>{codeName(r.programCode, r.programName) || '—'}</td>
                         <td>{dash(r.semesterName)}</td>
                         <td>{r.ledgerCode ? `${r.ledgerCode} - ${r.ledgerName}` : r.ledgerName}</td>
                         <td>{r.payMode ? (REPORT_PAYMODE_LABEL[r.payMode.value] ?? r.payMode.name) : '—'}</td>

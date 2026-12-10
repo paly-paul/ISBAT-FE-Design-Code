@@ -9,6 +9,7 @@ import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummar
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { REPORT_MAX_BATCHES, REPORT_MAX_SEMESTERS, useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { codeName } from '@/lib/codeName'
 import {
   DEFAULT_REG_STATUSES, OUTSTANDING_REPORT_MAX_SEARCH, REG_STATUS_OPTIONS,
   OutstandingAmounts, OutstandingReportFilters, OutstandingReportRow,
@@ -356,7 +357,7 @@ export default function OutstandingReportPage() {
                         <td className="rpt-mono">{r.studentNumber}</td>
                         <td>{r.studentName}</td>
                         <td>{r.campusCode}</td>
-                        <td>{r.programName}</td>
+                        <td>{codeName(r.programCode, r.programName)}</td>
                         <td>{r.semesterName}</td>
                         <td className="rpt-mono">{r.batchCode}</td>
                         <td>{r.sponsorCategory}</td>

@@ -54,6 +54,7 @@ export interface OutstandingReportRow {
   studentNumber: string        // reg no, or student number when there's none
   studentName: string
   campusCode: string
+  programCode?: string | null
   programName: string          // the student's CURRENT programme
   semesterName: string
   semCode: number

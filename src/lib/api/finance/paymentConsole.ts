@@ -725,6 +725,7 @@ export interface PaymentHistoryListEntry extends CancelledFields {
   payDate: string
   studentNo: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string | null
   feeType: string
   amount: number

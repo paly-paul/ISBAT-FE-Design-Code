@@ -8,6 +8,7 @@ import DatePicker from '@/components/DatePicker'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { codeName } from '@/lib/codeName'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import {
   DiscountReportFilters, DiscountReportRow,
@@ -309,7 +310,7 @@ export default function DiscountReportPage() {
                       <td className="rpt-mono">{r.receipt}</td>
                       <td className="rpt-mono">{r.studentNumber}</td>
                       <td>{r.studentName}</td>
-                      <td>{r.programName}</td>
+                      <td>{codeName(r.programCode, r.programName)}</td>
                       <td>{r.semesterName}</td>
                       <td>{r.discountName === 'Unknown discount' ? <span className="text-g400">Unknown discount</span> : r.discountName}</td>
                       <td>

@@ -78,6 +78,7 @@ export interface DashboardOutstanding {
   }[]
   // Below: ordered by currencyCode, then largest first (ranked per currency).
   byProgram: {
+    programCode?: string | null
     programName: string | null
     currencyCode: string
     owingStudentCount: number
@@ -94,6 +95,7 @@ export interface DashboardOutstanding {
       studentGuid: string
       studentNumber: string
       studentName: string
+      programCode?: string | null
       programName: string | null
       clearancePercent: number
       totalOutstanding: number
@@ -136,6 +138,7 @@ export interface DashboardRecentPayment {
   receipt: string | null               // null for NCHE
   studentNumber: string | null
   studentName: string | null
+  programCode?: string | null
   programName: string | null
   feeTypes: string[]
   amount: number
@@ -234,6 +237,7 @@ export interface DashboardClearedStudent {
   studentGuid: string
   studentNumber: string
   studentName: string
+  programCode?: string | null
   programName: string | null
   amounts: DashboardStudentAmount[]
 }
