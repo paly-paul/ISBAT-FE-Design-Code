@@ -276,6 +276,7 @@ const mockMenu: MenuNode[] = [
     section('Assessment', [
       leaf('Exam Schedule Report', 'bar-chart', '/assessment/reports/exam-schedule'),
       leaf('IA Evaluation Report', 'bar-chart', '/assessment/reports/ia-evaluation'),
+      leaf('Resit Application Report', 'bar-chart', '/assessment/resit-report'),
     ]),
     // Sent by the menu API but not listed in v7 (2026-11-20).
     section('Employee', [
