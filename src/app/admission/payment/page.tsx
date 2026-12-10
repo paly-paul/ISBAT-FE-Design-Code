@@ -454,19 +454,26 @@ function PaymentPageContent() {
   // Placeholder rows belong to the previous campus.
   const programsByCampus = programQuery.isPlaceholderData ? [] : programQuery.data ?? []
 
-  // Amount = the picked programme's applicationFee (from the by-campus
-  // dropdown). Filled once per programme pick, whether picked here or from
-  // an enquiry, so a refetch never overwrites a manual edit; still editable.
+  // Amount and Currency = the picked programme's applicationFee and
+  // currencyGuid (from the by-campus dropdown). Filled once per programme
+  // pick, whether picked here or from an enquiry, so a refetch never
+  // overwrites a manual edit; still editable. No currency on the programme
+  // blanks the field, and the effect below puts the default currency back.
   const feeFilledForRef = useRef<string | null>(null)
   const selectedProgram = programsByCampus.find(p => p.programGuid === form.programGuid)
   const selectedProgramFee = selectedProgram ? (selectedProgram.applicationFee ?? null) : undefined
+  const selectedProgramCurrency = selectedProgram?.currencyGuid ?? ''
   useEffect(() => {
     if (!form.programGuid) { feeFilledForRef.current = null; return }
     // undefined = programme list still loading; wait for it.
     if (selectedProgramFee === undefined || feeFilledForRef.current === form.programGuid) return
     feeFilledForRef.current = form.programGuid
-    setForm(prev => ({ ...prev, feeAmount: selectedProgramFee != null ? String(selectedProgramFee) : '' }))
-  }, [form.programGuid, selectedProgramFee])
+    setForm(prev => ({
+      ...prev,
+      feeAmount: selectedProgramFee != null ? String(selectedProgramFee) : '',
+      currencyGuid: selectedProgramCurrency,
+    }))
+  }, [form.programGuid, selectedProgramFee, selectedProgramCurrency])
   const { data: semesters = [] } = useSemestersForProgram(form.programGuid, !!form.programGuid)
   const { data: batchTimes = [] } = useBatchTimesDropdown()
   // Active batches of the current admission intake; fetched once programme,
@@ -1243,7 +1250,7 @@ function PaymentPageContent() {
                       style={{ width: 84, flexShrink: 0 }} disabled={isWaived} />
                   </div>
                   <p className="amt-val-hint">
-                    {isWaived ? 'Fee waived — exemption applied.' : 'Enter the application fee amount.'}
+                    {isWaived ? 'Fee waived — exemption applied.' : selectedProgramFee != null ? 'Filled in from the selected programme.' : 'Enter the application fee amount.'}
                   </p>
                   {/* Preview only — the server applies its own lookup on save. */}
                   {needsRateLookup && (

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
 import { AuthError } from '@/lib/api/client'
+import { formatDateTime } from '@/lib/date'
 import { onHubReconnected, onReportStatus, ReportStatusEvent } from '@/lib/notificationsHub'
 import { getReportJobs, parseUtcNoZ, ReportJob, REPORT_STATUS } from '@/lib/api/finance/discountReport'
 import {
@@ -163,7 +164,7 @@ function DownloadRow({ job, busy, isNew, onDownload }: { job: ReportJob; busy: b
     <div className="rpt-dl-item">
       <div className="rpt-dl-item-main">
         <div className="rpt-dl-item-name" title={job.reportName}>{job.reportName}</div>
-        <div className={`rpt-dl-item-meta${status === REPORT_STATUS.Failed ? ' err' : ''}`} title={requested ? `Requested ${requested.toLocaleString()}` : undefined}>
+        <div className={`rpt-dl-item-meta${status === REPORT_STATUS.Failed ? ' err' : ''}`} title={requested ? `Requested ${formatDateTime(requested)}` : undefined}>
           {meta}
         </div>
       </div>

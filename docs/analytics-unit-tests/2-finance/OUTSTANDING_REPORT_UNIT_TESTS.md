@@ -1,6 +1,6 @@
 # Outstanding Report: Unit Test Cases
 
-**Page:** Finance → Reports → Outstanding Report
+**Page:** Analytics → Finance → Outstanding Report
 
 Students who still owe fees: billed, paid, discount and balance for the current semester, plus
 arrears, per currency. It works like the other two reports, but the first page is slow, so it says
@@ -61,6 +61,7 @@ The tests are grouped into five parts, from the smallest piece of code to the wh
 | Nothing found | "No students with outstanding fees for these filters" and "Try another intake, more statuses or fewer filters." |
 | Count | "{n} students" |
 | Row | Student No, Student Name, Campus, Programme, Semester, Batch, Sponsor, Status, Currency, Fee, Paid, Discount, Outstanding, Previous Outstanding, Total Outstanding |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; blank if both are |
 | Billed in two currencies | One line per currency in the amount cells, the student once |
 | A currency with nothing billed or owed | Hidden, unless that's all the student has |
 | More to come | "Loading more…" |

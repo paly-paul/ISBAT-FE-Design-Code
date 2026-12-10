@@ -16,6 +16,8 @@ import {
   SaveQualificationInput,
   searchApplicationsForFiling,
   submitApplication,
+  updateQualification,
+  UpdateQualificationInput,
   uploadPhoto,
   type ApplicantListFilters,
 } from '@/lib/api/admission/applicationFiling'
@@ -137,6 +139,14 @@ export function useSaveQualification() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: SaveQualificationInput) => saveQualification(input),
+    onSuccess: () => markByPaymentStale(queryClient),
+  })
+}
+
+export function useUpdateQualification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UpdateQualificationInput) => updateQualification(input),
     onSuccess: () => markByPaymentStale(queryClient),
   })
 }

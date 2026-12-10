@@ -1,6 +1,6 @@
 # NCHE & Guild Payment: Unit Test Cases
 
-**Page:** Finance → Payment Collection → NCHE & Guild Payment
+**Page:** Student → Operations → NCHE & Guild Payment
 
 Staff look up a student, see which semesters' NCHE or Guild fee is paid or due, and record a
 payment. Two tabs, NCHE and Guild, share the same student. Each tab has its own payment history,
@@ -33,7 +33,7 @@ and checks the output.*
 *Each pop-up tested on its own: does it show the right things, and react correctly when the user
 types, picks or clicks?*
 
-The Cancelled badge and the Cancel Payment pop-up are already covered in the Payment History doc (3-analytics-finance).
+The Cancelled badge and the Cancel Payment pop-up are already covered in the Payment History doc (docs/analytics-unit-tests/2-finance).
 
 ### View payment pop-up (`ViewRegulatoryPaymentModal`)
 

@@ -468,11 +468,14 @@ export function searchProgramDropdown(search = ''): Promise<ProgramDropdownItem[
 // GET /api/v1/academic/program-master/dropdown?campusGuid=…&search=…
 // (get-program-dropdown.md): only APPROVED programmes whose faculty belongs
 // to the campus. Unpaged; search matches name and code; an unknown campus is
-// 200 with []. Items now also carry applicationFee, which Application
-// Payment fills into its Amount field. Backs the enquiry create pages,
-// Application Payment and ODeL, so a pending programme can't be picked there.
+// 200 with []. Items now also carry applicationFee and its currency, which
+// Application Payment fills into its Amount and Currency fields. Backs the
+// enquiry create pages, Application Payment and ODeL, so a pending programme
+// can't be picked there.
 export interface ApprovedProgramDropdownItem extends ProgramDropdownItem {
   applicationFee?: number | null
+  currencyGuid?: string | null
+  currencyName?: string | null
 }
 
 export function getApprovedProgramsByCampus(campusGuid: string, search = ''): Promise<ApprovedProgramDropdownItem[]> {

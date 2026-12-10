@@ -69,7 +69,7 @@ Source: backend handover.
   - A 404 leaves the dropdown unselected.
   - The cashier's pick is not overwritten.
 - **Docs to fix:**
-  - [Payment Console](2-payment-collection/PAYMENT_CONSOLE_UNIT_TESTS.md)
+  - [Payment Console](2-payment-collection/PAYMENT_CONSOLE_UNIT_TESTS.md) (done 2026-12-10)
   - The `tests/README.md` note "tuition currency always defaults to UGX"
 - **Backend status:** pushed but not merged as of 2026-12-09.
 
@@ -89,7 +89,7 @@ Source: backend handover.
   - `src/app/finance/discount-allocation/page.tsx`
 - **Tests to fix:** 4 failing tests in `tests/finance/pages/DiscountAllocationPage.test.tsx`. They
   still use `cop`.
-- **Docs to fix:** [Discount Allocation](2-payment-collection/DISCOUNT_ALLOCATION_UNIT_TESTS.md)
+- **Docs to fix:** [Discount Allocation](2-payment-collection/DISCOUNT_ALLOCATION_UNIT_TESTS.md) (done 2026-12-10)
 - **Release:** must ship together with the Academic service deployment. The backend team will
   confirm when.
 
@@ -116,4 +116,18 @@ Source: user request.
   - Clicking the chip fills the amount.
   - The chip shows as selected while the amount matches.
   - The chip is disabled while a rate is missing.
-- **Docs to fix:** [Payment Console](2-payment-collection/PAYMENT_CONSOLE_UNIT_TESTS.md)
+- **Docs to fix:** [Payment Console](2-payment-collection/PAYMENT_CONSOLE_UNIT_TESTS.md) (done 2026-12-10)
+
+## 2026-12-10: Payment Console totals, programme names and times
+
+Source: backend handovers and user requests.
+
+- **What changed:**
+  - Payment Console totals use the server's after-discount figures (`currentSemesterNetPayable`,
+    `semesterNetPayable`).
+  - Only one shortcut button shows: "Due after discount" when there is a discount, otherwise "Full
+    semester balance". This replaces the 2026-12-09 entry's behaviour of showing both.
+  - Finance tables show the programme as "code — name".
+  - Dates with a time show hours and minutes, without seconds.
+- **Docs:** updated 2026-12-10.
+- **Tests:** not updated yet.

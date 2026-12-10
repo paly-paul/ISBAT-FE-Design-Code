@@ -1,6 +1,6 @@
 # Payment History: Unit Test Cases
 
-**Page:** Finance → Payment History
+**Page:** Analytics → Finance → Payment History
 
 Payment History lists every receipt in the system: tuition, other fees, NCHE, guild and advance
 deposits. Staff can search and filter the whole list, print a receipt, open the student in the
@@ -83,6 +83,7 @@ types, picks or clicks?*
 |---|---|
 | Open the page | Title "Payment History", the filters and the Transactions table |
 | The table columns | Receipt #, Date, Student No., Student Name, Programme, Fee Type, Paid, Cur., UGX Value, Rate, Method |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | A value is missing (receipt, currency, method, UGX value) | "—" is shown |
 | Type 1 character in the search | Nothing is sent to the server |
 | Type 2 or more characters | Sent after a short pause (0.4 seconds), not on every key |

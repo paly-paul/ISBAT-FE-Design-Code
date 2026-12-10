@@ -1,6 +1,6 @@
 # Transaction Report: Unit Test Cases
 
-**Page:** Finance → Reports → Transaction Report
+**Page:** Analytics → Finance → Transaction Report
 
 Every money movement: fee payments, advance adjustments, advance deposits, other payments and
 refunds. Each comes with its discount, net amount and totals per currency. Cancelled payments can be
@@ -67,6 +67,7 @@ checked through the page in part 3.*
 | Before Process, loading, failed, nothing found | Same as the Discount Report, with "No transactions match these filters" |
 | Count | "{rows} rows · {receipts} receipts · {students} students" |
 | Row | Date, Receipt, Receipt Book, Student No, Student Name, Programme, Semester, Ledger, Paymode, Source, Currency, Amount, Discount, Net |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing |
 | Missing receipt, book, programme or semester | "—" |
 | Ledger | "{code} - {name}", or the name alone |
 | Source badge | Direct payment grey, Advance adjustment amber, Advance deposit blue, Other payment purple, Refund red |

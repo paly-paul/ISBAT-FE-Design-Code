@@ -75,15 +75,17 @@ when they search, assign, edit and cancel.*
 | Before a discount is picked | Calculation Type and Amount are blank, "Select a discount first" |
 | Pick a discount | Its type and amount (or percentage) fill in, read-only, and a summary shows the discount, type, amount and duration |
 | A one-semester discount | "Applies to one semester only — {semester}…" warning; duration "One semester" |
-| A discount flagged as corporate | An optional Corporate list appears |
-| Any other discount | No Corporate list, and corporate is sent as empty |
+| A discount flagged as corporate | A required Corporate list (marked *) appears; each option reads "{code} — {name}" |
+| Assign a corporate discount with no corporate picked | "This discount requires a corporate sponsor." under the field |
+| Any other discount | No Corporate list, and `cooperateGuid` is sent as empty |
 | Assign with no discount picked | "Please select a discount." |
 | The discount's amount is 0 or less | "Amount/Percentage must be greater than 0." |
 | The discount's percentage is over 100 | "Percentage cannot be more than 100." |
 | Remarks box | Stops at 500 characters |
-| Assign | Sends the discount, type, amount, corporate, the student's current semester and remarks (blank as empty) |
+| Assign | Sends the discount, type, amount, corporate (as `cooperateGuid`), the student's current semester and remarks (blank as empty) |
 | Assign succeeds | "Discount Assigned!" pop-up |
 | Server says the amount, remarks or discount is wrong | The message shows under that field |
+| Server's message mentions "corporate sponsor" | It shows under Corporate |
 | Any other server error | "Couldn't Assign Discount" pop-up with the server's message |
 | While saving | The button reads "Assigning…" and can't be clicked |
 | No `add` permission | No Assign Discount button |
@@ -92,10 +94,11 @@ when they search, assign, edit and cancel.*
 
 | Test | What should happen |
 |---|---|
-| Active discount | Its name, "{type} · {amount}{%}", corporate (if it's a corporate discount) and remarks, with an "Active" badge |
+| Active discount | Its name, "{type} · {amount}{%}", corporate as "{code} — {name}" (if it's a corporate discount) and remarks, with an "Active" badge |
 | No amount on record | "· inherited from discount" |
 | Click Edit Discount | The form opens with the discount locked and its type, amount, corporate and remarks filled in |
-| Save the edit | Sends type, amount, corporate and remarks |
+| Save the edit | Sends type, amount, corporate (as `cooperateGuid`) and remarks |
+| Save a corporate discount with the corporate cleared | "This discount requires a corporate sponsor." under the field |
 | Edit succeeds | "Discount Updated!" pop-up and the form closes |
 | Edit fails | "Couldn't Update Discount" pop-up, or the message under its field |
 | Click Discard | The form closes without saving |
