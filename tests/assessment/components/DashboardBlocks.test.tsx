@@ -120,6 +120,8 @@ describe('DashboardBlocks — Shared UI components', () => {
 
     rerender(
       <DashboardStatCard
+        variant="left"
+        leftAccentClass="bg-emerald-500"
         title="UE papers awaiting vetting"
         value="62"
         hint="Submitted and awaiting vetting"
