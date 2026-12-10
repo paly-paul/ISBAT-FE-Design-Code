@@ -485,6 +485,9 @@ export interface CurrentSemesterUpcomingSemester {
   semCode: number
   ledgers: CurrentSemesterPayableLedger[]
   semesterOutstanding: number
+  // Net payable (after discount) of this semester's ledgers, in the selected
+  // currency. null without a currencyGuid or a needed rate.
+  semesterNetPayable?: number | null
 }
 
 // The actual live response shape — see the 2026-09-11 note above
@@ -517,6 +520,10 @@ export interface CurrentSemesterPayableResult {
   // including the UGX last-fee rounding — the Full semester balance amount.
   // null without a currency or a needed rate.
   currentSemesterOutstandingInSelectedCurrency: number | null
+  // Net payable (after discount) of every ledger in `ledgers`, in the selected
+  // currency — Total Payable / Due after discount. null without a currencyGuid
+  // or a needed rate; never a partial total.
+  currentSemesterNetPayable: number | null
   selectedCurrencyCode: string | null
   // The currency of the student's fee structure — the Currency Received
   // default. Used as returned; all three null when there isn't one.
@@ -537,6 +544,7 @@ const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
   currentSemesterPaidPercentage: 0,
   currentSemesterRemainingPercentage: 0,
   currentSemesterOutstandingInSelectedCurrency: null,
+  currentSemesterNetPayable: null,
   selectedCurrencyCode: null,
   feeStructureCurrencyGuid: null,
   feeStructureCurrencyCode: null,
@@ -582,6 +590,7 @@ export function getCurrentSemesterPayable(
         currentSemesterPaidPercentage: data.currentSemesterPaidPercentage ?? 0,
         currentSemesterRemainingPercentage: data.currentSemesterRemainingPercentage ?? 0,
         currentSemesterOutstandingInSelectedCurrency: data.currentSemesterOutstandingInSelectedCurrency ?? null,
+        currentSemesterNetPayable: data.currentSemesterNetPayable ?? null,
         selectedCurrencyCode: data.selectedCurrencyCode ?? null,
         feeStructureCurrencyGuid: data.feeStructureCurrencyGuid ?? null,
         feeStructureCurrencyCode: data.feeStructureCurrencyCode ?? null,
