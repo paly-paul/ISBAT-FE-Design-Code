@@ -81,6 +81,7 @@ export interface TransactionReportRow {
   studentNumber: string    // reg no when registered, else AppRefNo
   studentName: string
   // The row's semester; null on deposits, other payments and refunds.
+  programCode?: string | null
   programName: string | null
   semesterName: string | null
   semCode: number | null

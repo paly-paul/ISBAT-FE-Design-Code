@@ -19,6 +19,7 @@ import {
 } from '@/hooks/finance/useFinanceDashboard'
 import { FEE_TYPE_REGISTRATION, type DashboardCollections, type DashboardFeeType, type DashboardRecentPayment } from '@/lib/api/finance/dashboard'
 import { StudentListModal, type StudentListKind } from './_components/StudentListModal'
+import { codeName } from '@/lib/codeName'
 
 // Finance Dashboard — finance-dashboard-page.md. The APIs load in parallel;
 // each section renders as its own call returns, with its own loading and
@@ -970,7 +971,7 @@ export default function FinanceDashboardPage() {
                         <div className="min-w-0">
                           <PanelHead title="By programme" meta={`${fmtFull(programs.length)} programmes, highest ${owed.currencyCode} balance first`} />
                           <BarList cur={owed.currencyCode} color="var(--amber)" limit={8} noun="programmes" empty={`No ${owed.currencyCode} balances by programme.`}
-                            rows={programs.map((p, i) => ({ label: p.programName ?? `Unknown programme ${i + 1}`, value: p.totalOutstanding, sub: `${fmtFull(p.owingStudentCount)} students` }))} />
+                            rows={programs.map((p, i) => ({ label: codeName(p.programCode, p.programName) || `Unknown programme ${i + 1}`, value: p.totalOutstanding, sub: `${fmtFull(p.owingStudentCount)} students` }))} />
                           <div className="fd-gap">
                             <PanelHead title="Top defaulters" meta={`Owing the most in ${owed.currencyCode}`} />
                             {defaulters.length === 0 ? <p className="fd-none">No defaulters in {owed.currencyCode}.</p> : (
@@ -983,7 +984,7 @@ export default function FinanceDashboardPage() {
                                     {defaulters.map(s => (
                                       <tr key={s.studentGuid}>
                                         <td><strong>{s.studentName}</strong><div className="text-muted font-mono text-[length:var(--fs-xs)]">{s.studentNumber}</div></td>
-                                        <td>{s.programName ?? <span className="text-muted">—</span>}</td>
+                                        <td>{codeName(s.programCode, s.programName) || <span className="text-muted">—</span>}</td>
                                         <td className="text-right tabular-nums">{s.clearancePercent}%</td>
                                         <td className="text-right tabular-nums font-bold">{fmtFull(s.totalOutstanding)}</td>
                                       </tr>
@@ -1158,7 +1159,7 @@ export default function FinanceDashboardPage() {
                           <strong>{p.studentName ?? '—'}</strong>
                           {p.studentNumber && <div className="text-muted font-mono text-[length:var(--fs-xs)]">{p.studentNumber}</div>}
                         </td>
-                        <td>{p.programName ?? <span className="text-muted">—</span>}</td>
+                        <td>{codeName(p.programCode, p.programName) || <span className="text-muted">—</span>}</td>
                         <td>{p.feeTypes.join(', ')}</td>
                         <td className="text-right tabular-nums font-bold">{fmtFull(p.amount)}</td>
                         <td><span className="badge badge-gold">{p.currencyCode}</span></td>

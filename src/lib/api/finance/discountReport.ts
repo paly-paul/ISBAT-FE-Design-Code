@@ -32,6 +32,7 @@ export interface DiscountReportRow {
   receipt: string
   studentNumber: string    // AppRefNo
   studentName: string
+  programCode?: string | null
   programName: string      // the semester's programme, not the student's current one
   semesterName: string
   semCode: number
