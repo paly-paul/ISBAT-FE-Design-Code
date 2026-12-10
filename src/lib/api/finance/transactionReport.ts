@@ -36,6 +36,9 @@ export interface TransactionReportFilters {
   // the student's current programme. Semesters show semester fees only.
   programGuid?: string
   semesterGuids?: string[]     // max 20
+  // Column filters on the table.
+  sources?: number[]           // the row's source.value, 1–5
+  currencyGuids?: string[]     // the currency the payment was made in
   payTypes?: number[]          // 1 Cash, 2 Cheque, 3 Bank, 4 DemandDraft, 5 Online; hides refunds
   // Also list cancelled payments matching the same filters, separately
   // (cancelledRows / a "Cancelled Transactions" Excel sheet). Never counted in
@@ -241,6 +244,8 @@ export function getTransactionReportPreview(filters: TransactionReportFilters, p
   filters.batchGuids?.forEach(g => params.append('batchGuids', g))
   if (filters.sponsorCategoryGuid) params.set('sponsorCategoryGuid', filters.sponsorCategoryGuid)
   filters.payTypes?.forEach(t => params.append('payTypes', String(t)))
+  filters.sources?.forEach(s => params.append('sources', String(s)))
+  filters.currencyGuids?.forEach(g => params.append('currencyGuids', g))
   return apiGet<TransactionReportPreview>(`/api/v1/finance/reports/transaction/preview?${params.toString()}`)
 }
 
@@ -260,6 +265,8 @@ export function exportTransactionReport(filters: TransactionReportFilters): Prom
     ledgerGuids: filters.ledgerGuids ?? [],
     otherLedgerGuids: filters.otherLedgerGuids ?? [],
     payTypes: filters.payTypes ?? [],
+    sources: filters.sources ?? [],
+    currencyGuids: filters.currencyGuids ?? [],
     campusGuid: filters.campusGuid ?? null,
     programGuid: filters.programGuid ?? null,
     semesterGuids: filters.semesterGuids ?? [],

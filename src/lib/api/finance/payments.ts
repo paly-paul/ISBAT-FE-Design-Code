@@ -110,6 +110,9 @@ export interface PaymentAdvance extends CancelledFields {
   advPaymentCode: string
   applicationGuid: string
   studentGuid: string | null
+  // null when the student can't be found.
+  studentName: string | null
+  studentNum: string | null
   amount: number
   currency: CurrencyRef | null
   receipt: string | null
@@ -130,14 +133,23 @@ export interface PaymentAdvance extends CancelledFields {
 // page still wants. The doc also documents an independent applicationGuid
 // filter, not used here — this app only ever has a studentGuid on hand by
 // the time it wants to scope this list.
-// currencyGuid backs Advanced Payments' Currency column filter. NOT yet in
-// get-payment-advances.md (2026-12-01): requested from the backend; until it
-// exists the API ignores it and the list comes back unfiltered.
-export function getPaymentAdvances(page = 1, pageSize = 10, studentGuid?: string | null, currencyGuid?: string | null): Promise<PagedResult<PaymentAdvance>> {
+// `filters` back Advanced Payments' column filters and search box; each list
+// is sent as a repeated key and covers every page of results.
+export interface PaymentAdvanceFilters {
+  currencyGuids?: string[]
+  payTypes?: number[]      // 1 Cash … 5 Online
+  drawStatuses?: number[]  // 1 Available, 2 PartiallyDrawn, 3 FullyDrawn
+  search?: string          // deposit code, receipt, student name or number
+}
+
+export function getPaymentAdvances(page = 1, pageSize = 10, studentGuid?: string | null, filters: PaymentAdvanceFilters = {}): Promise<PagedResult<PaymentAdvance>> {
   if (MOCK_AUTH) return Promise.resolve(emptyPage(page, pageSize))
   const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (studentGuid) qs.set('studentGuid', studentGuid)
-  if (currencyGuid) qs.set('currencyGuid', currencyGuid)
+  filters.currencyGuids?.forEach(g => qs.append('currencyGuid', g))
+  filters.payTypes?.forEach(t => qs.append('payTypes', String(t)))
+  filters.drawStatuses?.forEach(d => qs.append('drawStatus', String(d)))
+  if (filters.search?.trim()) qs.set('search', filters.search.trim())
   // Route moved from /payment-advances to /advance-payment on 2026-09-05
   // (get-payment-advances.md's changelog) — the list now sits at the
   // advance-payment group root, alongside POST /advance-payment. API ID

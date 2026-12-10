@@ -203,8 +203,8 @@ describe('advance deposits', () => {
     const fn = vi.mocked(paymentsApi.getPaymentAdvances)
     fn.mockClear()
     const { wrapper } = setup()
-    renderHook(() => usePaymentAdvances(3, 10, true, null, 'c1'), { wrapper })
-    await waitFor(() => expect(fn).toHaveBeenCalledWith(3, 10, null, 'c1'))
+    renderHook(() => usePaymentAdvances(3, 10, true, null, { currencyGuids: ['c1'] }), { wrapper })
+    await waitFor(() => expect(fn).toHaveBeenCalledWith(3, 10, null, { currencyGuids: ['c1'] }))
   })
   it('an edit refreshes the deposit list, the student\'s deposits and their balance', async () => {
     const { wrapper, keys } = setup()

@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
 import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummary'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { REPORT_MAX_BATCHES, REPORT_MAX_SEMESTERS, useReportScopeOptions } from '@/hooks/finance/useReportScopeOptions'
@@ -128,6 +129,12 @@ export default function OutstandingReportPage() {
   const [savedForm, setSavedForm] = useState<FormState | null>(null)
   const [runId, setRunId] = useState(0)
 
+  // Column filters on the result table: re-run the saved report with them.
+  const columns = useReportColumnFilters('transaction-report-sources', f => {
+    setSaved(prev => (prev ? { ...prev, currencyGuids: f.currencyGuids } : prev))
+    setRunId(r => r + 1)
+  })
+
   function validate(): boolean {
     const e: Partial<Record<keyof FormState, string>> = {}
     if (form.semesterGuids.length > REPORT_MAX_SEMESTERS) e.semesterGuids = `Select at most ${REPORT_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
@@ -140,7 +147,7 @@ export default function OutstandingReportPage() {
 
   function handleProcess() {
     if (!validate()) return
-    setSaved(toFilters(form, currentIntakeGuid))
+    setSaved({ ...toFilters(form, currentIntakeGuid), currencyGuids: columns.filters.currencyGuids })
     setSavedForm(form)
     setRunId(r => r + 1)
     setFiltersOpen(false)
@@ -288,7 +295,7 @@ export default function OutstandingReportPage() {
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
             <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+              {[...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
             </div>
             <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
               <i className="lni lni-pencil" aria-hidden="true" /> Change filters
@@ -323,6 +330,9 @@ export default function OutstandingReportPage() {
             <i className="lni lni-checkmark-circle" aria-hidden="true" />
             <div className="rpt-empty-title">No students with outstanding fees for these filters</div>
             <div style={{ fontSize: 13 }}>Try another intake, more statuses or fewer filters.</div>
+            {columns.isActive && (
+              <button type="button" className="btn btn-neu btn-sm mt-3" onClick={columns.clear}><i className="lni lni-close" aria-hidden="true" /> Clear column filters</button>
+            )}
           </div>
         ) : (
           <>
@@ -342,7 +352,7 @@ export default function OutstandingReportPage() {
                 <thead>
                   <tr>
                     <th>Student No</th><th>Student Name</th><th>Campus</th><th>Programme</th><th>Semester</th>
-                    <th>Batch</th><th>Sponsor</th><th>Status</th><th>Currency</th>
+                    <th>Batch</th><th>Sponsor</th><th>Status</th>{columns.header('currencyGuids')}
                     <th className="num">Fee</th><th className="num">Paid</th><th className="num">Discount</th>
                     <th className="num">Outstanding</th><th className="num">Previous Outstanding</th><th className="num">Total Outstanding</th>
                   </tr>
