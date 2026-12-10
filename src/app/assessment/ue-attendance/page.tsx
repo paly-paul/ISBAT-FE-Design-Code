@@ -363,13 +363,13 @@ export default function UeAttendancePage() {
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                       <i className="lni lni-alarm-clock text-blue-500"></i> Start Time
                     </div>
-                    <div className="font-bold text-slate-800 text-[16px]">{schedule.startTime || '—'}</div>
+                    <div className="font-bold text-slate-800 text-[16px]">{schedule.startTime?.slice(0, 5) || '—'}</div>
                   </div>
                   <div>
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                       <i className="lni lni-timer text-blue-500"></i> End Time
                     </div>
-                    <div className="font-bold text-slate-800 text-[16px]">{schedule.endTime || '—'}</div>
+                    <div className="font-bold text-slate-800 text-[16px]">{schedule.endTime?.slice(0, 5) || '—'}</div>
                   </div>
                 </div>
               </>

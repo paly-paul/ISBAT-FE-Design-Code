@@ -25,6 +25,7 @@ import {
   useSaveQualification,
   useSearchApplicationsForFilingInfinite,
   useSubmitApplication,
+  useUpdateQualification,
   useUploadPhoto,
 } from '@/hooks/admission/useApplicationFiling'
 import { filingResultFromNewPayment } from '@/lib/api/admission/applicationFiling'
@@ -101,6 +102,8 @@ interface QualRow {
   // A qualification loaded from the server: its proof is already on file.
   savedProofName: string | null
   proofUrl: string | null
+  // Set while a saved row is being edited: its saved values, for Cancel.
+  original?: QualRow
 }
 
 function emptyQualRow(id: number): QualRow {
@@ -799,6 +802,7 @@ export default function FilingPage() {
   const [qualRows, setQualRows] = useState<QualRow[]>([emptyQualRow(1)])
   const [experienceRows, setExperienceRows] = useState([{ id: 1 }])
   const saveQualification = useSaveQualification()
+  const updateQualification = useUpdateQualification()
   const deleteQualification = useDeleteQualification()
 
   // Inline field errors per qualification row, keyed by row id then field.
@@ -875,7 +879,8 @@ export default function FilingPage() {
     const years = Number(row.yearsTaken)
     if (!row.yearsTaken) e.yearsTaken = 'Duration is required'
     else if (!Number.isInteger(years) || years < QUAL_DURATION_MIN || years > QUAL_DURATION_MAX) e.yearsTaken = 'Duration must be between 1 and 10 years.'
-    if (!row.proofFile) e.proofFile = 'Proof Document is required'
+    // An edit with no new file keeps the one already on the server.
+    if (!row.proofFile && row.savedId == null) e.proofFile = 'Proof Document is required'
     return e
   }
 
@@ -915,6 +920,59 @@ export default function FilingPage() {
           const fieldErr = qualServerFieldError(error.message || '')
           if (fieldErr) { setQualErrors(prev => ({ ...prev, [row.id]: { ...prev[row.id], ...fieldErr } })); scrollToFirstError(fieldErr); return }
           showToast(error.message || 'Failed to save qualification', 'error')
+        },
+      },
+    )
+  }
+
+  function startEditQualRow(row: QualRow) {
+    // A file uploaded in this visit is already on the server, so it becomes
+    // the saved document rather than being sent again.
+    const base: QualRow = { ...row, proofFile: null, savedProofName: row.proofFile?.name ?? row.savedProofName }
+    setQualRows(rows => rows.map(r => (r.id === row.id ? { ...base, original: row } : r)))
+  }
+
+  function cancelEditQualRow(row: QualRow) {
+    setQualRows(rows => rows.map(r => (r.id === row.id && r.original ? r.original : r)))
+    setQualErrors(prev => ({ ...prev, [row.id]: {} }))
+  }
+
+  function handleUpdateQualRow(row: QualRow) {
+    if (row.savedId == null) return
+    const errs = qualRowErrors(row)
+    if (Object.keys(errs).length) {
+      setQualErrors(prev => ({ ...prev, [row.id]: errs }))
+      scrollToFirstError(errs)
+      return
+    }
+    updateQualification.mutate(
+      {
+        intApplicationQual: row.savedId,
+        institution: row.institution.trim(),
+        university: row.university.trim(),
+        passYear: Number(row.passYear),
+        grade: row.grade.trim(),
+        yearsTaken: Number(row.yearsTaken),
+        proofFile: row.proofFile,
+      },
+      {
+        onSuccess: res => {
+          // The old link only still fits when the file wasn't replaced.
+          updateQualRow(row.id, {
+            institution: row.institution.trim(),
+            university: row.university.trim(),
+            grade: row.grade.trim(),
+            proofFile: null,
+            savedProofName: res?.proofUserFileName || row.proofFile?.name || row.savedProofName,
+            proofUrl: res?.proofUrl ?? (row.proofFile ? null : row.proofUrl),
+            original: undefined,
+          })
+          showToast('Qualification updated', 'success')
+        },
+        onError: (error: Error) => {
+          const fieldErr = qualServerFieldError(error.message || '')
+          if (fieldErr) { setQualErrors(prev => ({ ...prev, [row.id]: { ...prev[row.id], ...fieldErr } })); scrollToFirstError(fieldErr); return }
+          showToast(error.message || 'Failed to update qualification', 'error')
         },
       },
     )
@@ -1002,20 +1060,23 @@ export default function FilingPage() {
 
   function renderQualRow(row: QualRow, index: number) {
     const saved = row.savedId != null
+    const editing = !!row.original
+    const locked = saved && !editing
+    const isUpdating = updateQualification.isPending && updateQualification.variables?.intApplicationQual === row.savedId
     const err = qualErrors[row.id] ?? {}
     return (
-      <div key={row.id} className={`qual-card mb-3 p-3 rounded-lg border border-g200${saved ? ' saved' : ''}`}>
+      <div key={row.id} className={`qual-card mb-3 p-3 rounded-lg border border-g200${locked ? ' saved' : ''}`}>
         <div className="flex items-center gap-2 mb-2">
           <span className="qual-num">{index + 1}</span>
           <span className="text-xs font-semibold text-g500">Qualification {index + 1}</span>
         </div>
         <div className="g3">
-          <Field label="Institution" req error={err.institution}><Input placeholder="School / University" maxLength={QUAL_TEXT_MAX} value={row.institution} onChange={v => updateQualRow(row.id, { institution: v })} readOnly={saved} hasError={!!err.institution} /></Field>
-          <Field label="University / Awarding Board" req error={err.university}><Input placeholder="e.g. Makerere University" maxLength={QUAL_TEXT_MAX} value={row.university} onChange={v => updateQualRow(row.id, { university: v })} readOnly={saved} hasError={!!err.university} /></Field>
-          <Field label="Year" req error={err.passYear}><Input type="number" placeholder="2023" value={row.passYear} onChange={v => updateQualRow(row.id, { passYear: v })} readOnly={saved} hasError={!!err.passYear} /></Field>
+          <Field label="Institution" req error={err.institution}><Input placeholder="School / University" maxLength={QUAL_TEXT_MAX} value={row.institution} onChange={v => updateQualRow(row.id, { institution: v })} readOnly={locked || isUpdating} hasError={!!err.institution} /></Field>
+          <Field label="University / Awarding Board" req error={err.university}><Input placeholder="e.g. Makerere University" maxLength={QUAL_TEXT_MAX} value={row.university} onChange={v => updateQualRow(row.id, { university: v })} readOnly={locked || isUpdating} hasError={!!err.university} /></Field>
+          <Field label="Year" req error={err.passYear}><Input type="number" placeholder="2023" value={row.passYear} onChange={v => updateQualRow(row.id, { passYear: v })} readOnly={locked || isUpdating} hasError={!!err.passYear} /></Field>
         </div>
         <div className="g3 mt-3">
-          <Field label="Grade" req error={err.grade}><Input placeholder="e.g. First Class, 4.2 CGPA" maxLength={QUAL_GRADE_MAX} value={row.grade} onChange={v => updateQualRow(row.id, { grade: v })} readOnly={saved} hasError={!!err.grade} /></Field>
+          <Field label="Grade" req error={err.grade}><Input placeholder="e.g. First Class, 4.2 CGPA" maxLength={QUAL_GRADE_MAX} value={row.grade} onChange={v => updateQualRow(row.id, { grade: v })} readOnly={locked || isUpdating} hasError={!!err.grade} /></Field>
           <Field label="Duration (Years)" req error={err.yearsTaken}>
             {/* Whole years 1–10 only (API rule). Text + numeric keypad rather
                 than type="number", which lets through "e", decimals and
@@ -1025,7 +1086,7 @@ export default function FilingPage() {
               maxLength={2}
               placeholder="1–10"
               value={row.yearsTaken}
-              readOnly={saved}
+              readOnly={locked || isUpdating}
               hasError={!!err.yearsTaken}
               onChange={v => {
                 const digits = v.replace(/\D/g, '')
@@ -1038,29 +1099,46 @@ export default function FilingPage() {
             {saved
               ? (
                 <p className="text-sm text-g500 mt-1 flex items-center gap-2">
-                  <span className="truncate">{row.proofFile?.name ?? row.savedProofName ?? 'Uploaded'}</span>
-                  {!row.proofFile && row.proofUrl && (
+                  <span className="truncate">{(editing ? row.savedProofName : row.proofFile?.name ?? row.savedProofName) ?? 'Uploaded'}</span>
+                  {(editing || !row.proofFile) && row.proofUrl && (
                     <button type="button" className="btn btn-neu btn-sm" onClick={() => setDocPreview({ url: row.proofUrl!, title: `Qualification Proof #${index + 1}` })}>
                       <i className="lni lni-eye" aria-hidden="true" /> View
                     </button>
                   )}
                 </p>
               )
-              : <FileZone file={row.proofFile} onChange={f => updateQualRow(row.id, { proofFile: f })} hasError={!!err.proofFile} />}
+              : null}
+            {!locked && <FileZone hint={editing ? 'Click to replace (optional)' : undefined} file={row.proofFile} onChange={f => updateQualRow(row.id, { proofFile: f })} hasError={!!err.proofFile} />}
           </Field>
         </div>
         <div className="flex justify-end items-center gap-2 mt-3">
-          {saved && (
-            <span className="badge badge-green"><i className="lni lni-checkmark-circle" /> Saved</span>
+          {editing ? (
+            <>
+              <button type="button" className="btn btn-neu text-xs" disabled={isUpdating} onClick={() => cancelEditQualRow(row)}>Cancel</button>
+              <button type="button" className="btn btn-primary text-xs" disabled={updateQualification.isPending} onClick={() => handleUpdateQualRow(row)}>
+                {isUpdating ? 'Updating…' : 'Update'}
+              </button>
+            </>
+          ) : (
+            <>
+              {saved && (
+                <span className="badge badge-green"><i className="lni lni-checkmark-circle" /> Saved</span>
+              )}
+              {saved && permissions.edit && (
+                <button type="button" className="btn btn-neu text-xs" disabled={deleteQualification.isPending} onClick={() => startEditQualRow(row)}>
+                  <i className="lni lni-pencil" /> Edit
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-neu text-xs"
+                disabled={deleteQualification.isPending || (saved && !permissions.delete)}
+                onClick={() => handleDeleteQualRow(row)}
+              >
+                <i className="lni lni-trash-can" /> {saved ? 'Delete' : 'Remove'}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            className="btn btn-neu text-xs"
-            disabled={deleteQualification.isPending || (saved && !permissions.delete)}
-            onClick={() => handleDeleteQualRow(row)}
-          >
-            <i className="lni lni-trash-can" /> {saved ? 'Delete' : 'Remove'}
-          </button>
         </div>
       </div>
     )
@@ -1171,6 +1249,11 @@ export default function FilingPage() {
     setPhotoMissing(missing.photo)
     if (missing.details || missing.qual || missing.photo) { scrollToFirstError(missing); return }
     if (!selectedApplication || intApplication == null) return
+    if (qualRows.some(r => r.original)) {
+      setActiveTab('qualifications')
+      showToast('Update or cancel the qualification you are editing first', 'warn')
+      return
+    }
     if (photoUploadPromiseRef.current) {
       setAwaitingPhotoBeforeSubmit(true)
       const ok = await photoUploadPromiseRef.current

@@ -59,6 +59,7 @@ part 3. These shared report helpers are checked on their own.*
 | Filters match nobody | "No students match these filters" and a "Clear filters" button |
 | Cleared list columns | Student, Programme, Fee, Discount, Collected |
 | Blocked list columns | Student, Programme, Clearance, Fee, Collected, This sem., Earlier, Total owed |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Clearance column | A bar with the paid share |
 | More than 15 students | Page buttons, 15 per page |
 | 15 or fewer | No page buttons |
@@ -142,7 +143,9 @@ card and button leads.*
 | Outstanding tab | Student clearance bar (fully cleared, owing not blocked, blocked) and the total owed |
 | Owed split | Current semester and earlier semesters |
 | By sponsor | Hidden when every student is "Not specified" |
-| By programme and top defaulters | Listed for the picked currency |
+| By programme and top defaulters | Listed for the picked currency, with the programme as "{code} — {name}" |
+| By programme with no code or name | "Unknown programme {n}" |
+| Top defaulter with no programme | "—" |
 | Nothing owed | "Nothing is owed by this intake’s students." |
 | Outstanding link | Goes to the Outstanding report |
 | A tab fails to load | "Couldn’t load {what}" with the server's message and a "Try again" button |
@@ -166,6 +169,7 @@ card and button leads.*
 | None today | "No payments yet today · showing the latest day with payments", plus "(3 of {n})" when there are more |
 | A past day picked | That day's payments |
 | A payment with no method | "Unclassified" |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Time column | "HH:MM" from the entry time, or "—" |
 | A payment that arrived since the last refresh | Highlighted briefly |
 | First load | Nothing highlighted |

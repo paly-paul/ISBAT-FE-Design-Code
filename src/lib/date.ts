@@ -12,7 +12,7 @@ export function formatDateTime(value: Date | string | number | null | undefined)
   if (value == null || value === '') return '—'
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return `${formatDate(date)} ${date.toLocaleTimeString('en-GB')}`
+  return `${formatDate(date)} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
 }
 
 function toYmd(d: Date): string {

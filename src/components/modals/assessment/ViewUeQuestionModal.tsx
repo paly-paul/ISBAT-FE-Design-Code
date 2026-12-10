@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { UeQuestionDto } from '@/lib/api/assessment/ueQuestions'
+import { formatDateTime } from '@/lib/date'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 
 interface ViewUeQuestionModalProps {
@@ -154,7 +155,7 @@ export function ViewUeQuestionModal({
               <div>
                 Verified on{' '}
                 <strong className="font-semibold">
-                  {question.verifiedDate ? new Date(question.verifiedDate).toLocaleString() : 'N/A'}
+                  {question.verifiedDate ? formatDateTime(question.verifiedDate) : 'N/A'}
                 </strong>
                 {question.verifiedBy && (
                   <span className="text-emerald-700 ml-1 font-mono text-[11px]">

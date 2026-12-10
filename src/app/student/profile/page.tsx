@@ -387,12 +387,11 @@ function StudentProfileContent() {
     }
   }
 
+  // Renewing updates the current card's dates — same PUT as Save Dates.
   function handleRenewCard() {
-    if (!student) return
-    const payloadJoining = joiningDate ? (joiningDate.includes('T') ? joiningDate : `${joiningDate}T00:00:00`) : null
-    const payloadExpiry = expiryDate ? (expiryDate.includes('T') ? expiryDate : `${expiryDate}T00:00:00`) : null
-    issueOrRenewIdCard.mutate(
-      { studentGuid: student.studentGuid, joiningDate: payloadJoining, expiryDate: payloadExpiry, remarks: cardRemarks || null, isRenewal: true },
+    if (!student || !currentCard) return
+    updateIdCardDates.mutate(
+      { cardIssueId: currentCard.cardIssueId, payload: { joiningDate, expiryDate } },
       { onSuccess: () => setCardResult({ ok: true, title: 'ID Card Renewed!', msg: "The student's ID card has been renewed." }), onError: (err: any) => setCardResult({ ok: false, title: "Couldn't Renew ID Card", msg: err?.message || 'Could not renew card' }) },
     )
   }
@@ -738,7 +737,7 @@ function StudentProfileContent() {
                       )}
                       {permissions.edit && currentCard && (
                         <>
-                          <button className="btn btn-neu btn-sm" onClick={handleRenewCard} disabled={issueOrRenewIdCard.isPending}>
+                          <button className="btn btn-neu btn-sm" onClick={handleRenewCard} disabled={updateIdCardDates.isPending}>
                             <i className="lni lni-reload"></i> Renew
                           </button>
                           <button className="btn btn-neu btn-sm" onClick={handleSaveCard} disabled={updateIdCardDates.isPending}>

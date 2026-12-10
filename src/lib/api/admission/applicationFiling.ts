@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiGetBlob, apiPost, apiPostForm } from '../client'
+import { apiDelete, apiGet, apiGetBlob, apiPost, apiPostForm, apiPutForm } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -351,6 +351,11 @@ export interface SaveQualificationInput {
   grade: string
   yearsTaken: number
   proofFile: File
+}
+
+export interface UpdateQualificationInput extends Omit<SaveQualificationInput, 'appRefNo' | 'proofFile'> {
+  intApplicationQual: number
+  proofFile: File | null
 }
 
 export interface SaveQualificationResponse {
@@ -835,6 +840,22 @@ export function saveQualification(input: SaveQualificationInput): Promise<SaveQu
   formData.append('proofFile', input.proofFile)
 
   return apiPostForm<SaveQualificationResponse>('/api/v1/admissions/application-filling/qualifications', formData)
+}
+
+// proofFile is left out to keep the document already on file.
+export function updateQualification(input: UpdateQualificationInput): Promise<ApplicationQualificationDto | null> {
+  if (MOCK_AUTH) return Promise.resolve(null)
+
+  const formData = new FormData()
+  formData.append('intApplicationQual', String(input.intApplicationQual))
+  formData.append('institution', input.institution)
+  formData.append('university', input.university)
+  formData.append('passYear', String(input.passYear))
+  formData.append('grade', input.grade)
+  formData.append('yearsTaken', String(input.yearsTaken))
+  if (input.proofFile) formData.append('proofFile', input.proofFile)
+
+  return apiPutForm<ApplicationQualificationDto | null>('/api/v1/admissions/application-filling/qualifications', formData)
 }
 
 export function deleteQualification(intApplicationQual: number): Promise<unknown> {

@@ -77,6 +77,37 @@ the user types, picks or clicks?*
 | User can't add payments | "Save & Generate Receipt" is hidden |
 | Saving is in progress | The button reads "Saving…" and can't be clicked again |
 
+### Currency Received
+
+| Test | What should happen |
+|---|---|
+| A student is loaded | The balance is loaded without a currency first; the fee structure's currency is then picked and the balance loads again in it |
+| The fee structure has no currency, or the balance isn't found (404) | No currency is picked |
+| The fee structure's currency isn't in the list | No currency is picked |
+| The cashier picks a currency | Their pick is kept, even if the balance loads afterwards |
+| New student, New Payment, or a payment is saved | Goes back to the fee structure's currency |
+
+### Amount shortcut button
+
+| Test | What should happen |
+|---|---|
+| The student has a discount | Only "Due after discount · {currency} {amount}" |
+| No discount | Only "Full semester balance · {currency} {amount}" |
+| Click the button | Amount Received is filled with its figure and any error on it clears |
+| The amount matches the button | The button shows as picked |
+| An exchange rate is missing | The button can't be clicked |
+| Its figure is missing or 0 | No button |
+| Paying an upcoming semester | The figure is that semester's, after discount |
+
+### Total payable
+
+| Test | What should happen |
+|---|---|
+| Total payable | The server's after-discount figure (`currentSemesterNetPayable`), in the picked currency |
+| Paying an upcoming semester | That semester's after-discount figure (`semesterNetPayable`) |
+| The server sends no figure, or a new date or currency is loading | "—" |
+| Upcoming Semesters pop-up | Each semester's after-discount figure; "—" with the exchange rate message when there is none |
+
 ### Exchange rate check
 
 | Test | What should happen |
@@ -95,6 +126,7 @@ the user types, picks or clicks?*
 | Test | What should happen |
 |---|---|
 | Save succeeds | The receipt card appears with the receipt, code, name, ref, programme, method, date, amount, applied amount and balance |
+| Date and time on the receipt | Hours and minutes only, no seconds |
 | Part of the money is left over | The receipt shows "Recorded as Advance" with the leftover amount |
 | The server adds an advance or re-registration note | The note is shown on the receipt |
 | Student is behind on results (409) | A confirm box with the server's message and "Proceed with this payment anyway?"; OK sends it again with the override |
