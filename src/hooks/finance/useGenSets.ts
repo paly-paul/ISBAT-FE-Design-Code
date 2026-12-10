@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createGenSet, deleteGenSet, GenSet, GenSetInput, getGenSetById, getGenSets, updateGenSet } from '@/lib/api/finance/genSet'
+import { createGenSet, deleteGenSet, GenSet, GenSetInput, getGenSetById, getGenSets, getGenSetTypes, updateGenSet } from '@/lib/api/finance/genSet'
 
 const GEN_SETS_KEY = ['gen-sets']
 
@@ -10,6 +10,16 @@ export function useGenSets() {
     // Never treat the cached list as stale on its own — only refetch when a
     // mutation (create/update/delete) explicitly invalidates this key below,
     // instead of on every remount/window focus.
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+}
+
+export function useGenSetTypes(enabled = true) {
+  return useQuery({
+    queryKey: [...GEN_SETS_KEY, 'types'],
+    queryFn: () => getGenSetTypes(),
+    enabled,
     staleTime: Infinity,
     gcTime: Infinity,
   })

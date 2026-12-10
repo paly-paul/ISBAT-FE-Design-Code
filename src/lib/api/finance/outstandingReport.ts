@@ -32,6 +32,8 @@ export interface OutstandingReportFilters {
   sponsorCategoryGuid?: string
   regStatuses?: number[]       // each 1–5
   search?: string              // trimmed, max 100
+  // Column filter: shows only these currency lines for each student.
+  currencyGuids?: string[]
 }
 
 export const OUTSTANDING_REPORT_MAX_SEARCH = 100
@@ -164,6 +166,7 @@ export function getOutstandingReportPreview(filters: OutstandingReportFilters, p
   if (filters.sponsorCategoryGuid) params.set('sponsorCategoryGuid', filters.sponsorCategoryGuid)
   if (filters.search) params.set('search', filters.search)
   filters.regStatuses?.forEach(s => params.append('regStatuses', String(s)))
+  filters.currencyGuids?.forEach(g => params.append('currencyGuids', g))
   return apiGet<OutstandingReportPreview>(`/api/v1/finance/reports/outstanding/preview?${params.toString()}`)
 }
 
@@ -184,6 +187,7 @@ export function exportOutstandingReport(filters: OutstandingReportFilters): Prom
     // Left out (null) rather than [] for the default 1, 2, 4.
     regStatuses: filters.regStatuses?.length ? filters.regStatuses : null,
     search: filters.search ?? null,
+    currencyGuids: filters.currencyGuids ?? null,
   }
   return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/finance/reports/outstanding/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))

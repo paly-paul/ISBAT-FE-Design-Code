@@ -8,6 +8,7 @@ import {
   getPaymentNches,
   getPaymentOthers,
   getPaymentRefunds,
+  type PaymentAdvanceFilters,
 } from '@/lib/api/finance/payments'
 
 const PAYMENTS_KEY = ['payments']
@@ -49,10 +50,10 @@ export function useAdvanceStatusByPayment(applicationGuid: string | null, enable
 // always visible, unfiltered, no studentGuid passed. (The Other Payment
 // tab's own Advance Payment picker uses the separate applicationGuid-scoped
 // useAdvanceDeposits instead — see that hook's own comment.)
-export function usePaymentAdvances(page: number, pageSize: number, enabled = true, studentGuid?: string | null, currencyGuid?: string | null) {
+export function usePaymentAdvances(page: number, pageSize: number, enabled = true, studentGuid?: string | null, filters: PaymentAdvanceFilters = {}) {
   return useQuery({
-    queryKey: [...PAYMENTS_KEY, 'advances', page, pageSize, studentGuid ?? null, currencyGuid ?? null],
-    queryFn: () => getPaymentAdvances(page, pageSize, studentGuid, currencyGuid),
+    queryKey: [...PAYMENTS_KEY, 'advances', page, pageSize, studentGuid ?? null, filters],
+    queryFn: () => getPaymentAdvances(page, pageSize, studentGuid, filters),
     enabled,
     staleTime: 60 * 1000,
   })

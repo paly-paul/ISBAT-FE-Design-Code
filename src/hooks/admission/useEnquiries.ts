@@ -43,7 +43,7 @@ export function useEnquiries(page: number, pageSize: number, search = '', enquir
   })
 }
 
-// Stats-row summary (Total/Converted/Pending Follow-up/ODL Specific/Closed) —
+// Stats-row summary (Total/Converted/Pending Follow-up/Closed) —
 // a separate endpoint from the paginated list above, not derived from it.
 // Takes the list's own filters (minus status), so every filter change
 // refetches it alongside the list, in parallel.
@@ -59,8 +59,7 @@ export function useCreateEnquiry() {
   return useMutation({
     mutationFn: (input: EnquiryInput) => createEnquiry(input),
     // Invalidates every cached page (partial key match), not just page 1,
-    // plus the counts tile — a new enquiry moves totalCount (and possibly
-    // odelSourceCount) too.
+    // plus the counts tile — a new enquiry moves totalCount too.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ENQUIRIES_KEY })
       queryClient.invalidateQueries({ queryKey: ENQUIRY_COUNTS_KEY })

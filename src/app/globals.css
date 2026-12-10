@@ -1485,14 +1485,14 @@ body {
   margin-bottom: 24px
 }
 
-/* Enquiry List's 5-card summary row (Total/Converted/Pending/ODL/Closed) —
+/* Enquiry List's 4-card summary row (Total/Converted/Pending/Closed) —
    was an inline gridTemplateColumns:'repeat(5,1fr)' on the page, which beat
    .stats-row's own 900px/600px responsive rules outright (inline style
    always wins over a class media query) and left 5 equal columns squeezed
    at every width. Scoped here instead so it degrades in step with the rest
    of the app's breakpoints. */
 #page-enquiry-list .stats-row {
-  grid-template-columns: repeat(5, 1fr)
+  grid-template-columns: repeat(4, 1fr)
 }
 
 /* Batch Management has 3 stat tiles (Batch Summary's "Full Batches" tile was
@@ -1516,7 +1516,7 @@ body {
 
 @media(max-width:900px) {
   #page-enquiry-list .stats-row {
-    grid-template-columns: repeat(3, 1fr)
+    grid-template-columns: repeat(2, 1fr)
   }
 }
 

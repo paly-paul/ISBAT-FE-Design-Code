@@ -1,6 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
@@ -10,8 +9,6 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { NewAdvanceDepositModal } from '@/components/modals/finance/NewAdvanceDepositModal'
 import { usePaymentAdvances, PaymentAdvance } from '@/hooks/finance/usePayments'
-import { getStudentProfile, studentLookupErrorMessage } from '@/lib/api/finance/paymentConsole'
-import { AuthError } from '@/lib/api/client'
 import { PAY_TYPE_LABELS } from '@/hooks/finance/usePaymentConsole'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
@@ -21,6 +18,7 @@ import { EditAdvanceDepositModal, EditableAdvanceDeposit } from '@/components/mo
 import { CancelledBadge } from '@/components/finance/CancelledBadge'
 import { useCancelPayment, useCancelPermissions } from '@/hooks/finance/usePaymentCancel'
 import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
+import { useFinanceEnum } from '@/hooks/finance/useFinanceEnum'
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -30,11 +28,6 @@ const MIN_SEARCH_CHARS = 2
 
 function fmtAmount(n: number) {
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
-}
-
-function applicantName(a: { firstName: string | null; lastName: string | null } | undefined) {
-  if (!a) return undefined
-  return `${a.firstName ?? ''}${a.lastName ? ` ${a.lastName}` : ''}`.trim() || undefined
 }
 
 // balance/amount is all GetPaymentAdvances actually tells us about a
@@ -48,6 +41,10 @@ function depositStatus(balance: number, amount: number): { label: string; badge:
   if (balance >= amount) return { label: 'Available', badge: 'badge-blue' }
   return { label: 'Partially Drawn', badge: 'badge-amber' }
 }
+
+type ColumnKey = 'currencyGuids' | 'payTypes' | 'drawStatuses'
+const NO_COLUMN_FILTERS: Record<ColumnKey, string[]> = { currencyGuids: [], payTypes: [], drawStatuses: [] }
+const DRAW_STATUS_LABELS: Record<number, string> = { 1: 'Available', 2: 'Partially Drawn', 3: 'Fully Drawn' }
 
 export default function Page() {
   const permissions = usePagePermissions()
@@ -67,83 +64,72 @@ export default function Page() {
   // per request (2026-12-03) — shown on every deposit that isn't cancelled.
   const [editTarget, setEditTarget] = useState<EditableAdvanceDeposit | null>(null)
 
-  // Currency column filter → ?currencyGuid= on the list (single value).
-  // Options from GET /finance/currencies/dropdown, fetched once the filter is
-  // opened. The param is requested from the backend but not documented yet
-  // (get-payment-advances.md, 2026-12-01) — until it's supported the list
-  // comes back unfiltered.
-  const [currencyGuid, setCurrencyGuid] = useState('')
-  const [currencyFilterOpen, setCurrencyFilterOpen] = useState(false)
-  const { data: currencies = [], isLoading: currenciesLoading } = useCurrencyDropdownOptions(currencyFilterOpen || !!currencyGuid)
-  const currencyOptions = currencies.map(c => ({ value: c.currencyGuid, label: c.currencyCode ? `${c.currencyCode} — ${c.currencyName}` : c.currencyName }))
+  // Column filters, sent to the list API so they cover every page. Options
+  // load the first time a filter opens.
+  const [columnFilters, setColumnFilters] = useState<Record<ColumnKey, string[]>>(NO_COLUMN_FILTERS)
+  const [openFilter, setOpenFilter] = useState<ColumnKey | null>(null)
+  const currenciesQuery = useCurrencyDropdownOptions(openFilter === 'currencyGuids')
+  const payTypesQuery = useFinanceEnum('payment-types', openFilter === 'payTypes')
+  const drawStatusesQuery = useFinanceEnum('advance-draw-statuses', openFilter === 'drawStatuses')
+  const currencyOptions = (currenciesQuery.data ?? []).map(c => ({ value: c.currencyGuid, label: c.currencyCode ? `${c.currencyCode} — ${c.currencyName}` : c.currencyName }))
+  const payTypeOptions = (payTypesQuery.data ?? []).map(t => ({ value: String(t.value), label: PAY_TYPE_LABELS[t.value] ?? t.name }))
+  const drawStatusOptions = (drawStatusesQuery.data ?? []).map(d => ({ value: String(d.value), label: DRAW_STATUS_LABELS[d.value] ?? d.name }))
+  const hasColumnFilter = Object.values(columnFilters).some(v => v.length > 0)
 
-  const { data, isLoading } = usePaymentAdvances(page, PAGE_SIZE, true, null, currencyGuid || null)
+  function setColumnFilter(key: ColumnKey, vals: string[]) {
+    setColumnFilters(prev => ({ ...prev, [key]: vals }))
+    setPage(1)
+    setOpenFilter(null)
+  }
+
+  function columnFilter(key: ColumnKey, label: string, options: { value: string; label: string }[], loading: boolean) {
+    return (
+      <GuidColumnFilter
+        label={label}
+        options={options}
+        isLoading={loading}
+        isOpen={openFilter === key}
+        activeFilter={columnFilters[key]}
+        onToggle={e => { e.stopPropagation(); setOpenFilter(o => (o === key ? null : key)) }}
+        onSelect={vals => setColumnFilter(key, vals)}
+        onClear={() => setColumnFilter(key, [])}
+        onClose={() => setOpenFilter(null)}
+      />
+    )
+  }
+
+  // Server-side search, sent once typing pauses.
+  const searchTerm = search.trim().length >= MIN_SEARCH_CHARS ? search.trim() : ''
+  const [appliedSearch, setAppliedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => { if (searchTerm !== appliedSearch) { setAppliedSearch(searchTerm); setPage(1) } }, 400)
+    return () => clearTimeout(t)
+  }, [searchTerm, appliedSearch])
+  const searchPending = searchTerm !== appliedSearch
+
+  function clearFilters() { setSearch(''); setAppliedSearch(''); setColumnFilters(NO_COLUMN_FILTERS); setPage(1) }
+
+  const { data, isLoading } = usePaymentAdvances(page, PAGE_SIZE, true, null, {
+    currencyGuids: columnFilters.currencyGuids,
+    payTypes: columnFilters.payTypes.map(Number),
+    drawStatuses: columnFilters.drawStatuses.map(Number),
+    search: appliedSearch,
+  })
   const rows = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
-  // GetPaymentAdvances (get-payment-advances.md) carries applicationGuid/
-  // studentGuid only — no student name, programme, or student number. Those
-  // come from GetStudentProfile, resolved per row and scoped to just the
-  // currently visible page (not the whole loaded dataset), same "one
-  // parallel request per distinct id on this page, not the full table"
-  // convention batch-management/page.tsx already uses for its own
-  // per-row semester lookups.
-  const applicationGuidsOnPage = useMemo(() => Array.from(new Set(rows.map(r => r.applicationGuid))), [rows])
-  const profileQueries = useQueries({
-    queries: applicationGuidsOnPage.map(applicationGuid => ({
-      queryKey: ['payment-console', 'profile', applicationGuid],
-      queryFn: () => getStudentProfile(applicationGuid),
-      staleTime: Infinity,
-      gcTime: Infinity,
-    })),
-  })
-  const profileByApplication = useMemo(() => {
-    const map = new Map<string, { firstName: string | null; lastName: string | null; appRefNo: string; studentNum: string | null; programName: string | null }>()
-    applicationGuidsOnPage.forEach((guid, i) => {
-      const p = profileQueries[i]?.data
-      if (p) map.set(guid, p)
-    })
-    return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applicationGuidsOnPage, profileQueries.map(q => q.dataUpdatedAt).join(',')])
-
-  // Without a permission the student-details API accepts it returns 403
-  // `forbidden` for every row — say so once instead of a column of '—'.
-  const profileForbiddenError = profileQueries.find(q => q.error instanceof AuthError && q.error.code === 'forbidden')?.error ?? null
-
   function studentLabel(r: PaymentAdvance) {
-    const p = profileByApplication.get(r.applicationGuid)
-    // No raw-guid fallback — an unresolved profile shows '—' rather than
-    // the bare applicationGuid, which isn't a meaningful identifier here.
-    return { name: applicantName(p) ?? p?.appRefNo ?? '—', ref: p?.studentNum ?? p?.appRefNo ?? '—' }
+    return { name: r.studentName || '—', ref: r.studentNum || '—' }
   }
 
-  // The API has no name/student-no search param (get-payment-advances.md
-  // takes only page/pageSize) — same "narrows the currently-loaded server
-  // page only" convention as payment-history's own search, not a query
-  // against the full 300+ row table.
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (q.length < MIN_SEARCH_CHARS) return rows
-    return rows.filter(r => {
-      const s = studentLabel(r)
-      return `${s.name} ${s.ref} ${r.advPaymentCode} ${r.receipt ?? ''}`.toLowerCase().includes(q)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, search, profileByApplication])
-
-  // Empty below MIN_SEARCH_CHARS, matching TableSearch's own minChars gate on
-  // when the dropdown is even allowed to open.
   const searchMatches = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (q.length < MIN_SEARCH_CHARS) return []
-    return filteredRows.slice(0, 8).map(r => {
+    if (!searchTerm || searchPending) return []
+    return (data?.items ?? []).slice(0, 8).map(r => {
       const s = studentLabel(r)
       return { id: r.paymentAdvanceGuid, primary: s.name, secondary: `${s.ref} · ${r.advPaymentCode}` }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredRows, search])
+  }, [data, searchTerm, searchPending])
 
   return (
     <>
@@ -165,19 +151,14 @@ export default function Page() {
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-arrow-up-circle"></i></span> Active Deposit Accounts</div>
             <TableSearch
               className="w-56"
-              placeholder="Search by name or student no… (this page)"
+              placeholder="Search by name, student no, code or receipt…"
               value={search}
               onChange={setSearch}
               results={searchMatches}
               minChars={MIN_SEARCH_CHARS}
+              loading={searchPending || isLoading}
             />
           </div>
-          {profileForbiddenError && (
-            <div className="warn-box mb-3" role="alert">
-              <i className="lni lni-lock" aria-hidden="true" style={{ color: 'var(--amber)', flexShrink: 0 }}></i>
-              <div>{studentLookupErrorMessage(profileForbiddenError, 'profile', '')}</div>
-            </div>
-          )}
           <ScrollTable>
             <table>
               <thead>
@@ -187,19 +168,8 @@ export default function Page() {
                       column for the usual Actions column. */}
                   <th style={{ textAlign: 'left' }}>Student</th><th>Deposit Code</th><th>Deposit Date</th>
                   <th>Deposited</th>
-                  <GuidColumnFilter
-                    single
-                    label="Cur."
-                    options={currencyOptions}
-                    isLoading={currenciesLoading}
-                    isOpen={currencyFilterOpen}
-                    activeFilter={currencyGuid ? [currencyGuid] : []}
-                    onToggle={e => { e.stopPropagation(); setCurrencyFilterOpen(o => !o) }}
-                    onSelect={vals => { setCurrencyGuid(vals[0] ?? ''); setPage(1); setCurrencyFilterOpen(false) }}
-                    onClear={() => { setCurrencyGuid(''); setPage(1); setCurrencyFilterOpen(false) }}
-                    onClose={() => setCurrencyFilterOpen(false)}
-                  />
-                  <th>Method</th>
+                  {columnFilter('currencyGuids', 'Cur.', currencyOptions, currenciesQuery.isLoading)}
+                  {columnFilter('payTypes', 'Method', payTypeOptions, payTypesQuery.isLoading)}
                   {/* Base Value (baseCurrency/baseAmount) commented out, not
                       removed — a real live sample (10-row page) had
                       baseCurrency: null on 8 of 10 rows despite baseAmount
@@ -211,19 +181,19 @@ export default function Page() {
                   {/* <th>Base Value</th> */}
                   {/* Programme and Status columns removed per request
                       (2026-09-01) — status.label is still computed below (it
-                      colors the Remaining cell), and GetStudentProfile still
-                      carries programName in profileByApplication, just
-                      neither is rendered as its own column any more. */}
-                  <th>Remaining</th><th>Receipt #</th>
+                      colors the Remaining cell). The draw-status filter sits
+                      on Remaining, the column it describes. */}
+                  {columnFilter('drawStatuses', 'Remaining', drawStatusOptions, drawStatusesQuery.isLoading)}
+                  <th>Receipt #</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || !!currencyGuid} onClearFilters={() => { setSearch(''); setCurrencyGuid(''); setPage(1) }} />
+                  : rows.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!appliedSearch || hasColumnFilter} onClearFilters={clearFilters} />
                     : null}
-                {!isLoading && filteredRows.map(r => {
+                {!isLoading && rows.map(r => {
                   const s = studentLabel(r)
                   const status = depositStatus(r.balance, r.amount)
                   return (
@@ -236,6 +206,8 @@ export default function Page() {
                               advPaymentCode: r.advPaymentCode,
                               amount: r.amount,
                               balance: r.balance,
+                              baseAmount: r.baseAmount,
+                              payType: r.payType,
                               payDate: r.payDate,
                               bankGuid: r.bank?.bankGuid ?? null,
                               remarks: r.remarks,

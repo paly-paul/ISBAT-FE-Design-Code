@@ -41,6 +41,13 @@ export function getGenSets(): Promise<GenSet[]> {
   return apiGet<GenSetListResponse | null>(`/api/v1/finance/gen-sets?page=1&pageSize=${GEN_SETS_LOAD_SIZE}`).then(data => data?.items ?? [])
 }
 
+// GET /finance/gen-sets/types (get-gen-set-types.md): the distinct type codes,
+// for the Type column filter. Login only.
+export function getGenSetTypes(): Promise<string[]> {
+  if (MOCK_AUTH) return Promise.resolve([...new Set(mockGenSets.map(g => g.type))].sort())
+  return apiGet<string[] | null>('/api/v1/finance/gen-sets/types').then(data => data ?? [])
+}
+
 export function createGenSet(input: GenSetInput): Promise<GenSet> {
   if (MOCK_AUTH) {
     const genSet: GenSet = { genSetGuid: crypto.randomUUID(), ...input }

@@ -10,11 +10,16 @@ import { useUpdateAdvanceDeposit } from '@/hooks/finance/useAdvancePayment'
 import { isPayDateError } from '@/lib/api/finance/paymentConsole'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
+const PAY_TYPE_CASH = 1
+
 export interface EditableAdvanceDeposit {
   paymentAdvanceGuid: string
   advPaymentCode: string
   amount: number
   balance: number
+  // `balance` and `baseAmount` are both in the base currency; `amount` isn't.
+  baseAmount: number
+  payType: number
   payDate: string
   bankGuid: string | null
   remarks: string | null
@@ -28,9 +33,10 @@ interface Props extends ModalProps {
 }
 
 // Correct an advance deposit (put-advance-deposit.md): amount, payment date,
-// bank and remarks. Currency can't change — it isn't on the request. The
-// amount is frozen once any of the deposit has been drawn (the server's rule
-// is balance < amount; mirrored here so the field is locked up front).
+// bank (non-cash only) and remarks. Currency can't change — it isn't on the
+// request. The amount is frozen once any of the deposit has been drawn (the
+// server's rule is baseAmount - balance > 0; mirrored here so the field is
+// locked up front).
 // Other rejections — a Cash deposit moved off its date, a missing exchange
 // rate for the new date, bank / receipt book problems — come back as the
 // server's own message.
@@ -60,7 +66,8 @@ export function EditAdvanceDepositModal({ isOpen, onClose, target }: Props) {
 
   if (!isOpen || !target) return null
 
-  const amountLocked = target.balance < target.amount
+  const amountLocked = target.baseAmount - target.balance > 0
+  const isCash = target.payType === PAY_TYPE_CASH
 
   function clearError(key: string) {
     setErrors(prev => (prev[key] ? { ...prev, [key]: '' } : prev))
@@ -84,7 +91,8 @@ export function EditAdvanceDepositModal({ isOpen, onClose, target }: Props) {
           // never trips the server's "amount cannot be changed" rule.
           amount: amountLocked ? target.amount : amt,
           payDate,
-          bankGuid: bankGuid || null,
+          // Left out for cash: the server rejects a bank on a cash deposit.
+          ...(isCash ? {} : { bankGuid: bankGuid || null }),
           remarks: remarks.trim() || null,
         },
       },
@@ -144,7 +152,7 @@ export function EditAdvanceDepositModal({ isOpen, onClose, target }: Props) {
               />
               {errors.amount
                 ? <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.amount}</p>
-                : amountLocked && <p className="text-g400" style={{ fontSize: 12, marginTop: 4 }}>Funds have already been drawn from this deposit, so its amount can&apos;t change. The date, bank and remarks still can.</p>}
+                : amountLocked && <p className="text-g400" style={{ fontSize: 12, marginTop: 4 }}>Funds have already been drawn from this deposit, so its amount can&apos;t change. The date{isCash ? '' : ', bank'} and remarks still can.</p>}
             </div>
             <div className="fg">
               <div className="lbl">Payment Date <span className="req">*</span></div>
@@ -153,10 +161,12 @@ export function EditAdvanceDepositModal({ isOpen, onClose, target }: Props) {
             </div>
           </div>
 
-          <div className="fg mb-[14px]">
-            <div className="lbl">Bank <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>
-            <ProcBankSearchSelect placeholder="— Select Bank —" showAccountCode value={bankGuid} onChange={setBankGuid} />
-          </div>
+          {!isCash && (
+            <div className="fg mb-[14px]">
+              <div className="lbl">Bank <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>
+              <ProcBankSearchSelect placeholder="— Select Bank —" showAccountCode value={bankGuid} onChange={setBankGuid} />
+            </div>
+          )}
 
           <div className="fg mb-[14px]">
             <div className="lbl">Remarks <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>

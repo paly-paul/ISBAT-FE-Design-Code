@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { TableSearch } from '@/components/TableSearch'
 import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
@@ -11,7 +12,7 @@ import { Pagination } from '@/components/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { GenSetFormModal } from '@/components/modals/finance/GenSetFormModal'
 import { ViewGenSetModal } from '@/components/modals/finance/ViewGenSetModal'
-import { useGenSets, useCreateGenSet, useUpdateGenSet, useDeleteGenSet, GenSet } from '@/hooks/finance/useGenSets'
+import { useGenSets, useGenSetTypes, useCreateGenSet, useUpdateGenSet, useDeleteGenSet, GenSet } from '@/hooks/finance/useGenSets'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -31,6 +32,9 @@ export default function Page() {
   const [search, setSearch] = useState('')
 
   const { data: rows = [], isLoading } = useGenSets()
+  const [typeFilter, setTypeFilter] = useState<string[]>([])
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false)
+  const { data: types = [], isLoading: typesLoading } = useGenSetTypes(typeFilterOpen)
   const createGenSet = useCreateGenSet()
   const updateGenSet = useUpdateGenSet()
   const deleteGenSet = useDeleteGenSet()
@@ -53,7 +57,8 @@ export default function Page() {
 
   const searchTrimmed = search.trim()
   const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.type} ${r.condition}`.toLowerCase().includes(searchTrimmed.toLowerCase())
+    (typeFilter.length === 0 || typeFilter.includes(r.type)) && (
+    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.type} ${r.condition}`.toLowerCase().includes(searchTrimmed.toLowerCase()))
   )
 
   const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
@@ -102,7 +107,17 @@ export default function Page() {
               <thead>
                 <tr>
                   <th style={{ width: 48 }}></th>
-                  <th>Type</th>
+                  <GuidColumnFilter
+                    label="Type"
+                    options={types.map(t => ({ value: t, label: t }))}
+                    isLoading={typesLoading}
+                    isOpen={typeFilterOpen}
+                    activeFilter={typeFilter}
+                    onToggle={e => { e.stopPropagation(); setTypeFilterOpen(o => !o) }}
+                    onSelect={vals => { setTypeFilter(vals); setPage(1); setTypeFilterOpen(false) }}
+                    onClear={() => { setTypeFilter([]); setPage(1); setTypeFilterOpen(false) }}
+                    onClose={() => setTypeFilterOpen(false)}
+                  />
                   <th>Condition</th>
                 </tr>
               </thead>
@@ -110,7 +125,7 @@ export default function Page() {
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || typeFilter.length > 0} onClearFilters={() => { setSearch(''); setTypeFilter([]) }} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.genSetGuid}>

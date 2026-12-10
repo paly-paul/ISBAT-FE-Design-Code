@@ -165,13 +165,12 @@ interface EnquiryListResult {
 // Confirmed via a real GET /api/v1/admissions/enquiries/counts response —
 // backs the enquiry-list page's stats row. A dedicated summary endpoint, not
 // derived from the paginated list's own totalCount (which only ever covers
-// "all enquiries", not the converted/closed/pending/ODL breakdowns).
+// "all enquiries", not the converted/closed/pending breakdowns).
 export interface EnquiryCounts {
   totalCount: number
   convertedCount: number
   closedCount: number
-  pendingFollowUpCount: number
-  odelSourceCount: number
+  pendingFollowUpCount: number   // status RNF, same as the register's filter
 }
 
 // UpdateEnquiryRequest (put-enquiry.md): campusGuid required, the rest
@@ -391,7 +390,7 @@ export function getEnquiries(page = 1, pageSize = 10, search = '', enquiryStatus
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
-const EMPTY_COUNTS: EnquiryCounts = { totalCount: 0, convertedCount: 0, closedCount: 0, pendingFollowUpCount: 0, odelSourceCount: 0 }
+const EMPTY_COUNTS: EnquiryCounts = { totalCount: 0, convertedCount: 0, closedCount: 0, pendingFollowUpCount: 0 }
 
 // The list's own filters, same param names (get-enquiry-counts.md,
 // 2026-12-03) — never the status filter: /counts has no status param by
@@ -402,7 +401,7 @@ export interface EnquiryCountsFilters extends EnquiryListExtraFilters {
 }
 
 // Backs the enquiry-list page's stats row (Total/Converted/Pending Follow-up/
-// ODL Specific/Closed). Sent the same filter values as the list (minus
+// Closed). Sent the same filter values as the list (minus
 // status), so the backend applies the same filter code to both and the cards
 // match the table. Numbers are shown as returned — never adjusted here.
 export function getEnquiryCounts(filters?: EnquiryCountsFilters): Promise<EnquiryCounts> {

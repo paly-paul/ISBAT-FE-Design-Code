@@ -301,9 +301,9 @@ describe('advance deposit requests', () => {
   })
   it('student and currency filters are added only when set', async () => {
     get.mockResolvedValue({ items: [], totalCount: 0 })
-    await getPaymentAdvances(1, 10, 's1', 'c1')
+    await getPaymentAdvances(1, 10, 's1', { currencyGuids: ['c1'] })
     expect(get).toHaveBeenLastCalledWith('/api/v1/finance/advance-payment?page=1&pageSize=10&studentGuid=s1&currencyGuid=c1')
-    await getPaymentAdvances(1, 10, null, '')
+    await getPaymentAdvances(1, 10, null, { currencyGuids: [], search: '' })
     expect(get).toHaveBeenLastCalledWith('/api/v1/finance/advance-payment?page=1&pageSize=10')
   })
   it('nothing back → an empty page', async () => {

@@ -18,6 +18,12 @@ export interface DiscountReportFilters {
   discountGuid?: string
   programGuids?: string[]  // max 50
   search?: string          // trimmed, max 100
+  status?: number          // 1 Applied, 2 NotApplied, 3 Cancelled
+  // Column filters on the table. While any is set, assigned rows (NotApplied
+  // and Cancelled) aren't listed: they have no source, pay mode or currency.
+  sources?: number[]       // 1 DirectPayment, 2 AdvanceAdjustment
+  payTypes?: number[]      // 1 Cash … 5 Online
+  currencyGuids?: string[]
 }
 
 export const DISCOUNT_REPORT_MAX_PROGRAMMES = 50
@@ -223,6 +229,10 @@ function appendFilterParams(params: URLSearchParams, f: DiscountReportFilters) {
   if (f.search) params.set('search', f.search)
   // Repeated key, not a comma list: ?programGuids=a&programGuids=b
   f.programGuids?.forEach(g => params.append('programGuids', g))
+  if (f.status) params.set('status', String(f.status))
+  f.sources?.forEach(s => params.append('sources', String(s)))
+  f.payTypes?.forEach(t => params.append('payTypes', String(t)))
+  f.currencyGuids?.forEach(g => params.append('currencyGuids', g))
 }
 
 // GET /finance/reports/discount/preview. Page 1 with the summary; every
@@ -274,6 +284,10 @@ export function exportDiscountReport(filters: DiscountReportFilters): Promise<{ 
     programGuids: filters.programGuids ?? [],
     discountGuid: filters.discountGuid ?? null,
     search: filters.search ?? null,
+    status: filters.status ?? null,
+    sources: filters.sources ?? [],
+    payTypes: filters.payTypes ?? [],
+    currencyGuids: filters.currencyGuids ?? [],
   }
   return apiPostWithMessage<RawReportJob>('/api/v1/finance/reports/discount/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
