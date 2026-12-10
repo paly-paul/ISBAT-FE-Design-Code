@@ -1152,17 +1152,6 @@ export default function QuestionBankUploadPage() {
                     </button>
                     )}
 
-                    <button
-                      type="button"
-                      className="btn btn-neu btn-sm flex items-center gap-1.5 whitespace-nowrap"
-                      onClick={() => refetchQuestions()}
-                      disabled={isFetchingQuestions}
-                      title="Refresh questions from database"
-                    >
-                      <i className={`lni lni-reload ${isFetchingQuestions ? 'animate-spin' : ''}`}></i>
-                      <span>Refresh</span>
-                    </button>
-
                     {repoCourseUnitGuid && (liveQuestions && liveQuestions.length > 0) && (
                       <button
                         type="button"
@@ -1498,7 +1487,6 @@ export default function QuestionBankUploadPage() {
                   allowedUeTypes={isImportUniversityExam ? importUeOptions : undefined}
                   isLoading={isLoadingImportExistingQuestions}
                   isFetching={isFetchingImportExistingQuestions}
-                  onRefresh={refetchImportExistingQuestions}
                   onUploadClick={() => setShowUploadBox(true)}
                   onDeleteBankClick={() => setShowDeleteBankModal(true)}
                   onViewQuestion={setViewingQuestion}
