@@ -10,6 +10,7 @@ import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
+import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { AuthError } from '@/lib/api/client'
 import { codeName } from '@/lib/codeName'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
@@ -22,6 +23,7 @@ import {
 } from '@/lib/api/assessment/resitReport'
 
 interface FormState {
+  intakeGuid: string
   programGuid: string
   campusGuid: string
   courseUnitGuid: string
@@ -34,6 +36,7 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
+  intakeGuid: '',
   programGuid: '',
   campusGuid: '',
   courseUnitGuid: '',
@@ -71,6 +74,7 @@ const EXAM_SCHEDULED_OPTIONS = [
 
 function formToFilters(form: FormState): ResitReportFilters {
   return {
+    intakeGuid: form.intakeGuid || undefined,
     programGuid: form.programGuid || undefined,
     campusGuid: form.campusGuid || undefined,
     courseUnitGuid: form.courseUnitGuid || undefined,
@@ -92,9 +96,21 @@ export default function ResitReportPage() {
   const [runId, setRunId] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(true)
 
+  const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
   const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(form.campusGuid || undefined)
   const { data: courseUnits = [], isLoading: unitsLoading } = useCourseUnitDropdown()
+
+  const intakeOptions = useMemo(
+    () => [
+      { value: '', label: 'All' },
+      ...intakes.map(i => ({
+        value: i.intakeGuid,
+        label: `${i.description || `Intake ${i.intakeCode}`} (${i.intakeCode})`,
+      })),
+    ],
+    [intakes],
+  )
 
   const campusOptions = useMemo(
     () => [
@@ -157,6 +173,9 @@ export default function ResitReportPage() {
   const recap = useMemo(() => {
     if (!saved) return []
     const chips: { label: string; value: string }[] = []
+    if (saved.intakeGuid) {
+      chips.push({ label: 'Intake', value: intakeOptions.find(o => o.value === saved.intakeGuid)?.label ?? 'Selected' })
+    }
     if (saved.programGuid) {
       chips.push({ label: 'Programme', value: programOptions.find(o => o.value === saved.programGuid)?.label ?? 'Selected' })
     }
@@ -173,10 +192,10 @@ export default function ResitReportPage() {
     if (typeof saved.ue === 'boolean') chips.push({ label: 'UE', value: saved.ue ? 'Yes' : 'No' })
     if (typeof saved.feePaid === 'boolean') chips.push({ label: 'Fee Status', value: saved.feePaid ? 'Paid' : 'Unpaid' })
     if (typeof saved.examScheduled === 'boolean') chips.push({ label: 'Exam Scheduled', value: saved.examScheduled ? 'Scheduled' : 'Not scheduled' })
-    if (saved.search?.trim()) chips.push({ label: 'Search', value: `“${saved.search.trim()}”` })
+    if (saved.search?.trim()) chips.push({ label: 'Search', value: `"${saved.search.trim()}"` })
     if (chips.length === 0) chips.push({ label: 'Scope', value: 'All active resit applications' })
     return chips
-  }, [saved, programOptions, campusOptions, courseUnitOptions])
+  }, [saved, intakeOptions, programOptions, campusOptions, courseUnitOptions])
 
   return (
     <div className="page active" id="page-resit-report">
@@ -193,6 +212,17 @@ export default function ResitReportPage() {
         {filtersOpen ? (
           <>
           <div className="rpt-filter-grid">
+            <div className="fg m-0">
+              <label className="lbl">Academic Intake</label>
+              <SearchSelect
+                placeholder="All"
+                options={intakeOptions}
+                value={form.intakeGuid}
+                onChange={v => setForm(f => ({ ...f, intakeGuid: v }))}
+                isLoading={intakesLoading}
+              />
+            </div>
+
             <div className="fg m-0">
               <label className="lbl">Programme</label>
               <SearchSelect
@@ -275,10 +305,8 @@ export default function ResitReportPage() {
                 onChange={v => setForm(f => ({ ...f, examScheduled: v }))}
               />
             </div>
-          </div>
 
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-            <div className="fg m-0 w-full sm:w-72">
+            <div className="fg m-0 !min-w-[300px]">
               <label className="lbl">Search</label>
               <TableSearch
                 placeholder="Reg no, name, unit code…"
@@ -288,7 +316,9 @@ export default function ResitReportPage() {
                 onClear={() => setForm(f => ({ ...f, search: '' }))}
               />
             </div>
+          </div>
 
+          <div className="mt-3 flex flex-wrap items-end justify-end gap-3">
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -386,7 +416,7 @@ export default function ResitReportPage() {
         ) : previewQuery.isError && rows.length === 0 ? (
           <div className="rpt-empty">
             <i className="lni lni-warning" aria-hidden="true" style={{ color: 'var(--red)' }} />
-            <div className="rpt-empty-title">Couldn’t load the report</div>
+            <div className="rpt-empty-title">Couldn&apos;t load the report</div>
             <div style={{ fontSize: 13, marginBottom: 14 }}>
               {reportErrorMessage(previewQuery.error, 'Something went wrong. Please try again.')}
             </div>
@@ -466,8 +496,8 @@ export default function ResitReportPage() {
                       <td className="iar-wrap">{dash(r.unitName)}</td>
                       <td className="iar-nowrap">{dash(r.unitTypeName)}</td>
                       <td className="iar-nowrap">{r.ueType === 1 ? 'Practical' : 'Theory'}</td>
-                      <td className="text-center">{r.cw ? '✓' : '—'}</td>
-                      <td className="text-center">{r.ue ? '✓' : '—'}</td>
+                      <td className="text-center">{r.cw ? '✓' : '✕'}</td>
+                      <td className="text-center">{r.ue ? '✓' : '✕'}</td>
                       <td>
                         <span className={`badge ${r.feeStatus === 1 ? 'badge-green' : 'badge-red'}`}>
                           {r.feeStatus === 1 ? 'Paid' : 'Unpaid'}
