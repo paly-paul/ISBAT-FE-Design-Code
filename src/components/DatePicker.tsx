@@ -16,6 +16,7 @@ interface Props {
   // same visual behavior after swapping from a native date input to this.
   hasError?: boolean
   onError?: (msg: string) => void
+  disabled?: boolean
 }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
@@ -72,7 +73,7 @@ function compareYmd(left?: string, right?: string) {
   return leftD - rightD
 }
 
-export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy', maxYmd, minYmd, rangeMessage, hasError, onError }: Props) {
+export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy', maxYmd, minYmd, rangeMessage, hasError, onError, disabled }: Props) {
   // null when ymd is allowed, otherwise the message to show.
   function outOfRange(ymd: string): string | null {
     if (maxYmd && compareYmd(ymd, maxYmd) > 0) return rangeMessage ?? 'Date cannot be in the future'
@@ -243,6 +244,7 @@ export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy'
           type="text"
           placeholder={placeholder}
           value={display}
+          disabled={disabled}
           onChange={e => onInputChange(e.target.value)}
           onBlur={onInputBlur}
           inputMode="numeric"
@@ -253,22 +255,24 @@ export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy'
           <button
           type="button"
           onClick={() => {
+          if (disabled) return
             if (!open) updatePopoverPosition()
             setOpen(v => !v)
           }}
           aria-label="Open calendar"
+          disabled={disabled}
           style={{
             position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             width: 22, height: 22, padding: 0, border: 'none', background: 'transparent',
-            cursor: 'pointer', color: 'var(--g500)', fontSize: 14, lineHeight: 1,
+            cursor: disabled ? 'not-allowed' : 'pointer', color: 'var(--g500)', fontSize: 14, lineHeight: 1,
           }}
         >
           <i className="lni lni-calendar" />
         </button>
       </div>
 
-      {open && typeof window !== 'undefined' && createPortal(
+      {open && !disabled && typeof window !== 'undefined' && createPortal(
         <div
           className="date-picker-popover pk-pop"
           style={{ top: popoverPos.top, bottom: popoverPos.bottom, left: popoverPos.left }}

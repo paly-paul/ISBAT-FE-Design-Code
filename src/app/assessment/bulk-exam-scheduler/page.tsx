@@ -429,10 +429,13 @@ export default function BulkExamSchedulerPage() {
                       <th className="py-2.5 px-2.5 min-w-[140px] text-center border-r border-blue-400/30">
                         <button
                           type="button"
-                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CW') }} disabled={!permissions.add && !permissions.edit}
-                          className="w-full text-xs font-bold hover:underline hover:text-blue-100 flex items-center justify-center gap-1 focus:outline-hidden"
+                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CW') }}
+                          disabled={!permissions.add && !permissions.edit}
+                          aria-label="Schedule Coursework for all programmes in this session"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-white/80 bg-white px-2 py-1.5 text-[11px] font-bold text-[#004a7f] shadow-sm transition hover:bg-blue-50 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
                           title="Click to schedule Coursework (CW1) for all programmes in this session"
                         >
+                          <i className="lni lni-plus" aria-hidden="true" />
                           <span>Schedule All (CW)</span>
                         </button>
                       </th>
@@ -441,10 +444,13 @@ export default function BulkExamSchedulerPage() {
                       <th className="py-2.5 px-2.5 min-w-[160px] text-center border-r border-blue-400/30">
                         <button
                           type="button"
-                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CLASS_TEST') }} disabled={!permissions.add && !permissions.edit}
-                          className="w-full text-xs font-bold hover:underline hover:text-blue-100 flex items-center justify-center gap-1 focus:outline-hidden"
+                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CLASS_TEST') }}
+                          disabled={!permissions.add && !permissions.edit}
+                          aria-label="Schedule Class Test for all programmes in this session"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-white/80 bg-white px-2 py-1.5 text-[11px] font-bold text-[#004a7f] shadow-sm transition hover:bg-blue-50 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
                           title="Click to schedule Class Test for all programmes in this session"
                         >
+                          <i className="lni lni-plus" aria-hidden="true" />
                           <span>Schedule All (Class Test)</span>
                         </button>
                       </th>
@@ -453,10 +459,13 @@ export default function BulkExamSchedulerPage() {
                       <th className="py-2.5 px-2.5 min-w-[140px] text-center border-r border-blue-400/30">
                         <button
                           type="button"
-                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CA') }} disabled={!permissions.add && !permissions.edit}
-                          className="w-full text-xs font-bold hover:underline hover:text-blue-100 flex items-center justify-center gap-1 focus:outline-hidden"
+                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('CA') }}
+                          disabled={!permissions.add && !permissions.edit}
+                          aria-label="Schedule Continuous Assessment for all programmes in this session"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-white/80 bg-white px-2 py-1.5 text-[11px] font-bold text-[#004a7f] shadow-sm transition hover:bg-blue-50 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
                           title="Click to schedule Continuous Assessment (CA) for all programmes in this session"
                         >
+                          <i className="lni lni-plus" aria-hidden="true" />
                           <span>Schedule All (CA)</span>
                         </button>
                       </th>
@@ -477,10 +486,13 @@ export default function BulkExamSchedulerPage() {
                       <th className="py-2.5 px-2.5 min-w-[140px] text-center">
                         <button
                           type="button"
-                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('MOCK') }} disabled={!permissions.add && !permissions.edit}
-                          className="w-full text-xs font-bold hover:underline hover:text-blue-100 flex items-center justify-center gap-1 focus:outline-hidden"
+                          onClick={() => { if (permissions.add || permissions.edit) handleOpenHeaderBulkSchedule('MOCK') }}
+                          disabled={!permissions.add && !permissions.edit}
+                          aria-label="Schedule Mock Exam for all programmes in this session"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-white/80 bg-white px-2 py-1.5 text-[11px] font-bold text-[#004a7f] shadow-sm transition hover:bg-blue-50 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
                           title="Click to schedule Mock Exam (CBT) for all programmes in this session"
                         >
+                          <i className="lni lni-plus" aria-hidden="true" />
                           <span>Schedule All (Mock)</span>
                         </button>
                       </th>
