@@ -29,6 +29,22 @@ interface FormatState {
   fontSize: string
 }
 
+// Toolbar dropdown choices. Text in anything else shows as "Default".
+const FONTS = [
+  { value: 'Arial', label: 'Arial' },
+  { value: 'Times New Roman', label: 'Times' },
+  { value: 'Courier New', label: 'Courier' },
+  { value: 'Inter', label: 'Inter' },
+  { value: 'Georgia', label: 'Georgia' },
+]
+const FONT_SIZES = [
+  { value: '1', label: '1 (Small)' },
+  { value: '2', label: '2 (Normal)' },
+  { value: '3', label: '3 (Medium)' },
+  { value: '4', label: '4 (Large)' },
+  { value: '5', label: '5 (Extra Large)' },
+]
+
 /**
  * Trims leading/trailing blank space and empty trailing lines from editor HTML
  * before it's saved, keeping all formatting (equations, alignment, bold…).
@@ -254,72 +270,16 @@ export function RichTextEditor({
   const updateActiveFormats = useCallback(() => {
     if (typeof document === 'undefined') return
     try {
-      // Get current font name and size from selection
-      let currentFontName = ''
-      let currentFontSize = ''
-      
+      // Outside the editor (e.g. after clicking another field) the browser
+      // would report that field's formatting, so keep what's showing.
       const sel = window.getSelection()
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0)
-        let node: Node | null = range.commonAncestorContainer
-        
-        // If text node, get parent element
-        if (node.nodeType === Node.TEXT_NODE) {
-          node = node.parentElement
-        }
-        
-        // Walk up the DOM tree to find font styling
-        let element = node as HTMLElement | null
-        while (element && element !== editorRef.current) {
-          if (element.style) {
-            // Check inline fontFamily
-            if (element.style.fontFamily && !currentFontName) {
-              currentFontName = element.style.fontFamily.replace(/['"]/g, '').split(',')[0].trim()
-            }
-            // Check inline fontSize
-            if (element.style.fontSize && !currentFontSize) {
-              const size = element.style.fontSize
-              // Convert various size formats to our dropdown values (1-5)
-              if (size.includes('px')) {
-                const px = parseInt(size)
-                if (px <= 10) currentFontSize = '1'
-                else if (px <= 13) currentFontSize = '2'
-                else if (px <= 16) currentFontSize = '3'
-                else if (px <= 18) currentFontSize = '4'
-                else currentFontSize = '5'
-              }
-            }
-          }
-          
-          // Check for <font> tag attributes (legacy)
-          if (element.tagName === 'FONT') {
-            const fontAttr = element as HTMLFontElement
-            if (fontAttr.face && !currentFontName) {
-              currentFontName = fontAttr.face
-            }
-            if (fontAttr.size && !currentFontSize) {
-              currentFontSize = fontAttr.size
-            }
-          }
-          
-          element = element.parentElement
-        }
-      }
-      
-      // Try queryCommandValue as fallback
-      if (!currentFontName) {
-        try {
-          const qFont = document.queryCommandValue('fontName')
-          if (qFont) currentFontName = qFont.replace(/['"]/g, '').split(',')[0].trim()
-        } catch {}
-      }
-      if (!currentFontSize) {
-        try {
-          const qSize = document.queryCommandValue('fontSize')
-          if (qSize) currentFontSize = qSize
-        } catch {}
-      }
-      
+      if (!sel || sel.rangeCount === 0 || !editorRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer)) return
+
+      // The browser's own answer, rather than reading the surrounding tags: it
+      // also knows a font picked with nothing selected, before any typing.
+      const family = document.queryCommandValue('fontName').replace(/['"]/g, '').split(',')[0].trim().toLowerCase()
+      const size = document.queryCommandValue('fontSize')
+
       setActiveFormats({
         bold: document.queryCommandState('bold'),
         italic: document.queryCommandState('italic'),
@@ -333,8 +293,8 @@ export function RichTextEditor({
         justifyFull: document.queryCommandState('justifyFull'),
         insertUnorderedList: document.queryCommandState('insertUnorderedList'),
         insertOrderedList: document.queryCommandState('insertOrderedList'),
-        fontName: currentFontName,
-        fontSize: currentFontSize,
+        fontName: FONTS.find(f => f.value.toLowerCase() === family)?.value ?? '',
+        fontSize: FONT_SIZES.some(f => f.value === size) ? size : '',
       })
     } catch {
       // Ignore if document queryCommandState is unsupported in current environment
@@ -738,16 +698,12 @@ export function RichTextEditor({
               onChange={(e) => {
                 executeCommand('fontName', e.target.value)
               }}
-              value={activeFormats.fontName || ''}
+              value={activeFormats.fontName}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1.5 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Family"
             >
-              <option value="">Arial</option>
-              <option value="Arial">Arial</option>
-              <option value="Times New Roman">Times</option>
-              <option value="Courier New">Courier</option>
-              <option value="Inter">Inter</option>
-              <option value="Georgia">Georgia</option>
+              <option value="" disabled hidden>Default</option>
+              {FONTS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
 
@@ -758,16 +714,12 @@ export function RichTextEditor({
               onChange={(e) => {
                 executeCommand('fontSize', e.target.value)
               }}
-              value={activeFormats.fontSize || ''}
+              value={activeFormats.fontSize}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Size"
             >
-              <option value="">1</option>
-              <option value="1">1 (Small)</option>
-              <option value="2">2 (Normal)</option>
-              <option value="3">3 (Medium)</option>
-              <option value="4">4 (Large)</option>
-              <option value="5">5 (Extra Large)</option>
+              <option value="" disabled hidden>Default</option>
+              {FONT_SIZES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
         </div>
