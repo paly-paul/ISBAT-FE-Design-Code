@@ -21,9 +21,8 @@ export interface DropoutStudentDto {
   batchCode: string
   applicationGuid: string
   // true when the student's current semester fees are fully paid
-  // (get-dropout-students.md). Informational only — neither the candidate
-  // nor the rejoin endpoint enforces it server-side, so it's shown as a
-  // badge rather than used to gate the Rejoin action.
+  // (get-dropout-students.md). The page blocks Rejoin while it's false; as
+  // documented, the candidate and rejoin endpoints don't enforce it.
   canRejoin: boolean
 }
 

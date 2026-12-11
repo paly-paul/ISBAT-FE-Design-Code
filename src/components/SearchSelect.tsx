@@ -15,6 +15,8 @@ interface SearchSelectProps {
   style?: React.CSSProperties
   disabled?: boolean
   isLoading?: boolean
+  // Shown when there's nothing to list. Defaults to "No matches".
+  emptyText?: string
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
   onLoadMore?: () => void
@@ -52,6 +54,7 @@ export function SearchSelect({
   style,
   disabled,
   isLoading = false,
+  emptyText = 'No matches',
   hasNextPage = false,
   isFetchingNextPage = false,
   onLoadMore,
@@ -362,7 +365,7 @@ export function SearchSelect({
             {isLoading
               ? <div className="ss-no-match"><i className="lni lni-spinner-arrow" /> Loading results…</div>
               : visible.length === 0
-              ? <div className="ss-no-match">No matches</div>
+              ? <div className="ss-no-match">{emptyText}</div>
               : visible.map((o, i) => {
                   const showGroup = !!o.group && o.group !== visible[i - 1]?.group
                   return (

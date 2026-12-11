@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
+import { createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryDropdown, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
 
 const ENQUIRIES_KEY = ['enquiries']
 const ENQUIRY_COUNTS_KEY = ['enquiry-counts']
@@ -51,6 +51,14 @@ export function useEnquiryCounts(filters?: EnquiryCountsFilters) {
   return useQuery({
     queryKey: [...ENQUIRY_COUNTS_KEY, filters?.intakeGuid ?? '', filters?.search ?? '', filters?.programGuid ?? '', filters?.campusGuid ?? '', filters?.enquirySourceName ?? ''],
     queryFn: () => getEnquiryCounts(filters),
+  })
+}
+
+export function useEnquiryDropdown(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...ENQUIRIES_KEY, 'dropdown', search],
+    queryFn: () => getEnquiryDropdown(search),
+    enabled,
   })
 }
 

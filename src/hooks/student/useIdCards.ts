@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getIdCardDetails,
   issueOrRenewIdCard,
+  scanIdCardQr,
   IssueOrRenewIdCardRequest,
   updateIdCardDates,
   UpdateIdCardDatesRequest,
@@ -34,6 +35,11 @@ export function useUpdateIdCardDates(studentGuid: string | null) {
       updateIdCardDates(cardIssueId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...ID_CARD_KEY, studentGuid] }),
   })
+}
+
+// A scan happens when the user asks for it, so it's a mutation, not a query.
+export function useScanIdCardQr() {
+  return useMutation({ mutationFn: (studentGuid: string) => scanIdCardQr(studentGuid) })
 }
 
 export { getIdCardQrImageUrl, currentCardIssue } from '@/lib/api/student/idCards'

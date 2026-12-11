@@ -14,7 +14,8 @@ import { onHubReconnected, onNotification, startNotificationsSession } from '@/l
 const UNREAD_COUNT_KEY = ['notifications', 'unread-count']
 const LIST_KEY_BASE = ['notifications', 'list']
 const PREVIEW_KEY = ['notifications', 'preview']
-const PREVIEW_SIZE = 8
+// Rows per request, for both the bell dropdown and the notifications page.
+export const NOTIFICATION_PAGE_SIZE = 15
 
 // Fetched once per login (see the hub bridge below for the "count, then
 // connect" ordering) and never polled afterward — from then on the hub
@@ -40,6 +41,12 @@ export function useNotificationsList(params: NotificationListParams, enabled = t
     queryFn: () => getNotifications(params),
     enabled,
     staleTime: 5000,
+    // Keep the totals and groups on screen while the next page of the same
+    // list loads. A new search or tab still starts from the loading state.
+    placeholderData: (previous, previousQuery) => {
+      const before = previousQuery?.queryKey[2] as NotificationListParams | undefined
+      return before?.search === params.search && before?.unreadOnly === params.unreadOnly ? previous : undefined
+    },
   })
 }
 
@@ -54,7 +61,7 @@ export function useNotificationsList(params: NotificationListParams, enabled = t
 export function useNotificationsPreview() {
   return useQuery({
     queryKey: PREVIEW_KEY,
-    queryFn: () => getNotifications({ page: 1, size: PREVIEW_SIZE, unreadOnly: true }),
+    queryFn: () => getNotifications({ page: 1, size: NOTIFICATION_PAGE_SIZE, unreadOnly: true }),
     staleTime: Infinity,
     gcTime: Infinity,
   })
@@ -127,7 +134,7 @@ export function useNotificationsHubBridge(enabled: boolean) {
     // for the prepend-on-push below to build on.
     queryClient.fetchQuery({
       queryKey: PREVIEW_KEY,
-      queryFn: () => getNotifications({ page: 1, size: PREVIEW_SIZE, unreadOnly: true }),
+      queryFn: () => getNotifications({ page: 1, size: NOTIFICATION_PAGE_SIZE, unreadOnly: true }),
       staleTime: Infinity,
     })
 
@@ -143,7 +150,7 @@ export function useNotificationsHubBridge(enabled: boolean) {
       // a request to re-fetch what we already have.
       queryClient.setQueryData<NotificationListResult>(PREVIEW_KEY, old =>
         old
-          ? { items: [n, ...old.items].slice(0, PREVIEW_SIZE), totalCount: old.totalCount + 1 }
+          ? { items: [n, ...old.items], totalCount: old.totalCount + 1 }
           : { items: [n], totalCount: 1 },
       )
     })

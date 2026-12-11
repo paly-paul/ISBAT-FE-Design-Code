@@ -606,7 +606,9 @@ body {
 .hdr-bell-list {
   flex: 1 1 auto;
   min-height: 0;
+  max-height: 380px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .hdr-bell-dropdown-hdr {
@@ -5394,9 +5396,23 @@ th:hover .th-fi {
   background: var(--white);
 }
 
+/* Foot of a lazily loaded list. The height is fixed so the list doesn't jump
+   as the loading text comes and goes. */
+.ntf-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--g400);
+}
+
 .ntf-main-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -15786,9 +15802,9 @@ button.sp-link:hover .sp-link-go { color: var(--b700); transform: translateX(3px
 /* QR Verification */
 /* The code beside the card facts it verifies, filling the strip's width. */
 .sp-qr { display: flex; align-items: center; gap: 18px; }
-.sp-qr img { display: block; flex-shrink: 0; width: 120px; height: 120px; padding: 6px; border-radius: var(--rsm); background: var(--white); border: 1px solid var(--g200); }
+.sp-qr img { display: block; flex-shrink: 0; width: 190px; height: 190px; padding: 6px; border-radius: var(--rsm); background: var(--white); border: 1px solid var(--g200); }
 .sp-qr-mock {
-  flex-shrink: 0; width: 120px; height: 120px; padding: 10px; display: grid; place-items: center; text-align: center;
+  flex-shrink: 0; width: 190px; height: 190px; padding: 10px; display: grid; place-items: center; text-align: center;
   border: 1px dashed var(--g200); border-radius: var(--rsm); font-size: var(--fs-xs); line-height: 1.35; color: var(--g500);
 }
 .sp-qr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -15816,7 +15832,7 @@ button.sp-link:hover .sp-link-go { color: var(--b700); transform: translateX(3px
 .sp-id-main { display: flex; align-items: flex-start; gap: 12px; }
 .sp-id-who { flex: 1; min-width: 0; }
 .sp-page .id-prog { color: var(--b100); }
-.sp-id-qr { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; padding: 4px; border-radius: 8px; background: var(--white); }
+.sp-id-qr { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; padding: 4px; border-radius: 8px; background: var(--white); }
 .sp-id-qr i { font-size: 26px; color: var(--b800); }
 .sp-id-qr img { display: block; width: 100%; height: 100%; }
 .sp-id-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 12px; font-size: 10.5px; }

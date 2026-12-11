@@ -138,11 +138,25 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
 
   // The dropout-list row the student was picked from — the candidate has no
   // batch or fee-status of its own. A student reached via ?studentGuid= from
-  // Student Profile only has one if they're on the list page on screen.
+  // Student Profile may not be on the list page on screen, so their row is
+  // looked up by reg no. (an exact match server-side).
   const [pickedRow, setPickedRow] = useState<DropoutStudentDto | null>(null)
-  const dropoutRow = pickedRow?.studentGuid === selectedGuid
+  const listedRow = pickedRow?.studentGuid === selectedGuid
     ? pickedRow
     : paginatedDropouts.find(d => d.studentGuid === selectedGuid) ?? null
+  const rowLookup = useDropoutStudents(
+    { searchTerm: candidate?.studentRegNo, page: 1, pageSize: itemsPerPage },
+    !!candidate?.studentRegNo && !listLoading && !listedRow,
+  )
+  const dropoutRow = listedRow ?? rowLookup.data?.items.find(d => d.studentGuid === selectedGuid) ?? null
+
+  // A dropout rejoins only once their fees are paid (canRejoin). Unknown
+  // counts as unpaid, so a failed lookup can't let an unpaid student through.
+  const feesCleared = dropoutRow?.canRejoin === true
+  const feeMessage = feesCleared ? null
+    : dropoutRow ? 'Payment must be completed before the student can rejoin.'
+    : listLoading || rowLookup.isFetching ? 'Checking the student\u2019s fee status…'
+    : 'The student\u2019s fee payment couldn\u2019t be confirmed, so they can\u2019t rejoin yet.'
 
   const [targetSemester, setTargetSemester] = useState('')
   const [targetBatchTime, setTargetBatchTime] = useState('')
@@ -194,7 +208,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
   const targetSemesterOpt = candidate?.availableSemesters?.find(s => s.semesterGuid === targetSemester)
   const targetBatchOpt = rejoinBatches.find(b => b.batchGuid === targetBatch)
   const targetFeeHeadOpt = candidate?.availableFeeHeads?.find(f => f.feeHdGuid === targetFeeHead)
-  const canExecute = !!(targetSemester && targetBatch && targetFeeHead)
+  const canExecute = feesCleared && !!(targetSemester && targetBatch && targetFeeHead)
 
   function executeRejoin() {
     if (!permissions.execute || !candidate || !canExecute) return
@@ -395,6 +409,9 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                 />
               </div>
               <div className="fg"><label className="lbl">Remarks</label><textarea className="ctrl" rows={3} placeholder="Optional notes (not sent to the server — the endpoint takes no remarks field)." value={remarks} onChange={e => setRemarks(e.target.value)} /></div>
+              {feeMessage && (
+                <div className="warn-box" role="status" style={{ marginBottom: 12 }}><i className="lni lni-warning" aria-hidden="true"></i><div>{feeMessage}</div></div>
+              )}
               <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
                 <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
                 {permissions.execute && <button className="btn btn-primary" disabled={!canExecute} onClick={() => setConfirmOpen(true)}><i className="lni lni-checkmark"></i> Rejoin Student</button>}
