@@ -129,6 +129,13 @@ export function getFacultyDropdown(campusGuid?: string): Promise<FacultyDropdown
     .then((data: any) => Array.isArray(data) ? data : (data && typeof data === 'object' ? (data.items || Object.values(data).find(Array.isArray) || []) : []))
 }
 
+// Same endpoint with mySchools=true: only the schools the signed-in user is
+// dean of (get-faculty-dropdown.md).
+export function getMySchoolsDropdown(): Promise<FacultyDropdownItem[]> {
+  if (MOCK_AUTH) return Promise.resolve([])
+  return apiGet<FacultyDropdownItem[] | null>('/api/v1/academic/faculties/dropdown?mySchools=true').then(data => data ?? [])
+}
+
 export function createFaculty(input: FacultyInput): Promise<Faculty> {
   if (MOCK_AUTH) {
     // Mock mode does not know the campus name yet, so it stays empty.

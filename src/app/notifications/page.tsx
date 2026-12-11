@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { NOTIFICATION_PAGE_SIZE, useMarkAllNotificationsRead, useMarkNotificationRead, useNotificationsList, useUnreadCount } from '@/hooks/useNotifications'
+import { NOTIFICATION_PAGE_SIZE, useMarkAllNotificationsRead, useMarkNotificationRead, useNotificationsByType, useNotificationsList, useUnreadCount } from '@/hooks/useNotifications'
 import { notificationHref, notificationTypeLabel, notificationVisual, NotificationGroupItem, NotificationItem } from '@/lib/api/notifications'
 import { timeAgo } from '@/lib/date'
 
@@ -44,6 +44,18 @@ export default function NotificationsPage() {
   const shownTotal = Math.max(totalCount, items.length)
   const hasMore = !exhausted && items.length < totalCount
 
+  // The list above only previews each group, so opening one loads the group
+  // itself. Search and the Unread tab keep filtering the list above.
+  const byType = selectedCategory !== 'all' && !search && !unreadOnly
+  const typeQuery = useNotificationsByType(selectedCategory, byType)
+  const typeTotal = typeQuery.data?.pages.at(-1)?.totalCount
+  // Not after an error: that would ask again and again.
+  const canLoadMore = byType ? typeQuery.hasNextPage && !typeQuery.isError : hasMore
+  const isBusy = byType ? typeQuery.isFetching : isFetching || isLoading
+  const loadingMore = byType ? typeQuery.isLoading || typeQuery.isFetchingNextPage : isFetching && page > 1
+  const loadFailed = byType ? typeQuery.isError : isError && page > 1
+  const { fetchNextPage } = typeQuery
+
   // Infinite scroll observer setup
   const observerRef = useRef<IntersectionObserver | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -55,8 +67,9 @@ export default function NotificationsPage() {
 
     observerRef.current = new IntersectionObserver(
       entries => {
-        if (entries[0].isIntersecting && hasMore && !isFetching && !isLoading) {
-          setPage(page + 1)
+        if (entries[0].isIntersecting && canLoadMore && !isBusy) {
+          if (byType) fetchNextPage()
+          else setPage(page + 1)
         }
       },
       // The list scrolls inside its own panel, so the margin only loads ahead
@@ -66,7 +79,7 @@ export default function NotificationsPage() {
 
     observerRef.current.observe(sentinelRef.current)
     return () => observerRef.current?.disconnect()
-  }, [hasMore, isFetching, isLoading, page])
+  }, [canLoadMore, isBusy, byType, fetchNextPage, page])
 
   // Reset scroll to top when the list being shown changes
   useEffect(() => {
@@ -119,8 +132,14 @@ export default function NotificationsPage() {
   // Filter items for the selected category on the right panel
   const displayedItems = useMemo(() => {
     if (selectedCategory === 'all') return items
+    if (byType && typeQuery.data) {
+      const seen = new Map(typeQuery.data.pages.flatMap(p => p.items).map(n => [n.notificationGuid, n]))
+      return [...seen.values()]
+    }
+    // Until the group loads, show what the preview already has of it.
     return items.filter(n => n.typeCode === selectedCategory)
-  }, [items, selectedCategory])
+  }, [items, selectedCategory, byType, typeQuery.data])
+  const displayedTotal = selectedCategory === 'all' ? shownTotal : Math.max((byType && typeTotal) || 0, displayedItems.length)
 
   // Total unread among currently loaded items
   const loadedUnreadCount = useMemo(() => items.filter(n => !n.isRead).length, [items])
@@ -360,7 +379,7 @@ export default function NotificationsPage() {
                       {activeCategoryMeta ? activeCategoryMeta.label : 'All Notifications'}
                     </span>
                     <span style={{ fontSize: 12, color: 'var(--g500)', marginLeft: 8 }}>
-                      ({activeCategoryMeta ? displayedItems.length : shownTotal} {(activeCategoryMeta ? displayedItems.length : shownTotal) === 1 ? 'item' : 'items'})
+                      ({displayedTotal} {displayedTotal === 1 ? 'item' : 'items'})
                     </span>
                   </div>
                 </div>
@@ -382,7 +401,7 @@ export default function NotificationsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 220 }}>
                   <span style={{ color: 'var(--g400)' }}>Loading notifications…</span>
                 </div>
-              ) : displayedItems.length === 0 && (hasMore || isFetching) ? null : displayedItems.length === 0 ? (
+              ) : displayedItems.length === 0 && (canLoadMore || isBusy) ? null : displayedItems.length === 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '48px 24px' }}>
                   <div className="tbl-empty-icon-wrap">
                     <i className="lni lni-inbox" />
@@ -431,13 +450,13 @@ export default function NotificationsPage() {
 
               {/* Infinite scroll sentinel & Loading indicator */}
               <div ref={sentinelRef} className="ntf-more">
-                {isFetching && page > 1 ? (
+                {loadingMore ? (
                   <><i className="lni lni-spinner-arrow animate-spin" /> Loading more…</>
-                ) : isError && page > 1 ? (
+                ) : loadFailed ? (
                   'Could not load more notifications.'
-                ) : !hasMore && displayedItems.length > 0 ? (
-                  selectedCategory === 'all' && items.length < totalCount
-                    ? `Showing ${items.length} of ${totalCount} notifications`
+                ) : !canLoadMore && displayedItems.length > 0 ? (
+                  displayedItems.length < displayedTotal
+                    ? `Showing ${displayedItems.length} of ${displayedTotal} notifications`
                     : `Showing all ${displayedItems.length} notifications`
                 ) : null}
               </div>

@@ -11,9 +11,10 @@ import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import {
   useTimetableIntakes, useTimetableLecturers, useTimetableCourseUnits, useTimetableEligibleBatches,
   useTimetableByLecturer, useTimetableByRoom, useTimetableSlots, useLecturerLoad, useTimeSlots,
-  useRoomDropdown, useDeleteTimetable, TimetableEntry, TimeSlotDropdownItem,
+  useRoomDropdown, useDeleteTimetable, useTimetableDownload, TimetableEntry, TimeSlotDropdownItem,
 } from '@/hooks/academic/useTimetable'
 import { useRoomTypes } from '@/hooks/academic/useRooms'
+import { useMySchoolsDropdown } from '@/hooks/config/useFaculties'
 import type { Weekday } from '@/lib/api/academic/weekday'
 import {
   TERM_OPTIONS, useTeachingDays, allowedDayCodes, shiftHint, shiftBadge, slotRange,
@@ -112,6 +113,12 @@ export default function SchedulePage() {
   const calSource = calView === 'room' ? roomTT : lecturerTT
   const calEntries = (calSource.data?.entries ?? []).filter(e => e.batchTimeGuid === batchTimeGuid)
   const allowedDays = allowedDayCodes(batchTimeName)
+
+  // ── Downloads ──
+  const { download, pending } = useTimetableDownload(showToast)
+  const [roomDayGuid, setRoomDayGuid] = useState('') // '' = whole week
+  const [schoolGuid, setSchoolGuid] = useState('') // '' = all the dean's schools
+  const { data: mySchools = [], isLoading: mySchoolsLoading } = useMySchoolsDropdown()
 
   // ── Records + tiles ──
   const { data: allSlots = [] } = useTimetableSlots(intakeGuid || null, termNo, null, !!intakeGuid)
@@ -283,6 +290,35 @@ export default function SchedulePage() {
 
         {intakeGuid && ttIntakes && !isEditable && (
           <div className="info-box mb-4"><i className="lni lni-information"></i> This intake is outside the current and next intake, so it&apos;s view-only.</div>
+        )}
+
+        {permissions.get && (
+          <div className="tt-filter-bar tt-no-print">
+            <div className="fg">
+              <label className="lbl">Room timetable</label>
+              <SearchSelect options={[{ value: '', label: 'Whole week' }, ...days.map(d => ({ value: d.weekDayGuid, label: d.dayName }))]} value={roomDayGuid} onChange={setRoomDayGuid} />
+            </div>
+            <div className="flex gap-2" title={calView !== 'room' || !roomGuid ? 'Pick a room in the Room view first' : undefined}>
+              <button type="button" className="btn btn-neu btn-sm" disabled={calView !== 'room' || !roomGuid || !intakeGuid || !!pending} onClick={() => download({ view: 'by-room', params: { roomGuid, intakeGuid, term: termNo, weekDayGuid: roomDayGuid, format: 'Pdf' } })}>
+                <i className={`lni ${pending === 'by-room-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> PDF
+              </button>
+              <button type="button" className="btn btn-neu btn-sm" disabled={calView !== 'room' || !roomGuid || !intakeGuid || !!pending} onClick={() => download({ view: 'by-room', params: { roomGuid, intakeGuid, term: termNo, weekDayGuid: roomDayGuid, format: 'Xlsx' } })}>
+                <i className={`lni ${pending === 'by-room-Xlsx' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Excel
+              </button>
+            </div>
+            <div className="fg" style={{ minWidth: 200 }}>
+              <label className="lbl">School timetable</label>
+              <SearchSelect options={[{ value: '', label: 'All my schools' }, ...mySchools.map(s => ({ value: s.facultyGuid, label: s.facultyName }))]} value={schoolGuid} onChange={setSchoolGuid} isLoading={mySchoolsLoading} />
+            </div>
+            <button type="button" className="btn btn-neu btn-sm" disabled={!intakeGuid || !!pending} onClick={() => download({ view: 'school', params: { intakeGuid, term: termNo, schoolGuid } })}>
+              <i className={`lni ${pending === 'school' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> PDF
+            </button>
+            <div className="tt-filter-end">
+              <button type="button" className="btn btn-neu btn-sm" disabled={!intakeGuid || !!pending} onClick={() => download({ view: 'list', params: { intakeGuid, term: termNo } })}>
+                <i className={`lni ${pending === 'list' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Timetable list (Excel)
+              </button>
+            </div>
+          </div>
         )}
 
         <div className="tt-scheduler">

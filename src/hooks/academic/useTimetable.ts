@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createTimetable,
   deleteTimetable,
+  downloadTimetable,
   getAvailableRooms,
   getLecturerLoad,
   getRoomDropdown,
@@ -23,6 +24,7 @@ import {
   TimeSlotAudit,
   TimetableBatchLink,
   TimetableCourseUnit,
+  TimetableDownload,
   TimetableEntry,
   TimetableEntryBatch,
   TimetableInput,
@@ -31,6 +33,8 @@ import {
   TimetableSlot,
 } from '@/lib/api/academic/timetable'
 import { getTimeSlotDropdown, TimeSlotDropdownItem } from '@/lib/api/academic/timeSlot'
+import { AuthError } from '@/lib/api/client'
+import { downloadBlob } from '@/lib/downloadBlob'
 
 const TIMETABLE_KEY = ['timetable']
 
@@ -84,6 +88,23 @@ export function useTimetableSlots(intakeGuid: string | null, term: number, lectu
     queryFn: () => getTimetableSlots(intakeGuid as string, term, lecturerGuid),
     enabled: enabled && !!intakeGuid,
   })
+}
+
+// ── Downloads ──
+// Saves the file the server built. On failure (e.g. 404 "No timetable
+// entries were found…") shows the server's message and saves nothing.
+// `pending` is the download in progress, for the button's own label.
+export function useTimetableDownload(showToast: (msg: string, type?: string) => void) {
+  const mutation = useMutation({
+    mutationFn: downloadTimetable,
+    onSuccess: ({ blob, filename }) => downloadBlob(blob, filename as string),
+    onError: (err: Error) => showToast((err instanceof AuthError && err.errors?.[0]) || err.message || 'Could not download the timetable.', 'error'),
+  })
+  const v = mutation.isPending ? mutation.variables : undefined
+  return {
+    download: (request: TimetableDownload) => mutation.mutate(request),
+    pending: v ? `${v.view}${'format' in v.params ? `-${v.params.format}` : ''}` : null,
+  }
 }
 
 // ── Views ──

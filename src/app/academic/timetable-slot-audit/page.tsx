@@ -1,11 +1,13 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
+import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
-import { useTimetableIntakes, useTimetableBySlot, useTimeSlots, SlotAuditParams } from '@/hooks/academic/useTimetable'
+import { useTimetableIntakes, useTimetableBySlot, useTimetableDownload, useTimeSlots, SlotAuditParams } from '@/hooks/academic/useTimetable'
 import {
   TERM_OPTIONS, useTeachingDays, intakeOptionLabel, allowedDayCodes, capacityState, entryUnits, entryBatches,
   slotName, slotRange,
@@ -20,6 +22,10 @@ const STATUS = {
 } as const
 
 export default function SlotAuditPage() {
+  const permissions = usePagePermissions()
+  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const { download, pending } = useTimetableDownload(showToast)
   const { data: ttIntakes } = useTimetableIntakes()
   const { data: intakes = [] } = useIntakesDropdown()
   const { data: batchTimes = [] } = useBatchTimesDropdown()
@@ -59,12 +65,24 @@ export default function SlotAuditPage() {
   const caption = params ? `${shownDay?.dayName ?? ''} · ${shownSlot ? `${slotName(shownSlot)} (${slotRange(shownSlot.startTime, shownSlot.endTime)})` : ''} · ${shownShift ?? ''} Shift` : ''
 
   return (
+    <>
     <div className="page active">
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Time Slot-wise Audit</div>
           <div className="pg-sub">Campus-wide room occupancy at any given hour</div>
         </div>
+        {/* Every booking in the searched slot — the search box doesn't narrow the file. */}
+        {permissions.get && (
+          <div className="flex gap-2 tt-no-print">
+            <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Pdf' } })}>
+              <i className={`lni ${pending === 'by-slot-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
+            </button>
+            <button type="button" className="btn btn-neu btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Xlsx' } })}>
+              <i className={`lni ${pending === 'by-slot-Xlsx' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export Excel
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="tt-filter-bar tt-no-print">
@@ -175,5 +193,7 @@ export default function SlotAuditPage() {
         </div>
       </div>
     </div>
+    <Toast toast={toast} />
+    </>
   )
 }
