@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, useInfiniteQuery, useQueries } from '@tanstack/react-query'
-import { Faculty, FacultyInput, createFaculty, deleteFaculty, getFacultiesPaged, getFacultyById, getFacultyDropdown, updateFaculty } from '@/lib/api/academic/faculty'
+import { Faculty, FacultyInput, createFaculty, deleteFaculty, getFacultiesPaged, getFacultyById, getFacultyDropdown, getMySchoolsDropdown, updateFaculty } from '@/lib/api/academic/faculty'
 import { getNextPageParam } from '@/lib/pagination'
 
 export const FACULTIES_KEY = ['faculties']
@@ -13,6 +13,14 @@ export function useFacultyDropdown(campusGuid: string | null, enabled = true) {
     staleTime: Infinity,
     gcTime: Infinity,
     enabled })
+}
+
+// Schools the signed-in user is dean of; empty for everyone else.
+export function useMySchoolsDropdown() {
+  return useQuery({
+    queryKey: [...FACULTIES_KEY, 'dropdown', 'my-schools'],
+    queryFn: getMySchoolsDropdown,
+  })
 }
 
 // Search-as-you-type/scroll picker (2026-09-10), backing FacultySearchPicker
