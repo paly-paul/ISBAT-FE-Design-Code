@@ -83,24 +83,6 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
     setEndDate(d)
   }
 
-  function handleEndTimeDone() {
-    const t = endTime
-    if (startDate && endDate && startDate === endDate && startTime && t && t <= startTime) {
-      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
-    }
-  }
-
-  function handleStartTimeDone() {
-    const t = startTime
-    if (startDate && endDate && startDate === endDate && t && endTime && endTime <= t) {
-      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
-    }
-  }
-
-  function handleEndTimeChange(t: string) {
-    setEndTime(t)
-  }
-
   // Fetch Exam Rules for the dropdown (auth-only unpaged endpoint)
   const { data: activeRules = [], isLoading: rulesLoading } = useExamRulesDropdown(isOpen)
   const ruleOptions = activeRules.map(r => ({
@@ -273,7 +255,6 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <TimePicker
                       value={startTime}
                       onChange={setStartTime}
-                      onDone={handleStartTimeDone}
                       onPendingInputChange={isPending => { startTimePendingRef.current = isPending }}
                     />
                   </div>
@@ -294,8 +275,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                   <div className="w-[140px]">
                     <TimePicker
                       value={endTime}
-                      onChange={handleEndTimeChange}
-                      onDone={handleEndTimeDone}
+                      onChange={setEndTime}
                       onPendingInputChange={isPending => { endTimePendingRef.current = isPending }}
                     />
                   </div>

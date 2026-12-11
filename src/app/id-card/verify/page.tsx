@@ -29,7 +29,7 @@ function Verify() {
   if (data) return <CardDetails card={data} />
 
   // The card was checked and refused; anything else means it couldn't be checked.
-  const refused = error instanceof AuthError && (error.code === 'failure' || error.code === 'not_found')
+  const refused = error instanceof AuthError && ['bad_request', 'failure', 'not_found'].includes(error.code)
   if (!refused) return <Message text="We couldn’t check this ID card. Please scan the QR code again." />
   const reason = error.message !== error.code ? error.message : 'This ID card is not valid.'
   return <Message badge={/expired/i.test(reason) ? 'Expired' : 'Not valid'} text={reason} />

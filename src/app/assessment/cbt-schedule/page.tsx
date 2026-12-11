@@ -75,13 +75,6 @@ function CbtScheduleContent() {
     setEndDate(d)
   }
 
-  function handleEndTimeChange(t: string) {
-    setEndTime(t)
-    if (startDate && endDate && startDate === endDate && startTime && t && t <= startTime) {
-      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
-    }
-  }
-
   // Fetch Exam Rules for the dropdown (auth-only unpaged endpoint)
   const { data: activeRules = [], isLoading: rulesLoading } = useExamRulesDropdown()
   const ruleOptions = activeRules.map(r => ({
@@ -329,7 +322,7 @@ function CbtScheduleContent() {
                   />
                 </div>
                 <div className="w-[140px]">
-                  <TimePicker value={endTime} onChange={handleEndTimeChange} />
+                  <TimePicker value={endTime} onChange={setEndTime} />
                 </div>
               </div>
             </div>
