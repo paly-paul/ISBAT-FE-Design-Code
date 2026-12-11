@@ -75,11 +75,22 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
     setEndDate(d)
   }
 
-  function handleEndTimeChange(t: string) {
-    setEndTime(t)
+  function handleEndTimeDone() {
+    const t = endTime
     if (startDate && endDate && startDate === endDate && startTime && t && t <= startTime) {
       setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
     }
+  }
+
+  function handleStartTimeDone() {
+    const t = startTime
+    if (startDate && endDate && startDate === endDate && t && endTime && endTime <= t) {
+      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
+    }
+  }
+
+  function handleEndTimeChange(t: string) {
+    setEndTime(t)
   }
 
   // Fetch Exam Rules for the dropdown (auth-only unpaged endpoint)
@@ -243,7 +254,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={startTime} onChange={setStartTime} />
+                    <TimePicker value={startTime} onChange={setStartTime} onDone={handleStartTimeDone} />
                   </div>
                 </div>
               </div>
@@ -260,7 +271,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={endTime} onChange={handleEndTimeChange} />
+                    <TimePicker value={endTime} onChange={handleEndTimeChange} onDone={handleEndTimeDone} />
                   </div>
                 </div>
               </div>

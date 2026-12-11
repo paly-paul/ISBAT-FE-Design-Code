@@ -12,6 +12,7 @@ interface Props {
   minuteStep?: number // minute column step; typed values can be any minute
   disabled?: boolean
   hasError?: boolean
+  onDone?: () => void
 }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
@@ -54,7 +55,7 @@ function parseTyped(raw: string): string | null {
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1)
 
-export default function TimePicker({ value, onChange, placeholder = 'hh:mm', minuteStep = 1, disabled, hasError }: Props) {
+export default function TimePicker({ value, onChange, placeholder = 'hh:mm', minuteStep = 1, disabled, hasError, onDone }: Props) {
   const [open, setOpen] = useState(false)
   const [display, setDisplay] = useState(toDisplay(value))
   const [error, setError] = useState('')
@@ -208,7 +209,15 @@ export default function TimePicker({ value, onChange, placeholder = 'hh:mm', min
             >
               Now
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onMouseDown={e => e.preventDefault()} onClick={() => setOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setOpen(false)
+                onDone?.()
+              }}
+            >
               Done
             </button>
           </div>
