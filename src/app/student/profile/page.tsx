@@ -1,10 +1,11 @@
 'use client'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ActionMenu } from '@/components/ActionMenu'
 import { StudentLookup } from '@/components/student/StudentLookup'
+import { IdCardQrImage, IdCardQrScan } from '@/components/student/IdCardQr'
 import { StudentTimeline } from '@/components/student/StudentTimeline'
 import { StudentAcademicRecord } from '@/components/student/StudentAcademicRecord'
 import { useStudent, useStudentTimeline, useUpdateStudentPhoto } from '@/hooks/student/useStudents'
@@ -12,12 +13,13 @@ import { ChangePhotoModal } from '@/components/modals/shared/ChangePhotoModal'
 import { PhotoLightbox } from '@/components/PhotoLightbox'
 import { StudentDto, StudentDetailDto, normalizeStudentDetail } from '@/lib/api/student/student'
 import { oneSemesterDiscountInForce } from '@/lib/api/student/studentDiscount'
-import { useIdCard, useIssueOrRenewIdCard, useUpdateIdCardDates, getIdCardQrImageUrl, currentCardIssue } from '@/hooks/student/useIdCards'
+import { useIdCard, useIssueOrRenewIdCard, useUpdateIdCardDates, currentCardIssue } from '@/hooks/student/useIdCards'
 import { useSponsorDetails } from '@/hooks/student/useSponsor'
 import { useDropoutStudents } from '@/hooks/student/useDropoutRejoin'
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { formatDate } from '@/lib/date'
+import { downloadBlob } from '@/lib/downloadBlob'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
@@ -132,6 +134,8 @@ function StudentProfileContent() {
   const [tab, setTab] = useState<TabId>('info')
   const [heroPhotoError, setHeroPhotoError] = useState(false)
   const [idPhotoError, setIdPhotoError] = useState(false)
+  const idCardRef = useRef<HTMLDivElement>(null)
+  const [downloadingCard, setDownloadingCard] = useState(false)
 
   const effectiveStudentGuid = student?.studentGuid ?? studentGuidParam
   const { data: detail, isLoading: isDetailLoading } = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
@@ -396,11 +400,34 @@ function StudentProfileContent() {
     )
   }
 
+  function cardFileName() {
+    const safeId = (student?.studentRegNo || student?.studentNum || 'student').replace(/[^\w.-]+/g, '_')
+    return `ID_Card_${safeId}`
+  }
+
+  // Saves the card preview as an image. There is no card-file endpoint, so the
+  // picture is made here from what's on screen.
+  async function handleDownloadCard() {
+    if (!idCardRef.current || downloadingCard) return
+    setDownloadingCard(true)
+    try {
+      const { toBlob } = await import('html-to-image')
+      // includeQueryParams: without it images are cached by path alone, and
+      // photo links can differ only by their query string.
+      const blob = await toBlob(idCardRef.current, { pixelRatio: 3, includeQueryParams: true })
+      if (!blob) throw new Error('No image')
+      downloadBlob(blob, `${cardFileName()}.png`)
+    } catch {
+      showToast('Could not download the ID card', 'error')
+    } finally {
+      setDownloadingCard(false)
+    }
+  }
+
   function handlePrintCard() {
     // Scopes the print to the card preview only — see .printing-id-card in globals.css.
     const prevTitle = document.title
-    const safeId = (student?.studentRegNo || student?.studentNum || 'student').replace(/[^\w.-]+/g, '_')
-    document.title = `ID_Card_${safeId}`
+    document.title = cardFileName()
     document.body.classList.add('printing-id-card')
     window.addEventListener(
       'afterprint',
@@ -753,8 +780,8 @@ function StudentProfileContent() {
                       <div className="flex gap-2 items-center">
                         <span className="badge badge-blue">Preview</span>
                         {permissions.download && (
-                          <button className="btn btn-neu btn-sm" onClick={() => guard('download', handlePrintCard, 'ID cards')}>
-                            <i className="lni lni-download"></i> Download
+                          <button className="btn btn-neu btn-sm" disabled={downloadingCard} onClick={() => guard('download', () => { void handleDownloadCard() }, 'ID cards')}>
+                            <i className="lni lni-download"></i> {downloadingCard ? 'Downloading…' : 'Download'}
                           </button>
                         )}
                         {permissions.print && (
@@ -764,7 +791,7 @@ function StudentProfileContent() {
                         )}
                       </div>
                     </div>
-                    <div className="id-preview">
+                    <div className="id-preview" ref={idCardRef}>
                       <div className="sp-id-top">
                         <div className="id-logo">ISBAT UNIVERSITY · KAMPALA</div>
                         <span className="mp-idcard-chip" aria-hidden="true"></span>
@@ -788,7 +815,7 @@ function StudentProfileContent() {
                           {MOCK_AUTH ? (
                             <i className="lni lni-checkmark-circle"></i>
                           ) : (
-                            <img src={getIdCardQrImageUrl(student.studentGuid)} alt="ID card QR code" />
+                            <IdCardQrImage key={student.studentGuid} studentGuid={student.studentGuid} fallback={<i className="lni lni-image" title="QR code not available"></i>} />
                           )}
                         </div>
                       </div>
@@ -814,13 +841,13 @@ function StudentProfileContent() {
                   <div className="card-hdr"><div className="card-title"><i className="lni lni-checkmark-circle"></i> QR Verification</div></div>
                   {/* Replaces the old free-text "Physical Barcode" + ESSL device list —
                       neither had a backing field on the real API. The QR endpoint
-                      (GET /students/id-cards/{studentGuid}/qr-image) just encodes the
-                      bare studentGuid, unsigned — it's not a substitute for the ESSL
-                      device workflow, only for the barcode's own verification role. */}
+                      (GET /students/id-cards/{studentGuid}/qr-image) encodes a
+                      link to the public card-verify page — it's not a substitute for the
+                      ESSL device workflow, only for the barcode's own verification role. */}
                   <div className="sp-qr">
                     {MOCK_AUTH
                       ? <div className="sp-qr-mock">QR preview needs a live backend — not available in mock mode.</div>
-                      : <img src={getIdCardQrImageUrl(student.studentGuid)} alt="ID card QR code" />}
+                      : <IdCardQrImage key={student.studentGuid} studentGuid={student.studentGuid} fallback={<div className="sp-qr-mock">QR code not available</div>} />}
                     <div className="sp-qr-body">
                       <dl className="mp-traits sp-qr-facts">
                         <div className="mp-trait"><dt><i className="lni lni-checkmark-circle" aria-hidden="true"></i>Card Status</dt><dd>{currentCard ? 'Issued' : 'Not issued yet'}</dd></div>
@@ -828,7 +855,7 @@ function StudentProfileContent() {
                         <div className="mp-trait"><dt><i className="lni lni-printer" aria-hidden="true"></i>Printed</dt><dd>{currentCard?.issueDate ? formatDate(currentCard.issueDate) : '—'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-calendar" aria-hidden="true"></i>Expiry</dt><dd>{expiryDate ? formatDate(expiryDate) : '—'}</dd></div>
                       </dl>
-                      {!MOCK_AUTH && <div className="sp-qr-note">Scans to this student&apos;s GUID — verify via the scan-result endpoint, not the image alone.</div>}
+                      {!MOCK_AUTH && <IdCardQrScan key={student.studentGuid} studentGuid={student.studentGuid} />}
                     </div>
                   </div>
                   {/* <div className="fg">

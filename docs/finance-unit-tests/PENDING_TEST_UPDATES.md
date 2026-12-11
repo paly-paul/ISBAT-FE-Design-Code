@@ -131,3 +131,26 @@ Source: backend handovers and user requests.
   - Dates with a time show hours and minutes, without seconds.
 - **Docs:** updated 2026-12-10.
 - **Tests:** not updated yet.
+
+## 2026-12-11: Student Profile, ID card QR code
+
+Source: user request and get-qr-scan-result.md.
+
+- **What changed:** a "Verify QR" button calls `GET /students/id-cards/qr/{studentGuid}` and shows the
+  result. A QR image that fails to load shows "QR code not available".
+- **Files:** `src/lib/api/student/idCards.ts`, `src/hooks/student/useIdCards.ts`,
+  `src/components/student/IdCardQr.tsx`, `src/app/student/profile/page.tsx`
+- **Tests to add:** the scan result, its error message, and the image fallback.
+
+## 2026-12-11: Enquiry Followup Master (ADM-110, ADM-111)
+
+Source: backend handover.
+
+- **What changed:** Add Follow-up has a searchable Enquiry dropdown
+  (`GET /admissions/enquiries/dropdown?search=`, from 3 characters). The search box placeholder is now
+  "Search by name, ref, mobile or email…".
+- **Files:** `src/components/modals/admission/NewFollowUpLogModal.tsx`, `src/components/SearchSelect.tsx`,
+  `src/lib/api/admission/enquiry.ts`, `src/hooks/admission/useEnquiries.ts`,
+  `src/app/admission/enquiry-followup-master/page.tsx`
+- **Test to fix:** `tests/admission/pages/EnquiryFollowupMasterPage.test.tsx` uses the old placeholder.
+- **Tests to add:** the enquiry search, picking a result, and saving it.

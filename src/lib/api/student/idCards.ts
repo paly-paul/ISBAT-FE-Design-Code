@@ -129,3 +129,18 @@ export function updateIdCardDates(cardIssueId: string, payload: UpdateIdCardDate
 export function getIdCardQrImageUrl(studentGuid: string): string {
   return `/api/v1/students/id-cards/${studentGuid}/qr-image`
 }
+
+// What scanning the card's QR resolves to (get-qr-scan-result.md).
+export interface IdCardQrScanResult {
+  studentGuid: string
+  studentRegNo: string | null
+  studentName: string | null
+  programName: string | null
+  hasActiveCard: boolean
+  cardExpiryDate: string | null
+  cardStatus: number | null // 0 Active, 1 Expired, 2 Revoked
+}
+
+export function scanIdCardQr(studentGuid: string): Promise<IdCardQrScanResult | null> {
+  return apiGet<IdCardQrScanResult | null>(`/api/v1/students/id-cards/qr/${studentGuid}`)
+}
