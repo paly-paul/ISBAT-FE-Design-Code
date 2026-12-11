@@ -212,6 +212,47 @@ describe('answer-key error UI', () => {
     expect(mocks.resitAnswerKey.mutateAsync).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the user select a course unit first and fills its program and semester', async () => {
+    const sharedUnit = {
+      courseUnitGuid: 'unit-shared',
+      unitCode: 'UNIT-1',
+      unitName: 'Shared Unit',
+      theoryScheduled: true,
+      practicalScheduled: false,
+    }
+    mocks.scheduledUnitsQuery.data = [
+      {
+        ...sharedUnit,
+        programGuid: 'program-a',
+        programName: 'Programme Alpha',
+        semesterGuid: 'semester-a',
+        semesterName: 'Semester Alpha',
+      },
+      {
+        ...sharedUnit,
+        programGuid: 'program-b',
+        programName: 'Programme Beta',
+        semesterGuid: 'semester-b',
+        semesterName: 'Semester Beta',
+      },
+    ]
+
+    const { user } = renderUi(<ResitQuestionPrintPage />)
+
+    await pickOption(user, /Select Course Unit/i, 'UNIT-1 - Shared Unit')
+
+    expect(shownIn('Programme')).toBe('Programme Alpha')
+    expect(shownIn('Semester')).toBe('Semester Alpha')
+    expect(shownIn('Course Unit')).toBe('UNIT-1 - Shared Unit')
+    expect(screen.getByText(/This unit is applied under 2 programs/)).toBeInTheDocument()
+
+    await pickOptionFor(user, 'Programme', 'Programme Beta')
+
+    expect(shownIn('Semester')).toBe('Semester Beta')
+    expect(shownIn('Course Unit')).toBe('UNIT-1 - Shared Unit')
+    expect(screen.getByText(/This unit is applied under 2 programs/)).toBeInTheDocument()
+  })
+
   it('prefills the first program for a shared unit and follows the selected program and semester', async () => {
     const sharedUnit = {
       courseUnitGuid: 'unit-shared',
