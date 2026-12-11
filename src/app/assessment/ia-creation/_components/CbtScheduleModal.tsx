@@ -41,8 +41,10 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
   // Form State
   const [startDate, setStartDate] = useState('')
   const [startTime, setStartTime] = useState('')
+  const startTimePendingRef = useRef(false)
   const [endDate, setEndDate] = useState('')
   const [endTime, setEndTime] = useState('')
+  const endTimePendingRef = useRef(false)
   const [duration, setDuration] = useState<number | ''>(90)
   const [maxMark, setMaxMark] = useState<number | ''>(15)
   const [testType, setTestType] = useState<number>(0)
@@ -109,6 +111,8 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
   // Populate form when data loads
   useEffect(() => {
     if (schedule && isOpen) {
+      startTimePendingRef.current = false
+      endTimePendingRef.current = false
       if (schedule.scheduledStartDateTime) {
         const [d, t] = schedule.scheduledStartDateTime.split('T')
         setStartDate(d)
@@ -144,8 +148,10 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
         // reset form when closed
         setStartDate('')
         setStartTime('')
+        startTimePendingRef.current = false
         setEndDate('')
         setEndTime('')
+        endTimePendingRef.current = false
         setDuration(90)
         setMaxMark(15)
         setTestType(0)
@@ -159,6 +165,10 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
     setFormError(null)
 
     // Validation
+    if (startTimePendingRef.current || endTimePendingRef.current) {
+      setFormError('Please complete or correct the Start and End Time fields.')
+      return
+    }
     if (!startDate || !startTime || !endDate || !endTime) {
       const msg = 'Start and End Date/Time are required'
       setFormError(msg)
@@ -260,7 +270,12 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={startTime} onChange={setStartTime} onDone={handleStartTimeDone} />
+                    <TimePicker
+                      value={startTime}
+                      onChange={setStartTime}
+                      onDone={handleStartTimeDone}
+                      onPendingInputChange={isPending => { startTimePendingRef.current = isPending }}
+                    />
                   </div>
                 </div>
               </div>
@@ -277,7 +292,12 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={endTime} onChange={handleEndTimeChange} onDone={handleEndTimeDone} />
+                    <TimePicker
+                      value={endTime}
+                      onChange={handleEndTimeChange}
+                      onDone={handleEndTimeDone}
+                      onPendingInputChange={isPending => { endTimePendingRef.current = isPending }}
+                    />
                   </div>
                 </div>
               </div>

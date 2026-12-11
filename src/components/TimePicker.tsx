@@ -13,6 +13,7 @@ interface Props {
   disabled?: boolean
   hasError?: boolean
   onDone?: () => void
+  onPendingInputChange?: (isPending: boolean) => void
 }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
@@ -53,9 +54,22 @@ function parseTyped(raw: string): string | null {
   return `${pad(h)}:${pad(min)}`
 }
 
+function isIncompleteTypedTime(raw: string): boolean {
+  return /^\d{1,2}[:.]\d?(?:\s*(?:am|pm|a|p)?)?$/i.test(raw.trim())
+}
+
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1)
 
-export default function TimePicker({ value, onChange, placeholder = 'hh:mm', minuteStep = 1, disabled, hasError, onDone }: Props) {
+export default function TimePicker({
+  value,
+  onChange,
+  placeholder = 'hh:mm',
+  minuteStep = 1,
+  disabled,
+  hasError,
+  onDone,
+  onPendingInputChange,
+}: Props) {
   const [open, setOpen] = useState(false)
   const [display, setDisplay] = useState(toDisplay(value))
   const [error, setError] = useState('')
@@ -123,13 +137,19 @@ export default function TimePicker({ value, onChange, placeholder = 'hh:mm', min
     const min = part.m ?? t?.m ?? 0
     const h = (h12 % 12) + (mer === 'PM' ? 12 : 0)
     setError('')
+    onPendingInputChange?.(false)
     onChange(`${pad(h)}:${pad(min)}`)
   }
 
   function commitTyped() {
     const parsed = parseTyped(display)
-    if (parsed === null) { setError('Enter a time like 09:30 AM'); return }
+    if (parsed === null) {
+      onPendingInputChange?.(true)
+      if (!isIncompleteTypedTime(display)) setError('Enter a time like 09:30 AM')
+      return
+    }
     setError('')
+    onPendingInputChange?.(false)
     if (parsed !== (value ?? '')) onChange(parsed)
     else setDisplay(toDisplay(value))
   }
@@ -143,7 +163,11 @@ export default function TimePicker({ value, onChange, placeholder = 'hh:mm', min
           placeholder={placeholder}
           value={display}
           disabled={disabled}
-          onChange={e => setDisplay(e.target.value)}
+          onChange={e => {
+            setDisplay(e.target.value)
+            setError('')
+            onPendingInputChange?.(parseTyped(e.target.value) === null)
+          }}
           onBlur={commitTyped}
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
           onFocus={() => setOpen(false)}
@@ -205,7 +229,12 @@ export default function TimePicker({ value, onChange, placeholder = 'hh:mm', min
               type="button"
               className="text-[13px] text-[#3a6bc9] hover:underline"
               onMouseDown={e => e.preventDefault()}
-              onClick={() => { const n = new Date(); onChange(`${pad(n.getHours())}:${pad(n.getMinutes())}`) }}
+              onClick={() => {
+                const n = new Date()
+                setError('')
+                onPendingInputChange?.(false)
+                onChange(`${pad(n.getHours())}:${pad(n.getMinutes())}`)
+              }}
             >
               Now
             </button>

@@ -30,13 +30,14 @@ interface FormatState {
 }
 
 // Toolbar dropdown choices. Text in anything else shows as "Default".
-const FONTS = [
+const FONT_OPTIONS = [
   { value: 'Arial', label: 'Arial' },
   { value: 'Times New Roman', label: 'Times' },
   { value: 'Courier New', label: 'Courier' },
   { value: 'Inter', label: 'Inter' },
   { value: 'Georgia', label: 'Georgia' },
 ]
+
 const FONT_SIZES = [
   { value: '1', label: '1 (Small)' },
   { value: '2', label: '2 (Normal)' },
@@ -44,6 +45,38 @@ const FONT_SIZES = [
   { value: '4', label: '4 (Large)' },
   { value: '5', label: '5 (Extra Large)' },
 ]
+
+function getSelectionElement(editor: HTMLElement, node: Node, offset: number): HTMLElement {
+  let target = node
+  if (node.nodeType === Node.ELEMENT_NODE && node.childNodes.length > 0) {
+    target = node.childNodes[offset] ?? node.childNodes[offset - 1] ?? node
+  }
+
+  const element = target.nodeType === Node.TEXT_NODE
+    ? target.parentElement
+    : target as HTMLElement
+
+  return element && editor.contains(element) ? element : editor
+}
+
+function normalizeFontFamily(value: string): string {
+  const family = value.replace(/['"]/g, '').split(',')[0].trim()
+  const matchingOption = FONT_OPTIONS.find(option => option.value.toLowerCase() === family.toLowerCase())
+  return matchingOption?.value ?? ''
+}
+
+function normalizeFontSize(value: string): string {
+  const legacySize = value.trim()
+  if (/^[1-7]$/.test(legacySize)) return String(Math.min(Number(legacySize), 5))
+
+  const pixels = Number.parseFloat(legacySize)
+  if (!Number.isFinite(pixels)) return ''
+  if (pixels <= 11.5) return '1'
+  if (pixels <= 14.5) return '2'
+  if (pixels <= 17) return '3'
+  if (pixels <= 21) return '4'
+  return '5'
+}
 
 /**
  * Trims leading/trailing blank space and empty trailing lines from editor HTML
@@ -266,40 +299,68 @@ export function RichTextEditor({
     }
   }, [value])
 
-  // Update active format state based on current caret selection
+  // Update active format state based on the selection focus (the caret or the
+  // end of a text selection), using computed styles so inherited formatting counts.
   const updateActiveFormats = useCallback(() => {
-    if (typeof document === 'undefined') return
-    try {
-      // Outside the editor (e.g. after clicking another field) the browser
-      // would report that field's formatting, so keep what's showing.
-      const sel = window.getSelection()
-      if (!sel || sel.rangeCount === 0 || !editorRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer)) return
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    const focusNode = selection?.focusNode
 
-      // The browser's own answer, rather than reading the surrounding tags: it
-      // also knows a font picked with nothing selected, before any typing.
-      const family = document.queryCommandValue('fontName').replace(/['"]/g, '').split(',')[0].trim().toLowerCase()
-      const size = document.queryCommandValue('fontSize')
+    if (!editor || !focusNode || !editor.contains(focusNode)) return
 
-      setActiveFormats({
-        bold: document.queryCommandState('bold'),
-        italic: document.queryCommandState('italic'),
-        underline: document.queryCommandState('underline'),
-        strikeThrough: document.queryCommandState('strikeThrough'),
-        subscript: document.queryCommandState('subscript'),
-        superscript: document.queryCommandState('superscript'),
-        justifyLeft: document.queryCommandState('justifyLeft'),
-        justifyCenter: document.queryCommandState('justifyCenter'),
-        justifyRight: document.queryCommandState('justifyRight'),
-        justifyFull: document.queryCommandState('justifyFull'),
-        insertUnorderedList: document.queryCommandState('insertUnorderedList'),
-        insertOrderedList: document.queryCommandState('insertOrderedList'),
-        fontName: FONTS.find(f => f.value.toLowerCase() === family)?.value ?? '',
-        fontSize: FONT_SIZES.some(f => f.value === size) ? size : '',
-      })
-    } catch {
-      // Ignore if document queryCommandState is unsupported in current environment
+    const element = getSelectionElement(editor, focusNode, selection.focusOffset)
+    const computedStyle = window.getComputedStyle(element)
+    let currentFontName = normalizeFontFamily(computedStyle.fontFamily)
+    let currentFontSize = normalizeFontSize(computedStyle.fontSize)
+
+    if (element.tagName === 'FONT') {
+      const fontElement = element as HTMLFontElement
+      if (fontElement.face) currentFontName = normalizeFontFamily(fontElement.face)
+      if (fontElement.size) currentFontSize = normalizeFontSize(fontElement.size)
     }
+
+    // With just a caret, use the browser's own answer: it also knows a font
+    // or size picked with nothing selected, before any typing.
+    if (selection.isCollapsed && typeof document.queryCommandValue === 'function') {
+      try {
+        currentFontName = normalizeFontFamily(document.queryCommandValue('fontName'))
+        currentFontSize = normalizeFontSize(document.queryCommandValue('fontSize'))
+      } catch {
+        // Some browsers do not support querying the active font.
+      }
+    }
+
+    const queryCommandState = (command: string) => {
+      if (typeof document.queryCommandState !== 'function') return false
+      try {
+        return document.queryCommandState(command)
+      } catch {
+        return false
+      }
+    }
+
+    setActiveFormats({
+      bold: queryCommandState('bold'),
+      italic: queryCommandState('italic'),
+      underline: queryCommandState('underline'),
+      strikeThrough: queryCommandState('strikeThrough'),
+      subscript: queryCommandState('subscript'),
+      superscript: queryCommandState('superscript'),
+      justifyLeft: queryCommandState('justifyLeft'),
+      justifyCenter: queryCommandState('justifyCenter'),
+      justifyRight: queryCommandState('justifyRight'),
+      justifyFull: queryCommandState('justifyFull'),
+      insertUnorderedList: queryCommandState('insertUnorderedList'),
+      insertOrderedList: queryCommandState('insertOrderedList'),
+      fontName: currentFontName,
+      fontSize: currentFontSize,
+    })
   }, [])
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', updateActiveFormats)
+    return () => document.removeEventListener('selectionchange', updateActiveFormats)
+  }, [updateActiveFormats])
 
   // Execute formatting command without losing focus or resetting caret selection
   const executeCommand = (cmd: string, val: string | undefined = undefined) => {
@@ -703,7 +764,7 @@ export function RichTextEditor({
               title="Font Family"
             >
               <option value="" disabled hidden>Default</option>
-              {FONTS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+              {FONT_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
 
