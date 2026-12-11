@@ -11,6 +11,7 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
 
 interface CwScheduleModalProps {
   isOpen: boolean
@@ -31,10 +32,12 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const modalBodyRef = useRef<HTMLDivElement | null>(null)
   const [saved, setSaved] = useState(false)
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false)
 
   // Fetch current schedule
   const { data: schedule, isLoading } = useIaCwSchedule(courseworkGuid)
   const updateMut = useUpdateIaCwSchedule(courseworkGuid || '')
+  const isPublished = schedule?.publishStatus === 1
 
   // Form State
   const [startDate, setStartDate] = useState('')
@@ -127,29 +130,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
     }
   }, [schedule, isOpen])
 
-  async function handleSave() {
-    if (!courseworkGuid) return
-    setFormError(null)
-
-    // Validation
-    if (!startDate || !startTime || !endDate || !endTime) {
-      const msg = 'Start and End Date/Time are required'
-      setFormError(msg)
-      return
-    }
-    const startDt = new Date(`${startDate}T${startTime}`)
-    const endDt = new Date(`${endDate}T${endTime}`)
-    
-    if (endDt <= startDt) {
-      const msg = 'End Date/Time must be after Start Date/Time'
-      setFormError(msg)
-      return
-    }
-    if (!examRuleGuid) {
-      const msg = 'Exam rule is required.'
-      setFormError(msg)
-      return
-    }
+  async function persistSchedule() {
     const effectiveMaxMark = typeof maxMark === 'number' && maxMark > 0 ? maxMark : (schedule?.maxMark && schedule.maxMark > 0 ? schedule.maxMark : 15)
 
     try {
@@ -166,6 +147,33 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
       const errorMsg = extractApiErrorMessage(err, 'Failed to save schedule.')
       setFormError(errorMsg)
     }
+  }
+
+  async function handleSave() {
+    if (!courseworkGuid || isPublished) return
+    setFormError(null)
+
+    if (!startDate || !startTime || !endDate || !endTime) {
+      setFormError('Start and End Date/Time are required')
+      return
+    }
+    const startDt = new Date(`${startDate}T${startTime}`)
+    const endDt = new Date(`${endDate}T${endTime}`)
+
+    if (endDt <= startDt) {
+      setFormError('End Date/Time must be after Start Date/Time')
+      return
+    }
+    if (!examRuleGuid) {
+      setFormError('Exam rule is required.')
+      return
+    }
+    if (publishStatus === 1 && !isPublished) {
+      setPublishConfirmationOpen(true)
+      return
+    }
+
+    await persistSchedule()
   }
 
   if (!isOpen) return null
@@ -205,6 +213,11 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                 </div>
               </div>
             )}
+            {isPublished && (
+              <div role="status" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                Published - locked
+              </div>
+            )}
 
             <div className="space-y-5">
               {/* Dates */}
@@ -216,13 +229,14 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <DatePicker 
                         value={startDate} 
                         onChange={handleStartDateChange} 
+                        disabled={isPublished}
                         minYmd={getTodayYmd()} 
                         rangeMessage="Before date is not possible"
                         onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                       />
                     </div>
                     <div className="w-[120px] shrink-0">
-                      <TimePicker value={startTime} onChange={setStartTime} />
+                      <TimePicker value={startTime} onChange={setStartTime} disabled={isPublished} />
                     </div>
                   </div>
                 </div>
@@ -234,13 +248,14 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <DatePicker 
                         value={endDate} 
                         onChange={handleEndDateChange} 
+                        disabled={isPublished}
                         minYmd={startDate || getTodayYmd()} 
                         rangeMessage="Before date is not possible"
                         onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                       />
                     </div>
                     <div className="w-[120px] shrink-0">
-                      <TimePicker value={endTime} onChange={handleEndTimeChange} />
+                      <TimePicker value={endTime} onChange={handleEndTimeChange} disabled={isPublished} />
                     </div>
                   </div>
                 </div>
@@ -255,6 +270,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                   step="0.01"
                   className="ctrl w-full mt-1"
                   value={maxMark}
+                  disabled={isPublished}
                   onChange={e => setMaxMark(e.target.value === '' ? '' : Number(e.target.value))}
                 />
               </div>
@@ -268,6 +284,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <input
                         type="radio"
                         name="courseworkType"
+                        disabled={isPublished}
                         checked={courseworkType === 0}
                         onChange={() => setCourseworkType(0)}
                       />
@@ -277,6 +294,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <input
                         type="radio"
                         name="courseworkType"
+                        disabled={isPublished}
                         checked={courseworkType === 1}
                         onChange={() => setCourseworkType(1)}
                       />
@@ -292,6 +310,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <input
                         type="radio"
                         name="cwPublishStatus"
+                        disabled={isPublished}
                         checked={publishStatus === 0}
                         onChange={() => setPublishStatus(0)}
                       />
@@ -301,6 +320,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                       <input
                         type="radio"
                         name="cwPublishStatus"
+                        disabled={isPublished}
                         checked={publishStatus === 1}
                         onChange={() => setPublishStatus(1)}
                       />
@@ -317,6 +337,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                   <button 
                     className="text-[13px] text-[#3a6bc9] hover:underline" 
                     onClick={() => setLookupOpen(true)}
+                    disabled={isPublished}
                   >
                     View Rule Details
                   </button>
@@ -327,7 +348,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                   onChange={val => setExamRuleGuid(val)}
                   placeholder={rulesLoading ? "Loading rules..." : "Select Exam Rule..."}
                   className="w-full mt-1"
-                  disabled={isLoading || rulesLoading}
+                  disabled={isLoading || rulesLoading || isPublished}
                 />
               </div>
             </div>
@@ -348,9 +369,9 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                 <button
                   className="btn btn-primary"
                   onClick={handleSave}
-                  disabled={updateMut.isPending || isLoading}
+                  disabled={updateMut.isPending || isLoading || isPublished}
                 >
-                  {updateMut.isPending ? 'Saving...' : 'Save Schedule'}
+                  {isPublished ? 'Published - locked' : updateMut.isPending ? 'Saving...' : 'Save Schedule'}
                 </button>
                 )}
               </div>
@@ -370,6 +391,15 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
         onClose={() => setLookupOpen(false)} 
         onSelect={guid => setExamRuleGuid(guid)} 
         selectedGuid={examRuleGuid}
+      />
+      <PublishScheduleConfirmationModal
+        isOpen={publishConfirmationOpen}
+        onClose={() => setPublishConfirmationOpen(false)}
+        onConfirm={() => {
+          setPublishConfirmationOpen(false)
+          void persistSchedule()
+        }}
+        isSubmitting={updateMut.isPending}
       />
     </div>
   )

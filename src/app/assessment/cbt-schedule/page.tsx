@@ -12,6 +12,7 @@ import { useExamRulesDropdown } from '@/hooks/assessment/useExamRules'
 import Link from 'next/link'
 import { ExamRuleLookupModal } from '@/app/assessment/ia-creation/_components/ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
 
 function getTodayYmd(): string {
   const now = new Date()
@@ -33,9 +34,11 @@ function CbtScheduleContent() {
 
   const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false)
 
   // Fetch current schedule
   const { data: schedule, isLoading, isError: loadFailed, error: loadError } = useIaTestSchedule(testGuid)
+  const isPublished = schedule?.publishStatus === 1
   const [ruleError, setRuleError] = useState<string | null>(null)
   const [testMissing, setTestMissing] = useState(false)
   const [lookupOpen, setLookupOpen] = useState(false)
@@ -117,17 +120,51 @@ function CbtScheduleContent() {
     }
   }, [schedule])
 
-  async function handleSave() {
-    if (!testGuid) return
+  async function persistSchedule() {
+    try {
+      await updateMut.mutateAsync({
+        scheduledStartDateTime: `${startDate}T${startTime}:00`,
+        scheduledEndDateTime: `${endDate}T${endTime}:00`,
+        durationMinutes: Number(duration),
+        maxMark: Number(maxMark),
+        testType,
+        publishStatus,
+        examRuleGuid,
+      })
+      setSuccessPopup({
+        title: 'CBT Scheduled!',
+        subtitle: 'CBT Scheduled successfully.',
+      })
+    } catch (err: any) {
+      const msg: string = extractApiErrorMessage(err, 'Failed to save the schedule.')
+      const aboutRule = /rule/i.test(msg)
+      if (err?.code === 'not_found' && aboutRule) {
+        setExamRuleGuid('')
+        setRuleError(msg || 'The selected exam rule no longer exists. Pick another one.')
+      } else if (err?.code === 'not_found') {
+        setTestMissing(true)
+        setFailurePopup({ title: 'Class Test Not Found', subtitle: msg || 'This class test no longer exists.' })
+      } else if (err?.code === 'bad_request' && aboutRule) {
+        setRuleError(msg)
+      } else if (err?.code === 'validation_error') {
+        const all: string[] = err?.errors?.length ? err.errors : [msg || 'Validation failed. Check your inputs.']
+        setFailurePopup({ title: 'Validation Failed', subtitle: all.join(' ') })
+      } else {
+        setFailurePopup({ title: 'Save Failed', subtitle: msg || 'Failed to save the schedule.' })
+      }
+    }
+  }
 
-    // Validation
+  async function handleSave() {
+    if (!testGuid || isPublished) return
+
     if (!startDate || !startTime || !endDate || !endTime) {
       setFailurePopup({ title: 'Validation Error', subtitle: 'Start and End Date/Time are required' })
       return
     }
     const startDt = new Date(`${startDate}T${startTime}`)
     const endDt = new Date(`${endDate}T${endTime}`)
-    
+
     if (endDt <= startDt) {
       setFailurePopup({ title: 'Validation Error', subtitle: 'End Date/Time must be after Start Date/Time' })
       return
@@ -149,42 +186,12 @@ function CbtScheduleContent() {
       setFailurePopup({ title: 'Validation Error', subtitle: 'Exam rule is required.' })
       return
     }
-
-    try {
-      await updateMut.mutateAsync({
-        scheduledStartDateTime: `${startDate}T${startTime}:00`,
-        scheduledEndDateTime: `${endDate}T${endTime}:00`,
-        durationMinutes: Number(duration),
-        maxMark: Number(maxMark),
-        testType,
-        publishStatus,
-        examRuleGuid,
-      })
-      setSuccessPopup({
-        title: 'CBT Scheduled!',
-        subtitle: 'CBT Scheduled successfully.',
-      })
-    } catch (err: any) {
-      const msg: string = extractApiErrorMessage(err, 'Failed to save the schedule.')
-      const aboutRule = /rule/i.test(msg)
-      if (err?.code === 'not_found' && aboutRule) {
-        // The picked rule no longer exists: clear it and ask for a re-pick.
-        setExamRuleGuid('')
-        setRuleError(msg || 'The selected exam rule no longer exists. Pick another one.')
-      } else if (err?.code === 'not_found') {
-        // The test itself is gone (deleted/changed since the grid loaded).
-        setTestMissing(true)
-        setFailurePopup({ title: 'Class Test Not Found', subtitle: msg || 'This class test no longer exists.' })
-      } else if (err?.code === 'bad_request' && aboutRule) {
-        // "Exam rule is not active" → inline on the rule field.
-        setRuleError(msg)
-      } else if (err?.code === 'validation_error') {
-        const all: string[] = err?.errors?.length ? err.errors : [msg || 'Validation failed. Check your inputs.']
-        setFailurePopup({ title: 'Validation Failed', subtitle: all.join(' ') })
-      } else {
-        setFailurePopup({ title: 'Save Failed', subtitle: msg || 'Failed to save the schedule.' })
-      }
+    if (publishStatus === 1 && !isPublished) {
+      setPublishConfirmationOpen(true)
+      return
     }
+
+    await persistSchedule()
   }
 
   // Update-only page: a testGuid that doesn't resolve is an error, not a
@@ -258,9 +265,9 @@ function CbtScheduleContent() {
           <button
             className="btn btn-primary btn-sm flex items-center gap-1.5"
             onClick={handleSave}
-            disabled={updateMut.isPending || isLoading}
+            disabled={updateMut.isPending || isLoading || isPublished}
           >
-            {updateMut.isPending ? 'Saving...' : '+ Schedule CBT'}
+            {isPublished ? 'Published - locked' : updateMut.isPending ? 'Saving...' : '+ Schedule CBT'}
           </button>
         </div>
       </div>
@@ -279,6 +286,11 @@ function CbtScheduleContent() {
           <div className="leading-relaxed">
             <span className="font-semibold text-amber-950">Notice:</span> Please ensure the question paper is uploaded before scheduling the exam.
           </div>
+          {isPublished && (
+            <div role="status" className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+              Published - locked
+            </div>
+          )}
         </div>
 
         {loadFailed && (
@@ -299,13 +311,14 @@ function CbtScheduleContent() {
                   <DatePicker 
                     value={startDate} 
                     onChange={handleStartDateChange} 
+                    disabled={isPublished}
                     minYmd={getTodayYmd()} 
                     rangeMessage="Before date is not possible"
                     onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                   />
                 </div>
                 <div className="w-[140px]">
-                  <TimePicker value={startTime} onChange={setStartTime} />
+                  <TimePicker value={startTime} onChange={setStartTime} disabled={isPublished} />
                 </div>
               </div>
             </div>
@@ -316,13 +329,14 @@ function CbtScheduleContent() {
                   <DatePicker 
                     value={endDate} 
                     onChange={handleEndDateChange} 
+                    disabled={isPublished}
                     minYmd={startDate || getTodayYmd()} 
                     rangeMessage="Before date is not possible"
                     onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                   />
                 </div>
                 <div className="w-[140px]">
-                  <TimePicker value={endTime} onChange={setEndTime} />
+                  <TimePicker value={endTime} onChange={setEndTime} disabled={isPublished} />
                 </div>
               </div>
             </div>
@@ -336,6 +350,7 @@ function CbtScheduleContent() {
                 step="0.01"
                 className="ctrl w-full"
                 value={maxMark}
+                disabled={isPublished}
                 onChange={e => setMaxMark(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </div>
@@ -346,6 +361,7 @@ function CbtScheduleContent() {
                 min="1"
                 className="ctrl w-full"
                 value={duration}
+                disabled={isPublished}
                 onChange={e => setDuration(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </div>
@@ -358,6 +374,7 @@ function CbtScheduleContent() {
                   <input
                     type="radio"
                     name="testType"
+                    disabled={isPublished}
                     checked={testType === 0}
                     onChange={() => setTestType(0)}
                   />
@@ -367,6 +384,7 @@ function CbtScheduleContent() {
                   <input
                     type="radio"
                     name="testType"
+                    disabled={isPublished}
                     checked={testType === 1}
                     onChange={() => setTestType(1)}
                   />
@@ -382,6 +400,7 @@ function CbtScheduleContent() {
                   <input
                     type="radio"
                     name="publishStatus"
+                    disabled={isPublished}
                     checked={publishStatus === 0}
                     onChange={() => setPublishStatus(0)}
                   />
@@ -391,6 +410,7 @@ function CbtScheduleContent() {
                   <input
                     type="radio"
                     name="publishStatus"
+                    disabled={isPublished}
                     checked={publishStatus === 1}
                     onChange={() => setPublishStatus(1)}
                   />
@@ -409,9 +429,9 @@ function CbtScheduleContent() {
                 onChange={val => { setExamRuleGuid(val); setRuleError(null) }}
                 placeholder={rulesLoading ? "Loading rules..." : "Select Exam Rule..."}
                 className="flex-1 min-w-0"
-                disabled={isLoading || rulesLoading}
+                disabled={isLoading || rulesLoading || isPublished}
               />
-              <button type="button" className="btn btn-neu" onClick={() => setLookupOpen(true)} disabled={isLoading} title="Search exam rules" aria-label="Search exam rules">
+              <button type="button" className="btn btn-neu" onClick={() => setLookupOpen(true)} disabled={isLoading || isPublished} title="Search exam rules" aria-label="Search exam rules">
                 <i className="lni lni-search-alt"></i>
               </button>
             </div>
@@ -447,6 +467,15 @@ function CbtScheduleContent() {
           onClose={() => setFailurePopup(null)}
         />
       )}
+      <PublishScheduleConfirmationModal
+        isOpen={publishConfirmationOpen}
+        onClose={() => setPublishConfirmationOpen(false)}
+        onConfirm={() => {
+          setPublishConfirmationOpen(false)
+          void persistSchedule()
+        }}
+        isSubmitting={updateMut.isPending}
+      />
     </div>
   )
 }

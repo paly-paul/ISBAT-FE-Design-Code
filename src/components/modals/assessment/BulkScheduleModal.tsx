@@ -17,6 +17,7 @@ import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
 
 // The CW / Class Test / CA / Mock window is held as one "YYYY-MM-DDTHH:mm" string;
 // these split it for the separate date and time pickers and join it back.
@@ -158,6 +159,7 @@ export function BulkScheduleModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [savedInfo, setSavedInfo] = useState<{ title: string; subtitle: string } | null>(null)
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false)
 
   // 1. Fetch Exam Rules once via auth-only unpaged dropdown
   useEffect(() => {
@@ -323,50 +325,9 @@ export function BulkScheduleModal({
     )
   }
 
-  // 3. Handle Form Submission
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function executeUpdate() {
     if (!scope) return
-
-    setSubmitError(null)
-    setPreviewError(null)
-
-    // Validation
-    if (scheduleType === 'UE') {
-      if (!examDate) {
-        setSubmitError('Exam date is required.')
-        return
-      }
-      if (!startTime || !endTime) {
-        setSubmitError('Start and end times are required.')
-        return
-      }
-      if (startTime >= endTime) {
-        setSubmitError('End time must be after start time.')
-        return
-      }
-    } else {
-      if (!isCompleteDateTime(startDateTime) || !isCompleteDateTime(endDateTime)) {
-        setSubmitError('Scheduled start and end dates/times are required.')
-        return
-      }
-      if (new Date(startDateTime) >= new Date(endDateTime)) {
-        setSubmitError('Scheduled end date/time must be after start date/time.')
-        return
-      }
-    }
-
-      if (scheduleType !== 'MOCK' && maxMark < 0) {
-      setSubmitError('Maximum mark cannot be negative.')
-      return
-    }
-    if (!selectedExamRuleGuid) {
-      setSubmitError('Exam rule is required.')
-      return
-    }
-
     setIsSubmitting(true)
-
     try {
       const baseParams = {
         academicIntakeGuid: scope.intakeGuid,
@@ -390,7 +351,7 @@ export function BulkScheduleModal({
             examRuleGuid: selectedExamRuleGuid,
           }
         )
-        updatedCount = res.data ?? 1
+        updatedCount = res.data
         resMessage = res.message || `${updatedCount} Coursework record(s) scheduled successfully.`
       } else if (scheduleType === 'CA') {
         const res = await updateBulkCwSchedule(
@@ -419,7 +380,7 @@ export function BulkScheduleModal({
             examRuleGuid: selectedExamRuleGuid,
           }
         )
-        updatedCount = res.data ?? 1
+        updatedCount = res.data
         resMessage = res.message || `${updatedCount} Class Test record(s) scheduled successfully.`
       } else if (scheduleType === 'UE') {
         const res = await updateBulkUeSchedule(
@@ -462,9 +423,58 @@ export function BulkScheduleModal({
     }
   }
 
+  // 3. Handle Form Submission
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!scope) return
+
+    setSubmitError(null)
+    setPreviewError(null)
+
+    if (scheduleType === 'UE') {
+      if (!examDate) {
+        setSubmitError('Exam date is required.')
+        return
+      }
+      if (!startTime || !endTime) {
+        setSubmitError('Start and end times are required.')
+        return
+      }
+      if (startTime >= endTime) {
+        setSubmitError('End time must be after start time.')
+        return
+      }
+    } else {
+      if (!isCompleteDateTime(startDateTime) || !isCompleteDateTime(endDateTime)) {
+        setSubmitError('Scheduled start and end dates/times are required.')
+        return
+      }
+      if (new Date(startDateTime) >= new Date(endDateTime)) {
+        setSubmitError('Scheduled end date/time must be after start date/time.')
+        return
+      }
+    }
+
+    if (scheduleType !== 'MOCK' && maxMark < 0) {
+      setSubmitError('Maximum mark cannot be negative.')
+      return
+    }
+    if (!selectedExamRuleGuid) {
+      setSubmitError('Exam rule is required.')
+      return
+    }
+    if ((scheduleType === 'CW' || scheduleType === 'CLASS_TEST') && publishStatus === 1) {
+      setPublishConfirmationOpen(true)
+      return
+    }
+
+    await executeUpdate()
+  }
+
   const termLabel = scope.term === 1 ? 'Term 1' : scope.term === 2 ? 'Term 2' : 'Both (Term 1 & 2)'
 
   return (
+    <>
     <div className="modal-overlay open" style={{ zIndex: 650 }}>
       <div
         className="modal modal-md flex flex-col"
@@ -823,5 +833,15 @@ export function BulkScheduleModal({
         </form>
       </div>
     </div>
+    <PublishScheduleConfirmationModal
+      isOpen={publishConfirmationOpen}
+      onClose={() => setPublishConfirmationOpen(false)}
+      onConfirm={() => {
+        setPublishConfirmationOpen(false)
+        void executeUpdate()
+      }}
+      isSubmitting={isSubmitting}
+    />
+    </>
   )
 }

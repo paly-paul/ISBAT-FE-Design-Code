@@ -11,6 +11,7 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
 
 interface CbtScheduleModalProps {
   isOpen: boolean
@@ -33,10 +34,12 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const modalBodyRef = useRef<HTMLDivElement | null>(null)
   const [saved, setSaved] = useState(false)
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false)
 
   // Fetch current schedule
   const { data: schedule, isLoading } = useIaTestSchedule(testGuid)
   const updateMut = useUpdateIaTestSchedule(testGuid || '')
+  const isPublished = schedule?.publishStatus === 1
 
   // Form State
   const [startDate, setStartDate] = useState('')
@@ -142,38 +145,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
     }
   }, [schedule, isOpen])
 
-  async function handleSave() {
-    if (!testGuid) return
-    setFormError(null)
-
-    // Validation
-    if (startTimePendingRef.current || endTimePendingRef.current) {
-      setFormError('Please complete or correct the Start and End Time fields.')
-      return
-    }
-    if (!startDate || !startTime || !endDate || !endTime) {
-      const msg = 'Start and End Date/Time are required'
-      setFormError(msg)
-      return
-    }
-    const startDt = new Date(`${startDate}T${startTime}`)
-    const endDt = new Date(`${endDate}T${endTime}`)
-    
-    if (endDt <= startDt) {
-      const msg = 'End Date/Time must be after Start Date/Time'
-      setFormError(msg)
-      return
-    }
-    if (duration === '' || duration <= 0) {
-      const msg = 'Duration must be greater than 0'
-      setFormError(msg)
-      return
-    }
-    if (!examRuleGuid) {
-      const msg = 'Exam rule is required.'
-      setFormError(msg)
-      return
-    }
+  async function persistSchedule() {
     const effectiveMaxMark = typeof maxMark === 'number' && maxMark > 0 ? maxMark : (schedule?.maxMark && schedule.maxMark > 0 ? schedule.maxMark : 15)
 
     try {
@@ -191,6 +163,41 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
       const errorMsg = extractApiErrorMessage(err, 'Failed to save schedule.')
       setFormError(errorMsg)
     }
+  }
+
+  async function handleSave() {
+    if (!testGuid || isPublished) return
+    setFormError(null)
+
+    if (startTimePendingRef.current || endTimePendingRef.current) {
+      setFormError('Please complete or correct the Start and End Time fields.')
+      return
+    }
+    if (!startDate || !startTime || !endDate || !endTime) {
+      setFormError('Start and End Date/Time are required')
+      return
+    }
+    const startDt = new Date(`${startDate}T${startTime}`)
+    const endDt = new Date(`${endDate}T${endTime}`)
+
+    if (endDt <= startDt) {
+      setFormError('End Date/Time must be after Start Date/Time')
+      return
+    }
+    if (duration === '' || duration <= 0) {
+      setFormError('Duration must be greater than 0')
+      return
+    }
+    if (!examRuleGuid) {
+      setFormError('Exam rule is required.')
+      return
+    }
+    if (publishStatus === 1 && !isPublished) {
+      setPublishConfirmationOpen(true)
+      return
+    }
+
+    await persistSchedule()
   }
 
   if (!isOpen) return null
@@ -228,6 +235,11 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     {unitCode} — {unitName}
                 </div>
             </div>
+            {isPublished && (
+              <div role="status" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                Published - locked
+              </div>
+            )}
 
             {/* ASM-045: Notice to upload question paper before scheduling */}
             <div className="mb-6 p-3.5 bg-amber-50/90 border border-amber-200 rounded-lg flex items-start gap-3 text-xs text-amber-900 shadow-xs">
@@ -246,6 +258,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <DatePicker 
                       value={startDate} 
                       onChange={handleStartDateChange} 
+                      disabled={isPublished}
                       minYmd={minStartYmd} 
                       rangeMessage="Before date is not possible"
                       onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
@@ -255,6 +268,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <TimePicker
                       value={startTime}
                       onChange={setStartTime}
+                      disabled={isPublished}
                       onPendingInputChange={isPending => { startTimePendingRef.current = isPending }}
                     />
                   </div>
@@ -267,6 +281,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <DatePicker 
                       value={endDate} 
                       onChange={handleEndDateChange} 
+                      disabled={isPublished}
                       minYmd={minEndYmd} 
                       rangeMessage="Before date is not possible"
                       onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
@@ -276,6 +291,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <TimePicker
                       value={endTime}
                       onChange={setEndTime}
+                      disabled={isPublished}
                       onPendingInputChange={isPending => { endTimePendingRef.current = isPending }}
                     />
                   </div>
@@ -291,6 +307,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                   step="0.01"
                   className="ctrl w-full mt-1"
                   value={maxMark}
+                  disabled={isPublished}
                   onChange={e => setMaxMark(e.target.value === '' ? '' : Number(e.target.value))}
                 />
               </div>
@@ -301,6 +318,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                   min="1"
                   className="ctrl w-full mt-1"
                   value={duration}
+                  disabled={isPublished}
                   onChange={e => setDuration(e.target.value === '' ? '' : Number(e.target.value))}
                 />
               </div>
@@ -313,6 +331,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <input
                       type="radio"
                       name="testType"
+                      disabled={isPublished}
                       checked={testType === 0}
                       onChange={() => setTestType(0)}
                     />
@@ -322,6 +341,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <input
                       type="radio"
                       name="testType"
+                      disabled={isPublished}
                       checked={testType === 1}
                       onChange={() => setTestType(1)}
                     />
@@ -338,6 +358,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <input
                       type="radio"
                       name="publishStatus"
+                      disabled={isPublished}
                       checked={publishStatus === 0}
                       onChange={() => setPublishStatus(0)}
                     />
@@ -347,6 +368,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <input
                       type="radio"
                       name="publishStatus"
+                      disabled={isPublished}
                       checked={publishStatus === 1}
                       onChange={() => setPublishStatus(1)}
                     />
@@ -362,6 +384,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                   <button 
                     className="text-[13px] text-[#3a6bc9] hover:underline" 
                     onClick={() => setLookupOpen(true)}
+                    disabled={isPublished}
                   >
                     View Rule Details
                   </button>
@@ -372,7 +395,7 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                   onChange={val => setExamRuleGuid(val)}
                   placeholder={rulesLoading ? "Loading rules..." : "Select Exam Rule..."}
                   className="w-full mt-1"
-                  disabled={isLoading || rulesLoading}
+                  disabled={isLoading || rulesLoading || isPublished}
                 />
               </div>
             </div>
@@ -393,9 +416,9 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                 <button
                   className="btn btn-primary"
                   onClick={handleSave}
-                  disabled={updateMut.isPending || isLoading}
+                  disabled={updateMut.isPending || isLoading || isPublished}
                 >
-                  {updateMut.isPending ? 'Saving...' : 'Save Schedule'}
+                  {isPublished ? 'Published - locked' : updateMut.isPending ? 'Saving...' : 'Save Schedule'}
                 </button>
                 )}
               </div>
@@ -415,6 +438,15 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
         onClose={() => setLookupOpen(false)} 
         onSelect={guid => setExamRuleGuid(guid)} 
         selectedGuid={examRuleGuid}
+      />
+      <PublishScheduleConfirmationModal
+        isOpen={publishConfirmationOpen}
+        onClose={() => setPublishConfirmationOpen(false)}
+        onConfirm={() => {
+          setPublishConfirmationOpen(false)
+          void persistSchedule()
+        }}
+        isSubmitting={updateMut.isPending}
       />
     </div>
   )

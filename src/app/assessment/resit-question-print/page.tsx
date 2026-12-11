@@ -150,8 +150,8 @@ function ResitQuestionPrintContent() {
 
   const courseUnitOptions = useMemo(
     () => scheduledUnits.filter(unit =>
-      sameGuid(unit.programGuid, selectedProgramGuid) &&
-      sameGuid(unit.semesterGuid, selectedSemesterGuid)
+      (!selectedProgramGuid || sameGuid(unit.programGuid, selectedProgramGuid)) &&
+      (!selectedSemesterGuid || sameGuid(unit.semesterGuid, selectedSemesterGuid))
     ),
     [scheduledUnits, selectedProgramGuid, selectedSemesterGuid],
   )
@@ -507,7 +507,7 @@ function ResitQuestionPrintContent() {
   }
 
   // Tooltips & Hints
-  const formHint = !formComplete ? 'Select Academic Intake, Programme, Semester and Course Unit first.' : ''
+  const formHint = !formComplete ? 'Select Academic Intake and Course Unit first.' : ''
   const bookletHint = formHint || (!canPrint ? 'You do not have permission to print booklets.' : '')
   const qpPdfHint = formHint || (!canPrint ? 'You do not have permission to print question papers.' : '')
   const qpWordHint = formHint || (!canPrint ? 'You do not have permission to download question papers in Word.' : '')
@@ -578,7 +578,7 @@ function ResitQuestionPrintContent() {
               placeholder="— Select Course Unit —"
               value={selectedCourseUnitGuid}
               onChange={handleCourseUnitChange}
-              disabled={!selectedProgramGuid || !selectedSemesterGuid || scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
+              disabled={scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
               options={courseUnitOptions.map(u => ({
                 value: u.courseUnitGuid,
                 label: `${u.unitCode} - ${u.unitName}`,
