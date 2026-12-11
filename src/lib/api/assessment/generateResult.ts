@@ -230,6 +230,7 @@ export interface GenerateBatchResponse {
   batchesSkipped: number
   skipped: BatchSkippedItem[]
   warnings: GenerateWarning[]
+  message?: string | null
 }
 
 function filterQuery(f: ResultFilters, extra?: Record<string, string>) {

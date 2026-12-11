@@ -84,6 +84,8 @@ interface ActionOutcome {
   skippedCount: number
   skipped: BatchSkippedItem[]
   warnings?: GenerateWarning[]
+  rowsGenerated?: number
+  message?: string
 }
 
 // ── Icons ───────────────────────────────────────────────────────────────────
@@ -486,18 +488,22 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        if (res.batchesSkipped > 0 || (res.warnings && res.warnings.length > 0)) {
+        if (res.rowsGenerated === 0 || res.batchesSkipped > 0 || res.warnings.length > 0) {
           setActionOutcomeModal({
             action: 'gen',
             changed: res.batchesChanged,
             skippedCount: res.batchesSkipped,
             skipped: res.skipped,
             warnings: res.warnings,
+            rowsGenerated: res.rowsGenerated,
+            message: res.rowsGenerated === 0
+              ? res.message || 'No results were generated.'
+              : undefined,
           })
         } else {
           setSuccessPopup({
             title: 'Results Generated!',
-            subtitle: `Generated ${plural(res.batchesChanged, 'batch', 'batches')}.`,
+            subtitle: `Generated ${plural(res.rowsGenerated, 'result row')} across ${plural(res.batchesChanged, 'batch', 'batches')}.`,
           })
         }
       } else if (confirmScope.action === 'pub') {
@@ -871,6 +877,16 @@ export default function GenerateResultPage() {
         </div>
       </div>
 
+      <div className="gr-note" role="note" style={{ margin: '0 0 16px' }}>
+        <p style={{ margin: 0 }}>
+          <strong>Publishing:</strong> Units whose university exam is not held or has no marks are not published.
+        </p>
+        <p style={{ margin: '6px 0 0' }}>
+          <strong>Generation:</strong> Generate after all university exams of the batch are held and marked.
+          If a unit becomes ready later, running Generate again will not add it; delete and regenerate the batch to include it.
+        </p>
+      </div>
+
       {isInitialLoading ? (
         <section className="gr-card" style={{ minHeight: '340px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <LoadingState
@@ -1085,6 +1101,13 @@ export default function GenerateResultPage() {
         <div className="gr-modal">
           <div className="gr-dlg" role="dialog" aria-modal="true" aria-labelledby="gr-om-t" style={{ maxWidth: '540px' }}>
             <h3 id="gr-om-t">Action Results</h3>
+            {actionOutcomeModal.action === 'gen' && (
+              <p role="status" aria-live="polite">
+                {actionOutcomeModal.rowsGenerated === 0
+                  ? actionOutcomeModal.message || 'No results were generated.'
+                  : `${actionOutcomeModal.rowsGenerated?.toLocaleString()} result rows generated.`}
+              </p>
+            )}
             <p>
               <b>{actionOutcomeModal.changed}</b> {plural(actionOutcomeModal.changed, 'batch', 'batches')} changed,{' '}
               <b>{actionOutcomeModal.skippedCount}</b> {plural(actionOutcomeModal.skippedCount, 'batch', 'batches')} skipped.
