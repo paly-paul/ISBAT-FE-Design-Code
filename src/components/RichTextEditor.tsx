@@ -25,6 +25,8 @@ interface FormatState {
   justifyFull: boolean
   insertUnorderedList: boolean
   insertOrderedList: boolean
+  fontName: string
+  fontSize: string
 }
 
 /**
@@ -232,6 +234,8 @@ export function RichTextEditor({
     justifyFull: false,
     insertUnorderedList: false,
     insertOrderedList: false,
+    fontName: '',
+    fontSize: '',
   })
 
   // Sync incoming value safely when editor is NOT actively focused by the user
@@ -250,6 +254,72 @@ export function RichTextEditor({
   const updateActiveFormats = useCallback(() => {
     if (typeof document === 'undefined') return
     try {
+      // Get current font name and size from selection
+      let currentFontName = ''
+      let currentFontSize = ''
+      
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0)
+        let node: Node | null = range.commonAncestorContainer
+        
+        // If text node, get parent element
+        if (node.nodeType === Node.TEXT_NODE) {
+          node = node.parentElement
+        }
+        
+        // Walk up the DOM tree to find font styling
+        let element = node as HTMLElement | null
+        while (element && element !== editorRef.current) {
+          if (element.style) {
+            // Check inline fontFamily
+            if (element.style.fontFamily && !currentFontName) {
+              currentFontName = element.style.fontFamily.replace(/['"]/g, '').split(',')[0].trim()
+            }
+            // Check inline fontSize
+            if (element.style.fontSize && !currentFontSize) {
+              const size = element.style.fontSize
+              // Convert various size formats to our dropdown values (1-5)
+              if (size.includes('px')) {
+                const px = parseInt(size)
+                if (px <= 10) currentFontSize = '1'
+                else if (px <= 13) currentFontSize = '2'
+                else if (px <= 16) currentFontSize = '3'
+                else if (px <= 18) currentFontSize = '4'
+                else currentFontSize = '5'
+              }
+            }
+          }
+          
+          // Check for <font> tag attributes (legacy)
+          if (element.tagName === 'FONT') {
+            const fontAttr = element as HTMLFontElement
+            if (fontAttr.face && !currentFontName) {
+              currentFontName = fontAttr.face
+            }
+            if (fontAttr.size && !currentFontSize) {
+              currentFontSize = fontAttr.size
+            }
+          }
+          
+          element = element.parentElement
+        }
+      }
+      
+      // Try queryCommandValue as fallback
+      if (!currentFontName) {
+        try {
+          const qFont = document.queryCommandValue('fontName')
+          if (qFont) currentFontName = qFont.replace(/['"]/g, '').split(',')[0].trim()
+        } catch {}
+      }
+      if (!currentFontSize) {
+        try {
+          const qSize = document.queryCommandValue('fontSize')
+          if (qSize) currentFontSize = qSize
+        } catch {}
+      }
+      
       setActiveFormats({
         bold: document.queryCommandState('bold'),
         italic: document.queryCommandState('italic'),
@@ -263,6 +333,8 @@ export function RichTextEditor({
         justifyFull: document.queryCommandState('justifyFull'),
         insertUnorderedList: document.queryCommandState('insertUnorderedList'),
         insertOrderedList: document.queryCommandState('insertOrderedList'),
+        fontName: currentFontName,
+        fontSize: currentFontSize,
       })
     } catch {
       // Ignore if document queryCommandState is unsupported in current environment
@@ -665,18 +737,17 @@ export function RichTextEditor({
             <select
               onChange={(e) => {
                 executeCommand('fontName', e.target.value)
-                e.target.value = ''
               }}
-              defaultValue=""
+              value={activeFormats.fontName || ''}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1.5 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Family"
             >
-              <option value="" disabled>Arial</option>
-              <option value="Arial, sans-serif">Arial</option>
-              <option value="'Times New Roman', serif">Times</option>
-              <option value="'Courier New', monospace">Courier</option>
-              <option value="Inter, sans-serif">Inter</option>
-              <option value="Georgia, serif">Georgia</option>
+              <option value="">Arial</option>
+              <option value="Arial">Arial</option>
+              <option value="Times New Roman">Times</option>
+              <option value="Courier New">Courier</option>
+              <option value="Inter">Inter</option>
+              <option value="Georgia">Georgia</option>
             </select>
           </div>
 
@@ -686,13 +757,12 @@ export function RichTextEditor({
             <select
               onChange={(e) => {
                 executeCommand('fontSize', e.target.value)
-                e.target.value = ''
               }}
-              defaultValue=""
+              value={activeFormats.fontSize || ''}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Size"
             >
-              <option value="" disabled>1</option>
+              <option value="">1</option>
               <option value="1">1 (Small)</option>
               <option value="2">2 (Normal)</option>
               <option value="3">3 (Medium)</option>

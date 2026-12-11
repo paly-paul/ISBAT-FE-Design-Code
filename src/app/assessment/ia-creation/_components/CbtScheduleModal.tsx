@@ -51,10 +51,16 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
   const [lookupOpen, setLookupOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
+  // If a schedule already exists (edit mode), allow past dates so the
+  // existing saved dates don't trigger a "before date" error on open.
+  const isEditMode = Boolean(schedule?.scheduledStartDateTime)
+  const minStartYmd = isEditMode ? undefined : getTodayYmd()
+  const minEndYmd = isEditMode ? undefined : (startDate || getTodayYmd())
+
   function handleStartDateChange(d: string) {
     setFormError(null)
     const today = getTodayYmd()
-    if (d && d < today) {
+    if (!isEditMode && d && d < today) {
       setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       return
     }
@@ -68,18 +74,29 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
   function handleEndDateChange(d: string) {
     const today = getTodayYmd()
     const minAllowed = startDate || today
-    if (d && d < minAllowed) {
+    if (!isEditMode && d && d < minAllowed) {
       setFailurePopup({ title: 'Invalid Date', subtitle: 'Before date is not possible' })
       return
     }
     setEndDate(d)
   }
 
-  function handleEndTimeChange(t: string) {
-    setEndTime(t)
+  function handleEndTimeDone() {
+    const t = endTime
     if (startDate && endDate && startDate === endDate && startTime && t && t <= startTime) {
       setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
     }
+  }
+
+  function handleStartTimeDone() {
+    const t = startTime
+    if (startDate && endDate && startDate === endDate && t && endTime && endTime <= t) {
+      setFailurePopup({ title: 'Invalid Time', subtitle: 'End Time must be after Start Time' })
+    }
+  }
+
+  function handleEndTimeChange(t: string) {
+    setEndTime(t)
   }
 
   // Fetch Exam Rules for the dropdown (auth-only unpaged endpoint)
@@ -237,13 +254,13 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <DatePicker 
                       value={startDate} 
                       onChange={handleStartDateChange} 
-                      minYmd={getTodayYmd()} 
+                      minYmd={minStartYmd} 
                       rangeMessage="Before date is not possible"
                       onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={startTime} onChange={setStartTime} />
+                    <TimePicker value={startTime} onChange={setStartTime} onDone={handleStartTimeDone} />
                   </div>
                 </div>
               </div>
@@ -254,13 +271,13 @@ export function CbtScheduleModal({ isOpen, onClose, testGuid, unitCode, unitName
                     <DatePicker 
                       value={endDate} 
                       onChange={handleEndDateChange} 
-                      minYmd={startDate || getTodayYmd()} 
+                      minYmd={minEndYmd} 
                       rangeMessage="Before date is not possible"
                       onError={msg => setFailurePopup({ title: 'Invalid Date', subtitle: msg })}
                     />
                   </div>
                   <div className="w-[140px]">
-                    <TimePicker value={endTime} onChange={handleEndTimeChange} />
+                    <TimePicker value={endTime} onChange={handleEndTimeChange} onDone={handleEndTimeDone} />
                   </div>
                 </div>
               </div>
