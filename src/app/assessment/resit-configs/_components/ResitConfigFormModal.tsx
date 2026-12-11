@@ -4,6 +4,7 @@ import { useCreateResitConfig, useResitConfig, useUpdateResitConfig } from '@/ho
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface ResitConfigFormModalProps {
   isOpen: boolean
@@ -78,8 +79,8 @@ export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConf
         await createMut.mutateAsync(payload)
       }
       setShowSuccess(true)
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Operation failed')
+    } catch (err) {
+      setErrorMsg(extractApiErrorMessage(err, 'Operation failed'))
     }
   }
 

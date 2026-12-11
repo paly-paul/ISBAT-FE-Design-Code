@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getResitCourseUnits,
+  getResitScheduledUnits,
   postResitTheory,
   getResitTheoryPdf,
   getResitTheoryWord,
@@ -19,11 +19,13 @@ import {
   ResitParams
 } from '@/lib/api/assessment/resitQuestionPrint'
 
-export function useResitCourseUnits(programGuid: string, semesterGuid: string, academicIntakeGuid: string, enabled: boolean) {
+export function useResitScheduledUnits() {
   return useQuery({
-    queryKey: ['resit-course-units', programGuid, semesterGuid, academicIntakeGuid],
-    queryFn: () => getResitCourseUnits(programGuid, semesterGuid, academicIntakeGuid),
-    enabled
+    queryKey: ['resit-question-print', 'scheduled-units'],
+    queryFn: getResitScheduledUnits,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
   })
 }
 

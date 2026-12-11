@@ -1,18 +1,14 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { Suspense, useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import {
-  useUeMaterialPrintPrograms,
-  useUeMaterialPrintProgramUnits,
-  useUeMaterialPrintSemesters,
-} from '@/hooks/assessment/useUeMaterialPrint'
-import {
-  useResitCourseUnits,
+  useResitScheduledUnits,
   usePrintResitTheory,
   useDownloadResitTheoryPdf,
   useDownloadResitTheoryWord,
@@ -29,17 +25,22 @@ import {
   useDownloadResitBookletCover,
   useDownloadResitBookletConsolidated,
 } from '@/hooks/assessment/useResitQuestionPrint'
+import type { ResitScheduledCourseUnitOption } from '@/lib/api/assessment/resitQuestionPrint'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
-type EffectiveType = 'Theory' | 'Practical' | 'Project'
+type EffectiveType = 'Theory' | 'Practical'
 
-function unitType(value?: string | null): EffectiveType | 'Combined' {
-  switch ((value ?? '').trim().toLowerCase()) {
-    case 'practical': return 'Practical'
-    case 'project': return 'Project'
-    case 'combined': return 'Combined'
-    default: return 'Theory'
-  }
+interface ResitUnitSelection {
+  programGuid: string
+  semesterGuid: string
+  unit: ResitScheduledCourseUnitOption | null
+  userChangedSelection: boolean
+}
+
+const EMPTY_SCHEDULED_UNITS: ResitScheduledCourseUnitOption[] = []
+
+function sameGuid(left: string | null | undefined, right: string | null | undefined) {
+  return Boolean(left && right && left.toLowerCase() === right.toLowerCase())
 }
 
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ScheduleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
@@ -72,6 +73,26 @@ function parseOutcome(result: any): { outcome: ResitQpOutcome | null; message: s
 }
 
 export default function ResitQuestionPrintPage() {
+  return (
+    <Suspense fallback={
+      <div className="page active">
+        <div className="pg-hdr">
+          <div>
+            <h1 className="pg-title">Resit Question Print</h1>
+            <p className="pg-sub">Loading scheduled course units…</p>
+          </div>
+        </div>
+      </div>
+    }>
+      <ResitQuestionPrintContent />
+    </Suspense>
+  )
+}
+
+function ResitQuestionPrintContent() {
+  const searchParams = useSearchParams()
+  const preselectedCourseUnitGuid = searchParams.get('courseUnitGuid') ?? ''
+  const requestedAcademicIntakeGuid = searchParams.get('academicIntakeGuid') ?? ''
   const permissions = usePagePermissions()
   const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
@@ -80,11 +101,14 @@ export default function ResitQuestionPrintPage() {
   const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
   // Dropdown States
-  const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
+  const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>(requestedAcademicIntakeGuid)
   const [selectedQPIntakeGuid, setSelectedQPIntakeGuid] = useState<string>('')
-  const [selectedProgramGuid, setSelectedProgramGuid] = useState<string>('')
-  const [selectedSemesterGuid, setSelectedSemesterGuid] = useState<string>('')
-  const [selectedCourseUnitGuid, setSelectedCourseUnitGuid] = useState<string>('')
+  const [selection, setSelection] = useState<ResitUnitSelection>({
+    programGuid: '',
+    semesterGuid: '',
+    unit: null,
+    userChangedSelection: false,
+  })
   const [combinedType, setCombinedType] = useState<'Theory' | 'Practical'>('Theory')
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
@@ -92,13 +116,44 @@ export default function ResitQuestionPrintPage() {
   // Data Hooks
   const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
   const { data: currentIntake } = useCurrentAcademicIntake()
-  const { data: programs, isLoading: programsLoading } = useUeMaterialPrintPrograms()
-  const { data: semesters, isLoading: semLoading } = useUeMaterialPrintSemesters(selectedProgramGuid || null)
-  const { data: programUnits } = useUeMaterialPrintProgramUnits(selectedProgramGuid || null)
+  const scheduledUnitsQuery = useResitScheduledUnits()
+  const scheduledUnits = scheduledUnitsQuery.data ?? EMPTY_SCHEDULED_UNITS
+  const routeUnit = useMemo(
+    () => preselectedCourseUnitGuid
+      ? scheduledUnits.find(unit => sameGuid(unit.courseUnitGuid, preselectedCourseUnitGuid)) ?? null
+      : null,
+    [preselectedCourseUnitGuid, scheduledUnits],
+  )
+  const selectedUnit = selection.userChangedSelection ? selection.unit : routeUnit ?? selection.unit
+  const selectedProgramGuid = selectedUnit?.programGuid ?? selection.programGuid
+  const selectedSemesterGuid = selectedUnit?.semesterGuid ?? selection.semesterGuid
+  const selectedCourseUnitGuid = selectedUnit?.courseUnitGuid ?? ''
 
-  const isCourseUnitEnabled = !!selectedProgramGuid && !!selectedSemesterGuid && !!selectedIntakeGuid
-  const { data: courseUnits, isLoading: unitsLoading } = useResitCourseUnits(
-    selectedProgramGuid, selectedSemesterGuid, selectedIntakeGuid, isCourseUnitEnabled
+  const programOptions = useMemo(() => {
+    const distinct = new Map<string, { programGuid: string; programName: string }>()
+    for (const unit of scheduledUnits) {
+      const key = unit.programGuid.toLowerCase()
+      if (!distinct.has(key)) distinct.set(key, { programGuid: unit.programGuid, programName: unit.programName })
+    }
+    return Array.from(distinct.values())
+  }, [scheduledUnits])
+
+  const semesterOptions = useMemo(() => {
+    const distinct = new Map<string, { semesterGuid: string; semesterName: string }>()
+    for (const unit of scheduledUnits) {
+      if (!sameGuid(unit.programGuid, selectedProgramGuid)) continue
+      const key = unit.semesterGuid.toLowerCase()
+      if (!distinct.has(key)) distinct.set(key, { semesterGuid: unit.semesterGuid, semesterName: unit.semesterName })
+    }
+    return Array.from(distinct.values())
+  }, [scheduledUnits, selectedProgramGuid])
+
+  const courseUnitOptions = useMemo(
+    () => scheduledUnits.filter(unit =>
+      sameGuid(unit.programGuid, selectedProgramGuid) &&
+      sameGuid(unit.semesterGuid, selectedSemesterGuid)
+    ),
+    [scheduledUnits, selectedProgramGuid, selectedSemesterGuid],
   )
 
   // API Hooks
@@ -120,38 +175,23 @@ export default function ResitQuestionPrintPage() {
   const dlCoverMut = useDownloadResitBookletCover()
   const dlConsolidatedMut = useDownloadResitBookletConsolidated()
 
-  // Resolve unit row from programUnits (which includes unitTypeName) with fallback to courseUnits
-  const selectedUnitRow = useMemo(() => {
-    if (!selectedCourseUnitGuid) return null
-    const exact = (programUnits ?? []).find(unit =>
-      unit.courseUnitGuid?.toLowerCase() === selectedCourseUnitGuid.toLowerCase() &&
-      unit.semesterGuid?.toLowerCase() === selectedSemesterGuid?.toLowerCase()
-    )
-    if (exact) return exact
-
-    const byUnit = (programUnits ?? []).find(unit =>
-      unit.courseUnitGuid?.toLowerCase() === selectedCourseUnitGuid.toLowerCase()
-    )
-    if (byUnit) return byUnit
-
-    const fromCourseUnits = (courseUnits ?? []).find((unit: any) =>
-      unit.courseUnitGuid?.toLowerCase() === selectedCourseUnitGuid.toLowerCase()
-    )
-    return fromCourseUnits ?? null
-  }, [selectedCourseUnitGuid, courseUnits, programUnits, selectedSemesterGuid])
-
-  const selectedUnitType = useMemo(() => {
-    const rawType = (selectedUnitRow as any)?.unitTypeName
-      || (selectedUnitRow as any)?.unitType
-      || (selectedUnitRow as any)?.courseUnitType
-    return unitType(rawType)
-  }, [selectedUnitRow])
-
-  const effectiveType: EffectiveType = selectedUnitType === 'Combined' ? combinedType : selectedUnitType
+  const hasTheoryScheduled = selectedUnit?.theoryScheduled === true
+  const hasPracticalScheduled = selectedUnit?.practicalScheduled === true
+  const isCombinedUnit = hasTheoryScheduled && hasPracticalScheduled
+  const selectedUnitProgramMatches = selectedUnit
+    ? scheduledUnits.filter(unit => sameGuid(unit.courseUnitGuid, selectedUnit.courseUnitGuid))
+    : []
+  const selectedUnitProgramCount = new Set(
+    selectedUnitProgramMatches.map(unit => unit.programGuid.toLowerCase()),
+  ).size
+  const effectiveType: EffectiveType = isCombinedUnit
+    ? combinedType
+    : hasPracticalScheduled ? 'Practical' : 'Theory'
   const isPractical = effectiveType === 'Practical'
+  const selectedTypeIsScheduled = isPractical ? hasPracticalScheduled : hasTheoryScheduled
   const bookletUeType = isPractical ? 1 : 0
 
-  const formComplete = Boolean(selectedIntakeGuid && selectedProgramGuid && selectedSemesterGuid && selectedCourseUnitGuid)
+  const formComplete = Boolean(selectedIntakeGuid && selectedUnit)
 
   // Permissions mapping
   const canPrint = permissions.print !== false && Boolean(
@@ -173,16 +213,16 @@ export default function ResitQuestionPrintPage() {
     permissions.get || permissions.view || permissions.print
   )
 
-  const canPrintBooklet = formComplete && canPrint
-  const canPrintQuestionPaperWord = formComplete && canPrint
-  const canPrintQuestionPaperPdf = formComplete && canPrint
-  const canDeleteQuestionPaper = formComplete && canDelete
-  const canGetAnswerKey = formComplete && canGetAnswerKeyPermission
-  const canGetAttendance = formComplete && canGetAttendancePermission
-  const canGetCoverLetter = formComplete && canGetCoverLetterPermission
-  const canGetConsolidated = formComplete && canGetConsolidatedPermission
+  const canPrintBooklet = formComplete && selectedTypeIsScheduled && canPrint
+  const canPrintQuestionPaperWord = formComplete && selectedTypeIsScheduled && canPrint
+  const canPrintQuestionPaperPdf = formComplete && selectedTypeIsScheduled && canPrint
+  const canDeleteQuestionPaper = formComplete && selectedTypeIsScheduled && canDelete
+  const canGetAnswerKey = formComplete && selectedTypeIsScheduled && canGetAnswerKeyPermission
+  const canGetAttendance = formComplete && selectedTypeIsScheduled && canGetAttendancePermission
+  const canGetCoverLetter = formComplete && selectedTypeIsScheduled && canGetCoverLetterPermission
+  const canGetConsolidated = formComplete && selectedTypeIsScheduled && canGetConsolidatedPermission
 
-  // Pre-select the current intake (user can still change it).
+  // Pre-select the current intake unless the schedule list supplied the active resit's intake.
   useEffect(() => {
     if (!selectedIntakeGuid && currentIntake?.intakeGuid) {
       setSelectedIntakeGuid(currentIntake.intakeGuid)
@@ -200,36 +240,60 @@ export default function ResitQuestionPrintPage() {
   // Filter change handlers
   const handleIntakeChange = (guid: string) => {
     setSelectedIntakeGuid(guid)
-    setSelectedCourseUnitGuid('')
+    setSelection({
+      programGuid: selectedProgramGuid,
+      semesterGuid: selectedSemesterGuid,
+      unit: null,
+      userChangedSelection: true,
+    })
     setCombinedType('Theory')
     setFailurePopup(null)
   }
 
   const handleProgramChange = (guid: string) => {
-    setSelectedProgramGuid(guid)
-    setSelectedSemesterGuid('')
-    setSelectedCourseUnitGuid('')
-    setCombinedType('Theory')
+    const matchingUnit = selectedUnit
+      ? scheduledUnits.find(unit =>
+          sameGuid(unit.courseUnitGuid, selectedUnit.courseUnitGuid) &&
+          sameGuid(unit.programGuid, guid)
+        ) ?? null
+      : null
+    setSelection({
+      programGuid: matchingUnit?.programGuid ?? guid,
+      semesterGuid: matchingUnit?.semesterGuid ?? '',
+      unit: matchingUnit,
+      userChangedSelection: true,
+    })
+    setCombinedType(matchingUnit?.theoryScheduled ? 'Theory' : 'Practical')
     setFailurePopup(null)
   }
 
   const handleSemesterChange = (guid: string) => {
-    setSelectedSemesterGuid(guid)
-    setSelectedCourseUnitGuid('')
+    setSelection(prev => ({
+      ...prev,
+      programGuid: selectedProgramGuid,
+      semesterGuid: guid,
+      unit: null,
+      userChangedSelection: true,
+    }))
     setCombinedType('Theory')
     setFailurePopup(null)
   }
 
   const handleCourseUnitChange = (guid: string) => {
-    setSelectedCourseUnitGuid(guid)
-    setCombinedType('Theory')
+    const unit = courseUnitOptions.find(option => sameGuid(option.courseUnitGuid, guid)) ?? null
+    setSelection(prev => ({
+      ...prev,
+      programGuid: unit?.programGuid ?? prev.programGuid,
+      semesterGuid: unit?.semesterGuid ?? prev.semesterGuid,
+      unit,
+      userChangedSelection: true,
+    }))
+    setCombinedType(unit?.theoryScheduled ? 'Theory' : 'Practical')
     setFailurePopup(null)
   }
 
   const reset = () => {
-    setSelectedProgramGuid('')
-    setSelectedSemesterGuid('')
-    setSelectedCourseUnitGuid('')
+    setSelection({ programGuid: '', semesterGuid: '', unit: null, userChangedSelection: true })
     setSelectedQPIntakeGuid('')
     setCombinedType('Theory')
     setFailurePopup(null)
@@ -240,9 +304,9 @@ export default function ResitQuestionPrintPage() {
   }
 
   const buildRequest = (confirm = false) => ({
-    programGuid: selectedProgramGuid,
-    semesterGuid: selectedSemesterGuid,
-    courseUnitGuid: selectedCourseUnitGuid,
+    programGuid: selectedUnit?.programGuid ?? '',
+    semesterGuid: selectedUnit?.semesterGuid ?? '',
+    courseUnitGuid: selectedUnit?.courseUnitGuid ?? '',
     academicIntakeGuid: selectedIntakeGuid,
     questionBankIntakeGuid: selectedQPIntakeGuid || selectedIntakeGuid,
     ueType: bookletUeType,
@@ -488,8 +552,8 @@ export default function ResitQuestionPrintPage() {
               placeholder="— Select Programme —"
               value={selectedProgramGuid}
               onChange={handleProgramChange}
-              disabled={programsLoading}
-              options={(programs ?? []).map((p: any) => ({
+              disabled={scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
+              options={programOptions.map(p => ({
                 value: p.programGuid,
                 label: p.programName,
               }))}
@@ -501,10 +565,10 @@ export default function ResitQuestionPrintPage() {
               placeholder="— Select Semester —"
               value={selectedSemesterGuid}
               onChange={handleSemesterChange}
-              disabled={!selectedProgramGuid || semLoading}
-              options={(semesters ?? []).map((s: any) => ({
+              disabled={!selectedProgramGuid || scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
+              options={semesterOptions.map(s => ({
                 value: s.semesterGuid,
-                label: s.semName,
+                label: s.semesterName,
               }))}
             />
           </div>
@@ -514,10 +578,10 @@ export default function ResitQuestionPrintPage() {
               placeholder="— Select Course Unit —"
               value={selectedCourseUnitGuid}
               onChange={handleCourseUnitChange}
-              disabled={!isCourseUnitEnabled || unitsLoading}
-              options={(courseUnits ?? []).map((u: any) => ({
+              disabled={!selectedProgramGuid || !selectedSemesterGuid || scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
+              options={courseUnitOptions.map(u => ({
                 value: u.courseUnitGuid,
-                label: `${u.courseUnitCode} - ${u.courseUnitName}`,
+                label: `${u.unitCode} - ${u.unitName}`,
               }))}
             />
           </div>
@@ -539,7 +603,32 @@ export default function ResitQuestionPrintPage() {
           </div>
         </div>
 
-        {selectedCourseUnitGuid && selectedUnitType === 'Combined' && (
+        {scheduledUnitsQuery.isError && (
+          <div className="mx-5 mb-4 p-3.5 rounded-lg text-sm flex items-center justify-between gap-3" role="alert" style={{ background: 'var(--red-bg)', border: '1px solid var(--red-bd)', color: 'var(--red)' }}>
+            <span>{extractApiErrorMessage(scheduledUnitsQuery.error, 'Could not load scheduled course units.')}</span>
+            <button className="btn btn-neu btn-sm shrink-0" onClick={() => { void scheduledUnitsQuery.refetch() }} disabled={scheduledUnitsQuery.isFetching}>
+              <i className={`lni ${scheduledUnitsQuery.isFetching ? 'lni-spinner lni-is-spinning' : 'lni-reload'}`}></i>
+              {scheduledUnitsQuery.isFetching ? 'Retrying…' : 'Retry'}
+            </button>
+          </div>
+        )}
+        {scheduledUnitsQuery.isSuccess && scheduledUnits.length === 0 && (
+          <div className="mx-5 mb-4 p-3.5 rounded-lg text-sm text-gray-600 bg-slate-50 border border-slate-200" role="status">
+            No scheduled course units
+          </div>
+        )}
+        {preselectedCourseUnitGuid && scheduledUnitsQuery.isSuccess && scheduledUnits.length > 0 && !routeUnit && (
+          <div className="mx-5 mb-4 p-3.5 rounded-lg text-sm" role="alert" style={{ background: 'var(--red-bg)', border: '1px solid var(--red-bd)', color: 'var(--red)' }}>
+            This course unit is no longer scheduled in the active resit.
+          </div>
+        )}
+        {selectedUnit && selectedUnitProgramCount > 1 && (
+          <div className="mx-5 mb-4 p-3.5 rounded-lg text-sm text-blue-900 bg-blue-50 border border-blue-200" role="status">
+            This unit is applied under {selectedUnitProgramCount} programs. Showing {selectedUnit.programName}. Change the program if needed. Practical print includes only the selected program&apos;s students; print once per program.
+          </div>
+        )}
+
+        {selectedUnit && isCombinedUnit && (
           <div className="px-5 py-4 border-t border-gray-100 bg-slate-50 flex items-center gap-6">
             <span className="lbl mb-0">Print component</span>
             {(['Theory', 'Practical'] as const).map(type => (

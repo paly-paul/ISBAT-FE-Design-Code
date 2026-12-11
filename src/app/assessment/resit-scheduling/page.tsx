@@ -1,6 +1,6 @@
 'use client'
 
-import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { usePagePermissions, useStrictMenuPermission } from '@/hooks/users/usePagePermissions'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -272,6 +272,7 @@ export default function ResitSchedulingPage() {
 
 function ResitSchedulingContent() {
   const permissions = usePagePermissions()
+  const canPrintResitQuestionPrint = useStrictMenuPermission('/assessment/resit-question-print', 'get')
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -315,6 +316,11 @@ function ResitSchedulingContent() {
   const unitsQuery = useResitScheduleCourseUnits(canView.exam && examSummary.isFetched && !forbidden.exam)
 
   const resit = examSummary.data?.resit ?? ctQuery.data?.resit ?? cwQuery.data?.resit ?? null
+  const openResitQuestionPrint = useCallback((courseUnitGuid: string) => {
+    const params = new URLSearchParams({ courseUnitGuid })
+    if (resit?.academicIntakeGuid) params.set('academicIntakeGuid', resit.academicIntakeGuid)
+    router.push(`/assessment/resit-question-print?${params.toString()}`)
+  }, [resit, router])
   const noResit = [examSummary.data, ctQuery.data, cwQuery.data].some(d => d && d.resit === null)
   const loading = (canView.exam && examSummary.isLoading) || (canView.ct && ctQuery.isLoading) || (canView.cw && cwQuery.isLoading)
 
@@ -460,6 +466,8 @@ function ResitSchedulingContent() {
                   readOnlyReason={noResit ? NO_RESIT_MSG : saveForbidden.exam || !canSave.exam ? 'You do not have permission to save resit exam schedules.' : undefined}
                   canAdd={canAddExam}
                   canEdit={canEditExam}
+                  canPrintQuestionPaper={canPrintResitQuestionPrint}
+                  onPrintUnit={openResitQuestionPrint}
                   units={unitsQuery.data}
                   unitsLoading={unitsQuery.isLoading || !unitsQuery.isFetched}
                   onErrorPopup={showErrorPopup}
@@ -571,9 +579,11 @@ const PART_FILTER_OPTS = ['Theory', 'Practical']
 const TEST_TYPE_FILTER_OPTS = ['Online', 'Offline']
 const PUBLISH_FILTER_OPTS = ['Published', 'Not published']
 
-function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units, unitsLoading, onErrorPopup, onForbidden, onDirtyChange }: TabProps & {
+function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, canPrintQuestionPaper, onPrintUnit, units, unitsLoading, onErrorPopup, onForbidden, onDirtyChange }: TabProps & {
   canAdd: boolean
   canEdit: boolean
+  canPrintQuestionPaper: boolean
+  onPrintUnit: (courseUnitGuid: string) => void
   units: ResitScheduleCourseUnitDto[] | undefined
   unitsLoading: boolean
 }) {
@@ -780,6 +790,14 @@ function ExamTab({ readOnly, readOnlyReason, canAdd, canEdit: canEditExam, units
                 <tr key={s.resitScheduleGuid}>
                   <td>
                     <ActionMenu>
+                      {canPrintQuestionPaper && (
+                        <button
+                          className="btn btn-neu btn-sm"
+                          onClick={() => onPrintUnit(s.courseUnitGuid)}
+                        >
+                          <i className="lni lni-printer"></i> Print
+                        </button>
+                      )}
                       <button
                         className="btn btn-neu btn-sm"
                         onClick={() => setModal({ mode: 'edit', guid: s.resitScheduleGuid, viewOnly: true })}
