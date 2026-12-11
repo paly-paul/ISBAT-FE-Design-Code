@@ -47,17 +47,53 @@ export interface ResitBookletResponse {
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
 // -- Dropdowns --
-export function getResitCourseUnits(programGuid: string, semesterGuid: string, academicIntakeGuid: string) {
-  if (MOCK_AUTH) return Promise.resolve([
-    { courseUnitGuid: 'cu-1', courseUnitCode: 'CS101', courseUnitName: 'Introduction to CS', unitTypeName: 'Theory' },
-    { courseUnitGuid: 'cu-2', courseUnitCode: 'CS102', courseUnitName: 'Practical CS', unitTypeName: 'Practical' }
-  ])
-  const params = new URLSearchParams({
-    programGuid: programGuid?.toUpperCase() || '',
-    semesterGuid: semesterGuid?.toUpperCase() || '',
-    academicIntakeGuid: academicIntakeGuid?.toUpperCase() || ''
+export interface ResitScheduledCourseUnitOption {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  theoryScheduled: boolean
+  practicalScheduled: boolean
+}
+
+const MOCK_RESIT_SCHEDULED_UNITS: ResitScheduledCourseUnitOption[] = [
+  {
+    courseUnitGuid: 'cu-1',
+    unitCode: 'CS101',
+    unitName: 'Introduction to CS',
+    programGuid: 'program-1',
+    programName: 'Bachelor of Computer Science',
+    semesterGuid: 'semester-1',
+    semesterName: 'Year One - Semester One',
+    theoryScheduled: true,
+    practicalScheduled: false,
+  },
+  {
+    courseUnitGuid: 'cu-2',
+    unitCode: 'CS102',
+    unitName: 'Practical CS',
+    programGuid: 'program-1',
+    programName: 'Bachelor of Computer Science',
+    semesterGuid: 'semester-1',
+    semesterName: 'Year One - Semester One',
+    theoryScheduled: false,
+    practicalScheduled: true,
+  },
+]
+
+export function getResitScheduledUnits(): Promise<ResitScheduledCourseUnitOption[]> {
+  if (MOCK_AUTH) return Promise.resolve(MOCK_RESIT_SCHEDULED_UNITS)
+  return apiGet<ResitScheduledCourseUnitOption[] | null>(
+    '/api/v1/assessment/resit-question-print/scheduled-units',
+  ).then(data => {
+    if (!Array.isArray(data)) {
+      throw new Error('The scheduled course units response was invalid.')
+    }
+    return data
   })
-  return apiGet<any[]>(`/api/v1/assessment/resit-question-print/course-units?${params.toString()}`)
 }
 
 // -- Theory Actions --
