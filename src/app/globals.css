@@ -18641,3 +18641,23 @@ body:has(.photo-lb) { overflow: hidden; }
   .gr .gr-st-top .gr-stx { display: none; }
   .gr .gr-lh { flex-wrap: wrap; }
 }
+
+/* Public ID card check opened by the card's QR code (/id-card/verify).
+   Read on a phone, so text is larger than the ERP's own screens. */
+.idv { min-height: 100dvh; padding: 24px 16px 40px; display: flex; flex-direction: column; align-items: center; }
+.idv-logo { width: 172px; height: auto; }
+.idv-title { margin: 18px 0 14px; font-size: 18px; font-weight: 600; color: var(--g700); }
+.idv-card { width: 100%; max-width: 420px; padding: 28px 22px; background: var(--white); border: 1px solid var(--g200); border-radius: var(--radius); box-shadow: 0 10px 28px -14px rgba(15, 30, 61, .25); }
+.idv-who { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.idv-photo { width: 176px; height: 212px; object-fit: cover; border-radius: var(--rsm); background: var(--g100); }
+.idv-nophoto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--g500); }
+.idv-nophoto i { font-size: 44px; }
+.badge.idv-badge { margin-top: 18px; padding: 7px 16px; font-size: 16px; border-radius: 999px; }
+.idv-name { margin-top: 12px; font-size: 24px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.idv-facts { margin-top: 22px; }
+.idv-facts > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--g200); font-size: 15px; line-height: 1.45; }
+.idv-facts dt { color: var(--g500); }
+.idv-facts dd { font-weight: 600; overflow-wrap: anywhere; }
+.idv-msg { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; font-size: 16px; line-height: 1.5; color: var(--g700); }
+.idv-msg > .lni { font-size: 28px; color: var(--b600); }
+.idv-msg .idv-badge { margin-top: 0; }

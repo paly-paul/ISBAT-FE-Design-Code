@@ -144,3 +144,21 @@ export interface IdCardQrScanResult {
 export function scanIdCardQr(studentGuid: string): Promise<IdCardQrScanResult | null> {
   return apiGet<IdCardQrScanResult | null>(`/api/v1/students/id-cards/qr/${studentGuid}`)
 }
+
+// Public check behind the QR code's /id-card/verify page
+// (get-verify-by-token.md). Fails when the card is missing, inactive or expired.
+export interface IdCardVerifyResult {
+  studentGuid: string
+  studentName: string | null
+  studentNumber: string | null
+  programmeName: string | null
+  semesterName: string | null
+  batchCode: string | null
+  batchTime: string | null
+  nationality: string | null
+  photoUrl: string | null
+}
+
+export function verifyIdCard(token: string): Promise<IdCardVerifyResult | null> {
+  return apiGet<IdCardVerifyResult | null>(`/api/v1/students/id-cards/verify?token=${encodeURIComponent(token)}`)
+}

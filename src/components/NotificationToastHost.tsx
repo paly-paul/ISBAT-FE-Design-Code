@@ -37,7 +37,7 @@ export function NotificationToastHost() {
   useNotificationPush(handlePush)
 
   // No auth session on the public login screens — nothing to react to there.
-  const isPublicRoute = pathname === '/' || pathname.startsWith('/login')
+  const isPublicRoute = pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/id-card/')
 
   function dismiss(key: string) {
     setToasts(prev => prev.filter(t => t.key !== key))

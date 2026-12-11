@@ -98,7 +98,7 @@ function SessionKeepAlive() {
 // instant identity shows up (or after a few seconds regardless).
 function NotificationsBridge() {
   const pathname = usePathname()
-  const isPublicRoute = pathname === '/' || pathname.startsWith('/login')
+  const isPublicRoute = pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/id-card/')
   const [identityTick, setIdentityTick] = useState(0)
   const enabled = !isPublicRoute && !!getSessionIdentity()
 
