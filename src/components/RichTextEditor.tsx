@@ -29,6 +29,46 @@ interface FormatState {
   fontSize: string
 }
 
+const FONT_OPTIONS = [
+  { value: 'Arial', label: 'Arial' },
+  { value: 'Times New Roman', label: 'Times' },
+  { value: 'Courier New', label: 'Courier' },
+  { value: 'Inter', label: 'Inter' },
+  { value: 'Georgia', label: 'Georgia' },
+]
+
+function getSelectionElement(editor: HTMLElement, node: Node, offset: number): HTMLElement {
+  let target = node
+  if (node.nodeType === Node.ELEMENT_NODE && node.childNodes.length > 0) {
+    target = node.childNodes[offset] ?? node.childNodes[offset - 1] ?? node
+  }
+
+  const element = target.nodeType === Node.TEXT_NODE
+    ? target.parentElement
+    : target as HTMLElement
+
+  return element && editor.contains(element) ? element : editor
+}
+
+function normalizeFontFamily(value: string): string {
+  const family = value.replace(/['"]/g, '').split(',')[0].trim()
+  const matchingOption = FONT_OPTIONS.find(option => option.value.toLowerCase() === family.toLowerCase())
+  return matchingOption?.value ?? family
+}
+
+function normalizeFontSize(value: string): string {
+  const legacySize = value.trim()
+  if (/^[1-7]$/.test(legacySize)) return String(Math.min(Number(legacySize), 5))
+
+  const pixels = Number.parseFloat(legacySize)
+  if (!Number.isFinite(pixels)) return ''
+  if (pixels <= 11.5) return '1'
+  if (pixels <= 14.5) return '2'
+  if (pixels <= 17) return '3'
+  if (pixels <= 21) return '4'
+  return '5'
+}
+
 /**
  * Trims leading/trailing blank space and empty trailing lines from editor HTML
  * before it's saved, keeping all formatting (equations, alignment, bold…).
@@ -250,96 +290,72 @@ export function RichTextEditor({
     }
   }, [value])
 
-  // Update active format state based on current caret selection
+  // Update active format state based on the selection focus (the caret or the
+  // end of a text selection), using computed styles so inherited formatting counts.
   const updateActiveFormats = useCallback(() => {
-    if (typeof document === 'undefined') return
-    try {
-      // Get current font name and size from selection
-      let currentFontName = ''
-      let currentFontSize = ''
-      
-      const sel = window.getSelection()
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0)
-        let node: Node | null = range.commonAncestorContainer
-        
-        // If text node, get parent element
-        if (node.nodeType === Node.TEXT_NODE) {
-          node = node.parentElement
-        }
-        
-        // Walk up the DOM tree to find font styling
-        let element = node as HTMLElement | null
-        while (element && element !== editorRef.current) {
-          if (element.style) {
-            // Check inline fontFamily
-            if (element.style.fontFamily && !currentFontName) {
-              currentFontName = element.style.fontFamily.replace(/['"]/g, '').split(',')[0].trim()
-            }
-            // Check inline fontSize
-            if (element.style.fontSize && !currentFontSize) {
-              const size = element.style.fontSize
-              // Convert various size formats to our dropdown values (1-5)
-              if (size.includes('px')) {
-                const px = parseInt(size)
-                if (px <= 10) currentFontSize = '1'
-                else if (px <= 13) currentFontSize = '2'
-                else if (px <= 16) currentFontSize = '3'
-                else if (px <= 18) currentFontSize = '4'
-                else currentFontSize = '5'
-              }
-            }
-          }
-          
-          // Check for <font> tag attributes (legacy)
-          if (element.tagName === 'FONT') {
-            const fontAttr = element as HTMLFontElement
-            if (fontAttr.face && !currentFontName) {
-              currentFontName = fontAttr.face
-            }
-            if (fontAttr.size && !currentFontSize) {
-              currentFontSize = fontAttr.size
-            }
-          }
-          
-          element = element.parentElement
-        }
-      }
-      
-      // Try queryCommandValue as fallback
-      if (!currentFontName) {
-        try {
-          const qFont = document.queryCommandValue('fontName')
-          if (qFont) currentFontName = qFont.replace(/['"]/g, '').split(',')[0].trim()
-        } catch {}
-      }
-      if (!currentFontSize) {
-        try {
-          const qSize = document.queryCommandValue('fontSize')
-          if (qSize) currentFontSize = qSize
-        } catch {}
-      }
-      
-      setActiveFormats({
-        bold: document.queryCommandState('bold'),
-        italic: document.queryCommandState('italic'),
-        underline: document.queryCommandState('underline'),
-        strikeThrough: document.queryCommandState('strikeThrough'),
-        subscript: document.queryCommandState('subscript'),
-        superscript: document.queryCommandState('superscript'),
-        justifyLeft: document.queryCommandState('justifyLeft'),
-        justifyCenter: document.queryCommandState('justifyCenter'),
-        justifyRight: document.queryCommandState('justifyRight'),
-        justifyFull: document.queryCommandState('justifyFull'),
-        insertUnorderedList: document.queryCommandState('insertUnorderedList'),
-        insertOrderedList: document.queryCommandState('insertOrderedList'),
-        fontName: currentFontName,
-        fontSize: currentFontSize,
-      })
-    } catch {
-      // Ignore if document queryCommandState is unsupported in current environment
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    const focusNode = selection?.focusNode
+
+    if (!editor || !focusNode || !editor.contains(focusNode)) return
+
+    const element = getSelectionElement(editor, focusNode, selection.focusOffset)
+    const computedStyle = window.getComputedStyle(element)
+    let currentFontName = normalizeFontFamily(computedStyle.fontFamily)
+    let currentFontSize = normalizeFontSize(computedStyle.fontSize)
+
+    if (element.tagName === 'FONT') {
+      const fontElement = element as HTMLFontElement
+      if (fontElement.face) currentFontName = normalizeFontFamily(fontElement.face)
+      if (fontElement.size) currentFontSize = normalizeFontSize(fontElement.size)
     }
+
+    if (currentFontName === '' && typeof document.queryCommandValue === 'function') {
+      try {
+        currentFontName = normalizeFontFamily(document.queryCommandValue('fontName'))
+      } catch {
+        // Some browsers do not support querying the active font.
+      }
+    }
+    if (currentFontSize === '' && typeof document.queryCommandValue === 'function') {
+      try {
+        currentFontSize = normalizeFontSize(document.queryCommandValue('fontSize'))
+      } catch {
+        // Some browsers do not support querying the active size.
+      }
+    }
+
+    const queryCommandState = (command: string) => {
+      if (typeof document.queryCommandState !== 'function') return false
+      try {
+        return document.queryCommandState(command)
+      } catch {
+        return false
+      }
+    }
+
+    setActiveFormats({
+      bold: queryCommandState('bold'),
+      italic: queryCommandState('italic'),
+      underline: queryCommandState('underline'),
+      strikeThrough: queryCommandState('strikeThrough'),
+      subscript: queryCommandState('subscript'),
+      superscript: queryCommandState('superscript'),
+      justifyLeft: queryCommandState('justifyLeft'),
+      justifyCenter: queryCommandState('justifyCenter'),
+      justifyRight: queryCommandState('justifyRight'),
+      justifyFull: queryCommandState('justifyFull'),
+      insertUnorderedList: queryCommandState('insertUnorderedList'),
+      insertOrderedList: queryCommandState('insertOrderedList'),
+      fontName: currentFontName,
+      fontSize: currentFontSize,
+    })
   }, [])
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', updateActiveFormats)
+    return () => document.removeEventListener('selectionchange', updateActiveFormats)
+  }, [updateActiveFormats])
 
   // Execute formatting command without losing focus or resetting caret selection
   const executeCommand = (cmd: string, val: string | undefined = undefined) => {
@@ -743,11 +759,12 @@ export function RichTextEditor({
               title="Font Family"
             >
               <option value="">Arial</option>
-              <option value="Arial">Arial</option>
-              <option value="Times New Roman">Times</option>
-              <option value="Courier New">Courier</option>
-              <option value="Inter">Inter</option>
-              <option value="Georgia">Georgia</option>
+              {activeFormats.fontName && !FONT_OPTIONS.some(option => option.value === activeFormats.fontName) && (
+                <option value={activeFormats.fontName}>{activeFormats.fontName}</option>
+              )}
+              {FONT_OPTIONS.map(option => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
             </select>
           </div>
 

@@ -27,6 +27,43 @@ vi.mock('@/components/DatePicker', () => ({
 }))
 
 describe('CbtScheduleModal time validation', () => {
+  it('waits to report a partial typed time until Save is clicked', () => {
+    render(
+      <CbtScheduleModal
+        isOpen
+        onClose={() => {}}
+        testGuid="test-1"
+        unitCode="UNIT-1"
+        unitName="Test Unit"
+      />,
+    )
+
+    const futureDate = new Date()
+    futureDate.setDate(futureDate.getDate() + 2)
+    const dateValue = [
+      futureDate.getFullYear(),
+      String(futureDate.getMonth() + 1).padStart(2, '0'),
+      String(futureDate.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    screen.getAllByPlaceholderText('dd/mm/yyyy').forEach(input => {
+      fireEvent.change(input, { target: { value: dateValue } })
+    })
+
+    const [startTimeInput, endTimeInput] = screen.getAllByPlaceholderText('hh:mm')
+    fireEvent.change(startTimeInput, { target: { value: '9:' } })
+    fireEvent.blur(startTimeInput)
+
+    expect(screen.queryByText('Enter a time like 09:30 AM')).not.toBeInTheDocument()
+    expect(screen.queryByText('Please complete or correct the Start and End Time fields.')).not.toBeInTheDocument()
+
+    fireEvent.change(endTimeInput, { target: { value: '10:00 AM' } })
+    fireEvent.blur(endTimeInput)
+    fireEvent.click(screen.getByRole('button', { name: 'Save Schedule' }))
+
+    expect(screen.getByText('Please complete or correct the Start and End Time fields.')).toBeInTheDocument()
+  })
+
   it('waits for the end-time picker Done button before showing an invalid-time popup', () => {
     render(
       <CbtScheduleModal
