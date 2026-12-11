@@ -64,7 +64,7 @@ describe('CbtScheduleModal time validation', () => {
     expect(screen.getByText('Please complete or correct the Start and End Time fields.')).toBeInTheDocument()
   })
 
-  it('waits for the end-time picker Done button before showing an invalid-time popup', () => {
+  it('reports an end time before the start time only when Save is clicked', () => {
     render(
       <CbtScheduleModal
         isOpen
@@ -101,7 +101,10 @@ describe('CbtScheduleModal time validation', () => {
     expect(screen.queryByText('Invalid Time')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 
-    expect(screen.getByText('Invalid Time')).toBeInTheDocument()
-    expect(screen.getByText('End Time must be after Start Time')).toBeInTheDocument()
+    expect(screen.queryByText('Invalid Time')).not.toBeInTheDocument()
+    expect(screen.queryByText('End Date/Time must be after Start Date/Time')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Schedule' }))
+    expect(screen.getByText('End Date/Time must be after Start Date/Time')).toBeInTheDocument()
   })
 })
