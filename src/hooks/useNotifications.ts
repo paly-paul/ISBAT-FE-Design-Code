@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getNotifications,
   getUnreadCount,
@@ -13,6 +13,7 @@ import { onHubReconnected, onNotification, startNotificationsSession } from '@/l
 
 const UNREAD_COUNT_KEY = ['notifications', 'unread-count']
 const LIST_KEY_BASE = ['notifications', 'list']
+const BY_TYPE_KEY_BASE = ['notifications', 'by-type']
 const PREVIEW_KEY = ['notifications', 'preview']
 // Rows per request, for both the bell dropdown and the notifications page.
 export const NOTIFICATION_PAGE_SIZE = 15
@@ -50,6 +51,28 @@ export function useNotificationsList(params: NotificationListParams, enabled = t
   })
 }
 
+// Every notification of one type, loaded a page at a time.
+export function useNotificationsByType(typeCode: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...BY_TYPE_KEY_BASE, typeCode],
+    queryFn: ({ pageParam }) => getNotifications({ page: pageParam, size: NOTIFICATION_PAGE_SIZE, typeCode }),
+    initialPageParam: 1,
+    // Ends on a page that adds nothing new, as well as on the total, so a
+    // total higher than the rows sent can't keep it asking for pages.
+    getNextPageParam: (lastPage, pages) => {
+      const before = new Set(pages.slice(0, -1).flatMap(p => p.items.map(n => n.notificationGuid)))
+      const fresh = lastPage.items.filter(n => !before.has(n.notificationGuid)).length
+      return fresh > 0 && before.size + fresh < lastPage.totalCount ? pages.length + 1 : undefined
+    },
+    enabled,
+    staleTime: 5000,
+  })
+}
+
+function mapByTypeItems(data: InfiniteData<NotificationListResult> | undefined, change: (n: NotificationItem) => NotificationItem) {
+  return data ? { ...data, pages: data.pages.map(p => ({ ...p, items: p.items.map(change) })) } : data
+}
+
 // Backs the header bell's hover dropdown. Unlike useNotificationsList above,
 // this is deliberately NOT fetch-on-open — an earlier version fetched on
 // every mouseenter, which showed up as an unwanted poll in the network tab.
@@ -74,11 +97,15 @@ export function useMarkNotificationRead() {
     onMutate: async (guid) => {
       await queryClient.cancelQueries({ queryKey: UNREAD_COUNT_KEY })
       await queryClient.cancelQueries({ queryKey: LIST_KEY_BASE })
+      await queryClient.cancelQueries({ queryKey: BY_TYPE_KEY_BASE })
       await queryClient.cancelQueries({ queryKey: PREVIEW_KEY })
 
       queryClient.setQueryData<number>(UNREAD_COUNT_KEY, old => Math.max(0, (old ?? 0) - 1))
       queryClient.setQueriesData<NotificationListResult>({ queryKey: LIST_KEY_BASE }, old =>
         old ? { ...old, items: old.items.map(n => (n.notificationGuid === guid ? { ...n, isRead: true } : n)) } : old,
+      )
+      queryClient.setQueriesData<InfiniteData<NotificationListResult>>({ queryKey: BY_TYPE_KEY_BASE }, old =>
+        mapByTypeItems(old, n => (n.notificationGuid === guid ? { ...n, isRead: true } : n)),
       )
       queryClient.setQueryData<NotificationListResult>(PREVIEW_KEY, old =>
         old ? { items: old.items.filter(n => n.notificationGuid !== guid), totalCount: Math.max(0, old.totalCount - 1) } : old,
@@ -107,6 +134,9 @@ export function useMarkAllNotificationsRead() {
       queryClient.setQueryData(UNREAD_COUNT_KEY, 0)
       queryClient.setQueriesData<NotificationListResult>({ queryKey: LIST_KEY_BASE }, old =>
         old ? { ...old, items: old.items.map(n => ({ ...n, isRead: true })) } : old,
+      )
+      queryClient.setQueriesData<InfiniteData<NotificationListResult>>({ queryKey: BY_TYPE_KEY_BASE }, old =>
+        mapByTypeItems(old, n => ({ ...n, isRead: true })),
       )
       // Everything just became read — nothing left for the unread-only preview.
       queryClient.setQueryData<NotificationListResult>(PREVIEW_KEY, { items: [], totalCount: 0 })
@@ -144,6 +174,7 @@ export function useNotificationsHubBridge(enabled: boolean) {
       // (i.e. the notifications page is open) — react-query skips inactive
       // ones, so this doesn't eagerly load a page nobody's looking at.
       queryClient.invalidateQueries({ queryKey: LIST_KEY_BASE })
+      queryClient.invalidateQueries({ queryKey: BY_TYPE_KEY_BASE })
       // The preview is always mounted (the header bell reads it regardless
       // of hover state) but deliberately isn't refetched — a push already
       // hands us the full item, so prepend it directly instead of spending
@@ -158,6 +189,7 @@ export function useNotificationsHubBridge(enabled: boolean) {
     const offReconnect = onHubReconnected(() => {
       queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY })
       queryClient.invalidateQueries({ queryKey: LIST_KEY_BASE })
+      queryClient.invalidateQueries({ queryKey: BY_TYPE_KEY_BASE })
       // Same "socket's view is incomplete after an outage" reasoning as the
       // two lines above — a real refetch here (not a prepend) is the only
       // way to heal whatever the preview missed while disconnected.

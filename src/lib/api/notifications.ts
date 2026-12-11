@@ -144,8 +144,10 @@ export function getNotifications(params: NotificationListParams = {}): Promise<N
   const qs = new URLSearchParams({ page: String(page), size: String(size) })
   if (search?.trim()) qs.set('search', search.trim())
   if (unreadOnly) qs.set('unreadOnly', 'true')
-  if (typeCode && typeCode !== 'all') qs.set('typeCode', typeCode)
-  return apiGet<any>(`/api/v1/notifications?${qs}`)
+  // The plain list only previews each type; a typeCode in the path pages
+  // through everything of that one type.
+  const path = typeCode ? `/api/v1/notifications/${encodeURIComponent(typeCode)}` : '/api/v1/notifications'
+  return apiGet<any>(`${path}?${qs}`)
     .then(data => {
       if (!data) return { items: [], totalCount: 0 }
 
