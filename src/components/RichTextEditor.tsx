@@ -29,12 +29,21 @@ interface FormatState {
   fontSize: string
 }
 
+// Toolbar dropdown choices. Text in anything else shows as "Default".
 const FONT_OPTIONS = [
   { value: 'Arial', label: 'Arial' },
   { value: 'Times New Roman', label: 'Times' },
   { value: 'Courier New', label: 'Courier' },
   { value: 'Inter', label: 'Inter' },
   { value: 'Georgia', label: 'Georgia' },
+]
+
+const FONT_SIZES = [
+  { value: '1', label: '1 (Small)' },
+  { value: '2', label: '2 (Normal)' },
+  { value: '3', label: '3 (Medium)' },
+  { value: '4', label: '4 (Large)' },
+  { value: '5', label: '5 (Extra Large)' },
 ]
 
 function getSelectionElement(editor: HTMLElement, node: Node, offset: number): HTMLElement {
@@ -53,7 +62,7 @@ function getSelectionElement(editor: HTMLElement, node: Node, offset: number): H
 function normalizeFontFamily(value: string): string {
   const family = value.replace(/['"]/g, '').split(',')[0].trim()
   const matchingOption = FONT_OPTIONS.find(option => option.value.toLowerCase() === family.toLowerCase())
-  return matchingOption?.value ?? family
+  return matchingOption?.value ?? ''
 }
 
 function normalizeFontSize(value: string): string {
@@ -310,18 +319,14 @@ export function RichTextEditor({
       if (fontElement.size) currentFontSize = normalizeFontSize(fontElement.size)
     }
 
-    if (currentFontName === '' && typeof document.queryCommandValue === 'function') {
+    // With just a caret, use the browser's own answer: it also knows a font
+    // or size picked with nothing selected, before any typing.
+    if (selection.isCollapsed && typeof document.queryCommandValue === 'function') {
       try {
         currentFontName = normalizeFontFamily(document.queryCommandValue('fontName'))
-      } catch {
-        // Some browsers do not support querying the active font.
-      }
-    }
-    if (currentFontSize === '' && typeof document.queryCommandValue === 'function') {
-      try {
         currentFontSize = normalizeFontSize(document.queryCommandValue('fontSize'))
       } catch {
-        // Some browsers do not support querying the active size.
+        // Some browsers do not support querying the active font.
       }
     }
 
@@ -754,17 +759,12 @@ export function RichTextEditor({
               onChange={(e) => {
                 executeCommand('fontName', e.target.value)
               }}
-              value={activeFormats.fontName || ''}
+              value={activeFormats.fontName}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1.5 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Family"
             >
-              <option value="">Arial</option>
-              {activeFormats.fontName && !FONT_OPTIONS.some(option => option.value === activeFormats.fontName) && (
-                <option value={activeFormats.fontName}>{activeFormats.fontName}</option>
-              )}
-              {FONT_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
+              <option value="" disabled hidden>Default</option>
+              {FONT_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
 
@@ -775,16 +775,12 @@ export function RichTextEditor({
               onChange={(e) => {
                 executeCommand('fontSize', e.target.value)
               }}
-              value={activeFormats.fontSize || ''}
+              value={activeFormats.fontSize}
               className="h-7 text-[11px] font-medium border border-slate-300 rounded bg-white text-slate-700 px-1 py-0 hover:border-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500 cursor-pointer shadow-2xs"
               title="Font Size"
             >
-              <option value="">1</option>
-              <option value="1">1 (Small)</option>
-              <option value="2">2 (Normal)</option>
-              <option value="3">3 (Medium)</option>
-              <option value="4">4 (Large)</option>
-              <option value="5">5 (Extra Large)</option>
+              <option value="" disabled hidden>Default</option>
+              {FONT_SIZES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
         </div>

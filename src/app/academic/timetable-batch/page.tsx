@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
+import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useTimetableIntakes, useTimetableByBatch, useTimeSlots } from '@/hooks/academic/useTimetable'
+import { useTimetableIntakes, useTimetableByBatch, useTimetableDownload, useTimeSlots } from '@/hooks/academic/useTimetable'
 import { getBatchDropdown } from '@/lib/api/academic/batch'
 import {
   TERM_OPTIONS, useTeachingDays, intakeOptionLabel, entryUnits, isOverCapacity, allowedDayCodes,
@@ -16,11 +17,15 @@ import {
 // its entries use. Any intake can be viewed.
 export default function BatchViewPage() {
   const permissions = usePagePermissions()
+  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const { download, pending } = useTimetableDownload(showToast)
   const { data: ttIntakes } = useTimetableIntakes()
   const { data: intakes = [] } = useIntakesDropdown()
   const [intakeGuid, setIntakeGuid] = useState('')
   const [term, setTerm] = useState('1')
   const [batchGuid, setBatchGuid] = useState('')
+  const [myBatches, setMyBatches] = useState(false)
   const [shown, setShown] = useState<{ batchGuid: string; intakeGuid: string; term: number } | null>(null)
 
   useEffect(() => {
@@ -31,9 +36,10 @@ export default function BatchViewPage() {
   }, [intakeGuid, ttIntakes, intakes])
 
   // Batches of the chosen intake (batches/dropdown?intakeGuid=) — code only.
+  // "My batches" narrows it to those the user heads as programme head.
   const batchQuery = useQuery({
-    queryKey: ['batches', 'dropdown', 'intake', intakeGuid],
-    queryFn: () => getBatchDropdown(undefined, undefined, intakeGuid),
+    queryKey: ['batches', 'dropdown', 'intake', intakeGuid, ...(myBatches ? ['mine'] : [])],
+    queryFn: () => getBatchDropdown(undefined, undefined, intakeGuid, myBatches),
     enabled: !!intakeGuid,
   })
   const batches = batchQuery.data ?? []
@@ -50,16 +56,22 @@ export default function BatchViewPage() {
   const intakeLabel = intakes.find(i => i.intakeGuid === shown?.intakeGuid)
 
   return (
+    <>
     <div className="page active">
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Batch-wise Timetable View</div>
           <div className="pg-sub">Weekly class distribution per cohort — check for gaps and overlaps</div>
         </div>
-        {permissions.export && (
-          <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data} onClick={() => window.print()}>
-            <i className="lni lni-download"></i> Export PDF
-          </button>
+        {permissions.get && (
+          <div className="flex gap-2 tt-no-print">
+            <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-batch', params: { ...shown, format: 'Pdf' } })}>
+              <i className={`lni ${pending === 'by-batch-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
+            </button>
+            <button type="button" className="btn btn-neu btn-sm" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-batch', params: { ...shown, format: 'Xlsx' } })}>
+              <i className={`lni ${pending === 'by-batch-Xlsx' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export Excel
+            </button>
+          </div>
         )}
       </div>
 
@@ -83,6 +95,10 @@ export default function BatchViewPage() {
             isLoading={batchQuery.isLoading}
           />
         </div>
+        <button type="button" role="switch" aria-checked={myBatches} className="stmt-switch" onClick={() => { setMyBatches(v => !v); setBatchGuid('') }} title="List only the batches you head as programme head">
+          <span className="stmt-switch-track"><span className="stmt-switch-thumb" /></span>
+          My batches
+        </button>
         <button type="button" className="btn btn-primary btn-sm" disabled={!intakeGuid || !batchGuid} onClick={() => setShown({ batchGuid, intakeGuid, term: +term })}>Generate</button>
         <button type="button" className="btn btn-neu btn-sm" disabled={!shown || tt.isFetching} onClick={() => tt.refetch()} aria-label="Reload"><i className={`lni ${tt.isFetching ? 'lni-spinner-arrow spin' : 'lni-reload'}`}></i></button>
         <div className="tt-filter-end">
@@ -131,5 +147,7 @@ export default function BatchViewPage() {
         )}
       </div>
     </div>
+    <Toast toast={toast} />
+    </>
   )
 }

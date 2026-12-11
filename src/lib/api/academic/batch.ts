@@ -252,12 +252,14 @@ export function getBatchDropdownForSemesters(programGuid: string, semesterGuids:
   return apiGet<BatchDropdownItem[] | null>(`/api/v1/academic/batches/dropdown?${params.toString()}`).then(data => data ?? [])
 }
 
-export function getBatchDropdown(programGuid?: string, semesterGuid?: string, intakeGuid?: string): Promise<BatchDropdownItem[]> {
+export function getBatchDropdown(programGuid?: string, semesterGuid?: string, intakeGuid?: string, myBatches = false): Promise<BatchDropdownItem[]> {
   if (MOCK_AUTH) return Promise.resolve(mockBatches.map(b => ({ batchGuid: b.batchGuid, batchCode: b.batchCode })))
   const params = new URLSearchParams()
   if (intakeGuid) params.set('intakeGuid', intakeGuid)
   if (programGuid) params.set('programGuid', programGuid)
   if (semesterGuid) params.set('semesterGuid', semesterGuid)
+  // Only the batches the signed-in user heads as programme head.
+  if (myBatches) params.set('myBatches', 'true')
   const query = params.toString() ? `?${params.toString()}` : ''
   return apiGet<BatchDropdownItem[] | null>(`/api/v1/academic/batches/dropdown${query}`)
     .then((data: any) => Array.isArray(data) ? data : (data && typeof data === 'object' ? (data.items || Object.values(data).find(Array.isArray) || []) : []))

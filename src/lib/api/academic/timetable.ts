@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { apiDelete, apiGet, apiGetBlob, apiPost, apiPut } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -239,6 +239,28 @@ export function getTimetableByRoom(roomGuid: string, intakeGuid: string, term: n
 export function getTimetableBySlot(batchTimeGuid: string, weekDayGuid: string, timeSlotGuid: string, intakeGuid: string, term: number): Promise<TimeSlotAudit> {
   if (MOCK_AUTH) return Promise.resolve({ totalRooms: 0, roomsInUse: 0, nearCapacityRooms: 0, overCapacityRooms: 0, availableRooms: 0, entries: [] })
   return apiGet<TimeSlotAudit>(`/api/v1/academic/timetables/by-slot?${viewQuery({ batchTimeGuid, weekDayGuid, timeSlotGuid, intakeGuid, term })}`)
+}
+
+// ── Downloads (get-timetable-<view>-download.md) ──
+// The server builds the file and names it; a failure is the usual envelope.
+export type TimetableFileFormat = 'Pdf' | 'Xlsx'
+
+export type TimetableDownload =
+  | { view: 'by-batch'; params: { batchGuid: string; intakeGuid: string; term: number; format: TimetableFileFormat } }
+  | { view: 'by-lecturer'; params: { lecturerGuid: string; intakeGuid: string; term: number } }
+  | { view: 'by-room'; params: { roomGuid: string; intakeGuid: string; term: number; weekDayGuid?: string; format: TimetableFileFormat } }
+  | { view: 'by-slot'; params: { batchTimeGuid: string; weekDayGuid: string; timeSlotGuid: string; intakeGuid: string; term: number; format: TimetableFileFormat } }
+  | { view: 'school'; params: { intakeGuid: string; term: number; schoolGuid?: string } }
+  | { view: 'list'; params: { intakeGuid: string; term: number } }
+
+export function downloadTimetable({ view, params }: TimetableDownload): Promise<{ blob: Blob; filename: string | null }> {
+  const ext = view === 'list' || ('format' in params && params.format === 'Xlsx') ? 'xlsx' : 'pdf'
+  const fallbackName = `Timetable.${ext}`
+  if (MOCK_AUTH) return Promise.resolve({ blob: new Blob(['mock timetable']), filename: fallbackName })
+  // An optional param that isn't chosen is left out, never sent empty.
+  const sent = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string | number>
+  return apiGetBlob(`/api/v1/academic/timetables/${view}/download?${viewQuery(sent)}`)
+    .then(({ blob, filename }) => ({ blob, filename: filename ?? fallbackName }))
 }
 
 // get-lecturer-load.md — advisory total for the term; no ceiling exists.

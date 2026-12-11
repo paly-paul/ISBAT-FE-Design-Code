@@ -277,7 +277,7 @@ export default function EnquiryFollowupMasterPage() {
           <h2 className="text-base font-semibold text-g800">Follow-up Register</h2>
           <TableSearch
             className="w-56"
-            placeholder="Search by name, ref, status…"
+            placeholder="Search by name, ref, mobile or email…"
             value={search}
             onChange={setSearch}
             results={searchMatches.map(r => ({ id: r.enquiryGuid, primary: r.enquiryCode, secondary: r.studentName }))}

@@ -7,6 +7,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { EnquiryFollowUpInput } from '@/lib/api/admission/enquiryFollowUp'
 import { useMyProfile } from '@/hooks/users/useMyProfile'
+import { useEnquiryDropdown } from '@/hooks/admission/useEnquiries'
 import { useFollowUpStatusesDropdown } from '@/hooks/config/useFollowUpStatuses'
 import { useFollowUpModesDropdown } from '@/hooks/admission/useFollowUpModes'
 import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
@@ -42,6 +43,12 @@ function todayUtcYmd() {
 
 const REMARKS_MAX = 300
 
+// The enquiry lookup isn't paged and returns every match, so it waits for a
+// few typed characters, and only the first matches are listed: a search like
+// "EQ2" can match thousands.
+const MIN_ENQUIRY_SEARCH = 3
+const MAX_ENQUIRY_OPTIONS = 100
+
 export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp, initialData }: NewFollowUpLogModalProps) {
   const { data: followUpStatuses = [] } = useFollowUpStatusesDropdown(isOpen)
   const { data: followUpModes = [] }   = useFollowUpModesDropdown(isOpen)
@@ -62,6 +69,8 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [enquiryGuid, setEnquiryGuid]               = useState('')
+  const [enquiryTyped, setEnquiryTyped]             = useState('')
+  const [enquirySearch, setEnquirySearch]           = useState('')
   const [followUpStatusGuid, setFollowUpStatusGuid] = useState('')
   const [followUpModeGuid, setFollowUpModeGuid]     = useState('')
   const [enquiryStatusGuid, setEnquiryStatusGuid]   = useState('')
@@ -69,6 +78,20 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
   const [nextFollowDate, setNextFollowDate]         = useState('')
   const [remarks, setRemarks]                       = useState('')
   const [errors, setErrors]                         = useState<Record<string, string>>({})
+
+  // Opened from a row, the enquiry is already chosen and locked; otherwise the
+  // user searches for one.
+  const enquiryLocked = !!initialData?.enquiryGuid
+  const typed = enquiryTyped.trim()
+  const canSearchEnquiry = typed.length >= MIN_ENQUIRY_SEARCH
+  useEffect(() => {
+    const t = setTimeout(() => setEnquirySearch(typed), 400)
+    return () => clearTimeout(t)
+  }, [typed])
+  const enquiryQuery = useEnquiryDropdown(enquirySearch, isOpen && !enquiryLocked && enquirySearch.length >= MIN_ENQUIRY_SEARCH)
+  const enquiryOptions = canSearchEnquiry
+    ? (enquiryQuery.data ?? []).slice(0, MAX_ENQUIRY_OPTIONS).map(q => ({ value: q.enquiryGuid, label: `${q.enquiryCode} — ${q.studentName}` }))
+    : []
 
   // Follow-up date isn't a choice — the API only accepts today.
   const today = todayUtcYmd()
@@ -109,7 +132,7 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
 
   function handleClose() {
     setSaved(false); setFailure(null)
-    setEnquiryGuid('')
+    setEnquiryGuid(''); setEnquiryTyped(''); setEnquirySearch('')
     setFollowUpStatusGuid(''); setFollowUpModeGuid(''); setEnquiryStatusGuid(''); setInterestLevelGuid('')
     setNextFollowDate(''); setRemarks(''); setErrors({})
     onClose()
@@ -217,7 +240,7 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
         <div className="g2">
           <div className="fg" style={{ gridColumn: 'span 2' }}>
             <div className="lbl">Enquiry <span className="req">*</span></div>
-            <input
+            {enquiryLocked ? <input
               type="text"
               name="enquiryIdx"
               data-field="enquiryIdx"
@@ -236,7 +259,17 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
                 ...(errors.enquiryIdx ? { borderColor: 'var(--red)' } : {}),
               }}
               title="Enquiry cannot be changed"
-            />
+            /> : <SearchSelect
+              placeholder="— search enquiry ref or student name —"
+              options={enquiryOptions}
+              value={enquiryGuid}
+              onChange={v => { setEnquiryGuid(v); clearError('enquiryIdx') }}
+              onSearch={setEnquiryTyped}
+              isLoading={canSearchEnquiry && (typed !== enquirySearch || enquiryQuery.isLoading)}
+              emptyText={!canSearchEnquiry
+                ? `Type at least ${MIN_ENQUIRY_SEARCH} characters to search`
+                : enquiryQuery.isError ? 'Could not load enquiries' : undefined}
+            />}
             {errors.enquiryIdx && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.enquiryIdx}</p>}
           </div>
           <div className="fg">

@@ -4,8 +4,9 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { logout } from '@/lib/auth'
 import { clearSessionIdentity, getSessionIdentity, SessionIdentity } from '@/lib/session'
-import { useMarkNotificationRead, useNotificationsPreview, useUnreadCount } from '@/hooks/useNotifications'
-import { notificationHref, notificationVisual, NotificationItem } from '@/lib/api/notifications'
+import NotificationBellList from './NotificationBellList'
+import { useMarkNotificationRead, useUnreadCount } from '@/hooks/useNotifications'
+import { notificationHref, NotificationItem } from '@/lib/api/notifications'
 import { endNotificationsSession } from '@/lib/notificationsHub'
 import { timeAgo } from '@/lib/date'
 import { HeaderDownloads } from '@/components/HeaderDownloads'
@@ -97,8 +98,6 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
   // comment for why (an earlier version fetched on every mouseenter, which
   // showed up as an unwanted poll in the network tab).
   const [bellOpen, setBellOpen] = useState(false)
-  const { data: previewResult, isLoading: previewLoading } = useNotificationsPreview()
-  const previewItems = (previewResult?.items ?? []).slice(0, 3)
 
   function openNotification(n: NotificationItem) {
     if (!n.isRead) markRead.mutate(n.notificationGuid)
@@ -179,7 +178,8 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
             </button>
 
             {/* Fetch-free — reads whatever useNotificationsPreview already has
-                cached, no request fired on hover-in. No search box here
+                cached, no request fired on hover-in; scrolling the list loads
+                more. No search box here
                 either (the per-keystroke version of the same problem); full
                 search lives on /notifications. */}
             {bellOpen && (
@@ -189,26 +189,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
                     <span>Notifications</span>
                     {unreadCount > 0 && <span className="badge badge-blue">{unreadCount} new</span>}
                   </div>
-                  <div className="hdr-bell-list">
-                    {previewLoading ? (
-                      <div className="hdr-bell-dropdown-empty">Loading…</div>
-                    ) : previewItems.length === 0 ? (
-                      <div className="hdr-bell-dropdown-empty">You&apos;re all caught up</div>
-                    ) : (
-                      previewItems.map(n => {
-                        const visual = notificationVisual(n.typeCode)
-                        return (
-                          <button key={n.notificationGuid} className={`hdr-bell-item${n.isRead ? '' : ' unread'}`} onClick={() => openNotification(n)}>
-                            <span className={`ntf-dot ${visual.tone}`} style={{ width: 30, height: 30, fontSize: 14 }}><i className={`lni ${visual.icon}`}></i></span>
-                            <span className="hdr-bell-item-content">
-                              <span className="hdr-bell-item-title">{n.title}</span>
-                              <span className="hdr-bell-item-time">{timeAgo(n.createdDate)}</span>
-                            </span>
-                          </button>
-                        )
-                      })
-                    )}
-                  </div>
+                  <NotificationBellList onOpen={openNotification} />
                   <button className="hdr-bell-dropdown-viewall" onClick={() => { setBellOpen(false); router.push('/notifications') }}>
                     View all notifications <i className="lni lni-arrow-right"></i>
                   </button>

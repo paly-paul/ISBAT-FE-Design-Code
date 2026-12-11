@@ -1,15 +1,19 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { Toast } from '@/components/Toast'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
-import { useTimetableIntakes, useTimetableLecturers, useTimetableByLecturer, useTimeSlots } from '@/hooks/academic/useTimetable'
+import { useTimetableIntakes, useTimetableLecturers, useTimetableByLecturer, useTimetableDownload, useTimeSlots } from '@/hooks/academic/useTimetable'
 import { TERM_OPTIONS, useTeachingDays, intakeOptionLabel, entryUnits, entryBatches, isOverCapacity, TimetableMatrix, TtCard } from '@/components/timetable/ttShared'
 
 // Lecturer View (timetable-page.md §2) — one lecturer's week across every
 // shift, from GET /timetables/by-lecturer. Any intake can be viewed.
 export default function LecturerViewPage() {
   const permissions = usePagePermissions()
+  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const { download, pending } = useTimetableDownload(showToast)
   const { data: ttIntakes } = useTimetableIntakes()
   const { data: intakes = [] } = useIntakesDropdown()
   const [intakeGuid, setIntakeGuid] = useState('')
@@ -34,15 +38,16 @@ export default function LecturerViewPage() {
   const shownName = data?.lecturerName ?? lecturers.find(l => l.employeeGuid === shown?.lecturerGuid)?.empName ?? 'Lecturer'
 
   return (
+    <>
     <div className="page active">
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Lecturer Timetable View</div>
           <div className="pg-sub">A lecturer&apos;s weekly schedule across every shift, with their workload</div>
         </div>
-        {permissions.export && (
-          <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data} onClick={() => window.print()}>
-            <i className="lni lni-download"></i> Export PDF
+        {permissions.get && (
+          <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-lecturer', params: shown })}>
+            <i className={`lni ${pending ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
           </button>
         )}
       </div>
@@ -112,5 +117,7 @@ export default function LecturerViewPage() {
         )}
       </div>
     </div>
+    <Toast toast={toast} />
+    </>
   )
 }

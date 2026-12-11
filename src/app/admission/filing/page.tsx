@@ -262,10 +262,14 @@ function applicantSearchTerm(text: string): string {
 //   the name rather than a View button.
 // A missing row links back to the step where that document is attached,
 // instead of a dead "Not uploaded".
-function DocRow({ label, file, savedName, onView, onAdd, addLabel }: {
+// A saved qualification whose proof the API returned neither a name nor a link for.
+const NO_PROOF_FILE = 'No file available'
+
+function DocRow({ label, file, savedName, emptyText = 'Missing', onView, onAdd, addLabel }: {
   label: string
   file: File | null
   savedName?: string | null
+  emptyText?: string
   onView: (file: File, title: string) => void
   onAdd?: () => void
   addLabel?: string
@@ -281,7 +285,7 @@ function DocRow({ label, file, savedName, onView, onAdd, addLabel }: {
       <div className="vd-doc-body">
         <div className="vd-doc-name">{label}</div>
         <div className="vd-doc-sub">
-          {file ? <>Attached &middot; {file.name}</> : savedName ? <>Uploaded &middot; {savedName}</> : 'Missing'}
+          {file ? <>Attached &middot; {file.name}</> : savedName ? <>Uploaded &middot; {savedName}</> : emptyText}
         </div>
       </div>
       {file ? (
@@ -962,7 +966,8 @@ export default function FilingPage() {
             institution: row.institution.trim(),
             university: row.university.trim(),
             grade: row.grade.trim(),
-            proofFile: null,
+            // Kept so the document uploaded in this visit can still be viewed.
+            proofFile: row.proofFile ?? row.original?.proofFile ?? null,
             savedProofName: res?.proofUserFileName || row.proofFile?.name || row.savedProofName,
             proofUrl: res?.proofUrl ?? (row.proofFile ? null : row.proofUrl),
             original: undefined,
@@ -1064,6 +1069,10 @@ export default function FilingPage() {
     const locked = saved && !editing
     const isUpdating = updateQualification.isPending && updateQualification.variables?.intApplicationQual === row.savedId
     const err = qualErrors[row.id] ?? {}
+    const proofTitle = `Qualification Proof #${index + 1}`
+    // The saved proof, when it was uploaded in this visit. An edit clears
+    // proofFile for its replacement, so the saved one is on `original`.
+    const savedProofFile = (editing ? row.original?.proofFile : row.proofFile) ?? null
     return (
       <div key={row.id} className={`qual-card mb-3 p-3 rounded-lg border border-g200${locked ? ' saved' : ''}`}>
         <div className="flex items-center gap-2 mb-2">
@@ -1099,9 +1108,13 @@ export default function FilingPage() {
             {saved
               ? (
                 <p className="text-sm text-g500 mt-1 flex items-center gap-2">
-                  <span className="truncate">{(editing ? row.savedProofName : row.proofFile?.name ?? row.savedProofName) ?? 'Uploaded'}</span>
-                  {(editing || !row.proofFile) && row.proofUrl && (
-                    <button type="button" className="btn btn-neu btn-sm" onClick={() => setDocPreview({ url: row.proofUrl!, title: `Qualification Proof #${index + 1}` })}>
+                  <span className="truncate">{(editing ? row.savedProofName : row.proofFile?.name ?? row.savedProofName) ?? NO_PROOF_FILE}</span>
+                  {(savedProofFile || row.proofUrl) && (
+                    <button
+                      type="button"
+                      className="btn btn-neu btn-sm"
+                      onClick={() => (savedProofFile ? viewDocument(savedProofFile, proofTitle) : setDocPreview({ url: row.proofUrl!, title: proofTitle }))}
+                    >
                       <i className="lni lni-eye" aria-hidden="true" /> View
                     </button>
                   )}
@@ -1109,6 +1122,11 @@ export default function FilingPage() {
               )
               : null}
             {!locked && <FileZone hint={editing ? 'Click to replace (optional)' : undefined} file={row.proofFile} onChange={f => updateQualRow(row.id, { proofFile: f })} hasError={!!err.proofFile} />}
+            {!locked && row.proofFile && (
+              <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => viewDocument(row.proofFile!, proofTitle)}>
+                <i className="lni lni-eye" aria-hidden="true" /> {editing ? 'View new file' : 'View'}
+              </button>
+            )}
           </Field>
         </div>
         <div className="flex justify-end items-center gap-2 mt-3">
@@ -1816,7 +1834,7 @@ export default function FilingPage() {
                         <DocRow label="Refugee Certificate" file={refugeeFile} savedName={null} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
                       )}
                       {qualRows.map((row, i) => (
-                        <DocRow key={row.id} label={`Qualification Proof #${i + 1}`} file={row.proofFile} savedName={row.savedProofName ?? (row.savedId != null ? 'Proof document' : null)} onView={viewDocument} onAdd={() => setActiveTab('qualifications')} addLabel="Add in Qualifications" />
+                        <DocRow key={row.id} label={`Qualification Proof #${i + 1}`} file={row.proofFile} savedName={row.savedProofName} emptyText={row.savedId != null ? NO_PROOF_FILE : undefined} onView={viewDocument} onAdd={row.savedId != null ? undefined : () => setActiveTab('qualifications')} addLabel="Add in Qualifications" />
                       ))}
                     </div>
 

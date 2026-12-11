@@ -368,6 +368,25 @@ export interface EnquiryListExtraFilters {
   enquirySourceName?: string
 }
 
+export interface EnquiryDropdownItem {
+  enquiryGuid: string
+  enquiryCode: string
+  studentName: string
+}
+
+// Enquiry picker options (get-enquiry-dropdown.md). `search` matches the
+// enquiry code or student name. Not paged — every match comes back.
+export function getEnquiryDropdown(search: string): Promise<EnquiryDropdownItem[]> {
+  if (MOCK_AUTH) {
+    const term = search.trim().toLowerCase()
+    return Promise.resolve(mockEnquiries
+      .filter(e => `${e.enquiryCode} ${e.studentName}`.toLowerCase().includes(term))
+      .map(e => ({ enquiryGuid: e.enquiryGuid, enquiryCode: e.enquiryCode, studentName: e.studentName })))
+  }
+  return apiGet<EnquiryDropdownItem[] | null>(`/api/v1/admissions/enquiries/dropdown?${new URLSearchParams({ search: search.trim() })}`)
+    .then(data => data ?? [])
+}
+
 export function getEnquiries(page = 1, pageSize = 10, search = '', enquiryStatusGuid = '', intakeGuid = '', extra: EnquiryListExtraFilters = {}): Promise<EnquiryListResult> {
   const { programGuid, campusGuid, enquirySourceName } = extra
   if (MOCK_AUTH) {

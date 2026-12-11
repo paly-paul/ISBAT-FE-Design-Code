@@ -30,8 +30,9 @@ export class AuthError extends Error {
 }
 
 // These auth routes should not trigger a refresh loop.
-// Public password flows too: a 401 there must not try to refresh a session.
-const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password', '/auth/validate-setup-token', '/auth/set-password']
+// Public password flows and the public ID card check too: a 401 there must
+// not try to refresh a session (or send the visitor to the login page).
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password', '/auth/validate-setup-token', '/auth/set-password', '/id-cards/verify']
 
 function isAuthEndpoint(path: string): boolean {
   return AUTH_ENDPOINTS.some(endpoint => path.includes(endpoint))
