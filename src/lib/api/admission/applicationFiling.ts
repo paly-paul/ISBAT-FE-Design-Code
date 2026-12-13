@@ -208,8 +208,8 @@ export interface ApplicationDetailDto extends ApplicationListItem {
   batchCode?: string | null
   // Qualifications saved on the application (/by-payment and all-detail).
   qualifications?: ApplicationQualificationDto[] | null
-  // all-detail only: every document, uploaded or not, with a signed link.
-  documents?: { documentType: string; uploaded: boolean; url: string | null }[] | null
+  // Every document, uploaded or not, with a signed link (/by-payment and all-detail).
+  documents?: { documentType: string; uploaded: boolean; fileName?: string | null; url: string | null }[] | null
   nationality?: string | null
   admissionType?: string | null
   submittedDate?: string | null
