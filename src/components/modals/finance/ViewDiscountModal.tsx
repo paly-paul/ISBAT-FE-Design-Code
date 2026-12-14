@@ -78,7 +78,7 @@ export function ViewDiscountModal({ isOpen, onClose, discountGuid, onEdit, canEd
                 ? <span className="badge badge-green"><i className="lni lni-checkmark"></i> Yes — until cancelled</span>
                 : <span className="badge badge-amber">No — one semester only</span>
             } />
-            <Field label="COP" value={discount.cop ?? '—'} />
+            <Field label="COP" value={discount.isCorporate ? 'Yes' : 'No'} />
           </div>
         </div>
 

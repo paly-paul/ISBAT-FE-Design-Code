@@ -146,7 +146,7 @@ export default function Page() {
                         : <span className="badge badge-amber">One semester</span>
                       }
                     </td>
-                    <td>{r.cop ?? <span className="text-g400">—</span>}</td>
+                    <td>{r.isCorporate ? <span className="badge badge-green"><i className="lni lni-checkmark"></i> Yes</span> : <span className="text-g400">No</span>}</td>
                   </tr>
                 ))}
               </tbody>

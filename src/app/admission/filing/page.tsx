@@ -28,7 +28,7 @@ import {
   useUpdateQualification,
   useUploadPhoto,
 } from '@/hooks/admission/useApplicationFiling'
-import { filingResultFromNewPayment } from '@/lib/api/admission/applicationFiling'
+import { filingResultFromNewPayment, type ApplicationDetailDto } from '@/lib/api/admission/applicationFiling'
 
 // Family Details tab removed per the Application Filling requirements doc
 // (req. 10) — sponsorship fields already live in Personal Info.
@@ -104,6 +104,13 @@ interface QualRow {
   proofUrl: string | null
   // Set while a saved row is being edited: its saved values, for Cancel.
   original?: QualRow
+}
+
+type SavedDocument = NonNullable<ApplicationDetailDto['documents']>[number]
+
+// The saved, uploaded document of one type, or null.
+function savedDocument(documents: ApplicationDetailDto['documents'], type: string): SavedDocument | null {
+  return documents?.find(d => d.uploaded && d.documentType?.toLowerCase() === type.toLowerCase()) ?? null
 }
 
 function emptyQualRow(id: number): QualRow {
@@ -184,7 +191,9 @@ function Input({ placeholder, type = 'text', readOnly, value, onChange, inputMod
 function Select({ options, placeholder, value, onChange }: { options: string[]; placeholder?: string; value?: string; onChange?: (v: string) => void }) {
   return <SearchSelect placeholder={placeholder || 'Select...'} options={options} value={value} onChange={onChange} />
 }
-function FileZone({ hint = 'Click to upload', file, onChange, hasError }: { hint?: string; file?: File | null; onChange?: (f: File | null) => void; hasError?: boolean }) {
+// `saved` is a document already on the application: the box then shows its name
+// with a View button, until a new file is picked to replace it.
+function FileZone({ hint = 'Click to upload', file, onChange, hasError, saved, onView }: { hint?: string; file?: File | null; onChange?: (f: File | null) => void; hasError?: boolean; saved?: SavedDocument | null; onView?: (url: string) => void }) {
   const [dragActive, setDragActive] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   // A picked file used to be replaceable but never removable. Clearing also
@@ -196,9 +205,10 @@ function FileZone({ hint = 'Click to upload', file, onChange, hasError }: { hint
     if (inputRef.current) inputRef.current.value = ''
     onChange?.(null)
   }
+  const showSaved = !!saved && !file
   return (
     <div
-      className={`file-zone${dragActive ? ' drag-active' : ''}`}
+      className={`file-zone${showSaved ? ' has-saved' : ''}${dragActive ? ' drag-active' : ''}`}
       style={hasError ? { borderColor: 'var(--red)' } : undefined}
       onDragOver={e => { e.preventDefault(); setDragActive(true) }}
       onDragLeave={() => setDragActive(false)}
@@ -209,8 +219,26 @@ function FileZone({ hint = 'Click to upload', file, onChange, hasError }: { hint
       }}
     >
       <input ref={inputRef} type="file" onChange={e => onChange?.(e.target.files?.[0] ?? null)} />
-      <i className={`lni ${file ? 'lni-checkmark-circle' : 'lni-cloud-upload'} file-zone-icon`} style={file ? { color: 'var(--green)' } : undefined} />
-      <p>{file ? file.name : hint}</p>
+      {saved && !file ? (
+        <>
+          <i className="lni lni-files file-zone-icon" aria-hidden="true" />
+          <div className="fz-saved-text">
+            <span className="fz-saved-name" title={saved.fileName || undefined}>{saved.fileName || 'Uploaded document'}</span>
+            <span className="fz-saved-hint">Click or drop a file to replace</span>
+          </div>
+          {saved.url && onView && (
+            // z-index puts it above the invisible file input, so it views instead of replacing.
+            <button type="button" className="btn btn-neu btn-sm fz-saved-view" aria-label={`View ${saved.fileName || 'document'}`} onClick={() => onView(saved.url as string)}>
+              <i className="lni lni-eye" aria-hidden="true" /> View
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <i className={`lni ${file ? 'lni-checkmark-circle' : 'lni-cloud-upload'} file-zone-icon`} style={file ? { color: 'var(--green)' } : undefined} />
+          <p>{file ? file.name : hint}</p>
+        </>
+      )}
       {file && onChange && (
         // Sits above the full-size invisible file input (z-index), so this
         // click removes instead of opening the file dialog.
@@ -620,6 +648,10 @@ export default function FilingPage() {
     return options
   }, [fees, applicationDetail?.feeHdGuid, applicationDetail?.feeName, applicationDetail?.feeCode])
 
+  const savedNationalId = savedDocument(applicationDetail?.documents, 'NationalId')
+  const savedPassport = savedDocument(applicationDetail?.documents, 'Passport')
+  const savedVisa = savedDocument(applicationDetail?.documents, 'Visa')
+
   const [enrichedForGuid, setEnrichedForGuid] = useState<string | null>(null)
   useEffect(() => {
     if (!selectedApplication || !applicationDetailFetched) return
@@ -737,10 +769,10 @@ export default function FilingPage() {
     // A copy already saved on the application counts — re-uploading isn't required.
     if (passportVisaRequired) {
       if (!passportNo.trim()) e.passportNo = 'Passport Number is required'
-      if (!passportFile && !selectedApplication?.passUserFileName) e.passportFile = 'Passport Copy is required'
+      if (!passportFile && !selectedApplication?.passUserFileName && !savedPassport) e.passportFile = 'Passport Copy is required'
       if (!vStartDate) e.vStartDate = 'Visa Start Date is required'
       if (!vEndDate) e.vEndDate ??= 'Visa Expiry is required'
-      if (!visaFile && !selectedApplication?.visaUserFileName) e.visaFile = 'Visa Copy is required'
+      if (!visaFile && !selectedApplication?.visaUserFileName && !savedVisa) e.visaFile = 'Visa Copy is required'
     }
     // API: refugeeId required when refugee = 1.
     if (isRefugee && !refugeeId.trim()) e.refugeeId = 'Refugee ID is required when refugee status is selected.'
@@ -1251,6 +1283,9 @@ export default function FilingPage() {
   function viewDocument(file: File, title: string) {
     setDocPreview({ url: URL.createObjectURL(file), title: `${title} — ${file.name}` })
   }
+  function viewSavedDocument(url: string, title: string) {
+    setDocPreview({ url, title })
+  }
   function closeDocPreview() {
     if (docPreview) URL.revokeObjectURL(docPreview.url)
     setDocPreview(null)
@@ -1552,7 +1587,9 @@ export default function FilingPage() {
                           <input className="ctrl flex-1" type="tel" inputMode="numeric" placeholder="7XX XXX XXX" value={phone} onChange={e => setPhone(sanitizePhoneInput(e.target.value, false))} />
                         </div>
                       </Field>
-                      <Field label="National ID Copy"><FileZone file={nationalIdFile} onChange={setNationalIdFile} /></Field>
+                      <Field label="National ID Copy">
+                        <FileZone saved={savedNationalId} onView={url => viewSavedDocument(url, 'National ID Copy')} file={nationalIdFile} onChange={setNationalIdFile} />
+                      </Field>
                     </div>
                     {/* <div className="g3 mt-3"><Field label="University Email"><Input readOnly placeholder="Auto-generated" /></Field><Field label="Religion"><Select options={RELIGIONS} /></Field><Field label="Marital Status"><Select options={MARITAL} /></Field></div> */}
 
@@ -1613,7 +1650,7 @@ export default function FilingPage() {
                             <Input placeholder="AB1234567" value={passportNo} onChange={v => { setPassportNo(v); setGeneralErrors(p => ({ ...p, passportNo: '' })) }} hasError={!!generalErrors.passportNo} />
                           </Field>
                           <Field label="Passport Copy" req={passportVisaRequired} error={generalErrors.passportFile}>
-                            <FileZone file={passportFile} onChange={f => { setPassportFile(f); setGeneralErrors(p => ({ ...p, passportFile: '' })) }} hasError={!!generalErrors.passportFile} />
+                            <FileZone saved={savedPassport} onView={url => viewSavedDocument(url, 'Passport Copy')} file={passportFile} onChange={f => { setPassportFile(f); setGeneralErrors(p => ({ ...p, passportFile: '' })) }} hasError={!!generalErrors.passportFile} />
                           </Field>
                           {/* <Field label="Passport Expiry"><Input type="date" /></Field><Field label="Country of Issue"><Select options={COUNTRIES_OF_ISSUE} /></Field>
                           <Field label="Visa Number"><Input placeholder="VIS-XXXX" /></Field>
@@ -1642,7 +1679,7 @@ export default function FilingPage() {
                             />
                           </Field>
                           <Field label="Visa Copy" req={passportVisaRequired} error={generalErrors.visaFile}>
-                            <FileZone file={visaFile} onChange={f => { setVisaFile(f); setGeneralErrors(p => ({ ...p, visaFile: '' })) }} hasError={!!generalErrors.visaFile} />
+                            <FileZone saved={savedVisa} onView={url => viewSavedDocument(url, 'Visa Copy')} file={visaFile} onChange={f => { setVisaFile(f); setGeneralErrors(p => ({ ...p, visaFile: '' })) }} hasError={!!generalErrors.visaFile} />
                           </Field>
                         </div>
                       </>
@@ -1827,9 +1864,9 @@ export default function FilingPage() {
                     <div className="sec-divider mt-5">Uploaded Documents</div>
                     {/* The photo isn't repeated here — it has its own section above. */}
                     <div className="vd-list mt-3">
-                      <DocRow label="National ID" file={nationalIdFile} savedName={selectedApplication.idUserFileName} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
-                      <DocRow label="Passport Copy" file={passportFile} savedName={selectedApplication.passUserFileName} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
-                      <DocRow label="Visa Copy" file={visaFile} savedName={selectedApplication.visaUserFileName} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
+                      <DocRow label="National ID" file={nationalIdFile} savedName={selectedApplication.idUserFileName ?? (savedNationalId && (savedNationalId.fileName || 'Uploaded'))} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
+                      <DocRow label="Passport Copy" file={passportFile} savedName={selectedApplication.passUserFileName ?? (savedPassport && (savedPassport.fileName || 'Uploaded'))} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
+                      <DocRow label="Visa Copy" file={visaFile} savedName={selectedApplication.visaUserFileName ?? (savedVisa && (savedVisa.fileName || 'Uploaded'))} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
                       {isRefugee && (
                         <DocRow label="Refugee Certificate" file={refugeeFile} savedName={null} onView={viewDocument} onAdd={() => setActiveTab('personal')} addLabel="Add in Personal Info" />
                       )}

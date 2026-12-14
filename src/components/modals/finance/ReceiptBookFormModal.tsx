@@ -75,6 +75,9 @@ export function ReceiptBookFormModal({ isOpen, onClose, mode, receiptBook, creat
       if (!startNo || +startNo <= 0) e.startNo = 'Start No. must be greater than 0'
       if (!count || +count <= 0) e.count = 'Count must be greater than 0'
     }
+    // Required on both Add and Edit — a whole number > 0. An older book may
+    // have no Copy saved, so Edit asks for one before it can be saved.
+    if (!copy.trim() || !Number.isInteger(+copy) || +copy <= 0) e.copy = 'Copy is required and must be greater than 0.'
     setErrors(e)
     scrollToFirstError(e)
     return Object.keys(e).length === 0
@@ -90,7 +93,7 @@ export function ReceiptBookFormModal({ isOpen, onClose, mode, receiptBook, creat
       const input: UpdateReceiptBookInput = {
         status: STATUS_VALUES[status],
         category: CATEGORY_VALUES[category],
-        copy: copy ? +copy : null,
+        copy: +copy,
         bookCategory: bookCategory ? BOOK_CATEGORY_VALUES[bookCategory] : null,
       }
       updateReceiptBook.mutate({ guid: receiptBook.receiptBookGuid, input }, { onSuccess, onError })
@@ -102,7 +105,7 @@ export function ReceiptBookFormModal({ isOpen, onClose, mode, receiptBook, creat
         count: +count,
         status: STATUS_VALUES[status],
         category: CATEGORY_VALUES[category],
-        copy: copy ? +copy : null,
+        copy: +copy,
         bookCategory: bookCategory ? BOOK_CATEGORY_VALUES[bookCategory] : null,
       }
       createReceiptBook.mutate(input, { onSuccess, onError })
@@ -228,15 +231,18 @@ export function ReceiptBookFormModal({ isOpen, onClose, mode, receiptBook, creat
             <SearchSelect options={CATEGORY_OPTS} value={category} onChange={val => setCategory(val as ReceiptCategory)} />
           </div>
           <div className="fg">
-            <div className="lbl">Copy</div>
+            <div className="lbl">Copy <span className="req">*</span></div>
             <input
               className="ctrl"
               type="number"
               placeholder="e.g. 1"
-              min={0}
+              min={1}
+              step={1}
               value={copy}
-              onChange={e => setCopy(e.target.value)}
+              onChange={e => { setCopy(e.target.value); if (errors.copy) setErrors(p => ({ ...p, copy: '' })) }}
+              style={errors.copy ? { borderColor: 'var(--red)' } : undefined}
             />
+            {errors.copy && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.copy}</p>}
           </div>
           <div className="fg">
             <div className="lbl">Book Category</div>
