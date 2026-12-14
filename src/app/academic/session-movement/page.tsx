@@ -154,11 +154,12 @@ export default function SessionMovementPage() {
     }
   }, [currentIntake, intakeGuid, intakes])
 
-  const { data: allRows = [], isLoading, isError } = useAllSessions(
+  const { data: allRows = [], isLoading, isFetching, isPlaceholderData, isError } = useAllSessions(
     intakeGuid,
     campusGuid || null,
     !!intakeGuid,
   )
+  const showTableLoading = isLoading || (isFetching && isPlaceholderData)
 
   const columnOpts = useMemo(() => {
     const uniq = (vals: string[], cmp?: (a: string, b: string) => number) =>
@@ -407,7 +408,7 @@ export default function SessionMovementPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {isLoading
+                    {showTableLoading
                       ? <TableLoadingState colSpan={999} title="Loading sessions…" subtitle="Fetching the latest sessions, just a moment." />
                       : isError
                         ? <EmptyState colSpan={999} title="Couldn't load sessions" subtitle="Something went wrong fetching this list. Please try again." />
@@ -422,7 +423,7 @@ export default function SessionMovementPage() {
                             />
                           )
                           : null}
-                    {!isLoading && !isError && rows.map(r => {
+                    {!showTableLoading && !isError && rows.map(r => {
                       const blocked = blockedResults[r.sessionGuid]
                       const isChecking = checkingGuid === r.sessionGuid
                       const ineligible = r.movementEligibility?.isEligible === false

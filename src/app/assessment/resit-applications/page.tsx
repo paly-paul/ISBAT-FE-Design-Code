@@ -241,7 +241,7 @@ export default function ResitApplicationsListPage() {
             <div className="empty-icon"><i className="lni lni-warning"></i></div>
             <div className="empty-title">Couldn&apos;t load applications</div>
             <div className="empty-sub">{errMsg(queryError, 'Please try again.')}</div>
-            <button className="btn btn-neu btn-sm mt-3" onClick={() => singleQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
+            <button className="btn btn-neu btn-sm mt-3" onClick={() => (isMultiUnits ? multiQuery : singleQuery).refetch()}><i className="lni lni-reload"></i> Retry</button>
           </div>
         ) : (
           <ScrollTable

@@ -153,9 +153,20 @@ export default function ExamRulesPage() {
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={3 + (maxSectionsCount * 4)} />
-                : pageItems.length === 0
-                  ? <EmptyState colSpan={3 + (maxSectionsCount * 4)} hasFilters={!!term || sectionType !== undefined} onClearFilters={() => { setSearch(''); setSectionType(undefined); setPage(1) }} />
-                  : null}
+                : table.isError
+                  ? (
+                    <tr>
+                      <td colSpan={3 + (maxSectionsCount * 4)} className="text-center py-8">
+                        <div className="text-sm font-semibold text-clr-red mb-1">Could not load exam rules.</div>
+                        <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => table.refetch()}>
+                          <i className="lni lni-reload" /> Retry
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={3 + (maxSectionsCount * 4)} hasFilters={!!term || sectionType !== undefined} onClearFilters={() => { setSearch(''); setSectionType(undefined); setPage(1) }} />
+                    : null}
               {pageItems.map(r => {
                 const getTypeLabel = (t: number | null | undefined) => {
                   if (t === 1) return 'MCQ'

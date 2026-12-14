@@ -115,9 +115,20 @@ export default function AssessmentTypesPage() {
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={5} />
-                : pageItems.length === 0
-                  ? <EmptyState colSpan={5} hasFilters={!!term} onClearFilters={() => setSearch('')} />
-                  : null}
+                : table.isError
+                  ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-8">
+                        <div className="text-sm font-semibold text-clr-red mb-1">Could not load assessment types.</div>
+                        <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => table.refetch()}>
+                          <i className="lni lni-reload" /> Retry
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={5} hasFilters={!!term} onClearFilters={() => setSearch('')} />
+                    : null}
               {pageItems.map(r => (
                 <tr key={r.assessmentTypeGuid}>
                   <td>
