@@ -63,6 +63,7 @@ export function useResitApplicationsMulti(
   const firstData = results.find(r => r.data)?.data
   return {
     ...merged,
+    refetch: () => Promise.all(results.map(r => r.refetch())),
     resit: firstData?.resit ?? null,
     summary: firstData
       ? {

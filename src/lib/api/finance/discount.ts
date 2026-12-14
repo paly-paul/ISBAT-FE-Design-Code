@@ -44,13 +44,24 @@ const mockDiscounts: Discount[] = [
   { discountGuid: 'd49f90ee-38cc-4291-9279-9404fd9a179b', discountCode: 'DIS-001', discountName: 'Discount code 1', calcType: null, amtPer: null, cop: null, isCorporate: false, carryForward: true },
 ]
 
-// GET /discounts is paged (get-discounts.md: pageSize defaults to 10, no
-// upper bound). Callers want the whole catalogue, so ask for it in one page.
-const ALL_DISCOUNTS_PAGE_SIZE = 1000
+// GET /discounts is paged (backend caps pageSize at 100). Fetch pages of 100
+// until all items are loaded so client search/pagination sees the full list.
+const ALL_DISCOUNTS_PAGE_SIZE = 100
 
-export function getDiscounts(): Promise<Discount[]> {
-  if (MOCK_AUTH) return Promise.resolve(mockDiscounts)
-  return apiGet<DiscountListResponse | null>(`/api/v1/finance/discounts?page=1&pageSize=${ALL_DISCOUNTS_PAGE_SIZE}`).then(data => data?.items ?? [])
+export async function getDiscounts(): Promise<Discount[]> {
+  if (MOCK_AUTH) return mockDiscounts
+  const first = await apiGet<DiscountListResponse | null>(`/api/v1/finance/discounts?page=1&pageSize=${ALL_DISCOUNTS_PAGE_SIZE}`)
+  const items = [...(first?.items ?? [])]
+  const totalCount = first?.totalCount ?? items.length
+  let page = 2
+  while (items.length < totalCount && (first?.items?.length ?? 0) > 0) {
+    const next = await apiGet<DiscountListResponse | null>(`/api/v1/finance/discounts?page=${page}&pageSize=${ALL_DISCOUNTS_PAGE_SIZE}`)
+    const batch = next?.items ?? []
+    if (batch.length === 0) break
+    items.push(...batch)
+    page++
+  }
+  return items
 }
 
 // GET /discounts/dropdown (get-discount-dropdown.md): unpaged, same fields as a

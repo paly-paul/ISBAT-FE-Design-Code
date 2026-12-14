@@ -284,7 +284,7 @@ export default function ExamGrievancesPage() {
               <div className="empty-icon"><i className="lni lni-warning"></i></div>
               <div className="empty-title">Couldn&apos;t load grievances</div>
               <div className="empty-sub">{errMsg(listError, 'Please try again.')}</div>
-              <button className="btn btn-neu btn-sm mt-3" onClick={() => singleQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
+              <button className="btn btn-neu btn-sm mt-3" onClick={() => (isCustomMultiStatus ? multiQuery : singleQuery).refetch()}><i className="lni lni-reload"></i> Retry</button>
             </div>
           ) : (
             // No action column — the whole row opens the grievance, so opt out

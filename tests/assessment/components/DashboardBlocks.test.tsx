@@ -287,9 +287,8 @@ describe('DashboardBlocks — Shared UI components', () => {
     expect(screen.getByPlaceholderText('Search lecturer or course unit')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/25 lecturers/)).toBeInTheDocument()
-    expect(screen.getByText('Uploaded / required')).toBeInTheDocument()
-    expect(screen.getByText('enough')).toBeInTheDocument()
-    expect(screen.getByText('still needed')).toBeInTheDocument()
+    expect(screen.queryByText('enough')).not.toBeInTheDocument()
+    expect(screen.queryByText('still needed')).not.toBeInTheDocument()
 
     const bar = screen.getByRole('button', { name: /HERBERT BULEGA/i })
     expect(screen.queryByText('DSE2117')).not.toBeInTheDocument()

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { codeName } from '@/lib/codeName'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
@@ -1461,7 +1462,7 @@ export default function IaEvaluationPage() {
                     {/<[a-z][\s\S]*>/i.test(q.questionText || '') ? (
                       <div
                         className="rich-editor-content"
-                        dangerouslySetInnerHTML={{ __html: q.questionText || '' }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(q.questionText || '') }}
                       />
                     ) : (
                       <div className="whitespace-pre-line">{q.questionText}</div>
@@ -1493,7 +1494,7 @@ export default function IaEvaluationPage() {
                         /<[a-z][\s\S]*>/i.test(q.answerText) ? (
                           <div
                             className="rich-editor-content"
-                            dangerouslySetInnerHTML={{ __html: q.answerText }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(q.answerText) }}
                           />
                         ) : (
                           <div className="whitespace-pre-line">{q.answerText}</div>
@@ -1571,7 +1572,7 @@ export default function IaEvaluationPage() {
                     {/<[a-z][\s\S]*>/i.test(currentQuestion.questionText || '') ? (
                       <div
                         className="font-semibold text-[13.5px] text-slate-900 leading-relaxed rich-editor-content"
-                        dangerouslySetInnerHTML={{ __html: currentQuestion.questionText || '' }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(currentQuestion.questionText || '') }}
                       />
                     ) : (
                       <div className="font-semibold text-[13.5px] text-slate-900 leading-relaxed whitespace-pre-line">
@@ -1627,7 +1628,7 @@ export default function IaEvaluationPage() {
                       /<[a-z][\s\S]*>/i.test(currentQuestion.answerText) ? (
                         <div
                           className="rich-editor-content"
-                          dangerouslySetInnerHTML={{ __html: currentQuestion.answerText }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(currentQuestion.answerText) }}
                         />
                       ) : (
                         <div className="whitespace-pre-line">{currentQuestion.answerText}</div>

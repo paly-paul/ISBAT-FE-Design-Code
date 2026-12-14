@@ -250,12 +250,12 @@ export default function ExamMarkImportPage() {
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map(r => {
+                {pageRows.map((r, idx) => {
                   const bad = r.problems.length > 0
                   const at = (cell: string) => r.problems.filter(p => (p.column ? CELL_OF[p.column] ?? 'student' : 'student') === cell)
                   const outline = (cell: string) => (at(cell).length ? { outline: '1.5px solid var(--red)', borderRadius: 4, padding: '1px 4px' } : undefined)
                   return (
-                    <tr key={r.slNo} style={bad ? { background: 'var(--red-bg)', boxShadow: 'inset 3px 0 0 var(--red)' } : undefined}>
+                    <tr key={`${r.slNo}-${idx}`} style={bad ? { background: 'var(--red-bg)', boxShadow: 'inset 3px 0 0 var(--red)' } : undefined}>
                       <td className="font-mono" style={{ textAlign: 'left', verticalAlign: 'top' }}>{r.slNo}</td>
                       <td style={{ minWidth: 200, verticalAlign: 'top' }}>
                         <div style={outline('student')}>
@@ -301,7 +301,7 @@ export default function ExamMarkImportPage() {
             </span>
             <div className="flex gap-2">
               <button className="btn btn-neu" onClick={clearAll} disabled={importMut.isPending}>Cancel</button>
-              {permissions.publish && (
+              {(permissions.import || permissions.publish) && (
                 <button className="btn btn-primary" onClick={() => setConfirmSave(true)} disabled={!canSave}>
                   {importMut.isPending ? <><i className="lni lni-spinner-solid animate-spin"></i> Saving…</> : `Save ${rows.length.toLocaleString()} marks`}
                 </button>

@@ -216,7 +216,7 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
         </ScrollTable>
       </div>
 
-      <GeneratedCertificates onNotify={notify} />
+      <GeneratedCertificates onNotify={notify} canDownload={Boolean(permissions.download ?? permissions.get ?? true)} />
 
       {successPopup && (
         <SuccessPopupModal
@@ -239,7 +239,13 @@ export function TranscriptGenerator({ title, subtitle, intakeOptions, intakesLoa
 // Generated students leave the pending grid and generate returns only counts,
 // so certificates are found through the transcript search (the only call that
 // returns a transcriptGuid) and downloaded from there.
-function GeneratedCertificates({ onNotify }: { onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void }) {
+function GeneratedCertificates({
+  onNotify,
+  canDownload,
+}: {
+  onNotify: (kind: 'success' | 'error', title: string, subtitle?: string) => void
+  canDownload: boolean
+}) {
   const [input, setInput] = useState('')
   const [term, setTerm] = useState('')
   useEffect(() => {
@@ -294,9 +300,11 @@ function GeneratedCertificates({ onNotify }: { onNotify: (kind: 'success' | 'err
               results.map(r => (
                 <tr key={r.transcriptGuid}>
                   <td>
-                    <button className="btn btn-neu btn-sm" onClick={() => download(r.transcriptGuid, r.studentNumber)} disabled={downloading === r.transcriptGuid}>
-                      {downloading === r.transcriptGuid ? <i className="lni lni-spinner-solid animate-spin"></i> : <i className="lni lni-download"></i>} Certificate PDF
-                    </button>
+                    {canDownload ? (
+                      <button className="btn btn-neu btn-sm" onClick={() => download(r.transcriptGuid, r.studentNumber)} disabled={downloading === r.transcriptGuid}>
+                        {downloading === r.transcriptGuid ? <i className="lni lni-spinner-solid animate-spin"></i> : <i className="lni lni-download"></i>} Certificate PDF
+                      </button>
+                    ) : null}
                   </td>
                   <td className="font-mono text-slate-700">{r.studentNumber ?? '—'}</td>
                   <td className="font-medium text-slate-800">{r.studentName ?? '—'}</td>

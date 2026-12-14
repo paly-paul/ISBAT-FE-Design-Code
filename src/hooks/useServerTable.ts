@@ -77,6 +77,9 @@ export function useServerTable<T>({ queryKey, fetchPage, pageSize = 10, minSearc
     // The term the current rows were fetched for ('' = everything).
     term,
     isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
     // Typing has moved past what's on screen, or a new term's page is still loading.
     searchPending: typed !== debounced || (query.isFetching && query.isPlaceholderData),
   }

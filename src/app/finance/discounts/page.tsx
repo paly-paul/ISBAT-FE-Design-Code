@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -14,6 +14,7 @@ import { ViewDiscountModal } from '@/components/modals/finance/ViewDiscountModal
 import { useDiscounts, useCreateDiscount, useUpdateDiscount, useDeleteDiscount, Discount } from '@/hooks/finance/useDiscounts'
 import { CALC_TYPE_LABELS, CALC_TYPE_VALUES } from '@/lib/api/finance/discount'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -30,8 +31,9 @@ export default function Page() {
   const [viewingDiscountGuid, setViewingDiscountGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Discount | null>(null)
   const [search, setSearch] = useState('')
+  const [pendingFocusGuid, setPendingFocusGuid] = useState<string | null>(null)
 
-  const { data: rows = [], isLoading } = useDiscounts()
+  const { data: rows = [], isLoading, isError, error, refetch } = useDiscounts()
   const createDiscount = useCreateDiscount()
   const updateDiscount = useUpdateDiscount()
   const deleteDiscount = useDeleteDiscount()
@@ -62,6 +64,15 @@ export default function Page() {
     : []
 
   const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+
+  useEffect(() => {
+    if (!pendingFocusGuid) return
+    const idx = rows.findIndex(r => r.discountGuid === pendingFocusGuid)
+    if (idx >= 0) {
+      setPage(Math.floor(idx / PAGE_SIZE) + 1)
+      setPendingFocusGuid(null)
+    }
+  }, [pendingFocusGuid, rows, setPage])
 
   function confirmDeleteDiscount() {
     if (!permissions.delete || !deleteTarget) return
@@ -114,9 +125,22 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
-                    : null}
+                  : isError
+                    ? (
+                      <tr>
+                        <td colSpan={999} className="text-center py-8">
+                          <div className="text-sm font-semibold text-clr-red mb-1">
+                            {extractApiErrorMessage(error, 'Could not load discounts.')}
+                          </div>
+                          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => refetch()}>
+                            <i className="lni lni-reload" /> Retry
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                    : filteredRows.length === 0
+                      ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                      : null}
                 {pageItems.map((r) => (
                   <tr key={r.discountGuid}>
                     <td>
@@ -163,6 +187,10 @@ export default function Page() {
         discountGuid={null}
         createDiscount={createDiscount}
         updateDiscount={updateDiscount}
+        onCreated={(created) => {
+          setSearch('')
+          if (created?.discountGuid) setPendingFocusGuid(created.discountGuid)
+        }}
       />
       <DiscountFormModal
         mode="edit"
@@ -172,6 +200,10 @@ export default function Page() {
         discountGuid={editingDiscountGuid}
         createDiscount={createDiscount}
         updateDiscount={updateDiscount}
+        onCreated={(created) => {
+          setSearch('')
+          if (created?.discountGuid) setPendingFocusGuid(created.discountGuid)
+        }}
       />
       <ViewDiscountModal
         isOpen={openModals.has('view-discount-modal')}

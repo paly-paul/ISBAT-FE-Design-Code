@@ -281,7 +281,7 @@ export default function IaCreationPage() {
           <div>
             <h2 className="text-base font-semibold text-g800">IA Structure</h2>
             <p className="text-xs text-g400 mt-0.5">
-              {structureRows ? `${structureRows.length} unit(s) in this combination` : 'Select all filters and click Refresh'}
+              {structureRows ? `${structureRows.length} unit(s) in this combination` : 'Select Programme, Semester & Session to view structure'}
             </p>
           </div>
         </div>
@@ -315,10 +315,10 @@ export default function IaCreationPage() {
               )}
               <tbody>
                 {structureLoading ? (
-                  <TableLoadingState colSpan={12} />
+                  <TableLoadingState colSpan={6} />
                 ) : !canRefresh ? (
                   <tr>
-                    <td colSpan={12}>
+                    <td colSpan={6}>
                       <div className="flex flex-col items-center justify-center py-10 gap-2 text-center text-g400">
                         <i className="lni lni-pointer text-2xl" />
                         <span className="text-sm">Select Programme, Semester &amp; Session to view structure</span>

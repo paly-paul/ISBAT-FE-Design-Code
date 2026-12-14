@@ -1972,6 +1972,18 @@ export default function PaymentConsolePage() {
                   onKeyDown={e => { if (e.key === 'Enter') handleSearchClick() }}
                 />
               </div>
+              <button
+                type="button"
+                className="btn btn-neu shrink-0"
+                disabled={!search && !committedSearch}
+                onClick={() => {
+                  setSearch('')
+                  setCommittedSearch('')
+                  setSearchFocused(false)
+                }}
+              >
+                <i className="lni lni-close"></i> Clear
+              </button>
               {/* Search button commented out per request — the dropdown
                   already opens live on focus/typing (browse-all when empty,
                   narrowed as you type) and Enter still commits the search

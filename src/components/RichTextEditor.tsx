@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react'
 import { EquationDialog, SymbolPalette, equationHtml } from './MathTools'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 
 export interface RichTextEditorProps {
   value: string
@@ -365,7 +366,10 @@ export function RichTextEditor({
   // Execute formatting command without losing focus or resetting caret selection
   const executeCommand = (cmd: string, val: string | undefined = undefined) => {
     if (disabled) return
-    if (editorRef.current) {
+    if (savedRangeRef.current) {
+      restoreCaret()
+      savedRangeRef.current = null
+    } else if (editorRef.current) {
       editorRef.current.focus()
     }
     try {
@@ -440,6 +444,21 @@ export function RichTextEditor({
           padding-left: 0.75rem;
           color: #64748b;
           margin: 0.35rem 0;
+        }
+        .rich-editor-content font[size="1"] {
+          font-size: 11px;
+        }
+        .rich-editor-content font[size="2"] {
+          font-size: 13px;
+        }
+        .rich-editor-content font[size="3"] {
+          font-size: 16px;
+        }
+        .rich-editor-content font[size="4"] {
+          font-size: 20px;
+        }
+        .rich-editor-content font[size="5"] {
+          font-size: 26px;
         }
       `}</style>
 
@@ -756,6 +775,7 @@ export function RichTextEditor({
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-slate-500 font-medium hidden sm:inline">Font</span>
             <select
+              onMouseDown={() => saveCaret()}
               onChange={(e) => {
                 executeCommand('fontName', e.target.value)
               }}
@@ -772,6 +792,7 @@ export function RichTextEditor({
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-slate-500 font-medium hidden sm:inline">Size</span>
             <select
+              onMouseDown={() => saveCaret()}
               onChange={(e) => {
                 executeCommand('fontSize', e.target.value)
               }}
@@ -858,7 +879,7 @@ export function RichTextDisplay({
     return (
       <div
         className={`rich-editor-content leading-relaxed ${className}`}
-        dangerouslySetInnerHTML={{ __html: normalized }}
+        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(normalized) }}
       />
     )
   }

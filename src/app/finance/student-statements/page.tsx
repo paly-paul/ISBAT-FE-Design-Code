@@ -595,28 +595,49 @@ export default function StudentStatementPage() {
     })
   }, [futurePayments, tableSearch])
 
-  // Grouped payments by semester (sorted ascending by year & semester, with currency breakdown)
+  // Grouped payments by semester (sorted ascending by year & semester, with currency breakdown).
+  // Payments without a semesterName (e.g. Application Fee) belong to the earliest semester
+  // rather than falling back to header.semesterName (the student's current/last semester),
+  // with Application Fee placed first in that first semester.
   const groupedPayments = useMemo(() => {
     const map = new Map<string, typeof filteredPayments>()
+    const unassigned: typeof filteredPayments = []
     for (const p of filteredPayments) {
-      const sem = p.semesterName?.trim() || header?.semesterName?.trim() || 'General / Unassigned'
+      const sem = p.semesterName?.trim()
+      if (!sem) {
+        unassigned.push(p)
+        continue
+      }
       if (!map.has(sem)) map.set(sem, [])
       map.get(sem)!.push(p)
     }
-    const groups = [...map.entries()].map(([semester, items]) => ({
-      semester,
-      items,
-      currencyTotals: sumByCurrency(items, 'amount'),
-    }))
 
-    groups.sort((a, b) => {
-      const orderA = parseSemesterOrder(a.semester)
-      const orderB = parseSemesterOrder(b.semester)
+    const sortedSemNames = [...map.keys()].sort((a, b) => {
+      const orderA = parseSemesterOrder(a)
+      const orderB = parseSemesterOrder(b)
       if (orderA !== orderB) return orderA - orderB
-      return a.semester.localeCompare(b.semester)
+      return a.localeCompare(b)
     })
 
-    return groups
+    if (unassigned.length > 0) {
+      const targetSem = sortedSemNames[0] || header?.semesterName?.trim() || 'General / Unassigned'
+      if (!map.has(targetSem)) {
+        map.set(targetSem, [])
+        sortedSemNames.unshift(targetSem)
+      }
+      const appFees = unassigned.filter(p => p.category === 6)
+      const otherUnassigned = unassigned.filter(p => p.category !== 6)
+      map.set(targetSem, [...appFees, ...map.get(targetSem)!, ...otherUnassigned])
+    }
+
+    return sortedSemNames.map(semester => {
+      const items = map.get(semester)!
+      return {
+        semester,
+        items,
+        currencyTotals: sumByCurrency(items, 'amount'),
+      }
+    })
   }, [filteredPayments, header?.semesterName])
 
   // Grouped outstanding items by semester (sorted ascending by year & semester, with currency breakdown)

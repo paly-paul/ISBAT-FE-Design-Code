@@ -273,14 +273,6 @@ export default function UeMarkImportPage() {
             Upload and process legacy Excel templates for student marks.
           </div>
         </div>
-        {isTheoryNoRule && (
-          <div className="px-5 pb-4">
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
-              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
-              <span>The exam rule has no section marks configured for this exam.</span>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="card mb-5 p-5">
@@ -377,6 +369,13 @@ export default function UeMarkImportPage() {
             )}
           </div>
         </div>
+
+        {isTheoryNoRule && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+            <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
+            <span>The exam rule has no section marks configured for this exam.</span>
+          </div>
+        )}
 
         {examErrorMessage && !isLoadingExamInfo && !isFetchingExamInfo && courseUnitGuid && (
           <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
@@ -545,9 +544,9 @@ export default function UeMarkImportPage() {
                       </>
                     ) : (
                       <>
-                        {previewRows.some(r => r.sectionAMark !== null) && <td className="font-mono">{row.sectionAMark}</td>}
-                        {previewRows.some(r => r.sectionBMark !== null) && <td className="font-mono">{row.sectionBMark}</td>}
-                        {previewRows.some(r => r.sectionCMark !== null) && <td className="font-mono">{row.sectionCMark}</td>}
+                        {previewRows.some(r => r.sectionAMark !== null) && <td className="font-mono">{row.sectionAMark ?? '—'}</td>}
+                        {previewRows.some(r => r.sectionBMark !== null) && <td className="font-mono">{row.sectionBMark ?? '—'}</td>}
+                        {previewRows.some(r => r.sectionCMark !== null) && <td className="font-mono">{row.sectionCMark ?? '—'}</td>}
                         {(examInfo?.maxMarks.recordMax != null || previewRows.some(r => r.recordMark !== null)) && (
                           <td className="font-mono">{row.recordMark ?? '—'}</td>
                         )}
@@ -560,10 +559,10 @@ export default function UeMarkImportPage() {
                         {(examInfo?.maxMarks.vivaMax != null || previewRows.some(r => r.vivaMark !== null)) && (
                           <td className="font-mono">{row.vivaMark ?? '—'}</td>
                         )}
-                        {previewRows.some(r => r.synopsisMark !== null) && <td className="font-mono">{row.synopsisMark}</td>}
-                        {previewRows.some(r => r.reviewMark !== null) && <td className="font-mono">{row.reviewMark}</td>}
-                        {previewRows.some(r => r.methodologyMark !== null) && <td className="font-mono">{row.methodologyMark}</td>}
-                        {previewRows.some(r => r.analysisMark !== null) && <td className="font-mono">{row.analysisMark}</td>}
+                        {previewRows.some(r => r.synopsisMark !== null) && <td className="font-mono">{row.synopsisMark ?? '—'}</td>}
+                        {previewRows.some(r => r.reviewMark !== null) && <td className="font-mono">{row.reviewMark ?? '—'}</td>}
+                        {previewRows.some(r => r.methodologyMark !== null) && <td className="font-mono">{row.methodologyMark ?? '—'}</td>}
+                        {previewRows.some(r => r.analysisMark !== null) && <td className="font-mono">{row.analysisMark ?? '—'}</td>}
                       </>
                     )}
                   </tr>

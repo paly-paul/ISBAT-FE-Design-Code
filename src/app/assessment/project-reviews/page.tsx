@@ -157,10 +157,14 @@ export default function ProjectReviewsPage() {
             {reviewData.members && (
               <div className="text-xs text-blue-700 mb-1">Members: {reviewData.members}</div>
             )}
-            {reviewData.synopsisFileName ? (
-              <a href={reviewData.synopsisUrl || '#'} target="_blank" className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+            {reviewData.synopsisFileName && reviewData.synopsisUrl ? (
+              <a href={reviewData.synopsisUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline flex items-center gap-1">
                 <i className="lni lni-empty-file"></i> {reviewData.synopsisFileName}
               </a>
+            ) : reviewData.synopsisFileName ? (
+              <span className="text-xs text-slate-600 flex items-center gap-1">
+                <i className="lni lni-empty-file"></i> {reviewData.synopsisFileName}
+              </span>
             ) : (
               <span className="text-xs text-slate-500 italic">No synopsis document attached</span>
             )}
@@ -208,18 +212,20 @@ export default function ProjectReviewsPage() {
                 reviewData.reviews.map((row) => (
                   <tr key={row.reviewGuid} className="hover:bg-slate-50/70 transition-colors">
                     <td className="text-center">
-                      <ActionMenu>
-                        {permissions.edit && (
-                          <button className="btn btn-neu btn-sm w-full text-left" onClick={() => handleEdit(row.reviewGuid)}>
-                            <i className="lni lni-pencil mr-2 text-slate-400"></i>Edit Review
-                          </button>
-                        )}
-                        {permissions.delete && (
-                          <button className="btn btn-neu btn-sm w-full text-left text-rose-600" onClick={() => handleDeleteClick(row.reviewGuid)}>
-                            <i className="lni lni-trash-can mr-2 text-rose-400"></i>Delete
-                          </button>
-                        )}
-                      </ActionMenu>
+                      {(permissions.edit || permissions.delete) && (
+                        <ActionMenu>
+                          {permissions.edit && (
+                            <button className="btn btn-neu btn-sm w-full text-left" onClick={() => handleEdit(row.reviewGuid)}>
+                              <i className="lni lni-pencil mr-2 text-slate-400"></i>Edit Review
+                            </button>
+                          )}
+                          {permissions.delete && (
+                            <button className="btn btn-neu btn-sm w-full text-left text-rose-600" onClick={() => handleDeleteClick(row.reviewGuid)}>
+                              <i className="lni lni-trash-can mr-2 text-rose-400"></i>Delete
+                            </button>
+                          )}
+                        </ActionMenu>
+                      )}
                     </td>
                     <td className="text-center font-semibold text-slate-700">
                       {row.reviewDate ? new Date(row.reviewDate).toLocaleDateString('en-GB') : '-'}

@@ -47,7 +47,12 @@ export default function ProjectProposalsPage() {
   const [openFilter, setOpenFilter] = useState<'unit' | 'group' | null>(null)
   const [page, setPage] = useState(1)
 
-  const { data: proposals, isLoading: isLoadingProposals } = useProjectProposals()
+  const {
+    data: proposals,
+    isLoading: isLoadingProposals,
+    isError: isProposalsError,
+    refetch: refetchProposals,
+  } = useProjectProposals()
   const { data: proposalUnits = [], isLoading: unitsLoading } = useProjectProposalUnits()
   const unitOptions = proposalUnits.map(u => ({
     value: u.unitGuid,
@@ -248,6 +253,15 @@ export default function ProjectProposalsPage() {
             <tbody>
               {isLoadingProposals ? (
                 <TableLoadingState colSpan={8} title="Loading project proposals..." />
+              ) : isProposalsError ? (
+                <tr>
+                  <td colSpan={8} className="text-center py-8">
+                    <div className="text-sm font-semibold text-clr-red mb-1">Could not load project proposals.</div>
+                    <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => refetchProposals()}>
+                      <i className="lni lni-reload" /> Retry
+                    </button>
+                  </td>
+                </tr>
               ) : paginatedProposals.length === 0 ? (
                 <EmptyState colSpan={8} title={hasFilters ? "No project proposals match your filters." : "No project proposals found in this intake."} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
               ) : (
