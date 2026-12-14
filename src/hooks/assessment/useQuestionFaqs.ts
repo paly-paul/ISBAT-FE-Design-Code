@@ -41,9 +41,8 @@ export function useUpdateQuestionFaq() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ guid, input }: { guid: string; input: UpdateQuestionFaqRequest }) => updateQuestionFaq(guid, input),
-    onSuccess: (_data, { guid }) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUESTION_FAQS_KEY })
-      queryClient.invalidateQueries({ queryKey: [...QUESTION_FAQS_KEY, guid] })
     },
   })
 }

@@ -124,7 +124,6 @@ export default function IaEvaluationPage() {
     isLoading: isPendingLoading,
     isFetching: isPendingFetching,
     error: pendingError,
-    refetch: refetchPending,
   } = usePendingEvaluations(selectedIntakeGuid, Boolean(selectedIntakeGuid))
   const pendingUnits = pendingUnitsData ?? EMPTY_ARRAY
 
@@ -133,7 +132,6 @@ export default function IaEvaluationPage() {
     isLoading: isEvaluatedLoading,
     isFetching: isEvaluatedFetching,
     error: evaluatedError,
-    refetch: refetchEvaluated,
   } = useEvaluatedList(selectedIntakeGuid, Boolean(selectedIntakeGuid))
   const evaluatedUnits = evaluatedUnitsData ?? EMPTY_ARRAY
 
@@ -167,7 +165,6 @@ export default function IaEvaluationPage() {
     isLoading: isStudentsLoading,
     isFetching: isStudentsFetching,
     error: studentsError,
-    refetch: refetchStudents,
   } = useStudentsForEvaluation(
     selectedCoursework?.category,
     selectedCoursework?.courseworkOrTestGuid,
@@ -216,7 +213,6 @@ export default function IaEvaluationPage() {
     isLoading: isQuestionsLoading,
     isFetching: isQuestionsFetching,
     error: questionsError,
-    refetch: refetchQuestions,
   } = useStudentQuestions(
     selectedCoursework?.category,
     selectedCoursework?.courseworkOrTestGuid,
@@ -277,35 +273,6 @@ export default function IaEvaluationPage() {
       })
     }
   }, [loadError])
-
-  // ── Refresh Handler ───────────────────────────────────────────────────────
-  const [isManualRefreshing, setIsManualRefreshing] = useState(false)
-  const isRefreshing =
-    isManualRefreshing ||
-    isPendingFetching ||
-    isEvaluatedFetching ||
-    isStudentsFetching ||
-    isQuestionsFetching
-
-  const handleRefresh = async () => {
-    setIsManualRefreshing(true)
-    try {
-      const results =
-        currentStep === 'dashboard' ? await Promise.all([refetchPending(), refetchEvaluated()])
-        : currentStep === 'roster' ? [await refetchStudents()]
-        : currentStep === 'detail' ? [await refetchQuestions()]
-        : []
-      if (results.some(r => r.isError)) {
-        setFailurePopup({ title: 'Refresh Failed', subtitle: 'Failed to refresh data.' })
-        return
-      }
-      setSuccessPopup({ title: 'Data Refreshed', subtitle: 'Evaluation data refreshed from server!' })
-    } catch {
-      setFailurePopup({ title: 'Refresh Failed', subtitle: 'Failed to refresh data.' })
-    } finally {
-      setIsManualRefreshing(false)
-    }
-  }
 
   // ── Mutations: Save Mark & Finalize Student ────────────────────────────────
   const saveMarkMutation = useSaveQuestionMark()
@@ -468,10 +435,7 @@ export default function IaEvaluationPage() {
 
       setFinalizeComment('')
 
-      // Refetch all queries to update dashboard and roster counts
-      refetchStudents()
-      refetchPending()
-      refetchEvaluated()
+      // useFinalizeStudent onSuccess already invalidates students, pending & evaluated queries.
 
       // Auto-advance via nextStudentGuid if returned by server
       if (res.nextStudentGuid) {
@@ -674,17 +638,6 @@ export default function IaEvaluationPage() {
               <span>Back to Student Roster</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="btn btn-neu btn-sm flex items-center gap-1.5 text-xs font-semibold"
-            title="Refresh current data from live server"
-          >
-            <i className={`lni lni-reload ${isRefreshing ? 'animate-spin text-blue-600' : ''}`}></i>
-            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
-          </button>
         </div>
       </div>
 

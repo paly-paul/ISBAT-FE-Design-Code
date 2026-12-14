@@ -14,11 +14,12 @@ import {
   deleteQuestionImage
 } from '@/lib/api/assessment/questions'
 
-export function useSingleQuestionCategories() {
+export function useSingleQuestionCategories(enabled = true) {
   return useQuery({
     queryKey: ['single-question-categories'],
     queryFn: getSingleQuestionCategories,
     staleTime: 10 * 60 * 1000,
+    enabled,
   })
 }
 
@@ -51,10 +52,7 @@ export function useCreateQuestion() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CreateQuestionRequest) => createQuestion(payload),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['questions', variables.courseUnitGuid, variables.category, variables.intakeGuid],
-      })
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['questions'] })
     },
   })

@@ -205,14 +205,6 @@ export default function IaCreationPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          <button
-            className="btn btn-neu flex-1 sm:flex-none justify-center"
-            onClick={handleRefresh}
-            disabled={!canRefresh || structureLoading}
-          >
-            <i className="lni lni-reload" />
-            {structureLoading ? 'Loading…' : 'Refresh'}
-          </button>
           {permissions.add && (
             <button
               className="btn btn-primary flex-1 sm:flex-none justify-center whitespace-nowrap"

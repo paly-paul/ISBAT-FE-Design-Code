@@ -55,7 +55,6 @@ export function useCreateResitConfig() {
     mutationFn: (input: SaveResitConfigRequest) => createResitConfig(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_KEY })
-      queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_DROPDOWN_KEY })
     },
   })
 }
@@ -64,10 +63,8 @@ export function useUpdateResitConfig() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ guid, input }: { guid: string; input: SaveResitConfigRequest }) => updateResitConfig(guid, input),
-    onSuccess: (_data, { guid }) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_KEY })
-      queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_DROPDOWN_KEY })
-      queryClient.invalidateQueries({ queryKey: [...RESIT_CONFIGS_KEY, guid] })
     },
   })
 }
@@ -78,7 +75,6 @@ export function useDeleteResitConfig() {
     mutationFn: (guid: string) => deleteResitConfig(guid),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_KEY })
-      queryClient.invalidateQueries({ queryKey: RESIT_CONFIGS_DROPDOWN_KEY })
     },
   })
 }

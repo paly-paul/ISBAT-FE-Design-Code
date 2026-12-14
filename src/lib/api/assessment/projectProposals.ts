@@ -74,8 +74,8 @@ export function deleteProjectProposal(guid: string) {
   return apiDelete<boolean>(`/api/v1/assessment/project-proposals/${guid}`)
 }
 
-export async function uploadProjectProposalDocument(guid: string, file: File) {
-  const existing = await getProjectProposal(guid)
+export async function uploadProjectProposalDocument(guid: string, file: File, preloaded?: ProjectProposalDto) {
+  const existing = preloaded ?? await getProjectProposal(guid)
   const formData = new FormData()
   formData.append('unitGuid', existing.unitGuid || '')
   formData.append('studentGuid', existing.studentGuid || '')

@@ -146,13 +146,14 @@ export default function CwRectificationPage() {
   }, [courseworks, selectedCourseworkGuid])
 
   const courseworkNumber = activeCoursework?.courseworkNumber ?? 1
+  const hasResolvedCoursework = courseworks.length > 0 && activeCoursework?.courseworkNumber != null
 
   // ── 4. Fetch Students ───────────────────────────────────────────────────────
   const { data: students = [], isLoading: isStudentsLoading, isError: isStudentsError, error: studentsError } = useCwStudents(
     selectedIntakeGuid,
     selectedCourseUnitGuid,
     courseworkNumber,
-    Boolean(selectedIntakeGuid && selectedCourseUnitGuid && courseworkNumber)
+    Boolean(selectedIntakeGuid && selectedCourseUnitGuid && hasResolvedCoursework)
   )
 
   // Auto-select first student when coursework changes
@@ -402,19 +403,6 @@ export default function CwRectificationPage() {
           <div className="pg-sub text-xs text-slate-500">
             Reopen, delete, re-evaluate or review a student&apos;s coursework from one consolidated lookup — only actions valid for the current state are enabled.
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleFindSubmission}
-            disabled={isSummaryLoading}
-            className="btn btn-neu h-[36px] px-3.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-slate-50 transition-colors"
-            title="Refresh current submission"
-          >
-            <i className={`lni lni-reload ${isSummaryLoading ? 'animate-spin' : ''}`}></i>
-            <span>Refresh</span>
-          </button>
         </div>
       </div>
 

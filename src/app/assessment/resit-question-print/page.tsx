@@ -526,9 +526,6 @@ function ResitQuestionPrintContent() {
           <h1 className="pg-title">Resit Question Print</h1>
           <p className="pg-sub">Generate and download resit exam booklets, question papers, answer keys, attendance sheets, and cover letters.</p>
         </div>
-        <button className="btn btn-neu" onClick={reset} disabled={isWorking}>
-          <i className="lni lni-reload"></i> Refresh
-        </button>
       </div>
 
       <div className="card mb-5">
