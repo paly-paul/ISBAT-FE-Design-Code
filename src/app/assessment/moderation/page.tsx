@@ -1180,8 +1180,8 @@ export default function ResultModerationPage() {
                     >
                       {/* Action */}
                       <td>
-                        <ActionMenu>
-                          {canEditRow && (
+                        {canEditRow && (
+                          <ActionMenu>
                             <button
                               type="button"
                               className="btn btn-neu btn-sm"
@@ -1189,8 +1189,6 @@ export default function ResultModerationPage() {
                             >
                               <i className="lni lni-pencil"></i> Edit
                             </button>
-                          )}
-                          {canEditRow && (
                             <button
                               type="button"
                               className="btn btn-neu btn-sm text-clr-red"
@@ -1200,8 +1198,8 @@ export default function ResultModerationPage() {
                             >
                               <i className="lni lni-trash-can"></i> Delete
                             </button>
-                          )}
-                        </ActionMenu>
+                          </ActionMenu>
+                        )}
                       </td>
 
                       {/* # */}

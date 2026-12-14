@@ -292,8 +292,16 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
             <button
               className="btn btn-primary"
               onClick={() => setConfirmVerify(true)}
-              disabled={!exam || verify.isPending || !!editing}
-              title={editing ? 'Update or cancel the open row first' : undefined}
+              disabled={!exam || isVerified || isTheoryNoRule || verify.isPending || !!editing}
+              title={
+                isVerified
+                  ? 'Already verified'
+                  : isTheoryNoRule
+                    ? 'No section marks configured in exam rule'
+                    : editing
+                      ? 'Update or cancel the open row first'
+                      : undefined
+              }
             >
               <i className="lni lni-shield"></i> {verify.isPending ? 'Verifying…' : 'Verify'}
             </button>

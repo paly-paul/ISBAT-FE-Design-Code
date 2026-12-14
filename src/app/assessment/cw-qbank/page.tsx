@@ -728,29 +728,6 @@ export default function QuestionBankUploadPage() {
             Manage course examination questions individually or in bulk via Excel (.xlsx)
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {permissions.download && (
-            <button
-              type="button"
-              className="btn btn-neu btn-sm flex items-center gap-1.5 shadow-xs text-xs"
-              onClick={handleDownloadTemplate}
-              disabled={downloadTemplateMut.isPending}
-              title="Download the official 9-column question import template"
-            >
-              {downloadTemplateMut.isPending ? (
-                <>
-                  <span className="inline-block w-3.5 h-3.5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></span>
-                  <span>Generating Link...</span>
-                </>
-              ) : (
-                <>
-                  <i className="lni lni-download text-slate-600"></i>
-                  <span>Download Template (.xlsx)</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
       </div>
 
       {/* ── Unified Filter Card ───── */}
@@ -1151,7 +1128,7 @@ export default function QuestionBankUploadPage() {
                     </button>
                     )}
 
-                    {repoCourseUnitGuid && (liveQuestions && liveQuestions.length > 0) && (
+                    {permissions.delete && repoCourseUnitGuid && (liveQuestions && liveQuestions.length > 0) && (
                       <button
                         type="button"
                         className="btn btn-danger btn-sm flex items-center gap-1.5 whitespace-nowrap"
@@ -1514,17 +1491,41 @@ export default function QuestionBankUploadPage() {
                       <div className="card-title mb-0">Upload Questions via Excel (.xlsx)</div>
                     </div>
 
-                    {/* Back to existing questions toggle if bank already has questions for current type */}
-                    {currentImportQuestions && currentImportQuestions.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-neu btn-sm flex items-center gap-1.5"
-                        onClick={() => setShowUploadBox(false)}
-                      >
-                        <i className="lni lni-arrow-left"></i>
-                        <span>Back to Existing Questions ({currentImportQuestions.length})</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {permissions.download && (
+                        <button
+                          type="button"
+                          className="btn btn-neu btn-sm flex items-center gap-1.5 shadow-xs text-xs"
+                          onClick={handleDownloadTemplate}
+                          disabled={downloadTemplateMut.isPending}
+                          title="Download the official 9-column question import template"
+                        >
+                          {downloadTemplateMut.isPending ? (
+                            <>
+                              <span className="inline-block w-3.5 h-3.5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></span>
+                              <span>Generating Link...</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="lni lni-download text-slate-600"></i>
+                              <span>Download Template (.xlsx)</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {/* Back to existing questions toggle if bank already has questions for current type */}
+                      {currentImportQuestions && currentImportQuestions.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-neu btn-sm flex items-center gap-1.5"
+                          onClick={() => setShowUploadBox(false)}
+                        >
+                          <i className="lni lni-arrow-left"></i>
+                          <span>Back to Existing Questions ({currentImportQuestions.length})</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                 {/* Template Format Note */}

@@ -562,9 +562,29 @@ export function hasAssessmentDashboardAccess(permissions: MenuPermissions): bool
 // explicit view/get permission on that page is granted). Routes that aren't
 // menu items (profile, detail pages like /student/profile, dashboards not in
 // the catalog) are allowed — the backend still authorizes each call.
+const UNINTEGRATED_ASSESSMENT_ROUTES = new Set([
+  '/assessment/cbt-monitor',
+  '/assessment/cbt-overview',
+  '/assessment/cbt-qupload',
+  '/assessment/cw-overview',
+  '/assessment/cw-submissions',
+  '/assessment/mark-cbt',
+  '/assessment/mark-cw',
+  '/assessment/recheck',
+  '/assessment/reeval',
+  '/assessment/resit-calendar',
+  '/assessment/resit-seating',
+  '/assessment/rpt-faculty',
+  '/assessment/rpt-pending-qp',
+  '/assessment/schedule',
+  '/assessment/ue-schedule',
+  '/assessment/weight-config',
+])
+
 export function isRouteAllowed(menu: MenuNode[], pathname: string): boolean {
   // An old folder address of a moved page is checked as its new address.
   const path = canonicalPath(pathname)
+  if (UNINTEGRATED_ASSESSMENT_ROUTES.has(path)) return false
   const catalog = menuCatalog()
   const moduleSeg = path.split('/')[1]
   if (!catalog.modules.has(moduleSeg)) return true

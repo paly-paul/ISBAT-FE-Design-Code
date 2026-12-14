@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from '../client'
+import { apiDelete, apiGet, apiPost, apiPut } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -169,4 +169,14 @@ export function updateProgramFeeStructureComplete(feeHdGuid: string, input: Prog
     return Promise.resolve({ ...input, programFees: input.feeLines })
   }
   return apiPut<ProgramFeeStructureHeader>(scope === 'programme-master' ? `${PROGRAMME_FEE_BASE}/${feeHdGuid}` : `/api/v1/academic/Programfee-structure/hd/${feeHdGuid}/update-complete`, input)
+}
+
+// DELETE /api/v1/academic/Programfee-structure/hd/{feeHdGuid}/delete-complete
+// (delete-fee-hd-delete-complete.md): soft-deletes the header and all its fee
+// lines. Refused with 400 fee_in_use while students or applications still use
+// it, or fee_usage_check_failed when that can't be verified; 404 not_found if
+// it's missing or already deleted.
+export function deleteProgramFeeStructureComplete(feeHdGuid: string): Promise<unknown> {
+  if (MOCK_AUTH) return Promise.resolve(true)
+  return apiDelete<unknown>(`/api/v1/academic/Programfee-structure/hd/${feeHdGuid}/delete-complete`)
 }

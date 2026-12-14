@@ -197,8 +197,8 @@ function ResitQuestionPrintContent() {
   const canPrint = permissions.print !== false && Boolean(
     permissions.print || permissions.generate || permissions.add || permissions.view || permissions.get
   )
-  const canDelete = Boolean(
-    permissions.delete || permissions.edit || permissions.add || permissions.print || permissions.view || permissions.get
+  const canDelete = permissions.delete !== false && Boolean(
+    permissions.delete || permissions.edit
   )
   const canGetAnswerKeyPermission = (permissions as any).getanswerkey !== false && Boolean(
     (permissions as any).getanswerkey || permissions.get || permissions.view || permissions.print

@@ -63,7 +63,7 @@ export default function BatchViewPage() {
           <div className="pg-title">Batch-wise Timetable View</div>
           <div className="pg-sub">Weekly class distribution per cohort — check for gaps and overlaps</div>
         </div>
-        {permissions.get && (
+        {permissions.export && (
           <div className="flex gap-2 tt-no-print">
             <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-batch', params: { ...shown, format: 'Pdf' } })}>
               <i className={`lni ${pending === 'by-batch-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF

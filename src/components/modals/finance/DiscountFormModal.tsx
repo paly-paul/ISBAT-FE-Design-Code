@@ -4,7 +4,7 @@ import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
-import { CALC_TYPE_LABELS, CALC_TYPE_VALUES, DiscountCalcType, DiscountInput } from '@/lib/api/finance/discount'
+import { CALC_TYPE_LABELS, CALC_TYPE_VALUES, Discount, DiscountCalcType, DiscountInput } from '@/lib/api/finance/discount'
 import { useDiscount } from '@/hooks/finance/useDiscounts'
 import { AuthError } from '@/lib/api/client'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
@@ -14,16 +14,17 @@ interface DiscountFormModalProps extends ModalProps {
   mode: 'new' | 'edit'
   discountGuid: string | null
   createDiscount: {
-    mutate: (input: DiscountInput, options?: { onSuccess?: () => void; onError?: (error: Error) => void }) => void
+    mutate: (input: DiscountInput, options?: { onSuccess?: (data: Discount) => void; onError?: (error: Error) => void }) => void
     isPending: boolean
   }
   updateDiscount: {
     mutate: (variables: { guid: string; input: DiscountInput }, options?: { onSuccess?: () => void; onError?: (error: Error) => void }) => void
     isPending: boolean
   }
+  onCreated?: (created: Discount) => void
 }
 
-export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createDiscount, updateDiscount }: DiscountFormModalProps) {
+export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createDiscount, updateDiscount, onCreated }: DiscountFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: discount, isLoading, isError, error } = useDiscount(isEdit ? discountGuid : null, isEdit && isOpen)
 
@@ -101,7 +102,13 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
     if (isEdit && discountGuid) {
       updateDiscount.mutate({ guid: discountGuid, input }, { onSuccess, onError })
     } else {
-      createDiscount.mutate(input, { onSuccess, onError })
+      createDiscount.mutate(input, {
+        onSuccess: (created) => {
+          onCreated?.(created)
+          onSuccess()
+        },
+        onError,
+      })
     }
   }
 

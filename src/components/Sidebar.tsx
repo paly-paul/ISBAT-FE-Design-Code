@@ -3,7 +3,7 @@ import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react'
 import Link, { useLinkStatus } from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useMenu } from '@/hooks/users/useMenu'
-import { MenuNode } from '@/lib/api/users/menu'
+import { MenuNode, isRouteAllowed } from '@/lib/api/users/menu'
 import { canonicalPath } from '@/lib/menuRoutes'
 import { endNavPending, startNavPending } from '@/lib/navPending'
 
@@ -178,9 +178,27 @@ export function Sidebar({ panelOpen, setPanelOpen, currentPage, collapsedSection
   // per-<Link> on viewport entry, not on hover), so every panel item below
   // is rendered with prefetch={false} instead — see sbItem().
 
+  // The backend keeps a page in /me/menu when any of its actions is granted,
+  // so a page with View (`get`) off but e.g. Export on still arrives. Show a
+  // link only when RouteGuard would let it open (same isRouteAllowed rule),
+  // and drop sections/modules left with no links.
   const moduleByName = useMemo(() => {
     const map = new Map<string, MenuNode>()
-    menu?.forEach(n => map.set(n.name, n))
+    if (!menu) return map
+    const prune = (nodes: MenuNode[], railId: RailId): MenuNode[] =>
+      nodes.flatMap(n => {
+        if (n.children.length === 0) {
+          return !n.url || isRouteAllowed(menu, resolveHref(n.url, railId)) ? [n] : []
+        }
+        const children = prune(n.children, railId)
+        return children.length ? [{ ...n, children }] : []
+      })
+    menu.forEach(n => {
+      const def = RAIL_DEFS.find(d => d.name === n.name)
+      if (!def) { map.set(n.name, n); return }
+      const children = prune(n.children, def.id)
+      if (children.length) map.set(n.name, { ...n, children })
+    })
     return map
   }, [menu])
 

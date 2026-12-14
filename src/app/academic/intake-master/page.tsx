@@ -105,6 +105,11 @@ export default function Page() {
   const baseRows = bothFlags ? intakes.filter(i => i.currentIntake && i.currentAdmissionIntake) : intakes
   const totalCount = bothFlags ? baseRows.length : data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  // Deleting the last row of the last page leaves `page` past the end — step
+  // back to the new last page instead of showing an empty table.
+  useEffect(() => {
+    if (data && !isPlaceholderData && page > totalPages) setPage(totalPages)
+  }, [data, isPlaceholderData, page, totalPages])
   // A filter change keeps the old rows as placeholder data until the new
   // page arrives — show the loading row instead of the stale result.
   const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)

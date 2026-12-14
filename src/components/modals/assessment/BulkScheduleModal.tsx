@@ -21,8 +21,8 @@ import { PublishScheduleConfirmationModal } from '@/components/modals/shared/Pub
 
 // The CW / Class Test / CA / Mock window is held as one "YYYY-MM-DDTHH:mm" string;
 // these split it for the separate date and time pickers and join it back.
-const datePart = (dt: string) => dt.slice(0, 10)
-const timePart = (dt: string) => dt.slice(11, 16)
+const datePart = (dt: string) => dt.split('T')[0] ?? ''
+const timePart = (dt: string) => (dt.split('T')[1] ?? '').slice(0, 5)
 const joinDateTime = (d: string, t: string) => `${d}T${t}`
 const isCompleteDateTime = (dt: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dt)
 function todayYmd() {

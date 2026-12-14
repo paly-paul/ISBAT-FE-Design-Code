@@ -98,17 +98,28 @@ export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleForm
 
     try {
       const payloadSections: ExamRuleSectionDto[] = sections.map(sec => {
-        const m = parseInt(sec.max)
-        const a = parseInt(sec.attempt)
-        if (a > m) throw new Error(`In ${sec.title}: Attempt Questions cannot exceed Max Questions.`)
-        if (m <= 0 || a <= 0) throw new Error(`In ${sec.title}: Questions must be greater than 0.`)
-        if (parseFloat(sec.mark) <= 0) throw new Error(`In ${sec.title}: Mark must be greater than 0.`)
+        const m = parseInt(sec.max, 10)
+        const a = parseInt(sec.attempt, 10)
+        const mark = parseFloat(sec.mark)
+        const qType = parseInt(sec.type, 10)
+        if (!Number.isFinite(m) || m <= 0 || !Number.isFinite(a) || a <= 0) {
+          setActiveTab(sec.id)
+          throw new Error(`In ${sec.title}: Questions must be greater than 0.`)
+        }
+        if (a > m) {
+          setActiveTab(sec.id)
+          throw new Error(`In ${sec.title}: Attempt Questions cannot exceed Max Questions.`)
+        }
+        if (!Number.isFinite(mark) || mark <= 0) {
+          setActiveTab(sec.id)
+          throw new Error(`In ${sec.title}: Mark must be greater than 0.`)
+        }
         
         return {
           maxQuestions: m,
           attemptQuestions: a,
-          mark: parseFloat(sec.mark),
-          type: parseInt(sec.type)
+          mark,
+          type: Number.isFinite(qType) ? qType : 1
         }
       })
 

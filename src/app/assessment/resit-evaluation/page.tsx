@@ -3,6 +3,7 @@
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { codeName } from '@/lib/codeName'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
@@ -580,7 +581,7 @@ export default function ResitEvaluationPage() {
                 {q.questionText === null ? (
                   <div className="text-g400" style={{ fontStyle: 'italic' }}>Question not available.</div>
                 ) : (
-                  <div className="text-g800" dangerouslySetInnerHTML={{ __html: q.questionText }} />
+                  <div className="text-g800" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(q.questionText) }} />
                 )}
               </div>
 

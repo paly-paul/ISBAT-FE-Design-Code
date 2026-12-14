@@ -192,8 +192,27 @@ export default function UeAttendancePage() {
     })
   }
 
+  const handleProgramChange = (val: string) => {
+    setProgramGuid(val)
+    setSemesterGuid('')
+    setUnitGuid('')
+    setAttendanceState({})
+  }
+
+  const handleIntakeChange = (val: string) => {
+    setIntakeGuid(val)
+    setUnitGuid('')
+    setAttendanceState({})
+  }
+
+  const handleSemesterChange = (val: string) => {
+    setSemesterGuid(val)
+    setUnitGuid('')
+    setAttendanceState({})
+  }
+
   const handleSingleSave = (studentGuid: string, newStatus: boolean) => {
-    if (!canEditAttendance || !students) return
+    if (!canEditAttendance || !students || saving) return
 
     // Remember previous status for safe rollback on refusal
     const previousStatus = !!attendanceState[studentGuid]
@@ -204,7 +223,7 @@ export default function UeAttendancePage() {
       [studentGuid]: newStatus
     }))
 
-    // Fire API call immediately
+    // Fire API call immediately (preserve server state for unrelated rows)
     const payload = {
       programGuid,
       semesterGuid,
@@ -215,7 +234,7 @@ export default function UeAttendancePage() {
         if (s.studentGuid === studentGuid) {
           return { studentGuid: s.studentGuid, isPresent: newStatus }
         }
-        return { studentGuid: s.studentGuid, isPresent: !!attendanceState[s.studentGuid] }
+        return { studentGuid: s.studentGuid, isPresent: Boolean(s.isPresent) }
       })
     }
     saveMutate(payload, {
@@ -281,7 +300,7 @@ export default function UeAttendancePage() {
               <SearchSelect
                 options={programs?.map(p => ({ value: p.programGuid, label: p.programName })) || []}
                 value={programGuid}
-                onChange={setProgramGuid}
+                onChange={handleProgramChange}
                 isLoading={loadingInit}
                 placeholder="Select Programme"
               />
@@ -291,7 +310,7 @@ export default function UeAttendancePage() {
               <SearchSelect
                 options={intakes?.map(i => ({ value: i.intakeGuid, label: i.description })) || []}
                 value={intakeGuid}
-                onChange={setIntakeGuid}
+                onChange={handleIntakeChange}
                 isLoading={loadingInit}
                 placeholder="Select Intake"
               />
@@ -301,7 +320,7 @@ export default function UeAttendancePage() {
               <SearchSelect
                 options={semesters?.map(s => ({ value: s.semesterGuid, label: s.semName })) || []}
                 value={semesterGuid}
-                onChange={setSemesterGuid}
+                onChange={handleSemesterChange}
                 isLoading={loadingSemesters}
                 disabled={!programGuid}
                 placeholder="Select Semester"
@@ -345,7 +364,7 @@ export default function UeAttendancePage() {
               </div>
             ) : scheduleError ? (
               <div className="flex items-center gap-3 text-red-500 font-medium bg-red-50 p-3 rounded-lg border border-red-100 w-full">
-                <i className="lni lni-warning text-xl"></i> {(scheduleError as Error)?.message || 'No scheduled exam found for this combination. Please create the exam schedule first.'}
+                <i className="lni lni-warning text-xl"></i> {extractApiErrorMessage(scheduleError, 'No scheduled exam found for this combination. Please create the exam schedule first.')}
               </div>
             ) : schedule ? (
               <>
@@ -472,7 +491,7 @@ export default function UeAttendancePage() {
               ) : studentsError ? (
                 <tr>
                   <td colSpan={5} className="text-clr-red text-center" style={{ padding: 24 }}>
-                    <i className="lni lni-warning"></i> {(studentsError as Error)?.message || 'Could not load eligible students.'}
+                    <i className="lni lni-warning"></i> {extractApiErrorMessage(studentsError, 'Could not load eligible students.')}
                   </td>
                 </tr>
               ) : !students || students.length === 0 ? (
@@ -487,11 +506,15 @@ export default function UeAttendancePage() {
                       <td>
                         {canEditAttendance && (
                           <ActionMenu>
-                            <button className="btn btn-neu btn-sm" onClick={() => setConfirmStudent({
-                              studentGuid: student.studentGuid,
-                              name: student.studentName,
-                              isPresent: !!isPresent
-                            })}>
+                            <button
+                              className="btn btn-neu btn-sm"
+                              disabled={saving}
+                              onClick={() => setConfirmStudent({
+                                studentGuid: student.studentGuid,
+                                name: student.studentName,
+                                isPresent: !!isPresent
+                              })}
+                            >
                               <i className={`lni ${isPresent ? 'lni-close' : 'lni-checkmark'}`}></i>
                               Mark {isPresent ? 'Absent' : 'Present'}
                             </button>
@@ -504,6 +527,8 @@ export default function UeAttendancePage() {
                       <td>
                         {canEditAttendance ? (
                           <button
+                            type="button"
+                            disabled={saving}
                             onClick={() => handleToggleAttendance(student.studentGuid)}
                             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold transition-colors ${isPresent
                                 ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'

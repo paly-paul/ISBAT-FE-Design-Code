@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FeeStructureModal } from '@/components/modals/academic/FeeStructureModal'
 import { ViewFeeStructureModal } from '@/components/modals/academic/ViewFeeStructureModal'
@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { useProgramFeeStructuresPaged, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
+import { useProgramFeeStructuresPaged, useDeleteProgramFeeStructureComplete, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
 import { useProgramDropdown, useProgramsByGuids } from '@/hooks/academic/useProgramMaster'
 import type { FeeStructureListFilters } from '@/lib/api/academic/programFeeStructure'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -34,6 +34,8 @@ export default function Page() {
   // intakeGuid, etc.) that endpoint doesn't return.
   const [editRecord, setEditRecord] = useState<ProgramFeeStructureHeader | null>(null)
   const [viewRecord, setViewRecord] = useState<ProgramFeeStructureHeader | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ProgramFeeStructureHeader | null>(null)
+  const deleteFeeStructure = useDeleteProgramFeeStructureComplete()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const { data: allPrograms = [] } = useProgramDropdown()
@@ -89,14 +91,18 @@ export default function Page() {
     setSearch('')
   }
 
-  // No delete endpoint is confirmed for this resource yet (only
-  // hd/save-complete has been seen) — flagged rather than faked, same
-  // convention as AdjustLedgerModal/the Finance "New Deposit" stub. Removing
-  // the row from local state here would look like a real delete but
-  // silently reappear on the next refetch, which is worse than doing
-  // nothing.
-  function deleteRecord() {
-    showToast("Delete isn't wired to a real endpoint yet.", 'error')
+  // DELETE .../hd/{feeHdGuid}/delete-complete removes the header and all its
+  // fee lines. The backend refuses it while students or applications still use
+  // the structure (fee_in_use) — its message names the modules, so show it as is.
+  function confirmDeleteRecord() {
+    if (!deleteTarget) return
+    deleteFeeStructure.mutate(
+      { feeHdGuid: deleteTarget.feeHdGuid, programGuid: deleteTarget.programGuid },
+      {
+        onSuccess: () => { setDeleteTarget(null); showToast('Fee structure deleted successfully', 'success') },
+        onError: (error: Error) => showToast(error.message || 'Failed to delete fee structure. Please try again.', 'error'),
+      },
+    )
   }
 
   // Live preview shown in the search dropdown as the user types — reads the
@@ -155,6 +161,11 @@ export default function Page() {
   const pageItems = records.filter(matchesSearch)
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  // Deleting the last row on the last page leaves `page` past the end — step
+  // back to the new last page instead of showing an empty one.
+  useEffect(() => {
+    if (data && page > totalPages) setPage(totalPages)
+  }, [data, page, totalPages])
 
   function suggestionSecondary(r: ProgramFeeStructureHeader) {
     const programme = programmeOf(r.programGuid)
@@ -278,7 +289,7 @@ export default function Page() {
                             onClick={() => { setEditRecord(r); openModal('edit-fee-structure-modal') }}
                           ><i className="lni lni-pencil"></i> Edit</button>
                         )}
-                        {permissions.delete && <button className="btn btn-neu btn-sm" onClick={deleteRecord}><i className="lni lni-trash-can"></i> Delete</button>}
+                        {permissions.delete && <button className="btn btn-neu btn-sm" onClick={() => setDeleteTarget(r)}><i className="lni lni-trash-can"></i> Delete</button>}
                       </ActionMenu>
                     </td>
                     <td><span className="font-mono text-[var(--b700)] font-semibold">{r.feeCode}</span></td>
@@ -316,6 +327,25 @@ export default function Page() {
         />
       )}
       <Toast toast={toast} />
+
+      {/* No onClick on the overlay — only Cancel closes it (app-wide rule). */}
+      {deleteTarget && (
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
+          <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
+            <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
+            <div className="perm-delete-title">Delete {deleteTarget.feeCode}?</div>
+            <div className="perm-delete-sub">
+              This will delete this fee structure and all its fee lines. It can&apos;t be deleted while students or applications still use it.
+            </div>
+            <div className="perm-delete-actions">
+              <button className="btn btn-neu" disabled={deleteFeeStructure.isPending} onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button className="btn btn-danger" disabled={deleteFeeStructure.isPending} onClick={confirmDeleteRecord}>
+                <i className="lni lni-trash-can"></i> {deleteFeeStructure.isPending ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

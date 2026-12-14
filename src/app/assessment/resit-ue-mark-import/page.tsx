@@ -95,7 +95,7 @@ function ResitUeMarkImportContent() {
   const status = tab === 'all' ? undefined : tab
   const examsQuery = useResitUeExams(
     { academicIntakeGuid, status, layout: partFilter, search: search || undefined, page, pageSize: PAGE_SIZE },
-    !intakesLoading && !examGuid,
+    !intakesLoading,
   )
   const data = examsQuery.data
   const exams = data?.exams.items ?? []

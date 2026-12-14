@@ -18,6 +18,7 @@ import { RESIT_CONFIGS_KEY, useDeleteResitConfig } from '@/hooks/assessment/useR
 import { getResitConfigs } from '@/lib/api/assessment/resitConfig'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 const PAGE_SIZE = 10
 const STATUS_COL_OPTS = ['Active Window', 'Inactive']
@@ -113,7 +114,7 @@ export default function ResitConfigsPage() {
       setSuccessPopup({ title: 'Resit Config Deleted', subtitle: 'Resit Config deleted successfully.' })
     } catch (err: any) {
       setDeleteTarget(null)
-      setFailurePopup({ title: 'Delete Failed', subtitle: err.message || 'Failed to delete' })
+      setFailurePopup({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete') })
     }
   }
 

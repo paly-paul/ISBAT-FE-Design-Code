@@ -5,6 +5,7 @@ import {
   getProgramFeeLines,
   saveProgramFeeStructureComplete,
   updateProgramFeeStructureComplete,
+  deleteProgramFeeStructureComplete,
   FeeStructureListFilters,
   FeeStructureScope,
   ProgramFeeStructureHeader,
@@ -134,6 +135,14 @@ export function useUpdateProgramFeeStructureComplete(scope: FeeStructureScope = 
   return useMutation({
     mutationFn: ({ feeHdGuid, input }: { feeHdGuid: string; input: ProgramFeeStructureUpdateInput }) => updateProgramFeeStructureComplete(feeHdGuid, input, scope),
     onSuccess: (_result, { input }) => refreshFeeStructureQueries(queryClient, input.programGuid),
+  })
+}
+
+export function useDeleteProgramFeeStructureComplete() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ feeHdGuid }: { feeHdGuid: string; programGuid: string }) => deleteProgramFeeStructureComplete(feeHdGuid),
+    onSuccess: (_result, { programGuid }) => refreshFeeStructureQueries(queryClient, programGuid),
   })
 }
 

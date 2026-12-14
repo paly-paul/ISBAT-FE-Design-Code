@@ -204,16 +204,16 @@ export default function GraduateTranscriptCollectionPage() {
                 items.map((row) => (
                   <tr key={row.transcriptGuid}>
                     <td className="text-center">
-                      <ActionMenu>
-                        {!row.collectionDate && permissions.add && (
+                      {!row.collectionDate && permissions.add && (
+                        <ActionMenu>
                           <button
                             className="btn btn-sm btn-outline-primary w-full text-left"
                             onClick={() => setRecordingRow(row)}
                           >
                             <i className="lni lni-check-box text-primary"></i> Record Collection
                           </button>
-                        )}
-                      </ActionMenu>
+                        </ActionMenu>
+                      )}
                     </td>
                     <td className="font-mono text-slate-700">{row.studentNumber || '-'}</td>
                     <td className="font-medium text-slate-800">{row.studentName || '-'}</td>

@@ -73,7 +73,7 @@ export default function SlotAuditPage() {
           <div className="pg-sub">Campus-wide room occupancy at any given hour</div>
         </div>
         {/* Every booking in the searched slot — the search box doesn't narrow the file. */}
-        {permissions.get && (
+        {permissions.export && (
           <div className="flex gap-2 tt-no-print">
             <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Pdf' } })}>
               <i className={`lni ${pending === 'by-slot-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF

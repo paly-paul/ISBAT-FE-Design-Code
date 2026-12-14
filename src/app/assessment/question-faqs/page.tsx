@@ -116,9 +116,20 @@ export default function QuestionFaqsPage() {
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={3} />
-                : pageItems.length === 0
-                  ? <EmptyState colSpan={3} hasFilters={!!term} onClearFilters={() => setSearch('')} />
-                  : null}
+                : table.isError
+                  ? (
+                    <tr>
+                      <td colSpan={3} className="text-center py-8">
+                        <div className="text-sm font-semibold text-clr-red mb-1">Could not load question FAQs.</div>
+                        <button type="button" className="btn btn-neu btn-sm mt-2" onClick={() => table.refetch()}>
+                          <i className="lni lni-reload" /> Retry
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={3} hasFilters={!!term} onClearFilters={() => setSearch('')} />
+                    : null}
               {pageItems.map(r => (
                 <tr key={r.questionFaqGuid}>
                   <td>

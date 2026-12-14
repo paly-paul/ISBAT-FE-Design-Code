@@ -154,15 +154,12 @@ export default function SessionMovementPage() {
     }
   }, [currentIntake, intakeGuid, intakes])
 
-  const { data: allRows = [], isLoading: isFirstLoad, isError, isFetching, isPlaceholderData } = useAllSessions(
+  const { data: allRows = [], isLoading, isFetching, isPlaceholderData, isError } = useAllSessions(
     intakeGuid,
     campusGuid || null,
     !!intakeGuid,
   )
-  // Changing the Academic Session or Campus keeps the previous selection's
-  // rows as placeholder data until every page arrives — show the loading row
-  // instead, so the table doesn't look stuck on the old list.
-  const isLoading = isFirstLoad || (isFetching && isPlaceholderData)
+  const showTableLoading = isLoading || (isFetching && isPlaceholderData)
 
   const columnOpts = useMemo(() => {
     const uniq = (vals: string[], cmp?: (a: string, b: string) => number) =>
@@ -319,8 +316,24 @@ export default function SessionMovementPage() {
   const [bulkPhase, setBulkPhase] = useState<'confirm' | 'result' | null>(null)
   const [bulkMovementGuid, setBulkMovementGuid] = useState<string | null>(null)
   const moveAll = useMoveAllSessions()
-  const { data: bulkStatus, isLoading: isBulkStatusLoading } = useBulkMovementStatus(bulkMovementGuid, bulkPhase === 'result')
-  const isBulkRunning = moveAll.isPending || (bulkPhase === 'result' && (isBulkStatusLoading || bulkStatus?.status === 'InProgress'))
+  const { data: bulkStatus, isLoading: isBulkStatusLoading, isError: isBulkStatusError, error: bulkStatusError } = useBulkMovementStatus(bulkMovementGuid, bulkPhase === 'result')
+  // A failed status check stops the polling but leaves the last result (often
+  // still InProgress) cached — so an error must end the "running" state, or the
+  // spinner never stops and the modal can't be closed.
+  const isBulkRunning = moveAll.isPending || (bulkPhase === 'result' && !isBulkStatusError && (isBulkStatusLoading || bulkStatus?.status === 'InProgress'))
+
+  // The run was started but its result couldn't be loaded: close the bulk modal
+  // and say so once, instead of showing empty Moved/Skipped/Failed counts.
+  useEffect(() => {
+    if (bulkPhase !== 'result' || !isBulkStatusError) return
+    setBulkPhase(null)
+    setBulkMovementGuid(null)
+    setOutcome({
+      ok: false,
+      title: "Couldn't Load Bulk Movement Result",
+      subtitle: `The bulk movement was started, but its result couldn't be loaded${bulkStatusError?.message ? ` (${bulkStatusError.message})` : ''}. Check the sessions list before running it again.`,
+    })
+  }, [bulkPhase, isBulkStatusError, bulkStatusError])
 
   function openBulkConfirm() {
     if (!intakeGuid) { showToast('Select an Academic Session first.', 'warn'); return }
@@ -411,7 +424,7 @@ export default function SessionMovementPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {isLoading
+                    {showTableLoading
                       ? <TableLoadingState colSpan={999} title="Loading sessions…" subtitle="Fetching the latest sessions, just a moment." />
                       : isError
                         ? <EmptyState colSpan={999} title="Couldn't load sessions" subtitle="Something went wrong fetching this list. Please try again." />
@@ -426,7 +439,7 @@ export default function SessionMovementPage() {
                             />
                           )
                           : null}
-                    {!isLoading && !isError && rows.map(r => {
+                    {!showTableLoading && !isError && rows.map(r => {
                       const blocked = blockedResults[r.sessionGuid]
                       const isChecking = checkingGuid === r.sessionGuid
                       const ineligible = r.movementEligibility?.isEligible === false

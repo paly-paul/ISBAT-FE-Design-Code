@@ -5,6 +5,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   useCwIntakes,
@@ -746,7 +747,7 @@ export default function CwRectificationPage() {
                 <strong className="font-bold">Q{currentQ.questionNumber}.</strong>{' '}
                 <span
                   dangerouslySetInnerHTML={{
-                    __html: currentQ.questionText || '<em>No question statement</em>',
+                    __html: sanitizeRichHtml(currentQ.questionText || '<em>No question statement</em>'),
                   }}
                 />
               </div>

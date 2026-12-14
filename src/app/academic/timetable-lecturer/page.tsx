@@ -45,7 +45,7 @@ export default function LecturerViewPage() {
           <div className="pg-title">Lecturer Timetable View</div>
           <div className="pg-sub">A lecturer&apos;s weekly schedule across every shift, with their workload</div>
         </div>
-        {permissions.get && (
+        {permissions.export && (
           <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-lecturer', params: shown })}>
             <i className={`lni ${pending ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
           </button>

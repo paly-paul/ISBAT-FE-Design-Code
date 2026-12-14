@@ -1171,18 +1171,9 @@ export function PendingLecturersPanel({
         </>
       )}
 
-      {/* Footer: Legend + Shared Pagination component */}
+      {/* Footer: Shared Pagination component */}
       {!isError && !isLoading && totalCount > 0 && (
-        <div className="shrink-0 border-t border-slate-100 pt-2.5 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs text-slate-500 px-0.5">
-            <span>Uploaded / required</span>
-            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
-              enough
-            </span>
-            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
-              still needed
-            </span>
-          </div>
+        <div className="shrink-0 border-t border-slate-100 pt-2.5">
           <div className="[&>div]:!mt-0">
             <Pagination
               page={page}

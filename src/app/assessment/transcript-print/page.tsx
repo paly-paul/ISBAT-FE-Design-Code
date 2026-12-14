@@ -89,7 +89,7 @@ export default function TranscriptPrintPage() {
   }
 
   const isFilterComplete = !!(academicIntakeGuid && programGuid && semesterGuid)
-  const isBulkPrintDisabled = !isFilterComplete || bulkPrintMut.isPending || (eligibilityList && eligibilityList.length === 0)
+  const isBulkPrintDisabled = !isFilterComplete || isLoadingEligibility || isEligibilityError || bulkPrintMut.isPending || !eligibilityList?.length
 
   return (
     <div className="page active">
