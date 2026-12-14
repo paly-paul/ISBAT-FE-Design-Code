@@ -120,9 +120,6 @@ const mockMenu: MenuNode[] = [
     ]),
   ]),
   module_('Academic', 'graduation', [
-    section('General', [
-      leaf('Dashboard', 'dashboard', '/academic/acad-dashboard'),
-    ]),
     section('Academic Core', [
       leaf('Intake Master', 'calendar', '/academic/intake-master'),
       leaf('Bulk Intake Edit', 'layers', '/academic/bulk-intake-edit'),
@@ -438,6 +435,10 @@ function stripUnintegratedPages(menu: MenuNode[]): MenuNode[] {
     // /me/menu still sends it, so strip it until the menu API drops it —
     // otherwise the sidebar would link to a 404.
     '/finance/financial-reports',
+    // Page deleted 2026-12-14 (static mock figures, no API). Same as above:
+    // stripped until /me/menu stops sending it. The app's home is now the
+    // user's first accessible page (firstAccessiblePage below).
+    '/academic/acad-dashboard',
   ]
   // The real /me/menu may send bare slugs ("weight-config"), so match on
   // the last path segment too — but only within the hidden URL's own module,
@@ -463,6 +464,15 @@ function stripUnintegratedPages(menu: MenuNode[]): MenuNode[] {
   })
 
   return changed ? merged : menu
+}
+
+// Where a user without any menu access lands — not permission-gated.
+export const NO_ACCESS_HOME = '/profile'
+
+// The app's home for this user: the first page of their own menu they can
+// open, else their profile.
+export function firstAccessiblePage(menu: MenuNode[]): string {
+  return flattenMenuPages(menu).find(p => isRouteAllowed(menu, p.url))?.url ?? NO_ACCESS_HOME
 }
 
 export interface AppPage {

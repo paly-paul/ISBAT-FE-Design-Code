@@ -154,11 +154,15 @@ export default function SessionMovementPage() {
     }
   }, [currentIntake, intakeGuid, intakes])
 
-  const { data: allRows = [], isLoading, isError } = useAllSessions(
+  const { data: allRows = [], isLoading: isFirstLoad, isError, isFetching, isPlaceholderData } = useAllSessions(
     intakeGuid,
     campusGuid || null,
     !!intakeGuid,
   )
+  // Changing the Academic Session or Campus keeps the previous selection's
+  // rows as placeholder data until every page arrives — show the loading row
+  // instead, so the table doesn't look stuck on the old list.
+  const isLoading = isFirstLoad || (isFetching && isPlaceholderData)
 
   const columnOpts = useMemo(() => {
     const uniq = (vals: string[], cmp?: (a: string, b: string) => number) =>

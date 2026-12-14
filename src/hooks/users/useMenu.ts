@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getMenu } from '@/lib/api/users/menu'
+import { firstAccessiblePage, getMenu, NO_ACCESS_HOME } from '@/lib/api/users/menu'
 
 // Exported so mutations that change what the current user can see (e.g.
 // assigning permission groups) can invalidate this cache directly, rather
@@ -19,6 +19,15 @@ export function useMenu(enabled = true) {
     staleTime: Infinity,
     gcTime: Infinity,
   })
+}
+
+// The app's home for the signed-in user: the first page of their own menu
+// they can open (profile when they have none, or the menu failed to load).
+// null while the menu is still loading.
+export function useHomePage(enabled = true): string | null {
+  const { data, isError } = useMenu(enabled)
+  if (data) return firstAccessiblePage(data.menu)
+  return isError ? NO_ACCESS_HOME : null
 }
 
 export type { MenuNode, MenuPermissions, MenuResult } from '@/lib/api/users/menu'

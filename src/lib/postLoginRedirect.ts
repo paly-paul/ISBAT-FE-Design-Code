@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { MENU_KEY } from '@/hooks/users/useMenu'
-import { flattenMenuPages, getMenu, isRouteAllowed } from '@/lib/api/users/menu'
+import { firstAccessiblePage, getMenu, isRouteAllowed } from '@/lib/api/users/menu'
 import { safeNext } from '@/lib/loginNext'
 
 export { loginUrlForCurrentPage } from '@/lib/loginNext'
@@ -18,7 +18,6 @@ export { loginUrlForCurrentPage } from '@/lib/loginNext'
 // since router.push('/login/otp') drops the query string.
 
 const NEXT_KEY = 'isbat_login_next'
-const NO_ACCESS_HOME = '/profile'
 
 // Called when the login form mounts: keeps ?next= for after login (and OTP).
 export function rememberNextFromUrl() {
@@ -46,7 +45,7 @@ export async function resolvePostLoginTarget(queryClient: QueryClient, fallback:
     // Same cache entry the sidebar uses, so it isn't fetched twice.
     const { menu } = await queryClient.fetchQuery({ queryKey: MENU_KEY, queryFn: getMenu, staleTime: Infinity })
     if (next && isRouteAllowed(menu, next.split(/[?#]/)[0])) return next
-    return flattenMenuPages(menu).find(p => isRouteAllowed(menu, p.url))?.url ?? NO_ACCESS_HOME
+    return firstAccessiblePage(menu)
   } catch {
     return next ?? fallback
   }

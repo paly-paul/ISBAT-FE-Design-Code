@@ -27,7 +27,7 @@ export default function AcademicLayout({ children }: { children: React.ReactNode
   const router = useRouter()
 
   // filter(Boolean): the static export (trailingSlash) gives "/x/page/", whose last split part is ''
-  const currentPage = pathname.split('/').filter(Boolean).pop() ?? 'acad-dashboard'
+  const currentPage = pathname.split('/').filter(Boolean).pop() ?? ''
 
   // Use the saved identity before the first paint so the screen does not flash the loader.
   useLayoutEffect(() => {

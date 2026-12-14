@@ -33,8 +33,8 @@ The app is a UI-first design prototype. All data is hard-coded mock data; API ca
 /login/activate            → account activation (new staff)
 /login/expired             → expired session landing
 
+/academic                  → redirects to the user's first accessible menu page
 /academic/*                → protected academic module (layout shell)
-/academic/acad-dashboard
 /academic/intake-master
 /academic/faculty-master
 /academic/lecturer-master
