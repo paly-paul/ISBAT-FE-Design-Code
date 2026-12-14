@@ -8,7 +8,8 @@ import {
   createProjectProposal,
   updateProjectProposal,
   deleteProjectProposal,
-  uploadProjectProposalDocument
+  uploadProjectProposalDocument,
+  ProjectProposalDto,
 } from '@/lib/api/assessment/projectProposals'
 
 export function useProjectProposals() {
@@ -55,9 +56,8 @@ export function useUpdateProjectProposal() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ guid, req }: { guid: string, req: FormData }) => updateProjectProposal(guid, req),
-    onSuccess: (data, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assessment', 'project-proposals'] })
-      queryClient.invalidateQueries({ queryKey: ['assessment', 'project-proposals', variables.guid] })
     }
   })
 }
@@ -75,10 +75,12 @@ export function useDeleteProjectProposal() {
 export function useUploadProjectProposalDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ guid, file }: { guid: string, file: File }) => uploadProjectProposalDocument(guid, file),
-    onSuccess: (data, variables) => {
+    mutationFn: ({ guid, file }: { guid: string, file: File }) => {
+      const cached = queryClient.getQueryData<ProjectProposalDto>(['assessment', 'project-proposals', guid])
+      return uploadProjectProposalDocument(guid, file, cached)
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assessment', 'project-proposals'] })
-      queryClient.invalidateQueries({ queryKey: ['assessment', 'project-proposals', variables.guid] })
     }
   })
 }

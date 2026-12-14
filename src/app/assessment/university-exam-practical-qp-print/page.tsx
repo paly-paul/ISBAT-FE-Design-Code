@@ -279,9 +279,6 @@ export default function UniversityExamPracticalQpPrintPage() {
           <h1 className="pg-title">University Exam Practical QP Print</h1>
           <p className="pg-sub">Generate and print exam materials for Practical course units</p>
         </div>
-        <button className="btn btn-neu" onClick={handleRefresh} disabled={isWorking}>
-          <i className="lni lni-reload"></i> Refresh
-        </button>
       </div>
 
       <div className="card mb-5">

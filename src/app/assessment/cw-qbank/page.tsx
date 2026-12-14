@@ -52,6 +52,13 @@ export default function QuestionBankUploadPage() {
 
   const handleTabChange = (newTab: 'repository' | 'import') => {
     if (newTab === activeTab) return
+    if (newTab === 'import') {
+      if (repoCategory) setImportCategory(repoCategory)
+      if (repoCourseUnitGuid) setImportCourseUnitGuid(repoCourseUnitGuid)
+    } else {
+      if (importCategory) setRepoCategory(importCategory)
+      if (importCourseUnitGuid) setRepoCourseUnitGuid(importCourseUnitGuid)
+    }
     setActiveTab(newTab)
     setImportUeType(null)
     setIsCategoryLoading(true)
@@ -122,11 +129,11 @@ export default function QuestionBankUploadPage() {
     isError: isSingleCategoriesError,
     error: singleCategoriesError,
     refetch: refetchSingleCategories,
-  } = useSingleQuestionCategories()
+  } = useSingleQuestionCategories(activeTab === 'repository')
   const repoUnitsQuery = useSingleQuestionCourseUnits(
     intakeGuid,
     loggedInUserGuid || undefined,
-    activeTab === 'repository' || Boolean(intakeGuid)
+    activeTab === 'repository'
   )
   const repoCourseUnits = repoUnitsQuery.data
 
@@ -141,7 +148,7 @@ export default function QuestionBankUploadPage() {
     repoCourseUnitGuid,
     Number(repoCategory),
     intakeGuid,
-    Boolean(repoCourseUnitGuid && repoCategory && intakeGuid)
+    activeTab === 'repository' && Boolean(repoCourseUnitGuid && repoCategory && intakeGuid)
   )
 
   // ── Tab 2 Queries: Bulk Excel Import (Question Bank Endpoints) ──────────────
@@ -151,11 +158,11 @@ export default function QuestionBankUploadPage() {
     isError: isBankCategoriesError,
     error: bankCategoriesError,
     refetch: refetchBankCategories,
-  } = useQuestionBankCategories()
+  } = useQuestionBankCategories(activeTab === 'import')
   const importUnitsQuery = useQuestionBankCourseUnits(
     intakeGuid,
     loggedInUserGuid,
-    activeTab === 'import' || Boolean(intakeGuid)
+    activeTab === 'import'
   )
   const importCourseUnits = importUnitsQuery.data
   const needsLecturer = activeTab === 'import' && !loggedInUserGuid
@@ -187,7 +194,6 @@ export default function QuestionBankUploadPage() {
     isFetching: isFetchingImportExistingQuestions,
     isError: isImportExistingQuestionsError,
     error: importExistingQuestionsError,
-    refetch: refetchImportExistingQuestions,
   } = useQuestions(
     importCourseUnitGuid,
     Number(importCategory),
@@ -434,15 +440,13 @@ export default function QuestionBankUploadPage() {
             subtitle: res?.message || `${count > 0 ? `${count} question(s)` : 'Questions'} committed to the Question Bank database.`,
           })
           handleClearFile()
-          // Automatically sync repository unit and refetch live questions
+          // Automatically sync repository unit; live questions invalidate via useQuestionBankImport
           if (importCategory === '2') {
             setRepoCategory('2')
           }
           if (importCourseUnitGuid) {
             setRepoCourseUnitGuid(importCourseUnitGuid)
           }
-          refetchQuestions()
-          refetchImportExistingQuestions()
           setShowUploadBox(false)
           setActiveTab('import')
         },
@@ -467,8 +471,6 @@ export default function QuestionBankUploadPage() {
       onSuccess: () => {
         setSuccessModal({ title: 'Question Deleted', subtitle: 'Question deleted successfully!' })
         setQuestionToDelete(null)
-        refetchQuestions()
-        refetchImportExistingQuestions()
       },
       onError: (err) => {
         setFailureModal({ title: 'Delete Failed', subtitle: extractApiErrorMessage(err, 'Failed to delete question.') })
@@ -493,8 +495,6 @@ export default function QuestionBankUploadPage() {
         onSuccess: (res) => {
           setShowDeleteBankModal(false)
           setPreviewRows(null)
-          refetchQuestions()
-          refetchImportExistingQuestions()
           setSuccessModal({
             title: 'Question Bank Cleared',
             subtitle: res.message || 'The questions have been soft-deleted from the database.',
@@ -722,7 +722,7 @@ export default function QuestionBankUploadPage() {
       <div className="pg-hdr flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div className="flex-1 min-w-0">
           <div className="pg-title flex items-center gap-2 flex-wrap">
-            <span>Question Bank & Repository</span>
+            <span>Question Bank Upload</span>
           </div>
           <div className="pg-sub text-xs text-slate-500">
             Manage course examination questions individually or in bulk via Excel (.xlsx)
@@ -751,25 +751,6 @@ export default function QuestionBankUploadPage() {
             </button>
           )}
         </div>
-      </div>
-
-      {/* ── Mode Tabs: same pill switcher as Payment Console's
-          Semester Payment / Other Payment tabs ───── */}
-      <div className="pc-tabs">
-        <button
-          type="button"
-          className={`pc-tab-btn${activeTab === 'repository' ? ' active' : ''}`}
-          onClick={() => handleTabChange('repository')}
-        >
-          <i className="lni lni-library"></i> Question Repository
-        </button>
-        <button
-          type="button"
-          className={`pc-tab-btn${activeTab === 'import' ? ' active' : ''}`}
-          onClick={() => handleTabChange('import')}
-        >
-          <i className="lni lni-cloud-upload"></i> Bulk Excel Import
-        </button>
       </div>
 
       {/* ── Unified Filter Card ───── */}
@@ -1098,6 +1079,24 @@ export default function QuestionBankUploadPage() {
           )}
         </div>
 
+      </div>
+
+      {/* ── Mode Tabs: positioned below the Scope & Filters card ───── */}
+      <div className="pc-tabs mb-4">
+        <button
+          type="button"
+          className={`pc-tab-btn${activeTab === 'repository' ? ' active' : ''}`}
+          onClick={() => handleTabChange('repository')}
+        >
+          <i className="lni lni-library"></i> Question Repository
+        </button>
+        <button
+          type="button"
+          className={`pc-tab-btn${activeTab === 'import' ? ' active' : ''}`}
+          onClick={() => handleTabChange('import')}
+        >
+          <i className="lni lni-cloud-upload"></i> Bulk Excel Import
+        </button>
       </div>
 
       {/* ── Active Tab Workspace: Expanded to 100% Full Width ───── */}
@@ -1930,7 +1929,7 @@ export default function QuestionBankUploadPage() {
           categoryName={selectedRepoCategoryObj?.name || ''}
           allowedUeTypes={selectedRepoUnit?.allowedUeTypes}
           initialUeType={repoUeFilterType === 'THEORY' ? 0 : 1}
-          onSuccess={() => refetchQuestions()}
+          onSuccess={() => {}}
         />
       )}
 
@@ -1948,10 +1947,7 @@ export default function QuestionBankUploadPage() {
           categoryName={activeModalCategoryObj?.name || ''}
           allowedUeTypes={activeModalUnit?.allowedUeTypes}
           initialUeType={activeModalInitialUeType}
-          onSuccess={() => {
-            refetchQuestions()
-            refetchImportExistingQuestions()
-          }}
+          onSuccess={() => {}}
         />
       )}
 

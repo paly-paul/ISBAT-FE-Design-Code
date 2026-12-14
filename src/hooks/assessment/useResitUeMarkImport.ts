@@ -61,7 +61,11 @@ export function useImportResitUeMarks() {
     mutationFn: ({ resitScheduleGuid, rows }: { resitScheduleGuid: string; rows: ResitUeImportRow[] }) => importResitUeMarks(resitScheduleGuid, rows),
     // Counts/status change on success; the student list's "imported" flags
     // change on success and may be stale after a 409.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: RESIT_UE_MARK_IMPORT_KEYS.all }),
+    onSettled: (_data, _err, { resitScheduleGuid }) => {
+      queryClient.invalidateQueries({ queryKey: RESIT_UE_MARK_IMPORT_KEYS.marks(resitScheduleGuid) })
+      queryClient.invalidateQueries({ queryKey: RESIT_UE_MARK_IMPORT_KEYS.students(resitScheduleGuid) })
+      queryClient.invalidateQueries({ queryKey: [...RESIT_UE_MARK_IMPORT_KEYS.all, 'exams'], refetchType: 'none' })
+    },
   })
 }
 

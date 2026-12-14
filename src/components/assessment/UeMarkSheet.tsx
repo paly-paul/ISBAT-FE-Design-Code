@@ -422,9 +422,6 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
           >
             <i className="lni lni-eye"></i> {examLoading ? 'Finding Exam…' : 'Show Mark Sheet'}
           </button>
-          <button className="btn btn-neu" onClick={handleRefresh}>
-            <i className="lni lni-reload"></i> Refresh
-          </button>
         </div>
       </div>
 

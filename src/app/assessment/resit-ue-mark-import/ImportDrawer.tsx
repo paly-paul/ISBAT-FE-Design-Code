@@ -271,7 +271,6 @@ export function ImportDrawer({ exam, onNotify, onClose, onOpenExam, onExamGone }
     setSheet('')
     setStep(1)
     setMaxStep(1)
-    studentsQuery.refetch()
   }
 
   // ── Render ──────────────────────────────────────────────────────────────

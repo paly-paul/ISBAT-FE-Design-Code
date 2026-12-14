@@ -94,7 +94,11 @@ export default function ResultModerationPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery)
+      setDebouncedSearch(prev => {
+        if (prev === searchQuery) return prev
+        setPage(1)
+        return searchQuery
+      })
     }, 400)
     return () => clearTimeout(timer)
   }, [searchQuery])
@@ -567,10 +571,9 @@ export default function ResultModerationPage() {
             })
           }
 
-          // Reload grid from page 1
+          // Reload grid from page 1 (useApplyModeration onSettled already invalidates GENERATE_RESULT_KEYS.all)
           setPage(1)
           setLoadedRows([])
-          queryClient.invalidateQueries({ queryKey: GENERATE_RESULT_KEYS.results() })
         },
         onError: (err: any) => {
           const errText = extractApiErrorMessage(err, 'Failed to apply moderation')
