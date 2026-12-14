@@ -36,7 +36,7 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
   // Defaults to true on create (the long-standing behaviour); edit sends the
   // discount's current value back when untouched — the field is required.
   const [carryForward, setCarryForward] = useState(true)
-  const [cop, setCop]                   = useState('')
+  const [isCorporate, setIsCorporate]   = useState(false)
   const [errors, setErrors]             = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -47,9 +47,9 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
       setCalcType(discount.calcType != null ? CALC_TYPE_LABELS[discount.calcType] ?? '' : '')
       setAmtPer(discount.amtPer != null ? String(discount.amtPer) : '')
       setCarryForward(discount.carryForward ?? true)
-      setCop(discount.cop ?? '')
+      setIsCorporate(discount.isCorporate ?? false)
     } else if (!isEdit) {
-      setDiscountCode(''); setDiscountName(''); setCalcType(''); setAmtPer(''); setCarryForward(true); setCop('')
+      setDiscountCode(''); setDiscountName(''); setCalcType(''); setAmtPer(''); setCarryForward(true); setIsCorporate(false)
     }
     setErrors({})
   }, [isOpen, isEdit, discount])
@@ -66,7 +66,19 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
     const e: Record<string, string> = {}
     if (!discountCode.trim()) e.discountCode = 'Discount Code is required'
     if (!discountName.trim()) e.discountName = 'Discount Name is required'
-    if (calcType === 'Percentage' && amtPer && (+amtPer < 0 || +amtPer > 100)) e.amtPer = 'Percentage must be between 0 and 100'
+    // Add: type and amount are both required. Edit: sent together or not at
+    // all — a discount saved without them (e.g. the lumpsum discount) may stay
+    // that way, but one that already has a type can't have it cleared.
+    const hasType = !!calcType
+    const hasAmt = amtPer.trim() !== ''
+    const hadType = isEdit && discount?.calcType != null
+    if (hadType && (!hasType || !hasAmt)) {
+      e[hasType ? 'amtPer' : 'calcType'] = 'Calculation type and amount are required for this discount.'
+    } else if (!isEdit || hasType || hasAmt) {
+      if (!hasType) e.calcType = 'Calculation type is required.'
+      if (!hasAmt || +amtPer <= 0) e.amtPer = 'Amount is required.'
+      else if (calcType === 'Percentage' && +amtPer > 100) e.amtPer = 'Percentage cannot be more than 100.'
+    }
     setErrors(e)
     scrollToFirstError(e)
     return Object.keys(e).length === 0
@@ -79,8 +91,8 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
       discountCode,
       discountName,
       calcType: calcType ? CALC_TYPE_VALUES[calcType] : null,
-      amtPer: amtPer ? +amtPer : null,
-      cop: cop.trim() || null,
+      amtPer: amtPer.trim() ? +amtPer : null,
+      isCorporate,
       carryForward,
     }
     const onSuccess = () => setSaved(true)
@@ -182,16 +194,17 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
             {errors.discountName && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.discountName}</p>}
           </div>
           <div className="fg">
-            <div className="lbl">Calculation Type</div>
+            <div className="lbl">Calculation Type {(!isEdit || discount?.calcType != null) && <span className="req">*</span>}</div>
             <SearchSelect
               options={['Amount', 'Percentage']}
               value={calcType}
-              onChange={val => setCalcType(val as DiscountCalcType)}
+              onChange={val => { setCalcType(val as DiscountCalcType); clearError('calcType'); clearError('amtPer') }}
               placeholder="Select type"
             />
+            {errors.calcType && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.calcType}</p>}
           </div>
           <div className="fg">
-            <div className="lbl">{calcType === 'Percentage' ? 'Percentage' : 'Amount'}</div>
+            <div className="lbl">{calcType === 'Percentage' ? 'Percentage' : 'Amount'} {(!isEdit || discount?.calcType != null) && <span className="req">*</span>}</div>
             <div className="flex items-center gap-2">
               {calcType === 'Percentage' && <span className="text-g500 font-bold" style={{ fontSize: 'var(--fs-sm)' }}>%</span>}
               <input
@@ -203,6 +216,7 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
                 disabled={!calcType}
                 value={amtPer}
                 onChange={e => { setAmtPer(e.target.value); clearError('amtPer') }}
+                style={errors.amtPer ? { borderColor: 'var(--red)' } : undefined}
               />
             </div>
             {errors.amtPer && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.amtPer}</p>}
@@ -222,13 +236,10 @@ export function DiscountFormModal({ isOpen, onClose, mode, discountGuid, createD
           </div>
           <div className="fg">
             <div className="lbl">COP</div>
-            <input
-              className="ctrl"
-              type="text"
-              placeholder="Optional"
-              value={cop}
-              onChange={e => setCop(e.target.value)}
-            />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={isCorporate} onChange={e => setIsCorporate(e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--b500)', cursor: 'pointer' }} />
+              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--g700)', fontWeight: 600 }}>Corporate discount</span>
+            </label>
           </div>
         </div>
         <div className="modal-footer">

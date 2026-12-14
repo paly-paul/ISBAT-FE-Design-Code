@@ -41,7 +41,9 @@ export interface CreateReceiptBookInput {
   count: number
   status: number
   category: number
-  copy: number | null
+  // Required, a whole number > 0 — the backend rejects missing/0/negative,
+  // and null fails request binding, so always send a number.
+  copy: number
   bookCategory: number | null
 }
 
@@ -50,7 +52,7 @@ export interface CreateReceiptBookInput {
 export interface UpdateReceiptBookInput {
   status: number
   category: number
-  copy: number | null
+  copy: number
   bookCategory: number | null
 }
 

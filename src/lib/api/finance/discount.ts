@@ -15,14 +15,21 @@ export interface Discount {
   discountName: string
   calcType: number | null
   amtPer: number | null
+  // Legacy field, still returned so other services keep working. The page
+  // reads isCorporate instead; cop is no longer accepted on POST/PUT.
   cop: string | null
+  // true = a company must be chosen when this discount is given to a student
+  // (enforced by the backend, not this page).
+  isCorporate: boolean
   // true = once assigned, applies to later semesters until cancelled; false =
   // the one semester it's assigned in (the backend ends it). Required on
   // POST/PUT — omitting it is a 400 "CarryForward is required."
   carryForward: boolean
 }
 
-export type DiscountInput = Omit<Discount, 'discountGuid'>
+// POST/PUT body. calcType (1 Amount, 2 Percentage) and amtPer are required on
+// create; on update they're sent together or both null.
+export type DiscountInput = Omit<Discount, 'discountGuid' | 'cop'>
 
 interface DiscountListResponse {
   items: Discount[]
@@ -34,7 +41,7 @@ interface DiscountListResponse {
 // Backing store used only when NEXT_PUBLIC_AUTH_MOCK is on — GET, POST, PUT,
 // and DELETE are all wired to the real endpoints otherwise.
 const mockDiscounts: Discount[] = [
-  { discountGuid: 'd49f90ee-38cc-4291-9279-9404fd9a179b', discountCode: 'DIS-001', discountName: 'Discount code 1', calcType: null, amtPer: null, cop: null, carryForward: true },
+  { discountGuid: 'd49f90ee-38cc-4291-9279-9404fd9a179b', discountCode: 'DIS-001', discountName: 'Discount code 1', calcType: null, amtPer: null, cop: null, isCorporate: false, carryForward: true },
 ]
 
 // GET /discounts is paged (get-discounts.md: pageSize defaults to 10, no
@@ -55,7 +62,7 @@ export function getDiscountsDropdown(): Promise<Discount[]> {
 
 export function createDiscount(input: DiscountInput): Promise<Discount> {
   if (MOCK_AUTH) {
-    const discount: Discount = { discountGuid: crypto.randomUUID(), ...input }
+    const discount: Discount = { discountGuid: crypto.randomUUID(), cop: input.isCorporate ? '1' : null, ...input }
     mockDiscounts.push(discount)
     return Promise.resolve(discount)
   }
@@ -76,7 +83,7 @@ export function updateDiscount(guid: string, input: DiscountInput): Promise<Disc
   if (MOCK_AUTH) {
     const existing = mockDiscounts.find(d => d.discountGuid === guid)
     if (!existing) return Promise.reject(new Error('Discount not found'))
-    Object.assign(existing, input)
+    Object.assign(existing, input, { cop: input.isCorporate ? '1' : null })
     return Promise.resolve(existing)
   }
   return apiPut<Discount>(`/api/v1/finance/discounts/${guid}`, input)
