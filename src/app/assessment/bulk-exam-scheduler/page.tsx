@@ -77,18 +77,25 @@ export default function BulkExamSchedulerPage() {
   const selectedCampusLabel = selectedCampus ? selectedCampus.campusName : 'All Campuses'
 
   // ── 2. Programs Metadata for GUID resolution (from /program-master/dropdown) ──
-  const { data: allPrograms = [] } = useProgramDropdown()
+  const { data: allProgramsData } = useProgramDropdown()
+  const allPrograms = useMemo(() => allProgramsData ?? [], [allProgramsData])
 
   // ── 3. Table Rows from Session Management API ───────────────────────────────
   // Errors are shown, not read as "no rows": a role with Bulk Exam Scheduler
   // but not Session Movement gets 403 from this endpoint, which used to look
   // like an empty intake. Shown once — no retries (global retry: false).
-  const { data: sessionList, isLoading: isTableLoading, isError: isTableError, error: tableError } = useSessions(
+  const {
+    data: sessionList,
+    isLoading: isTableLoading,
+    isPlaceholderData: isSessionsPlaceholder,
+    isError: isTableError,
+    error: tableError,
+  } = useSessions(
     { intakeGuid, campusGuid: campusGuid || undefined, pageNumber: page, pageSize: PAGE_SIZE },
     !!intakeGuid
   )
 
-  const serverRows = sessionList?.items ?? []
+  const serverRows = useMemo(() => sessionList?.items ?? [], [sessionList?.items])
   const totalPages = sessionList?.totalPages ?? 1
   const totalCount = sessionList?.totalCount ?? serverRows.length
 
@@ -104,7 +111,7 @@ export default function BulkExamSchedulerPage() {
 
   // Pre-fetch live status for visible rows using the dedicated status endpoints (ia-bulk-cw-schedule/status, ia-bulk-test-schedule/status, ia-bulk-ue-schedule/status)
   useEffect(() => {
-    if (!intakeGuid || serverRows.length === 0) return
+    if (!intakeGuid || isSessionsPlaceholder || serverRows.length === 0) return
     let active = true
 
     serverRows.forEach(row => {
@@ -205,7 +212,7 @@ export default function BulkExamSchedulerPage() {
     return () => {
       active = false
     }
-  }, [intakeGuid, serverRows, allPrograms])
+  }, [intakeGuid, isSessionsPlaceholder, serverRows, allPrograms])
 
   // ── 4. Modal State ──────────────────────────────────────────────────────────
   const [activeModalType, setActiveModalType] = useState<BulkAssessmentType | null>(null)

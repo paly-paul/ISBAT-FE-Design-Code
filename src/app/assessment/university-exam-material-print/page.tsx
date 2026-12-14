@@ -456,10 +456,6 @@ export default function UniversityExamMaterialPrintPage() {
               <i className="lni lni-trash-can" /> Delete Practical QP
             </button>
           )}
-
-          <button className="btn btn-neu" onClick={reset} disabled={isWorking}>
-            <i className="lni lni-reload" /> Refresh
-          </button>
         </div>
       </div>
 

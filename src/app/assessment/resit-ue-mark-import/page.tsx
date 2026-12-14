@@ -95,7 +95,7 @@ function ResitUeMarkImportContent() {
   const status = tab === 'all' ? undefined : tab
   const examsQuery = useResitUeExams(
     { academicIntakeGuid, status, layout: partFilter, search: search || undefined, page, pageSize: PAGE_SIZE },
-    !intakesLoading,
+    !intakesLoading && !examGuid,
   )
   const data = examsQuery.data
   const exams = data?.exams.items ?? []
@@ -124,7 +124,6 @@ function ResitUeMarkImportContent() {
     setImportOnLoad(null)
     if (openedHere.current) { openedHere.current = false; router.back() }
     else setQuery({ exam: null })
-    examsQuery.refetch()
   }
 
   if (examGuid) {

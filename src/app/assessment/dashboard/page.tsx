@@ -443,7 +443,7 @@ export default function AssessmentDashboardPage() {
                     {canOpenHallTicket && (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer shrink-0 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs hover:bg-slate-50 hover:border-slate-300 cursor-pointer shrink-0 transition-colors"
                         onClick={() => router.push('/assessment/hall-ticket')}
                       >
                         <span>Hall Tickets</span>
@@ -856,10 +856,20 @@ export default function AssessmentDashboardPage() {
               <section className="rounded-2xl bg-white border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col lg:col-span-7 xl:col-span-8 lg:h-[450px]">
                 <div className="px-5 sm:px-6 pt-5 pb-2 flex items-start justify-between gap-3 flex-wrap shrink-0">
                   <div className="min-w-0">
-                    <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Lecturer pending work</h2>
+                    <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Lecturer pending question uploads</h2>
                     <div className="text-xs text-slate-500 mt-0.5">
-                      Pending class test, coursework &amp; UE questions by lecturer
+                      Lecturers who still need to upload class test, coursework and university exam questions
                     </div>
+                    {!pendingLecturersQuery.isLoading && !pendingLecturersQuery.isError && (pendingLecturersQuery.data?.lecturers?.totalCount ?? 0) > 0 && (
+                      <div className="text-xs text-slate-500 mt-1 tabular-nums">
+                        <span className="font-semibold text-[#9a3412]">
+                          {(pendingLecturersQuery.data?.lecturers?.totalCount ?? 0).toLocaleString()}{' '}
+                          {(pendingLecturersQuery.data?.lecturers?.totalCount ?? 0) === 1 ? 'lecturer' : 'lecturers'}
+                        </span>{' '}
+                        still to upload questions · {(pendingLecturersQuery.data?.pendingUnitCount ?? 0).toLocaleString()}{' '}
+                        {(pendingLecturersQuery.data?.pendingUnitCount ?? 0) === 1 ? 'course unit' : 'course units'}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {pendingLecturersQuery.isFetching && !pendingLecturersQuery.isLoading && (
@@ -868,7 +878,7 @@ export default function AssessmentDashboardPage() {
                     {canOpenCwQbank && (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs hover:bg-slate-50 hover:border-slate-300 cursor-pointer transition-colors"
                         onClick={() => router.push('/assessment/cw-qbank')}
                       >
                         <span>Question Bank</span>

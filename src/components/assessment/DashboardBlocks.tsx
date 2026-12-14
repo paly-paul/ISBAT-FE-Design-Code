@@ -985,6 +985,30 @@ export function PendingLecturersPanel({
         </div>
       </div>
 
+      {/* Rules summary box */}
+      <div className="shrink-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span>
+            <strong className="text-slate-800">Class test</strong> needs 60 questions per unit
+          </span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span>
+            <strong className="text-slate-800">Coursework</strong> needs 2 questions per unit
+          </span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span>
+            <strong className="text-slate-800">University exam</strong> needs every section
+          </span>
+        </div>
+        <a
+          href="/assessment/exam-rules"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 shrink-0"
+        >
+          <i className="lni lni-information text-[11px]" aria-hidden="true" />
+          <span>See all rules</span>
+        </a>
+      </div>
+
       {/* Content Body */}
       {isError ? (
         !suppressError && (
@@ -1027,25 +1051,6 @@ export function PendingLecturersPanel({
         )
       ) : (
         <>
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-0.5 tabular-nums">
-            <div>
-              <span className="font-semibold text-[#9a3412]">
-                {totalCount.toLocaleString()} {totalCount === 1 ? 'lecturer' : 'lecturers'}
-              </span>{' '}
-              still to upload questions · {pendingUnitCount.toLocaleString()}{' '}
-              {pendingUnitCount === 1 ? 'course unit' : 'course units'}
-            </div>
-            <span className="inline-flex items-center gap-1.5 flex-wrap">
-              <span>Uploaded / required</span>
-              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
-                enough
-              </span>
-              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
-                still needed
-              </span>
-            </span>
-          </div>
-
           <div className="flex-1 min-h-0 max-h-[300px] lg:max-h-none overflow-y-auto pr-1 flex flex-col gap-2.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
             {items.map(lec => {
               const isOpen = Boolean(expandedMap[lec.lecturerGuid])
@@ -1147,7 +1152,7 @@ export function PendingLecturersPanel({
                                           lvl.requiredCount,
                                         )}`}
                                       >
-                                        L{lvl.level} {lvl.uploadedCount}/{lvl.requiredCount}
+                                        {formatUeSectionLabel(lvl.level)} {lvl.uploadedCount}/{lvl.requiredCount}
                                       </span>
                                     ))}
                                   </span>
@@ -1166,16 +1171,27 @@ export function PendingLecturersPanel({
         </>
       )}
 
-      {/* Footer: Shared Pagination component */}
+      {/* Footer: Legend + Shared Pagination component */}
       {!isError && !isLoading && totalCount > 0 && (
-        <div className="shrink-0 border-t border-slate-100 [&>div]:!mt-2.5">
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalCount={totalCount}
-            itemLabel={totalCount === 1 ? 'lecturer' : 'lecturers'}
-            onPageChange={onPageChange}
-          />
+        <div className="shrink-0 border-t border-slate-100 pt-2.5 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs text-slate-500 px-0.5">
+            <span>Uploaded / required</span>
+            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#dcfce7] text-[#166534] border-[#bbf7d0]">
+              enough
+            </span>
+            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border bg-[#fef3c7] text-[#92400e] border-[#fde68a]">
+              still needed
+            </span>
+          </div>
+          <div className="[&>div]:!mt-0">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              itemLabel={totalCount === 1 ? 'lecturer' : 'lecturers'}
+              onPageChange={onPageChange}
+            />
+          </div>
         </div>
       )}
     </div>

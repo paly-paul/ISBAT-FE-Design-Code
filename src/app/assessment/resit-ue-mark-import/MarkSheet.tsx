@@ -400,7 +400,7 @@ export function MarkSheet({ resitScheduleGuid, resitActive, openImportOnLoad, on
           key={exam.resitScheduleGuid}
           exam={drawerExam}
           onNotify={onNotify}
-          onClose={() => { setDrawerOpen(false); marksQuery.refetch() }}
+          onClose={() => setDrawerOpen(false)}
           onOpenExam={next => { setDrawerOpen(false); if (next.resitScheduleGuid) onSwitchExam(next.resitScheduleGuid) }}
           onExamGone={() => { setDrawerOpen(false); onBack() }}
         />

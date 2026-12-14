@@ -135,6 +135,8 @@ const SHELL_QUERY_KEYS: readonly QueryKey[] = [
   ['notifications'],
   REPORT_JOBS_KEY,
   ['intakes', 'current-academic'],
+  ['intakes', 'dropdown'],
+  ['users', 'employees', 'me'],
 ]
 
 function isShellQuery(query: Query) {

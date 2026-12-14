@@ -146,7 +146,7 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     expect(screen.getByText('Resit SPRING 2026')).toBeInTheDocument()
     expect(screen.getByText('541')).toBeInTheDocument()
     expect(screen.getByText('373')).toBeInTheDocument()
-    expect(screen.getByText('Lecturer pending work')).toBeInTheDocument()
+    expect(screen.getByText('Lecturer pending question uploads')).toBeInTheDocument()
     expect(screen.getByText('Resit schedules')).toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument()
@@ -274,7 +274,7 @@ describe('AssessmentDashboardPage (/assessment/dashboard)', () => {
     // Expand lecturer bar
     fireEvent.click(screen.getByRole('button', { name: /HERBERT BULEGA/i }))
     expect(screen.getByText('DMA2221')).toBeInTheDocument()
-    expect(screen.getByText('L1 0/10')).toBeInTheDocument()
+    expect(screen.getByText('Section A 0/10')).toBeInTheDocument()
 
     // Filter pill resets page=1 & sets type=1
     fireEvent.click(screen.getByRole('button', { name: 'Class test' }))

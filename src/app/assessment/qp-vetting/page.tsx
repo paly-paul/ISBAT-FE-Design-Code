@@ -108,7 +108,6 @@ function QpUploadVettingContent() {
     isLoading: isSummaryLoading,
     isError: isSummaryError,
     error: summaryError,
-    refetch: refetchSummary,
   } = useUeQuestionSummary(selectedCourseUnitGuid, 5, ueType)
 
   const {
@@ -116,7 +115,6 @@ function QpUploadVettingContent() {
     isLoading: isQuestionsLoading,
     isError: isQuestionsError,
     error: questionsError,
-    refetch: refetchQuestions,
   } = useUeQuestions(selectedCourseUnitGuid, 5, activeLevel, ueType)
 
   const verifyMut = useVerifyUeQuestions()
@@ -248,8 +246,6 @@ function QpUploadVettingContent() {
               ? `${count} questions for ${ueType === 0 ? 'Theory' : 'Practical'} have been officially verified and locked. Note: This is a Combined Course Unit — please ensure you also verify the ${otherTypeName} paper.`
               : `${count} questions across Sections A, B, and C have been officially verified and locked against edits.`,
           })
-          refetchSummary()
-          refetchQuestions()
         },
         onError: (err: any) => {
           const code: string | undefined = err?.code
@@ -778,10 +774,7 @@ function QpUploadVettingContent() {
         ueType={ueType}
         defaultLevel={activeLevel}
         question={editingQuestion}
-        onSuccess={() => {
-          refetchSummary()
-          refetchQuestions()
-        }}
+        onSuccess={() => {}}
       />
 
       {/* ── View Question Modal ──────────────────────────────────────────────── */}
