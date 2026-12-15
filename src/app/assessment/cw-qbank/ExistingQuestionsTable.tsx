@@ -5,8 +5,11 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { FilterTh } from '@/components/FilterTh'
 import { TableSearch } from '@/components/TableSearch'
 import { ActionMenu } from '@/components/ActionMenu'
+import { Pagination } from '@/components/Pagination'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { QuestionDto } from '@/lib/api/assessment/questions'
+
+const PAGE_SIZE = 10
 
 export const QUESTION_TYPE_FILTER_OPTS = ['MCQ', 'DQ']
 
@@ -110,6 +113,14 @@ export function ExistingQuestionsTable({
       return true
     })
   }, [questions, typeFilters, secFilters, search])
+
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedQuestions = useMemo(
+    () => filteredQuestions.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredQuestions, safePage],
+  )
 
   return (
     <div className="card p-5">
@@ -272,7 +283,7 @@ export function ExistingQuestionsTable({
                 </td>
               </tr>
             ) : (
-              filteredQuestions.map((q, idx) => (
+              paginatedQuestions.map((q, idx) => (
                 <tr key={q.questionGuid || idx} className="hover:bg-slate-50/80 transition-colors">
                   {/* Action */}
                   <td style={{ textAlign: 'center' }}>
@@ -309,7 +320,7 @@ export function ExistingQuestionsTable({
 
                   {/* # */}
                   <td style={{ textAlign: 'center', color: '#64748b', fontWeight: 600 }}>
-                    {idx + 1}
+                    {(safePage - 1) * PAGE_SIZE + idx + 1}
                   </td>
 
                   {/* Type */}
@@ -377,6 +388,13 @@ export function ExistingQuestionsTable({
           </tbody>
         </table>
       </ScrollTable>
+      <Pagination
+        page={safePage}
+        totalPages={totalPages}
+        totalCount={filteredQuestions.length}
+        itemLabel="questions"
+        onPageChange={setPage}
+      />
     </div>
   )
 }

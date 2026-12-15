@@ -320,7 +320,7 @@ export default function LecturerDashboardPage() {
                   </span>
                 </div>
               ) : (pendingRowCount ?? 0) > 0 ? (
-              <ul className="divide-y divide-slate-100 bg-white">
+              <ul className="divide-y divide-slate-100 bg-white max-h-[360px] overflow-y-auto">
                 {/* Coursework evaluation row */}
                 {cwEvalPendingCount > 0 && (
                   <li
@@ -363,23 +363,29 @@ export default function LecturerDashboardPage() {
 
                 {/* Class test & Coursework question rows */}
                 {[
-                  { keyPrefix: 'ct', title: 'Class test questions', items: ctQuestions },
-                  { keyPrefix: 'cw', title: 'Coursework questions', items: cwQuestions },
+                  { keyPrefix: 'ct', title: 'Class test questions', category: 1, items: ctQuestions },
+                  { keyPrefix: 'cw', title: 'Coursework questions', category: 2, items: cwQuestions },
                 ].flatMap(group =>
-                  (group.items ?? []).map(item => (
+                  (group.items ?? []).map(item => {
+                    const params = new URLSearchParams()
+                    if (data?.academicIntakeGuid) params.set('intake', data.academicIntakeGuid)
+                    params.set('category', String(group.category))
+                    if (item.courseUnitGuid) params.set('courseUnit', item.courseUnitGuid)
+                    const href = `/assessment/cw-qbank?${params.toString()}`
+                    return (
                     <li
                       key={`${group.keyPrefix}-${item.courseUnitGuid}`}
                       role={canOpenCwQbank ? 'link' : undefined}
                       tabIndex={canOpenCwQbank ? 0 : undefined}
                       onClick={
-                        canOpenCwQbank ? () => router.push('/assessment/cw-qbank') : undefined
+                        canOpenCwQbank ? () => router.push(href) : undefined
                       }
                       onKeyDown={
                         canOpenCwQbank
                           ? e => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault()
-                                router.push('/assessment/cw-qbank')
+                                router.push(href)
                               }
                             }
                           : undefined
@@ -405,27 +411,34 @@ export default function LecturerDashboardPage() {
                         )}
                       </div>
                     </li>
-                  )),
+                    )
+                  }),
                 )}
 
                 {/* University exam questions rows (Theory links to /assessment/cw-qbank; Practical unlinked until backend confirms upload route) */}
                 {(ueQuestions ?? []).map(item => {
                   const isPractical = item.part === 1
                   const canClickRow = !isPractical && canOpenCwQbank
+                  const ueParams = new URLSearchParams()
+                  if (data?.academicIntakeGuid) ueParams.set('intake', data.academicIntakeGuid)
+                  ueParams.set('category', '5')
+                  if (item.courseUnitGuid) ueParams.set('courseUnit', item.courseUnitGuid)
+                  ueParams.set('ueType', 'THEORY')
+                  const ueHref = `/assessment/cw-qbank?${ueParams.toString()}`
                   return (
                     <li
                       key={`ue-${item.courseUnitGuid}-${item.part}`}
                       role={canClickRow ? 'link' : undefined}
                       tabIndex={canClickRow ? 0 : undefined}
                       onClick={
-                        canClickRow ? () => router.push('/assessment/cw-qbank') : undefined
+                        canClickRow ? () => router.push(ueHref) : undefined
                       }
                       onKeyDown={
                         canClickRow
                           ? e => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault()
-                                router.push('/assessment/cw-qbank')
+                                router.push(ueHref)
                               }
                             }
                           : undefined

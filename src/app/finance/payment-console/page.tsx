@@ -175,10 +175,10 @@ function ResitUnitsBreakdown({ fee, isLoading }: { fee: ResitFee | undefined; is
                 <i className="lni lni-information" aria-hidden="true"></i> Units add up to UGX {fmtAmt(g.semester!.subtotal)}; this semester is capped at UGX {fmtAmt(g.semester!.amount)}.
               </div>
             )}
-            {g.units.map(u => {
+            {g.units.map((u, idx) => {
               const t = RESIT_FEE_TYPE[u.feeType] ?? { label: u.feeType, badge: 'badge-grey', title: u.feeType }
               return (
-                <div key={u.courseUnitGuid} className="flex items-center gap-3" style={{ padding: '8px 12px', borderTop: '1px solid var(--g100)' }}>
+                <div key={`${u.courseUnitGuid}-${u.feeType}-${idx}`} className="flex items-center gap-3" style={{ padding: '8px 12px', borderTop: '1px solid var(--g100)' }}>
                   <div className="flex-1 min-w-0">
                     <div className="truncate text-g900" style={{ fontSize: 13, fontWeight: 500 }} title={u.unitName}>{u.unitName}</div>
                     <div className="font-mono text-g500" style={{ fontSize: 11.5 }}>{u.unitCode}</div>

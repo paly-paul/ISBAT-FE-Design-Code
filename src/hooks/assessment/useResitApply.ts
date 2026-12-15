@@ -62,6 +62,8 @@ export function useSubmitResitApplication() {
     onSuccess: (_, { studentGuid }) => {
       qc.invalidateQueries({ queryKey: ['resit-applied-units', studentGuid] })
       qc.invalidateQueries({ queryKey: ['resit-dropdown', studentGuid] })
+      qc.invalidateQueries({ queryKey: ['resit-checkbox-state', studentGuid] })
+      qc.invalidateQueries({ queryKey: ['resit-app-edit'] })
     }
   })
 }
