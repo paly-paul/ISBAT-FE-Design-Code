@@ -2,6 +2,9 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { ScrollTable } from '@/components/ScrollTable'
+import { Pagination } from '@/components/Pagination'
+import { TableSearch } from '@/components/TableSearch'
 import { LoadingState } from '@/components/TableLoadingState'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
@@ -672,30 +675,57 @@ export default function GenerateResultPage() {
     </button>
   )
 
+  // ── Search & Pagination ──
+  const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 10
+
+  const searchedPrograms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return programs
+    return programs.filter(p =>
+      p.programCode.toLowerCase().includes(q) ||
+      p.programName.toLowerCase().includes(q) ||
+      p.semesters.some(s =>
+        (s.semesterName || '').toLowerCase().includes(q) ||
+        s.batchItems.some(b => b.batchCode.toLowerCase().includes(q))
+      )
+    )
+  }, [programs, searchQuery])
+
+  const totalProgramPages = Math.max(1, Math.ceil(searchedPrograms.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalProgramPages)
+  const pagedPrograms = useMemo(
+    () => searchedPrograms.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [searchedPrograms, safePage],
+  )
+
   // ── Tree Construction ──
-  const treeRows = programs.map(p => {
+  const treeRows = pagedPrograms.map(p => {
     const pOpen = open.has(`p:${p.programGuid}`)
     const totalProgramBatches = p.batches.notGenerated + p.batches.generated + p.batches.published
 
     return (
       <Fragment key={p.programGuid}>
         {/* Level 0: Programme */}
-        <div className={`gr-row gr-l0 gr-grid${pOpen ? ' gr-open' : ''}`}>
-          <div className="gr-name">
-            {toggleBtn(`p:${p.programGuid}`, p.programCode)}
-            <div className="gr-tt">
-              <div className="gr-t1">
-                <span className="gr-code">{p.programCode}</span>{p.programName}
-              </div>
-              <div className="gr-t2">
-                {plural(p.semesters.length, 'semester')} · {plural(totalProgramBatches, 'batch', 'batches')}
+        <tr className={pOpen ? 'bg-slate-50/70' : undefined}>
+          <td>
+            <div className="gr-name">
+              {toggleBtn(`p:${p.programGuid}`, p.programCode)}
+              <div className="gr-tt">
+                <div className="gr-t1">
+                  <span className="gr-code">{p.programCode}</span>{p.programName}
+                </div>
+                <div className="gr-t2">
+                  {plural(p.semesters.length, 'semester')} · {plural(totalProgramBatches, 'batch', 'batches')}
+                </div>
               </div>
             </div>
-          </div>
-          <div className="gr-stu gr-num">{p.studentCount}</div>
-          {renderStatusCell(p.status, p.batches, totalProgramBatches)}
-          {renderRowActions(p.status, 'programme', p.programCode, { program: p })}
-        </div>
+          </td>
+          <td className="gr-stu gr-num">{p.studentCount}</td>
+          <td style={{ minWidth: 200 }}>{renderStatusCell(p.status, p.batches, totalProgramBatches)}</td>
+          {!readOnly && <td className="text-right">{renderRowActions(p.status, 'programme', p.programCode, { program: p })}</td>}
+        </tr>
 
         {/* Level 1: Semesters */}
         {pOpen && p.semesters.map(s => {
@@ -705,36 +735,40 @@ export default function GenerateResultPage() {
 
           return (
             <Fragment key={sKey}>
-              <div className="gr-row gr-l1 gr-grid">
-                <div className="gr-name">
-                  {toggleBtn(sKey, s.semesterName || `Semester ${s.semesterCode}`)}
-                  <div className="gr-tt">
-                    <div className="gr-t1">{s.semesterName || `Semester ${s.semesterCode}`}</div>
-                    <div className="gr-t2">
-                      {plural(totalSemesterBatches, 'batch', 'batches')} · {plural(s.courseUnitCount, 'course unit')}
-                    </div>
-                  </div>
-                </div>
-                <div className="gr-stu gr-num">{s.studentCount}</div>
-                {renderStatusCell(s.status, s.batches, totalSemesterBatches)}
-                {renderRowActions(s.status, 'semester', `${p.programCode} ${s.semesterName}`, { program: p, semester: s })}
-              </div>
-
-              {/* Level 2: Batches */}
-              {sOpen && s.batchItems.map(b => (
-                <div key={b.batchGuid} className="gr-row gr-l2 gr-grid">
-                  <div className="gr-name">
+              <tr className="bg-slate-50/40">
+                <td>
+                  <div className="gr-name ml-4 pl-4 border-l-2 border-indigo-200">
+                    {toggleBtn(sKey, s.semesterName || `Semester ${s.semesterCode}`)}
                     <div className="gr-tt">
-                      <div className="gr-t1">{b.batchCode}</div>
+                      <div className="gr-t1">{s.semesterName || `Semester ${s.semesterCode}`}</div>
                       <div className="gr-t2">
-                        {STATUS_LABELS[b.status]} · {plural(b.studentCount, 'student')}
+                        {plural(totalSemesterBatches, 'batch', 'batches')} · {plural(s.courseUnitCount, 'course unit')}
                       </div>
                     </div>
                   </div>
-                  <div className="gr-stu gr-num">{b.studentCount}</div>
-                  {renderStatusCell(b.status, { notGenerated: b.status === 'NotGenerated' ? 1 : 0, generated: b.status === 'Generated' ? 1 : 0, published: b.status === 'Published' ? 1 : 0 }, 1)}
-                  {renderRowActions(b.status, 'batch', `${b.batchCode}, ${s.semesterName}`, { program: p, semester: s, batch: b })}
-                </div>
+                </td>
+                <td className="gr-stu gr-num">{s.studentCount}</td>
+                <td style={{ minWidth: 200 }}>{renderStatusCell(s.status, s.batches, totalSemesterBatches)}</td>
+                {!readOnly && <td className="text-right">{renderRowActions(s.status, 'semester', `${p.programCode} ${s.semesterName}`, { program: p, semester: s })}</td>}
+              </tr>
+
+              {/* Level 2: Batches */}
+              {sOpen && s.batchItems.map(b => (
+                <tr key={b.batchGuid} className="bg-white">
+                  <td>
+                    <div className="gr-name ml-4 pl-4 border-l-2 border-indigo-200">
+                      <div className="gr-tt ml-4 pl-4 border-l-2 border-slate-300">
+                        <div className="gr-t1">{b.batchCode}</div>
+                        <div className="gr-t2">
+                          {STATUS_LABELS[b.status]} · {plural(b.studentCount, 'student')}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="gr-stu gr-num">{b.studentCount}</td>
+                  <td style={{ minWidth: 200 }}>{renderStatusCell(b.status, { notGenerated: b.status === 'NotGenerated' ? 1 : 0, generated: b.status === 'Generated' ? 1 : 0, published: b.status === 'Published' ? 1 : 0 }, 1)}</td>
+                  {!readOnly && <td className="text-right">{renderRowActions(b.status, 'batch', `${b.batchCode}, ${s.semesterName}`, { program: p, semester: s, batch: b })}</td>}
+                </tr>
               ))}
             </Fragment>
           )
@@ -950,6 +984,17 @@ export default function GenerateResultPage() {
               </div>
 
               <div className="gr-lhr">
+                <TableSearch
+                  className="w-full sm:w-64"
+                  placeholder="Search programme or batch..."
+                  value={searchQuery}
+                  onChange={v => {
+                    setSearchQuery(v)
+                    setPage(1)
+                  }}
+                  results={[]}
+                  minChars={999}
+                />
                 <button
                   type="button"
                   className="gr-btn gr-sm gr-quiet"
@@ -1052,42 +1097,70 @@ export default function GenerateResultPage() {
               </div>
             )}
 
-            {/* Tree Table */}
-            <div className="gr-cols gr-grid">
-              <span>Programme / Semester / Batch</span>
-              <span>Students</span>
-              <span>Status</span>
-              {!readOnly && <span className="gr-r">Actions</span>}
-            </div>
-
-            <div className="gr-tree">
-              {shownBatchesCount > 0 ? (
-                treeRows
-              ) : statusQ.isFetching ? (
-                <div className="gr-empty" style={{ padding: '40px 20px' }}>
-                  <LoadingState
-                    title="Updating results…"
-                    subtitle="Fetching data for the selected filters, just a moment."
-                    style={{ padding: '0' }}
-                  />
-                </div>
-              ) : statusQ.isError ? (
-                <div className="gr-empty" style={{ color: 'var(--red)' }}>
-                  <b>Could not load batches</b>
-                  {(statusQ.error as Error)?.message || 'Failed to load generate result status.'}<br />
-                  <button type="button" className="gr-btn gr-sm" onClick={() => statusQ.refetch()}>
-                    Retry
-                  </button>
-                </div>
-              ) : (
-                <div className="gr-empty">
-                  <b>No batches match these filters</b>
-                  Try removing a filter to see more results.<br />
-                  <button type="button" className="gr-btn gr-sm" onClick={clearFilters}>
-                    Clear filters
-                  </button>
-                </div>
-              )}
+            {/* Reusable ScrollTable + Pagination */}
+            <ScrollTable>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Programme / Semester / Batch</th>
+                    <th>Students</th>
+                    <th>Status</th>
+                    {!readOnly && <th className="text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedPrograms.length > 0 ? (
+                    treeRows
+                  ) : statusQ.isFetching ? (
+                    <tr>
+                      <td colSpan={readOnly ? 3 : 4} className="py-10 text-center">
+                        <LoadingState
+                          title="Updating results…"
+                          subtitle="Fetching data for the selected filters, just a moment."
+                          style={{ padding: '0' }}
+                        />
+                      </td>
+                    </tr>
+                  ) : statusQ.isError ? (
+                    <tr>
+                      <td colSpan={readOnly ? 3 : 4} className="py-10 text-center" style={{ color: 'var(--red)' }}>
+                        <b>Could not load batches</b>{' '}
+                        {(statusQ.error as Error)?.message || 'Failed to load generate result status.'}{' '}
+                        <button type="button" className="gr-btn gr-sm ml-2" onClick={() => statusQ.refetch()}>
+                          Retry
+                        </button>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <td colSpan={readOnly ? 3 : 4} className="py-10 text-center text-slate-500">
+                        <b>No batches match these filters</b>
+                        <div className="mt-1">Try removing a filter or search query to see more results.</div>
+                        <button
+                          type="button"
+                          className="gr-btn gr-sm mt-2"
+                          onClick={() => {
+                            setSearchQuery('')
+                            setPage(1)
+                            clearFilters()
+                          }}
+                        >
+                          Clear filters
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </ScrollTable>
+            <div className="px-4 pb-3">
+              <Pagination
+                page={safePage}
+                totalPages={totalProgramPages}
+                totalCount={searchedPrograms.length}
+                itemLabel="programmes"
+                onPageChange={setPage}
+              />
             </div>
           </section>
         </>

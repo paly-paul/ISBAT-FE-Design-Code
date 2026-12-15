@@ -254,7 +254,7 @@ export default function ExamCancelPage() {
                 ))}
               </div>
             </div>
-            <div>
+            <div className="w-full md:max-w-md">
               <label className="lbl">Course Unit <span className="req">*</span></label>
               <SearchSelect
                 placeholder={unitsQuery.isLoading ? 'Loading…' : 'Select course unit'}

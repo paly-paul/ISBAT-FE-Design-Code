@@ -1,6 +1,6 @@
 'use client'
 
-import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import { useProgramGroupsDropdown } from '@/hooks/assessment/useGraduateTranscript'
 import { TranscriptGenerator } from './_components/TranscriptGenerator'
 
@@ -8,7 +8,9 @@ import { TranscriptGenerator } from './_components/TranscriptGenerator'
 // program group. The HEC/HECHS-only version is /assessment/hec-graduate-transcript.
 export default function GraduateTranscriptPage() {
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
+  const { data: currentIntake } = useCurrentAcademicIntake()
   const { data: programs = [], isLoading: programsLoading } = useProgramGroupsDropdown()
+  const defaultIntakeGuid = currentIntake?.intakeGuid ?? intakes.find(i => i.currentIntake)?.intakeGuid
 
   return (
     <TranscriptGenerator
@@ -18,6 +20,7 @@ export default function GraduateTranscriptPage() {
       intakesLoading={intakesLoading}
       programOptions={programs}
       programsLoading={programsLoading}
+      defaultIntakeGuid={defaultIntakeGuid}
     />
   )
 }
