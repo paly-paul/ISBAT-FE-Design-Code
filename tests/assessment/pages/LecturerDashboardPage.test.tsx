@@ -151,7 +151,7 @@ describe('LecturerDashboardPage (/assessment/lecturer-dashboard)', () => {
     expect(pushMock).toHaveBeenCalledWith('/assessment/ia-evaluation')
 
     fireEvent.click(screen.getByText('Class test questions'))
-    expect(pushMock).toHaveBeenCalledWith('/assessment/cw-qbank')
+    expect(pushMock).toHaveBeenCalledWith('/assessment/cw-qbank?intake=intake-1&category=1&courseUnit=u-1')
 
     pushMock.mockClear()
     fireEvent.click(screen.getByText('University exam (Practical)'))

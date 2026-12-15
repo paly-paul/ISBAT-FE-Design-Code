@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -41,7 +42,13 @@ import {
 const CATEGORY_UNIVERSITY_EXAM = 5
 const UE_TYPE = { Theory: 0, Practical: 1 } as const
 
-export default function QuestionBankUploadPage() {
+function QuestionBankUploadContent() {
+  const searchParams = useSearchParams()
+  const intakeParam = searchParams?.get('intake')?.trim() || ''
+  const categoryParam = searchParams?.get('category')?.trim() || ''
+  const courseUnitParam = searchParams?.get('courseUnit')?.trim() || ''
+  const ueTypeParam = searchParams?.get('ueType')?.trim().toUpperCase() || ''
+  const appliedCourseUnitParamRef = useRef<string | null>(null)
   const permissions = usePagePermissions()
   // ── Popup State ─────────────────────────────────────────────────────────────
   const [failureModal, setFailureModal] = useState<{ title: string; subtitle?: string } | null>(null)
@@ -68,13 +75,13 @@ export default function QuestionBankUploadPage() {
   }
 
   // ── Global Scope State: Academic Intake & Faculty ───────────────────────────
-  const [intakeGuid, setIntakeGuid] = useState<string>('')
+  const [intakeGuid, setIntakeGuid] = useState<string>(() => intakeParam)
   const [loggedInUserGuid, setLoggedInUserGuid] = useState<string>(() => getLoggedInUserGuid())
   const [loggedInUserName, setLoggedInUserName] = useState<string>(() => getSessionIdentity()?.displayName || '')
 
   // ── Tab 1: Question Repository Scope (Single Question API) ──────────────────
   // Categories: Class Test (1), Course Work (2), University Exam (5)
-  const [repoCategory, setRepoCategory] = useState<string>('')
+  const [repoCategory, setRepoCategory] = useState<string>(() => categoryParam)
   const [repoCourseUnitGuid, setRepoCourseUnitGuid] = useState<string>('')
   const [repoTypeFilters, setRepoTypeFilters] = useState<string[]>([])
   const [repoSecFilters, setRepoSecFilters] = useState<string[]>([])
@@ -84,12 +91,14 @@ export default function QuestionBankUploadPage() {
   // The on-screen Theory/Practical pick — only offered for combined units.
   // Read `repoUeFilterType` (derived below), which forces single-type units
   // to their own type.
-  const [repoUeFilterChoice, setRepoUeFilterType] = useState<'THEORY' | 'PRACTICAL'>('THEORY')
+  const [repoUeFilterChoice, setRepoUeFilterType] = useState<'THEORY' | 'PRACTICAL'>(() =>
+    ueTypeParam === 'PRACTICAL' ? 'PRACTICAL' : 'THEORY'
+  )
   const [repoSearch, setRepoSearch] = useState<string>('')
 
   // ── Tab 2: Bulk Excel Import Scope (Question Bank API) ──────────────────────
   // Categories: Class Test (1), Course Work (2), University Exam (5)
-  const [importCategory, setImportCategory] = useState<string>('')
+  const [importCategory, setImportCategory] = useState<string>(() => categoryParam)
   const [importCourseUnitGuid, setImportCourseUnitGuid] = useState<string>('')
   const [importUeType, setImportUeType] = useState<number | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -266,7 +275,7 @@ export default function QuestionBankUploadPage() {
     }
   }, [loggedInUserGuid])
 
-  // ── Auto-select current intake ──────────────────────────────────────────────
+  // ── Auto-select current intake (or fall back if URL intake param is invalid) ──
   useEffect(() => {
     if (!intakeGuid) {
       if (currentIntake?.intakeGuid) {
@@ -274,8 +283,25 @@ export default function QuestionBankUploadPage() {
       } else if (intakes && intakes.length > 0) {
         setIntakeGuid(intakes[0].intakeGuid)
       }
+      return
     }
-  }, [currentIntake, intakes, intakeGuid])
+    if (intakeParam && intakeGuid === intakeParam && intakes && intakes.length > 0) {
+      if (!intakes.some(i => i.intakeGuid === intakeParam)) {
+        setIntakeGuid(currentIntake?.intakeGuid || intakes[0].intakeGuid)
+      }
+    }
+  }, [currentIntake, intakes, intakeGuid, intakeParam])
+
+  // ── Prefill Course Unit once dropdown options load for the requested intake ──
+  useEffect(() => {
+    if (!courseUnitParam || appliedCourseUnitParamRef.current === courseUnitParam) return
+    if (!repoCourseUnits || repoCourseUnits.length === 0) return
+    if (repoCourseUnits.some(u => u.courseUnitGuid === courseUnitParam)) {
+      appliedCourseUnitParamRef.current = courseUnitParam
+      setRepoCourseUnitGuid(courseUnitParam)
+      setImportCourseUnitGuid(courseUnitParam)
+    }
+  }, [courseUnitParam, repoCourseUnits])
 
   // ── Reset course units only if previously selected unit is no longer available in intake ──
   useEffect(() => {
@@ -2333,5 +2359,13 @@ function QuestionImageThumb({ url, fileName }: { url: string; fileName?: string 
         />
       )}
     </a>
+  )
+}
+
+export default function QuestionBankUploadPage() {
+  return (
+    <Suspense fallback={null}>
+      <QuestionBankUploadContent />
+    </Suspense>
   )
 }

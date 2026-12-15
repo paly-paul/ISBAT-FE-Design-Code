@@ -94,15 +94,6 @@ export default function ResitApplyPage() {
   const submitMutation = useSubmitResitApplication()
   const deleteMutation = useDeleteResitApplication()
 
-  // Reset form when dropdown changes
-  useEffect(() => {
-    if (!editingGuid) {
-      setCw(false)
-      setUe(false)
-      setUeType(0)
-    }
-  }, [courseUnitGuid, editingGuid])
-
   // Populate form when edit data loads
   useEffect(() => {
     if (editData) {
@@ -117,7 +108,52 @@ export default function ResitApplyPage() {
   const iaPassed = checkboxState?.iaPassed ?? false
   const uePassed = checkboxState?.uePassed ?? false
   const hasResult = checkboxState?.hasResult ?? false
-  const isTheoryPracticalUnit = checkboxState?.isTheoryPracticalUnit ?? false
+  const isTheoryPracticalUnit = editingGuid
+    ? (editData?.isTheoryPracticalUnit ?? checkboxState?.isTheoryPracticalUnit ?? false)
+    : (checkboxState?.isTheoryPracticalUnit ?? false)
+
+  // Check which parts of a combined unit are already applied (excluding the line being edited)
+  const appliedPartsForUnit = useMemo(() => {
+    const lines = (appliedUnits ?? []).filter(
+      a => a.courseUnitGuid === courseUnitGuid && a.resitApplicationGuid !== editingGuid
+    )
+    return {
+      hasTheory: lines.some(a => a.ueType === 0),
+      hasPractical: lines.some(a => a.ueType === 1),
+    }
+  }, [appliedUnits, courseUnitGuid, editingGuid])
+
+  // When one part of a combined unit is already applied, preselect the remaining part
+  useEffect(() => {
+    if (editingGuid || !courseUnitGuid || !isTheoryPracticalUnit) return
+    if (appliedPartsForUnit.hasTheory && !appliedPartsForUnit.hasPractical) {
+      setUeType(1)
+      setCw(false)
+    } else if (appliedPartsForUnit.hasPractical && !appliedPartsForUnit.hasTheory) {
+      setUeType(0)
+    }
+  }, [courseUnitGuid, editingGuid, isTheoryPracticalUnit, appliedPartsForUnit.hasTheory, appliedPartsForUnit.hasPractical])
+
+  // Track combined units in Applied Units table (show Theory/Practical label only for combined units)
+  const unitLineCountMap = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const app of appliedUnits ?? []) {
+      counts.set(app.courseUnitGuid, (counts.get(app.courseUnitGuid) ?? 0) + 1)
+    }
+    return counts
+  }, [appliedUnits])
+
+  const getCombinedPartLabel = (app: ResitApplicationListItemDto): 'Theory' | 'Practical' | null => {
+    const isCombined =
+      typeof app.isTheoryPracticalUnit === 'boolean'
+        ? app.isTheoryPracticalUnit
+        : (unitLineCountMap.get(app.courseUnitGuid) ?? 0) > 1 ||
+          /theory.*practical|practical.*theory|combined|both/i.test(app.unitTypeName || app.unitType || '')
+    if (!isCombined) return null
+    if (app.ueType === 0) return 'Theory'
+    if (app.ueType === 1) return 'Practical'
+    return null
+  }
 
   const handleTheoryPracticalChange = (type: 0 | 1) => {
     setUeType(type)
@@ -379,7 +415,12 @@ export default function ResitApplyPage() {
                         <SearchSelect
                           placeholder="Select Course Unit..."
                           value={courseUnitGuid}
-                          onChange={setCourseUnitGuid}
+                          onChange={val => {
+                            setCourseUnitGuid(val)
+                            setCw(false)
+                            setUe(false)
+                            setUeType(0)
+                          }}
                           disabled={!!editingGuid}
                           className="w-full mt-1"
                           options={
@@ -394,13 +435,31 @@ export default function ResitApplyPage() {
                         <div className="shrink-0">
                           <label className="lbl">Part <span className="text-red-500">*</span></label>
                           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-1" style={{ minHeight: 36 }}>
-                            <label className="flex items-center gap-2 text-sm cursor-pointer">
-                              <input type="radio" name="resitApplyPart" checked={ueType === 0} onChange={() => handleTheoryPracticalChange(0)} />
-                              Theory
+                            <label
+                              className={`flex items-center gap-2 text-sm ${appliedPartsForUnit.hasTheory ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                              title={appliedPartsForUnit.hasTheory ? 'Theory is already applied for this unit.' : undefined}
+                            >
+                              <input
+                                type="radio"
+                                name="resitApplyPart"
+                                checked={ueType === 0}
+                                disabled={appliedPartsForUnit.hasTheory}
+                                onChange={() => handleTheoryPracticalChange(0)}
+                              />
+                              Theory{appliedPartsForUnit.hasTheory ? ' (Applied)' : ''}
                             </label>
-                            <label className="flex items-center gap-2 text-sm cursor-pointer">
-                              <input type="radio" name="resitApplyPart" checked={ueType === 1} onChange={() => handleTheoryPracticalChange(1)} />
-                              Practical
+                            <label
+                              className={`flex items-center gap-2 text-sm ${appliedPartsForUnit.hasPractical ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                              title={appliedPartsForUnit.hasPractical ? 'Practical is already applied for this unit.' : undefined}
+                            >
+                              <input
+                                type="radio"
+                                name="resitApplyPart"
+                                checked={ueType === 1}
+                                disabled={appliedPartsForUnit.hasPractical}
+                                onChange={() => handleTheoryPracticalChange(1)}
+                              />
+                              Practical{appliedPartsForUnit.hasPractical ? ' (Applied)' : ''}
                             </label>
                           </div>
                         </div>
@@ -452,6 +511,8 @@ export default function ResitApplyPage() {
                         courseUnitGuid && iaPassed && !uePassed && 'IA is passed — only UE can be resat.',
                         courseUnitGuid && uePassed && !iaPassed && 'UE is passed — only IA can be resat.',
                         isTheoryPracticalUnit && ueType === 1 && 'A practical resit is UE only.',
+                        isTheoryPracticalUnit && appliedPartsForUnit.hasTheory && !appliedPartsForUnit.hasPractical && 'Theory is already applied — only Practical is available.',
+                        isTheoryPracticalUnit && appliedPartsForUnit.hasPractical && !appliedPartsForUnit.hasTheory && 'Practical is already applied — only Theory is available.',
                       ].filter(Boolean)
                       return hints.length > 0 && (
                         <div className="text-xs text-slate-500 mt-3 flex items-center gap-1.5">
@@ -489,7 +550,9 @@ export default function ResitApplyPage() {
                     ) : (!appliedUnits || appliedUnits.length === 0) ? (
                       <EmptyState colSpan={8} hasFilters={false} title="No applications yet" subtitle="Units applied for this student will appear here." />
                     ) : (
-                      appliedUnits.map(app => (
+                      appliedUnits.map(app => {
+                        const partLabel = getCombinedPartLabel(app)
+                        return (
                         <tr key={app.resitApplicationGuid} style={editingGuid === app.resitApplicationGuid ? { background: 'var(--b50)' } : undefined}>
                           <td>
                             <ActionMenu>
@@ -518,7 +581,14 @@ export default function ResitApplyPage() {
                           </td>
                           <td className="text-blue font-bold font-mono">{app.unitCode}</td>
                           <td><strong>{app.unitName}</strong></td>
-                          <td>{app.unitTypeName}</td>
+                          <td>
+                            <span>{app.unitTypeName}</span>
+                            {partLabel && (
+                              <span className={`badge ml-1.5 ${partLabel === 'Practical' ? 'badge-purple' : 'badge-blue'}`}>
+                                {partLabel}
+                              </span>
+                            )}
+                          </td>
                           <td className="text-center">{app.cw ? <span className="badge badge-blue">Yes</span> : <span className="text-slate-400">No</span>}</td>
                           <td className="text-center">{app.ue ? <span className="badge badge-blue">Yes</span> : <span className="text-slate-400">No</span>}</td>
                           <td className="text-center">
@@ -528,7 +598,8 @@ export default function ResitApplyPage() {
                             {app.feePaid ? <span className="badge badge-green">Paid</span> : <span className="badge badge-red">Not Paid</span>}
                           </td>
                         </tr>
-                      ))
+                        )
+                      })
                     )}
                   </tbody>
                 </table>
@@ -544,7 +615,8 @@ export default function ResitApplyPage() {
             <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
             <div className="perm-delete-title">Delete Application?</div>
             <div className="perm-delete-sub">
-              Delete the resit application for {deleteTarget.unitName}?
+              Delete the resit application for {deleteTarget.unitName}
+              {getCombinedPartLabel(deleteTarget) ? ` (${getCombinedPartLabel(deleteTarget)})` : ''}?
             </div>
             <div className="perm-delete-actions">
               <button className="btn btn-neu" onClick={() => setDeleteTarget(null)}>Cancel</button>
