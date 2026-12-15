@@ -25,7 +25,8 @@ export interface EditablePaymentOtherTarget {
   amount: number
   payDate: string
   bankGuid: string | null
-  bankName: string | null
+  // The record's own bank name, shown if its bank is no longer in the dropdown (e.g. blocked).
+  bankName?: string | null
   label: string
 }
 

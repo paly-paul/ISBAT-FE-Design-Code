@@ -22,7 +22,8 @@ export interface EditableAdvanceDeposit {
   payType: number
   payDate: string
   bankGuid: string | null
-  bankName: string | null
+  // The record's own bank name, shown if its bank is no longer in the dropdown (e.g. blocked).
+  bankName?: string | null
   remarks: string | null
   currencyCode: string | null
   // "Student name · ref" — shown for context only.
