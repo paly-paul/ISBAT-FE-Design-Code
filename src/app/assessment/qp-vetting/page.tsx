@@ -20,7 +20,7 @@ import {
   useVerifyUeQuestions,
 } from '@/hooks/assessment/useUeQuestions'
 import { UeQuestionDto, UeCourseUnitDto } from '@/lib/api/assessment/ueQuestions'
-import { stripHtmlTags } from '@/components/RichTextEditor'
+import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { UeQuestionModal } from '@/components/modals/assessment/UeQuestionModal'
 import { ViewUeQuestionModal } from '@/components/modals/assessment/ViewUeQuestionModal'
 
@@ -629,7 +629,7 @@ function QpUploadVettingContent() {
                             </td>
                             <td>
                               <div className="font-medium text-slate-900 line-clamp-2 pr-2">
-                                {stripHtmlTags(q.questionText)}
+                                <RichTextDisplay content={q.questionText} />
                               </div>
                             </td>
                             <td>
