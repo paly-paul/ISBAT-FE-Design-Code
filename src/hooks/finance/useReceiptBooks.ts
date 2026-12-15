@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createReceiptBook, CreateReceiptBookInput, deleteReceiptBook, getReceiptBookById, getReceiptBookDropdown, getReceiptBooks, ReceiptBook, updateReceiptBook, UpdateReceiptBookInput } from '@/lib/api/finance/receiptBook'
 
-const RECEIPT_BOOKS_KEY = ['receipt-books']
+export const RECEIPT_BOOKS_KEY = ['receipt-books']
 
 // Active books only, for pickers that don't need the full master rows.
 export function useReceiptBookDropdown(enabled = true) {

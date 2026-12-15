@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createDiscount, deleteDiscount, Discount, DiscountInput, getDiscountById, getDiscounts, getDiscountsDropdown, updateDiscount } from '@/lib/api/finance/discount'
 
-const DISCOUNTS_KEY = ['discounts']
+export const DISCOUNTS_KEY = ['discounts']
 
 export function useDiscounts(enabled = true) {
   return useQuery({

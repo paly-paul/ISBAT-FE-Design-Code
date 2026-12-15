@@ -2377,7 +2377,7 @@ export default function PaymentConsolePage() {
                                       className="btn btn-neu btn-sm"
                                       disabled={h.advance === 1 || !!h.isCancelled}
                                       title={h.advance === 1 ? 'Linked to an advance deposit — adjust the deposit instead.' : undefined}
-                                      onClick={() => setEditOtherTarget({ paymentOtherGuid: h.paymentOtherGuid, amount: h.amount, payDate: h.payDate, bankGuid: h.bank?.bankGuid ?? null, label: h.paymentCode })}
+                                      onClick={() => setEditOtherTarget({ paymentOtherGuid: h.paymentOtherGuid, amount: h.amount, payDate: h.payDate, bankGuid: h.bank?.bankGuid ?? null, bankName: h.bank?.bankName ?? null, label: h.paymentCode })}
                                     >
                                       <i className="lni lni-pencil-alt"></i> Edit
                                     </button>
@@ -3071,7 +3071,14 @@ export default function PaymentConsolePage() {
                                   target currency; the two intentionally
                                   diverge now instead of repeating the same
                                   figure twice. */}
-                              <span data-label="Scheduled Bill">{l.convScheduled != null ? fmtAmt(l.convScheduled) : '—'}</span>
+                              <span data-label="Scheduled Bill">
+                                {l.convScheduled != null ? (
+                                  <span>
+                                    {fmtAmt(l.convScheduled)}
+                                    {payableCurrencyCode && <span className="text-g400" style={{ display: 'block', fontSize: 11, fontWeight: 600 }}>({payableCurrencyCode})</span>}
+                                  </span>
+                                ) : '—'}
+                              </span>
                               {/* Native — actually collected in the
                                   ledger's own currency, with the code
                                   shown underneath same as Scheduled Amt
@@ -3088,7 +3095,12 @@ export default function PaymentConsolePage() {
                                   for the payment date) → the ledger's own
                                   currency only. */}
                               <span data-label="Outstanding" className={isPaid ? 'font-bold text-green' : 'font-bold text-amber'}>
-                                {l.convOutstanding != null ? fmtAmt(l.convOutstanding) : (
+                                {l.convOutstanding != null ? (
+                                  <span>
+                                    {fmtAmt(l.convOutstanding)}
+                                    {payableCurrencyCode && <span className="text-g400" style={{ display: 'block', fontSize: 11, fontWeight: 600 }}>({payableCurrencyCode})</span>}
+                                  </span>
+                                ) : (
                                   <span>
                                     {fmtAmt(l.outstanding)}
                                     {l.currencyCode && <span className="text-g400" style={{ display: 'block', fontSize: 11, fontWeight: 600 }}>({l.currencyCode})</span>}

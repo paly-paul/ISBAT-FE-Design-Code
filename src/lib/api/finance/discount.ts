@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -62,6 +63,14 @@ export async function getDiscounts(): Promise<Discount[]> {
     page++
   }
   return items
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getDiscountsPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<Discount>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockDiscounts, page, pageSize, search, d => `${d.discountCode} ${d.discountName}`))
+  return apiGet<PaginatedItems<Discount> | null>(`/api/v1/finance/discounts?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 // GET /discounts/dropdown (get-discount-dropdown.md): unpaged, same fields as a

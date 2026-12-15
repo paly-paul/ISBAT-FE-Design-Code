@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -53,6 +54,14 @@ const ALL_LEDGERS_PAGE_SIZE = 1000
 export function getLedgers(): Promise<Ledger[]> {
   if (MOCK_AUTH) return Promise.resolve(mockLedgers)
   return apiGet<LedgerListResponse | null>(`/api/v1/finance/ledgers?page=1&pageSize=${ALL_LEDGERS_PAGE_SIZE}`).then(data => data?.items ?? [])
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getLedgersPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<Ledger>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockLedgers, page, pageSize, search, l => `${l.ledgerCode} ${l.ledgerName}`))
+  return apiGet<PaginatedItems<Ledger> | null>(`/api/v1/finance/ledgers?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 export interface LedgerDropdownItem {

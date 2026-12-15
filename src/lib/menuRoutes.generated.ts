@@ -2,10 +2,12 @@
 // Pages the menu lists under a different module than their folder:
 // folder address → address under the menu module. See src/lib/menuRoutes.ts.
 export const MENU_ROUTE_MOVES: Record<string, string> = {
+  '/finance/nche-guild-payment': '/student/nche-guild-payment', // Student → Operations → NCHE & Guild Payment
   '/student/event-management': '/academic/event-management', // Academic → Events and Announcements → Event Management
   '/student/announcement-management': '/academic/announcement-management', // Academic → Events and Announcements → Announcement Management
   '/config/permission-master': '/employee/permission-master', // Employee → Access Control → Permission Master
   '/student/reports/students-in-programme': '/analytics/reports/students-in-programme', // Analytics → Student → Students in Programme Report
+  '/student/reports/batch-lifecycle': '/analytics/reports/batch-lifecycle', // Analytics → Student → Batch Lifecycle Report
   '/finance/payment-history': '/analytics/payment-history', // Analytics → Finance → Payment History
   '/finance/reports/discount': '/analytics/reports/discount', // Analytics → Finance → Discount Report
   '/finance/reports/transaction': '/analytics/reports/transaction', // Analytics → Finance → Transaction Report
@@ -17,6 +19,7 @@ export const MENU_ROUTE_MOVES: Record<string, string> = {
   '/attendance/reports/faculty-pct': '/analytics/reports/faculty-pct', // Analytics → Attendance → Faculty Attendance %
   '/assessment/reports/exam-schedule': '/analytics/reports/exam-schedule', // Analytics → Assessment → Exam Schedule Report
   '/assessment/reports/ia-evaluation': '/analytics/reports/ia-evaluation', // Analytics → Assessment → IA Evaluation Report
+  '/assessment/resit-report': '/analytics/resit-report', // Analytics → Assessment → Resit Report
   '/activity-log/logs': '/analytics/logs', // Analytics → Employee → Activity Log
   '/student/specialization': '/config/specialization-management', // Configuration → Student → Specialization Management
   '/student/termination-reasons': '/config/termination-reasons', // Configuration → Student → Termination Reason Master

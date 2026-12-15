@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Currency, CurrencyInput, createCurrency, deleteCurrency, getCurrencies, getCurrenciesPaged, getCurrencyById, updateCurrency, getCurrenciesDropdown, CurrencyDropdownItem } from '@/lib/api/finance/currencyMaster'
 import { getNextPageParam } from '@/lib/pagination'
 
-const CURRENCIES_KEY = ['currencies']
+export const CURRENCIES_KEY = ['currencies']
 
 // Load enough rows to cover the full currency list in one request.
 const CURRENCIES_PAGE_SIZE = 1000

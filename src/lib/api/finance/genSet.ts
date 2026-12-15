@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -39,6 +40,14 @@ const GEN_SETS_LOAD_SIZE = 1000
 export function getGenSets(): Promise<GenSet[]> {
   if (MOCK_AUTH) return Promise.resolve(mockGenSets)
   return apiGet<GenSetListResponse | null>(`/api/v1/finance/gen-sets?page=1&pageSize=${GEN_SETS_LOAD_SIZE}`).then(data => data?.items ?? [])
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getGenSetsPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<GenSet>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockGenSets, page, pageSize, search, g => `${g.type} ${g.condition}`))
+  return apiGet<PaginatedItems<GenSet> | null>(`/api/v1/finance/gen-sets?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 // GET /finance/gen-sets/types (get-gen-set-types.md): the distinct type codes,

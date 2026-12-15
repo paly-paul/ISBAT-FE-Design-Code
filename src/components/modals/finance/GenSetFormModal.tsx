@@ -20,9 +20,11 @@ interface GenSetFormModalProps extends ModalProps {
     mutate: (variables: { guid: string; input: GenSetInput }, options?: { onSuccess?: () => void; onError?: (error: Error) => void }) => void
     isPending: boolean
   }
+  /** Called after a successful Add, so the page can return to page 1. */
+  onCreated?: () => void
 }
 
-export function GenSetFormModal({ isOpen, onClose, mode, genSetGuid, createGenSet, updateGenSet }: GenSetFormModalProps) {
+export function GenSetFormModal({ isOpen, onClose, mode, genSetGuid, createGenSet, updateGenSet , onCreated }: GenSetFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: genSet, isLoading, isError, error } = useGenSet(isEdit ? genSetGuid : null, isEdit && isOpen)
 
@@ -70,7 +72,7 @@ export function GenSetFormModal({ isOpen, onClose, mode, genSetGuid, createGenSe
     if (isEdit && genSetGuid) {
       updateGenSet.mutate({ guid: genSetGuid, input }, { onSuccess, onError })
     } else {
-      createGenSet.mutate(input, { onSuccess, onError })
+      createGenSet.mutate(input, { onSuccess: () => { onSuccess(); onCreated?.() }, onError })
     }
   }
 

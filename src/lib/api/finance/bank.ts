@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -36,6 +37,14 @@ const BANKS_LOAD_SIZE = 1000
 export function getBanks(): Promise<Bank[]> {
   if (MOCK_AUTH) return Promise.resolve(mockBanks)
   return apiGet<BankListResponse | null>(`/api/v1/finance/banks?page=1&pageSize=${BANKS_LOAD_SIZE}`).then(data => data?.items ?? [])
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getBanksPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<Bank>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockBanks, page, pageSize, search, b => `${b.shortCode} ${b.bankName}`))
+  return apiGet<PaginatedItems<Bank> | null>(`/api/v1/finance/banks?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 // GET /banks/dropdown (get-bank-dropdown.md). Soft-deleted banks are excluded;

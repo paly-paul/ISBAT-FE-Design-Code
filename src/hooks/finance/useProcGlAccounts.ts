@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createProcGlAccount, deleteProcGlAccount, getProcGlAccountById, getProcGlAccounts, getProcGlAccountsDropdown, ProcGlAccount, ProcGlAccountInput, updateProcGlAccount } from '@/lib/api/finance/procGlAccount'
 
-const PROC_GL_ACCOUNTS_KEY = ['proc-gl-accounts']
+export const PROC_GL_ACCOUNTS_KEY = ['proc-gl-accounts']
 
 export function useProcGlAccounts() {
   return useQuery({

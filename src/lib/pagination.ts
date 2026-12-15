@@ -64,3 +64,17 @@ export async function fetchAllPages<T>(
   }
   return items
 }
+// "page=&pageSize=[&search=]" for a paged master list endpoint.
+export function pageQuery(page: number, pageSize: number, search = ''): string {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (search.trim()) params.set('search', search.trim())
+  return params.toString()
+}
+
+// One page of a mock list (NEXT_PUBLIC_AUTH_MOCK), searched on `text`.
+export function mockPage<T>(rows: T[], page: number, pageSize: number, search: string, text: (row: T) => string): PaginatedItems<T> {
+  const q = search.trim().toLowerCase()
+  const filtered = q ? rows.filter(r => text(r).toLowerCase().includes(q)) : rows
+  const start = (page - 1) * pageSize
+  return { items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize }
+}

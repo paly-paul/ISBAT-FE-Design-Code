@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { BankBranchFormModal } from '@/components/modals/finance/BankBranchFormModal'
 import { ViewBankBranchModal } from '@/components/modals/finance/ViewBankBranchModal'
-import { useBankBranches, useCreateBankBranch, useUpdateBankBranch, useDeleteBankBranch, BankBranch } from '@/hooks/finance/useBankBranches'
+import { BANK_BRANCHES_KEY, useCreateBankBranch, useUpdateBankBranch, useDeleteBankBranch, BankBranch } from '@/hooks/finance/useBankBranches'
+import { getBankBranchesPaged } from '@/lib/api/finance/bankBranch'
 import { useBanksDropdown } from '@/hooks/finance/useBanks'
 import { STATUS_LABELS } from '@/lib/api/finance/procBank'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -30,9 +31,12 @@ export default function Page() {
   const [editingBranchGuid, setEditingBranchGuid] = useState<string | null>(null)
   const [viewingBranchGuid, setViewingBranchGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<BankBranch | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useBankBranches()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: BANK_BRANCHES_KEY, fetchPage: getBankBranchesPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const { data: banks = [] } = useBanksDropdown()
   const createBankBranch = useCreateBankBranch()
   const updateBankBranch = useUpdateBankBranch()
@@ -47,16 +51,9 @@ export default function Page() {
     return banks.find(b => b.bankGuid === guid)?.bankName ?? guid
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.shortCode} ${r.branchName} ${bankName(r.bankGuid)}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.shortCode} ${r.branchName} ${bankName(r.bankGuid)}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function openEditModal(guid: string) {
     setEditingBranchGuid(guid)
@@ -101,6 +98,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.bankBranchGuid, primary: r.shortCode, secondary: r.branchName }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
@@ -119,8 +117,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.bankBranchGuid}>

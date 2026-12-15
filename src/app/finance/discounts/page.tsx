@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { DiscountFormModal } from '@/components/modals/finance/DiscountFormModal'
 import { ViewDiscountModal } from '@/components/modals/finance/ViewDiscountModal'
-import { useDiscounts, useCreateDiscount, useUpdateDiscount, useDeleteDiscount, Discount } from '@/hooks/finance/useDiscounts'
+import { DISCOUNTS_KEY, useCreateDiscount, useUpdateDiscount, useDeleteDiscount, Discount } from '@/hooks/finance/useDiscounts'
+import { getDiscountsPaged } from '@/lib/api/finance/discount'
 import { CALC_TYPE_LABELS, CALC_TYPE_VALUES } from '@/lib/api/finance/discount'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
@@ -30,10 +31,12 @@ export default function Page() {
   const [editingDiscountGuid, setEditingDiscountGuid] = useState<string | null>(null)
   const [viewingDiscountGuid, setViewingDiscountGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Discount | null>(null)
-  const [search, setSearch] = useState('')
-  const [pendingFocusGuid, setPendingFocusGuid] = useState<string | null>(null)
 
-  const { data: rows = [], isLoading, isError, error, refetch } = useDiscounts()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: DISCOUNTS_KEY, fetchPage: getDiscountsPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount, isError, error, refetch } = table
+  const isLoading = table.isLoading || table.searchPending
   const createDiscount = useCreateDiscount()
   const updateDiscount = useUpdateDiscount()
   const deleteDiscount = useDeleteDiscount()
@@ -54,25 +57,9 @@ export default function Page() {
     setSearch('')
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.discountCode} ${r.discountName}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.discountCode} ${r.discountName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
-
-  useEffect(() => {
-    if (!pendingFocusGuid) return
-    const idx = rows.findIndex(r => r.discountGuid === pendingFocusGuid)
-    if (idx >= 0) {
-      setPage(Math.floor(idx / PAGE_SIZE) + 1)
-      setPendingFocusGuid(null)
-    }
-  }, [pendingFocusGuid, rows, setPage])
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteDiscount() {
     if (!permissions.delete || !deleteTarget) return
@@ -106,6 +93,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.discountGuid, primary: r.discountCode, secondary: r.discountName }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
@@ -138,8 +126,8 @@ export default function Page() {
                         </td>
                       </tr>
                     )
-                    : filteredRows.length === 0
-                      ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                    : pageItems.length === 0
+                      ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                       : null}
                 {pageItems.map((r) => (
                   <tr key={r.discountGuid}>
@@ -187,10 +175,7 @@ export default function Page() {
         discountGuid={null}
         createDiscount={createDiscount}
         updateDiscount={updateDiscount}
-        onCreated={(created) => {
-          setSearch('')
-          if (created?.discountGuid) setPendingFocusGuid(created.discountGuid)
-        }}
+        onCreated={() => setSearch('')}
       />
       <DiscountFormModal
         mode="edit"
@@ -200,10 +185,7 @@ export default function Page() {
         discountGuid={editingDiscountGuid}
         createDiscount={createDiscount}
         updateDiscount={updateDiscount}
-        onCreated={(created) => {
-          setSearch('')
-          if (created?.discountGuid) setPendingFocusGuid(created.discountGuid)
-        }}
+        onCreated={() => setSearch('')}
       />
       <ViewDiscountModal
         isOpen={openModals.has('view-discount-modal')}

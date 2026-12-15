@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { CooperateFormModal } from '@/components/modals/finance/CooperateFormModal'
 import { ViewCooperateModal } from '@/components/modals/finance/ViewCooperateModal'
-import { useCooperates, useCreateCooperate, useUpdateCooperate, useDeleteCooperate, Cooperate } from '@/hooks/finance/useCooperates'
+import { COOPERATES_KEY, useCreateCooperate, useUpdateCooperate, useDeleteCooperate, Cooperate } from '@/hooks/finance/useCooperates'
+import { getCooperatesPaged } from '@/lib/api/finance/cooperate'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -28,9 +29,12 @@ export default function Page() {
   const [editingCooperateGuid, setEditingCooperateGuid] = useState<string | null>(null)
   const [viewingCooperateGuid, setViewingCooperateGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Cooperate | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useCooperates()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: COOPERATES_KEY, fetchPage: getCooperatesPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const createCooperate = useCreateCooperate()
   const updateCooperate = useUpdateCooperate()
   const deleteCooperate = useDeleteCooperate()
@@ -51,16 +55,9 @@ export default function Page() {
     setSearch('')
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.cooperateCode} ${r.cooperateName}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.cooperateCode} ${r.cooperateName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteCooperate() {
     if (!permissions.delete || !deleteTarget) return
@@ -94,6 +91,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.cooperateGuid, primary: r.cooperateCode, secondary: r.cooperateName }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
@@ -109,8 +107,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.cooperateGuid}>
@@ -141,6 +139,7 @@ export default function Page() {
         mode="new"
         isOpen={openModals.has('new-cooperate-modal')}
         onClose={() => closeModal('new-cooperate-modal')}
+        onCreated={() => setPage(1)}
         showToast={showToast}
         cooperateGuid={null}
         createCooperate={createCooperate}

@@ -153,7 +153,7 @@ export default function Page() {
               results={searchMatches.map(a => ({ id: a.announcementGuid, primary: a.subject || 'Untitled announcement', secondary: programLabel(a) }))}
               loading={searchPending || (isFetching && isPlaceholderData)}
               minChars={1}
-              onSelect={() => {}}
+              onSelect={r => openViewModal(r.id)}
             />
           </div>
           <ScrollTable>

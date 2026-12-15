@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createProcBank, deleteProcBank, getActiveProcBankDropdown, getProcBankById, getProcBankDropdown, getProcBanks, ProcBank, ProcBankInput, updateProcBank } from '@/lib/api/finance/procBank'
 
-const PROC_BANKS_KEY = ['proc-banks']
+export const PROC_BANKS_KEY = ['proc-banks']
 
 // Active bank accounts for pickers, without Proc Bank Master's permission.
 export function useActiveProcBankDropdown(enabled = true) {

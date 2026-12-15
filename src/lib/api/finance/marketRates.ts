@@ -43,11 +43,19 @@ export async function getMarketRates(): Promise<MarketRates> {
   return { date, perUsd }
 }
 
+// The app's currency codes that aren't the ISO 4217 code the provider uses.
+// KSH is the app's code for the Kenyan shilling; its ISO code is KES.
+const PROVIDER_CODE: Record<string, string> = { KSH: 'KES' }
+const providerCode = (code: string) => {
+  const c = code.trim().toUpperCase()
+  return PROVIDER_CODE[c] ?? c
+}
+
 // "1 {code} = ___ {base}" — the app's exRate direction. null when the
 // provider has no rate for either side.
 export function marketRateFor(rates: MarketRates, code: string, base: string): number | null {
-  const c = rates.perUsd[code.trim().toUpperCase()]
-  const b = rates.perUsd[base.trim().toUpperCase()]
+  const c = rates.perUsd[providerCode(code)]
+  const b = rates.perUsd[providerCode(base)]
   if (!c || !b) return null
   return b / c
 }

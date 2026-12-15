@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { CurrencyFormModal } from '@/components/modals/finance/CurrencyFormModal'
 import { ViewCurrencyModal } from '@/components/modals/finance/ViewCurrencyModal'
-import { useCurrencies, useCreateCurrency, useUpdateCurrency, useDeleteCurrency, Currency } from '@/hooks/finance/useCurrencies'
+import { CURRENCIES_KEY, useCreateCurrency, useUpdateCurrency, useDeleteCurrency, Currency } from '@/hooks/finance/useCurrencies'
+import { getCurrenciesPaged } from '@/lib/api/finance/currencyMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -28,9 +29,12 @@ export default function Page() {
   const [editingCurrencyGuid, setEditingCurrencyGuid] = useState<string | null>(null)
   const [viewingCurrencyGuid, setViewingCurrencyGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Currency | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useCurrencies()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: CURRENCIES_KEY, fetchPage: getCurrenciesPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const createCurrency = useCreateCurrency()
   const updateCurrency = useUpdateCurrency()
   const deleteCurrency = useDeleteCurrency()
@@ -59,16 +63,9 @@ export default function Page() {
     })
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.currencyCode} ${r.currencyName}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.currencyCode} ${r.currencyName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   return (
     <>
@@ -92,10 +89,11 @@ export default function Page() {
               placeholder="Search by code or name…"
               value={search}
               onChange={setSearch}
-              results={searchMatches.map(r => ({ id: String(r.intCurrency), primary: r.currencyCode, secondary: r.currencyName }))}
+              results={searchMatches.map(r => ({ id: r.currencyGuid ?? String(r.intCurrency), primary: r.currencyCode, secondary: r.currencyName }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => {
-                const row = rows.find(x => String(x.intCurrency) === r.id)
+                const row = rows.find(x => (x.currencyGuid ?? String(x.intCurrency)) === r.id)
                 if (row?.currencyGuid) openViewModal(row.currencyGuid)
               }}
             />
@@ -113,11 +111,11 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
-                  <tr key={r.intCurrency}>
+                  <tr key={r.currencyGuid ?? r.intCurrency}>
                     <td>
                       {(permissions.edit || permissions.delete || true) && (
                         <ActionMenu>

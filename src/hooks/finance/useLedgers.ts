@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createLedger, deleteLedger, getLedgerById, getLedgers, Ledger, LedgerInput, updateLedger } from '@/lib/api/finance/ledger'
 
-const LEDGERS_KEY = ['ledgers']
+export const LEDGERS_KEY = ['ledgers']
 
 // enabled defaults to true so every existing call site keeps eagerly
 // fetching exactly as before — only a caller that shouldn't hit the network

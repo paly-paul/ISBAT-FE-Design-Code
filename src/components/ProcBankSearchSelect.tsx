@@ -9,6 +9,9 @@ interface Props {
   disabled?: boolean
   placeholder?: string
   showAccountCode?: boolean
+  // The record's own bank name, shown when its bank is in neither dropdown
+  // (a blocked bank is left out of /proc-banks/dropdown entirely).
+  selectedLabel?: string | null
 }
 
 // Active bank-account picker. The value is a ProcBank guid, not a generic
@@ -16,7 +19,7 @@ interface Props {
 // only, unpaged) — not the paged /proc-banks list, which needs the Proc Bank
 // master's permission and 403'd on Payment Console and the payment edit
 // popups. SearchSelect filters the full list as you type.
-export function ProcBankSearchSelect({ value, onChange, disabled, placeholder = 'Select bank', showAccountCode = false }: Props) {
+export function ProcBankSearchSelect({ value, onChange, disabled, placeholder = 'Select bank', showAccountCode = false, selectedLabel }: Props) {
   const query = useActiveProcBankDropdown()
   const toOption = (b: ProcBankDropdownItem) => ({ value: b.procBankGuid, label: showAccountCode ? `${b.bankName} — ${b.accountCode}` : b.bankName })
   const options = (query.data ?? []).map(toOption)
@@ -27,6 +30,7 @@ export function ProcBankSearchSelect({ value, onChange, disabled, placeholder = 
   const { data: allBanks } = useAllProcBankDropdown(selectedMissing)
   const selectedBank = selectedMissing ? allBanks?.find(b => b.procBankGuid.toLowerCase() === value.toLowerCase()) : undefined
   if (selectedBank) options.unshift(toOption(selectedBank))
+  else if (selectedMissing && selectedLabel) options.unshift({ value, label: selectedLabel })
 
   return (
     <SearchSelect

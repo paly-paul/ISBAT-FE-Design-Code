@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createGenSet, deleteGenSet, GenSet, GenSetInput, getGenSetById, getGenSets, getGenSetTypes, updateGenSet } from '@/lib/api/finance/genSet'
 
-const GEN_SETS_KEY = ['gen-sets']
+export const GEN_SETS_KEY = ['gen-sets']
 
 export function useGenSets() {
   return useQuery({
