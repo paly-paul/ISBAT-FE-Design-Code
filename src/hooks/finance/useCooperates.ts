@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Cooperate, CooperateInput, createCooperate, deleteCooperate, getCooperateById, getCooperates, getCooperatesDropdown, updateCooperate } from '@/lib/api/finance/cooperate'
 
-const COOPERATES_KEY = ['cooperates']
+export const COOPERATES_KEY = ['cooperates']
 
 export function useCooperates(enabled = true) {
   return useQuery({

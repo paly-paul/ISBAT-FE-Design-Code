@@ -9,10 +9,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { GenSetFormModal } from '@/components/modals/finance/GenSetFormModal'
 import { ViewGenSetModal } from '@/components/modals/finance/ViewGenSetModal'
-import { useGenSets, useGenSetTypes, useCreateGenSet, useUpdateGenSet, useDeleteGenSet, GenSet } from '@/hooks/finance/useGenSets'
+import { GEN_SETS_KEY, useGenSetTypes, useCreateGenSet, useUpdateGenSet, useDeleteGenSet, GenSet } from '@/hooks/finance/useGenSets'
+import { getGenSetsPaged } from '@/lib/api/finance/genSet'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -29,10 +30,12 @@ export default function Page() {
   const [editingGenSetGuid, setEditingGenSetGuid] = useState<string | null>(null)
   const [viewingGenSetGuid, setViewingGenSetGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<GenSet | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useGenSets()
-  const [typeFilter, setTypeFilter] = useState<string[]>([])
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: GEN_SETS_KEY, fetchPage: getGenSetsPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const [typeFilterOpen, setTypeFilterOpen] = useState(false)
   const { data: types = [], isLoading: typesLoading } = useGenSetTypes(typeFilterOpen)
   const createGenSet = useCreateGenSet()
@@ -55,17 +58,9 @@ export default function Page() {
     setSearch('')
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    (typeFilter.length === 0 || typeFilter.includes(r.type)) && (
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.type} ${r.condition}`.toLowerCase().includes(searchTrimmed.toLowerCase()))
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.type} ${r.condition}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteGenSet() {
     if (!permissions.delete || !deleteTarget) return
@@ -99,6 +94,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.genSetGuid, primary: r.type, secondary: r.condition }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
@@ -112,10 +108,11 @@ export default function Page() {
                     options={types.map(t => ({ value: t, label: t }))}
                     isLoading={typesLoading}
                     isOpen={typeFilterOpen}
-                    activeFilter={typeFilter}
+                    single
+                    activeFilter={table.filter?.column === 'type' ? [table.filter.value] : []}
                     onToggle={e => { e.stopPropagation(); setTypeFilterOpen(o => !o) }}
-                    onSelect={vals => { setTypeFilter(vals); setPage(1); setTypeFilterOpen(false) }}
-                    onClear={() => { setTypeFilter([]); setPage(1); setTypeFilterOpen(false) }}
+                    onSelect={vals => { table.setFilter('type', vals[0] ?? null); setTypeFilterOpen(false) }}
+                    onClear={() => { table.setFilter('type', null); setTypeFilterOpen(false) }}
                     onClose={() => setTypeFilterOpen(false)}
                   />
                   <th>Condition</th>
@@ -124,8 +121,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || typeFilter.length > 0} onClearFilters={() => { setSearch(''); setTypeFilter([]) }} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.genSetGuid}>
@@ -156,6 +153,7 @@ export default function Page() {
         mode="new"
         isOpen={openModals.has('new-genset-modal')}
         onClose={() => closeModal('new-genset-modal')}
+        onCreated={() => setPage(1)}
         showToast={showToast}
         genSetGuid={null}
         createGenSet={createGenSet}

@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { ProcGlAccountFormModal } from '@/components/modals/finance/ProcGlAccountFormModal'
 import { ViewProcGlAccountModal } from '@/components/modals/finance/ViewProcGlAccountModal'
-import { useProcGlAccounts, useCreateProcGlAccount, useUpdateProcGlAccount, useDeleteProcGlAccount, ProcGlAccount } from '@/hooks/finance/useProcGlAccounts'
+import { PROC_GL_ACCOUNTS_KEY, useCreateProcGlAccount, useUpdateProcGlAccount, useDeleteProcGlAccount, ProcGlAccount } from '@/hooks/finance/useProcGlAccounts'
+import { getProcGlAccountsPaged } from '@/lib/api/finance/procGlAccount'
 import { STATUS_LABELS, TYPE_LABELS } from '@/lib/api/finance/procGlAccount'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -29,9 +30,12 @@ export default function Page() {
   const [editingAccountGuid, setEditingAccountGuid] = useState<string | null>(null)
   const [viewingAccountGuid, setViewingAccountGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProcGlAccount | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useProcGlAccounts()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: PROC_GL_ACCOUNTS_KEY, fetchPage: getProcGlAccountsPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const createProcGlAccount = useCreateProcGlAccount()
   const updateProcGlAccount = useUpdateProcGlAccount()
   const deleteProcGlAccount = useDeleteProcGlAccount()
@@ -52,20 +56,9 @@ export default function Page() {
     setSearch('')
   }
 
-  // Live preview shown in the search dropdown as the user types — matches
-  // the same code/name test as the table's own search filter below, capped
-  // to a handful of rows.
-  const searchTrimmed = search.trim()
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.shortCode} ${r.accName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const filteredRows = rows.filter(r => {
-    if (searchTrimmed.length >= MIN_SEARCH_CHARS && !`${r.shortCode} ${r.accName}`.toLowerCase().includes(searchTrimmed.toLowerCase())) return false
-    return true
-  })
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteProcGlAccount() {
     if (!permissions.delete || !deleteTarget) return
@@ -100,6 +93,7 @@ export default function Page() {
                 onChange={setSearch}
                 results={searchMatches.map(r => ({ id: r.procGlAccountGuid, primary: r.shortCode, secondary: r.accName }))}
                 minChars={MIN_SEARCH_CHARS}
+                loading={table.searchPending}
                 onSelect={(r) => openViewModal(r.id)}
               />
             </div>
@@ -119,8 +113,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search.trim()} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.procGlAccountGuid}>

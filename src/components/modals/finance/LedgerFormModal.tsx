@@ -22,9 +22,11 @@ interface LedgerFormModalProps extends ModalProps {
     mutate: (variables: { guid: string; input: LedgerInput }, options?: { onSuccess?: () => void; onError?: (error: Error) => void }) => void
     isPending: boolean
   }
+  /** Called after a successful Add, so the page can return to page 1. */
+  onCreated?: () => void
 }
 
-export function LedgerFormModal({ isOpen, onClose, mode, ledgerGuid, createLedger, updateLedger }: LedgerFormModalProps) {
+export function LedgerFormModal({ isOpen, onClose, mode, ledgerGuid, createLedger, updateLedger , onCreated }: LedgerFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: ledger, isLoading, isError, error } = useLedger(isEdit ? ledgerGuid : null, isEdit && isOpen)
   const { data: glAccounts = [] } = useProcGlAccountsDropdown()
@@ -81,7 +83,7 @@ export function LedgerFormModal({ isOpen, onClose, mode, ledgerGuid, createLedge
     if (isEdit && ledgerGuid) {
       updateLedger.mutate({ guid: ledgerGuid, input }, { onSuccess, onError })
     } else {
-      createLedger.mutate(input, { onSuccess, onError })
+      createLedger.mutate(input, { onSuccess: () => { onSuccess(); onCreated?.() }, onError })
     }
   }
 

@@ -10,7 +10,7 @@ import {
   LedgerOtherInput,
 } from '@/lib/api/finance/ledgerOthersMaster'
 
-const LEDGER_OTHERS_KEY = ['ledger-others-master']
+export const LEDGER_OTHERS_KEY = ['ledger-others-master']
 
 export function useLedgerOthersList() {
   return useQuery({

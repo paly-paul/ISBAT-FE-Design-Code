@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { ReceiptBookFormModal } from '@/components/modals/finance/ReceiptBookFormModal'
 import { ViewReceiptBookModal } from '@/components/modals/finance/ViewReceiptBookModal'
-import { useReceiptBooks, useCreateReceiptBook, useUpdateReceiptBook, useDeleteReceiptBook, ReceiptBook } from '@/hooks/finance/useReceiptBooks'
+import { RECEIPT_BOOKS_KEY, useCreateReceiptBook, useUpdateReceiptBook, useDeleteReceiptBook, ReceiptBook } from '@/hooks/finance/useReceiptBooks'
+import { getReceiptBooksPaged } from '@/lib/api/finance/receiptBook'
 import { STATUS_LABELS, CATEGORY_LABELS, BOOK_CATEGORY_LABELS } from '@/lib/api/finance/receiptBook'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -29,9 +30,12 @@ export default function Page() {
   const [editingBook, setEditingBook] = useState<ReceiptBook | null>(null)
   const [viewingBook, setViewingBook] = useState<ReceiptBook | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ReceiptBook | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useReceiptBooks()
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: RECEIPT_BOOKS_KEY, fetchPage: getReceiptBooksPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
   const createReceiptBook = useCreateReceiptBook()
   const updateReceiptBook = useUpdateReceiptBook()
   const deleteReceiptBook = useDeleteReceiptBook()
@@ -52,16 +56,9 @@ export default function Page() {
     setSearch('')
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = rows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.bookCode} ${r.prefix ?? ''}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? rows.filter(r => `${r.bookCode} ${r.prefix ?? ''}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteReceiptBook() {
     if (!permissions.delete || !deleteTarget) return
@@ -95,6 +92,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.receiptBookGuid, primary: r.bookCode, secondary: r.prefix || undefined }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => {
                 const row = rows.find(x => x.receiptBookGuid === r.id)
                 if (row) openViewModal(row)
@@ -120,8 +118,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.receiptBookGuid}>

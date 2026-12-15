@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -8,10 +8,11 @@ import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
+import { useServerTable } from '@/hooks/useServerTable'
 import { LedgerOtherFormModal } from '@/components/modals/finance/LedgerOtherFormModal'
 import { ViewLedgerOtherModal } from '@/components/modals/finance/ViewLedgerOtherModal'
-import { useLedgerOthersList, useCreateLedgerOther, useUpdateLedgerOther, useDeleteLedgerOther, LedgerOther } from '@/hooks/finance/useLedgerOthersMaster'
+import { LEDGER_OTHERS_KEY, useCreateLedgerOther, useUpdateLedgerOther, useDeleteLedgerOther, LedgerOther } from '@/hooks/finance/useLedgerOthersMaster'
+import { getLedgerOthersPaged } from '@/lib/api/finance/ledgerOthersMaster'
 import { useProcGlAccountsDropdown } from '@/hooks/finance/useProcGlAccounts'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -35,17 +36,13 @@ export default function Page() {
   const [editingGuid, setEditingGuid] = useState<string | null>(null)
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<LedgerOther | null>(null)
-  const [search, setSearch] = useState('')
 
-  const { data: rows = [], isLoading } = useLedgerOthersList()
-  // Newest first. LedgerOtherDto carries no createdDate/timestamp at all
-  // (per get-ledger-others.md's own response shape) and the list endpoint
-  // documents no ordering guarantee — this assumes the backend returns rows
-  // in creation order (the common default for an unordered query) and just
-  // reverses that, same "last one back is the newest" approximation used
-  // where this app has no real timestamp to sort by. If the backend ever
-  // starts sorting some other way, this will need revisiting.
-  const sortedRows = useMemo(() => [...rows].reverse(), [rows])
+  // One page at a time from the server (?page=&pageSize=10&search=), newest
+  // first. Search goes to the server too, like the other master pages.
+  const table = useServerTable({ queryKey: LEDGER_OTHERS_KEY, fetchPage: getLedgerOthersPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
+  const isLoading = table.isLoading || table.searchPending
+  // The backend returns newest first — keep its order; don't sort here.
   const { data: glAccounts = [] } = useProcGlAccountsDropdown()
   const createLedgerOther = useCreateLedgerOther()
   const updateLedgerOther = useUpdateLedgerOther()
@@ -81,16 +78,9 @@ export default function Page() {
     setSearch('')
   }
 
-  const searchTrimmed = search.trim()
-  const filteredRows = sortedRows.filter(r =>
-    searchTrimmed.length < MIN_SEARCH_CHARS || `${r.ledgerCode} ${r.ledgerName}`.toLowerCase().includes(searchTrimmed.toLowerCase())
-  )
-
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? sortedRows.filter(r => `${r.ledgerCode} ${r.ledgerName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
-
-  const { page, setPage, totalPages, totalCount, pageItems } = usePagination(filteredRows, PAGE_SIZE)
+  // Search-box preview: the first of the server's matches.
+  const searchMatches = search.trim().length >= MIN_SEARCH_CHARS && !table.searchPending ? rows.slice(0, 8) : []
+  const pageItems = table.searchPending ? [] : rows
 
   function confirmDeleteLedgerOther() {
     if (!deleteTarget) return
@@ -124,6 +114,7 @@ export default function Page() {
               onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.ledgerOthersGuid, primary: r.ledgerCode, secondary: r.ledgerName }))}
               minChars={MIN_SEARCH_CHARS}
+              loading={table.searchPending}
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
@@ -140,8 +131,8 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.ledgerOthersGuid}>
@@ -173,6 +164,7 @@ export default function Page() {
         mode="new"
         isOpen={openModals.has('new-ledger-other-modal')}
         onClose={() => closeModal('new-ledger-other-modal')}
+        onCreated={() => setPage(1)}
         showToast={showToast}
         ledgerOthersGuid={null}
         createLedgerOther={createLedgerOther}

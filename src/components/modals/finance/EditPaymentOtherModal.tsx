@@ -25,6 +25,7 @@ export interface EditablePaymentOtherTarget {
   amount: number
   payDate: string
   bankGuid: string | null
+  bankName: string | null
   label: string
 }
 
@@ -159,6 +160,7 @@ export function EditPaymentOtherModal({ isOpen, onClose, target }: EditPaymentOt
               showAccountCode
               value={bankGuid}
               onChange={setBankGuid}
+              selectedLabel={bankGuid === target.bankGuid ? target.bankName : null}
             />
           </div>
 

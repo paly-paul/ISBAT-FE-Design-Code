@@ -173,11 +173,17 @@ export default function Page() {
 
   // Seed pendingValues for any newly-selected row across every field (so the
   // panel starts pre-filled with that row's real values), without disturbing
-  // edits already made to rows that were already selected.
+  // edits already made to rows that were already selected. A row that's been
+  // unticked loses its edits: only ticked rows are saved, so the table would
+  // otherwise show values that won't be saved, and re-ticking would bring
+  // the old edit back instead of the row's real values.
   useEffect(() => {
     setPendingValues(prev => {
       const next = { ...prev }
       let changed = false
+      for (const key of Object.keys(next)) {
+        if (!selectedGuids.has(key.split('::')[0])) { delete next[key]; changed = true }
+      }
       for (const guid of selectedGuids) {
         const entry = batch.find(e => e.academicCalendarGuid === guid)
         if (!entry) continue
@@ -373,6 +379,8 @@ export default function Page() {
     setSaving(true)
     try {
       await bulkUpdate.mutateAsync(entries)
+      // Saved — drop every edit so the table shows what the server returned.
+      setPendingValues({})
       setSelectedGuids(new Set())
       setSuccessInfo({ title: 'Calendar Updated!', subtitle: `Updated ${entries.length} calendar entr${entries.length === 1 ? 'y' : 'ies'} successfully.` })
     } catch (err) {

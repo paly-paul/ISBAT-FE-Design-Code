@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -35,6 +36,14 @@ const BANK_BRANCHES_LOAD_SIZE = 1000
 export function getBankBranches(): Promise<BankBranch[]> {
   if (MOCK_AUTH) return Promise.resolve(mockBankBranches)
   return apiGet<BankBranchListResponse | null>(`/api/v1/finance/bank-branches?page=1&pageSize=${BANK_BRANCHES_LOAD_SIZE}`).then(data => data?.items ?? [])
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getBankBranchesPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<BankBranch>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockBankBranches, page, pageSize, search, b => `${b.shortCode} ${b.branchName}`))
+  return apiGet<PaginatedItems<BankBranch> | null>(`/api/v1/finance/bank-branches?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 export function createBankBranch(input: BankBranchInput): Promise<BankBranch> {

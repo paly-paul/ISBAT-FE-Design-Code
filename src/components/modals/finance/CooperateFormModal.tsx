@@ -24,9 +24,11 @@ interface CooperateFormModalProps extends ModalProps {
     mutate: (variables: { guid: string; input: CooperateInput }, options?: { onSuccess?: () => void; onError?: (error: Error) => void }) => void
     isPending: boolean
   }
+  /** Called after a successful Add, so the page can return to page 1. */
+  onCreated?: () => void
 }
 
-export function CooperateFormModal({ isOpen, onClose, mode, cooperateGuid, createCooperate, updateCooperate }: CooperateFormModalProps) {
+export function CooperateFormModal({ isOpen, onClose, mode, cooperateGuid, createCooperate, updateCooperate , onCreated }: CooperateFormModalProps) {
   const isEdit = mode === 'edit'
   const { data: cooperate, isLoading, isError, error } = useCooperate(isEdit ? cooperateGuid : null, isEdit && isOpen)
 
@@ -89,7 +91,7 @@ export function CooperateFormModal({ isOpen, onClose, mode, cooperateGuid, creat
     if (isEdit && cooperateGuid) {
       updateCooperate.mutate({ guid: cooperateGuid, input }, { onSuccess, onError })
     } else {
-      createCooperate.mutate(input, { onSuccess, onError })
+      createCooperate.mutate(input, { onSuccess: () => { onSuccess(); onCreated?.() }, onError })
     }
   }
 

@@ -22,6 +22,7 @@ export interface EditableAdvanceDeposit {
   payType: number
   payDate: string
   bankGuid: string | null
+  bankName: string | null
   remarks: string | null
   currencyCode: string | null
   // "Student name · ref" — shown for context only.
@@ -164,7 +165,7 @@ export function EditAdvanceDepositModal({ isOpen, onClose, target }: Props) {
           {!isCash && (
             <div className="fg mb-[14px]">
               <div className="lbl">Bank <span className="text-g400" style={{ fontWeight: 500 }}>(optional)</span></div>
-              <ProcBankSearchSelect placeholder="— Select Bank —" showAccountCode value={bankGuid} onChange={setBankGuid} />
+              <ProcBankSearchSelect placeholder="— Select Bank —" showAccountCode value={bankGuid} onChange={setBankGuid} selectedLabel={bankGuid === target.bankGuid ? target.bankName : null} />
             </div>
           )}
 

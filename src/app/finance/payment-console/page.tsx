@@ -2377,7 +2377,7 @@ export default function PaymentConsolePage() {
                                       className="btn btn-neu btn-sm"
                                       disabled={h.advance === 1 || !!h.isCancelled}
                                       title={h.advance === 1 ? 'Linked to an advance deposit — adjust the deposit instead.' : undefined}
-                                      onClick={() => setEditOtherTarget({ paymentOtherGuid: h.paymentOtherGuid, amount: h.amount, payDate: h.payDate, bankGuid: h.bank?.bankGuid ?? null, label: h.paymentCode })}
+                                      onClick={() => setEditOtherTarget({ paymentOtherGuid: h.paymentOtherGuid, amount: h.amount, payDate: h.payDate, bankGuid: h.bank?.bankGuid ?? null, bankName: h.bank?.bankName ?? null, label: h.paymentCode })}
                                     >
                                       <i className="lni lni-pencil-alt"></i> Edit
                                     </button>

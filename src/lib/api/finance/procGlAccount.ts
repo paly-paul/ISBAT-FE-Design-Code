@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { mockPage, pageQuery, type PaginatedItems } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -44,6 +45,14 @@ const PROC_GL_ACCOUNTS_LOAD_SIZE = 1000
 export function getProcGlAccounts(): Promise<ProcGlAccount[]> {
   if (MOCK_AUTH) return Promise.resolve(mockProcGlAccounts)
   return apiGet<ProcGlAccountListResponse | null>(`/api/v1/finance/proc-gl-accounts?page=1&pageSize=${PROC_GL_ACCOUNTS_LOAD_SIZE}`).then(data => data?.items ?? [])
+}
+
+// One page of the master list for its table (?page=&pageSize=&search=),
+// newest first. The table pages on the server, 10 rows a call.
+export function getProcGlAccountsPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<ProcGlAccount>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(mockProcGlAccounts, page, pageSize, search, a => `${a.shortCode} ${a.accName}`))
+  return apiGet<PaginatedItems<ProcGlAccount> | null>(`/api/v1/finance/proc-gl-accounts?${pageQuery(page, pageSize, search)}`)
+    .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 // GET /proc-gl-accounts/dropdown (get-proc-gl-account-dropdown.md). Soft-deleted

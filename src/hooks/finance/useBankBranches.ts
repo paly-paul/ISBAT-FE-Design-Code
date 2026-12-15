@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BankBranch, BankBranchInput, createBankBranch, deleteBankBranch, getBankBranchById, getBankBranches, updateBankBranch } from '@/lib/api/finance/bankBranch'
 
-const BANK_BRANCHES_KEY = ['bank-branches']
+export const BANK_BRANCHES_KEY = ['bank-branches']
 
 export function useBankBranches() {
   return useQuery({

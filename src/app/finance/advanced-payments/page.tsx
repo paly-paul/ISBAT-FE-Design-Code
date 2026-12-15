@@ -210,6 +210,7 @@ export default function Page() {
                               payType: r.payType,
                               payDate: r.payDate,
                               bankGuid: r.bank?.bankGuid ?? null,
+                              bankName: r.bank?.bankName ?? null,
                               remarks: r.remarks,
                               currencyCode: r.currency?.currencyCode ?? null,
                               studentLabel: `${s.name} · ${s.ref}`,

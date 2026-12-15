@@ -181,6 +181,12 @@ export default function CourseAllocationPage() {
     }))
     setErrors(p => ({ ...p, courseUnit: '' }))
   }
+  // The picker lists only units this lecturer doesn't have yet in this
+  // session, so a new session or lecturer makes the earlier picks stale —
+  // clear them (Allocate only; Edit uses its own single course unit).
+  function clearPickedUnits() {
+    if (!editingRow) setUnits([])
+  }
   function setUnitField(guid: string, patch: Partial<Pick<PickedUnit, 'term' | 'load'>>) {
     setUnits(prev => prev.map(u => (u.value === guid ? { ...u, ...patch } : u)))
   }
@@ -419,7 +425,7 @@ export default function CourseAllocationPage() {
               options={intakeOptions}
               value={intakeGuid}
               isLoading={isIntakesLoading}
-              onChange={val => { setIntakeGuid(val); setErrors(p => ({ ...p, intakeGuid: '', courseUnit: '' })) }}
+              onChange={val => { if (val !== intakeGuid) clearPickedUnits(); setIntakeGuid(val); setErrors(p => ({ ...p, intakeGuid: '', courseUnit: '' })) }}
             />
             {errors.intakeGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.intakeGuid}</p>}
           </div>
@@ -462,7 +468,7 @@ export default function CourseAllocationPage() {
               options={lecturerOptions}
               value={lecturerGuid}
               isLoading={isLecturersLoading}
-              onChange={val => { setPickedLecturer(lecturerOptions.find(o => o.value === val) ?? null); setLecturerGuid(val); setErrors(p => ({ ...p, lecturerGuid: '', courseUnit: '' })) }}
+              onChange={val => { if (val !== lecturerGuid) clearPickedUnits(); setPickedLecturer(lecturerOptions.find(o => o.value === val) ?? null); setLecturerGuid(val); setErrors(p => ({ ...p, lecturerGuid: '', courseUnit: '' })) }}
             />
             {errors.lecturerGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.lecturerGuid}</p>}
           </div>
