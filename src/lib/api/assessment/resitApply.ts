@@ -35,9 +35,12 @@ export interface ResitApplicationListItemDto {
   unitName: string
   unitCode: string
   unitTypeName: string
+  unitType?: string | null
   status: number
   cw: boolean
   ue: boolean
+  ueType?: number | null
+  isTheoryPracticalUnit?: boolean | null
   feePaid: boolean
 }
 
@@ -48,6 +51,7 @@ export interface ResitApplicationEditDto {
   ue: boolean
   ueType: number
   isTheoryPracticalUnit: boolean
+  feePaid?: boolean
 }
 
 export interface SubmitResitApplicationCommand {
@@ -101,7 +105,7 @@ export function getResitCheckboxState(studentGuid: string, courseUnitGuid: strin
 export function getResitAppliedUnits(studentGuid: string) {
   if (MOCK_AUTH) {
     return Promise.resolve([
-      { resitApplicationGuid: 'app-1', courseUnitGuid: 'cu-old', unitName: 'Mathematics', unitCode: 'MTH101', unitTypeName: 'Core', status: 2, cw: true, ue: false, feePaid: false }
+      { resitApplicationGuid: 'app-1', courseUnitGuid: 'cu-old', unitName: 'Mathematics', unitCode: 'MTH101', unitTypeName: 'Theory', status: 2, cw: true, ue: false, ueType: 0, feePaid: false }
     ] as ResitApplicationListItemDto[])
   }
   return apiGet<ResitApplicationListItemDto[]>(`/api/v1/assessment/resit-application/students/${studentGuid}/applied-units`)
@@ -110,7 +114,7 @@ export function getResitAppliedUnits(studentGuid: string) {
 // 5. Submit application
 export function submitResitApplication(studentGuid: string, data: SubmitResitApplicationCommand) {
   if (MOCK_AUTH) {
-    return Promise.resolve({ resitApplicationGuid: 'app-new', courseUnitGuid: data.courseUnitGuid, unitName: 'Mock Unit', unitCode: 'MCK', unitTypeName: 'Core', status: 2, cw: data.cw, ue: data.ue, feePaid: false } as ResitApplicationListItemDto)
+    return Promise.resolve({ resitApplicationGuid: 'app-new', courseUnitGuid: data.courseUnitGuid, unitName: 'Mock Unit', unitCode: 'MCK', unitTypeName: 'Theory', status: 2, cw: data.cw, ue: data.ue, ueType: data.ueType, feePaid: false } as ResitApplicationListItemDto)
   }
   return apiPost<ResitApplicationListItemDto>(`/api/v1/assessment/resit-application/students/${studentGuid}/submit`, data)
 }
