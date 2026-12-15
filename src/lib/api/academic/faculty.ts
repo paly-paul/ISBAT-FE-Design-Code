@@ -113,18 +113,30 @@ export interface FacultyDropdownItem {
   facultyGuid: string
   facultyName: string
   facultyCode?: string
+  // Only with includeDetails=true (ACA-006); null when the faculty has no
+  // campus, and always null without includeDetails.
+  campusGuid?: string | null
+  campusName?: string | null
 }
 
 // GET /api/v1/academic/faculties/dropdown?campusGuid= — per the bulk-email
 // page doc (get-faculty-dropdown.md isn't available locally, so the item
 // shape is assumed to match Faculty's own guid/name fields). Unwrapped
 // defensively, same as getCampusDropdown/getProgramDropdown.
-export function getFacultyDropdown(campusGuid?: string): Promise<FacultyDropdownItem[]> {
+// includeDetails=true adds each faculty's campus and needs only a signed-in
+// user (ACA-006), unlike GET /faculties/{guid}.
+export function getFacultyDropdown(campusGuid?: string, includeDetails = false): Promise<FacultyDropdownItem[]> {
   if (MOCK_AUTH) {
     const rows = campusGuid ? mockFaculties.filter(f => f.campusGuid === campusGuid) : mockFaculties
-    return Promise.resolve(rows.map(f => ({ facultyGuid: f.facultyGuid, facultyName: f.facultyName, facultyCode: f.facultyCode })))
+    return Promise.resolve(rows.map(f => ({
+      facultyGuid: f.facultyGuid, facultyName: f.facultyName, facultyCode: f.facultyCode,
+      ...(includeDetails && { campusGuid: f.campusGuid || null, campusName: f.campusName || null }),
+    })))
   }
-  const query = campusGuid ? `?campusGuid=${campusGuid}` : ''
+  const params = new URLSearchParams()
+  if (campusGuid) params.set('campusGuid', campusGuid)
+  if (includeDetails) params.set('includeDetails', 'true')
+  const query = params.toString() ? `?${params}` : ''
   return apiGet<FacultyDropdownItem[] | null>(`/api/v1/academic/faculties/dropdown${query}`)
     .then((data: any) => Array.isArray(data) ? data : (data && typeof data === 'object' ? (data.items || Object.values(data).find(Array.isArray) || []) : []))
 }

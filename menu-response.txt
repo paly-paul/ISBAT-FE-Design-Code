@@ -605,6 +605,15 @@
                                     "permissionName": "View Session Movement"
                                 }
                             ]
+                        },
+                        {
+                            "page": "Structure Explorer",
+                            "permissions": [
+                                {
+                                    "intPermission": null,
+                                    "permissionName": "View Structure Explorer"
+                                }
+                            ]
                         }
                     ]
                 },

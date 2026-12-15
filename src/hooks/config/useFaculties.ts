@@ -6,10 +6,12 @@ export const FACULTIES_KEY = ['faculties']
 
 // Faculties scoped to a campus (or all, when campusGuid is empty) — the
 // lightweight dropdown endpoint, used by cascading filter panels.
-export function useFacultyDropdown(campusGuid: string | null, enabled = true) {
+// includeDetails adds each faculty's campus (Programme Master's form) —
+// cached separately from the plain list.
+export function useFacultyDropdown(campusGuid: string | null, enabled = true, includeDetails = false) {
   return useQuery({
-    queryKey: [...FACULTIES_KEY, 'dropdown', campusGuid ?? ''],
-    queryFn: () => getFacultyDropdown(campusGuid ?? undefined),
+    queryKey: [...FACULTIES_KEY, 'dropdown', campusGuid ?? '', includeDetails ? 'details' : 'plain'],
+    queryFn: () => getFacultyDropdown(campusGuid ?? undefined, includeDetails),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled })

@@ -59,6 +59,28 @@ function section(name: string, children: MenuNode[]): MenuNode {
   return { name, icon: null, url: null, permissions: null, children }
 }
 
+// Academic Structure Explorer is frontend-only for now (mock data, no API)
+// and /me/menu doesn't send it yet (2026-12-15), so addStructureExplorer()
+// adds it to the real menu for anyone who has the Academic module. Remove
+// that step once the backend menu includes the page.
+const STRUCTURE_EXPLORER = { name: 'Structure Explorer', url: '/academic/structure-explorer', section: 'Academic Core' }
+
+function addStructureExplorer(menu: MenuNode[]): MenuNode[] {
+  const idx = menu.findIndex(m => m.name === 'Academic')
+  if (idx === -1) return menu
+  const acad = menu[idx]
+  const already = (nodes: MenuNode[]): boolean => nodes.some(n => n.url === STRUCTURE_EXPLORER.url || n.url === 'structure-explorer' || already(n.children))
+  if (already(acad.children)) return menu
+  const node: MenuNode = { name: STRUCTURE_EXPLORER.name, icon: 'lni lni-network', url: STRUCTURE_EXPLORER.url, permissions: { get: true }, children: [] }
+  const secIdx = acad.children.findIndex(s => s.name === STRUCTURE_EXPLORER.section)
+  const children = secIdx === -1
+    ? [section(STRUCTURE_EXPLORER.section, [node]), ...acad.children]
+    : acad.children.map((s, i) => (i === secIdx ? { ...s, children: [...s.children, node] } : s))
+  const next = [...menu]
+  next[idx] = { ...acad, children }
+  return next
+}
+
 function module_(name: string, icon: string, children: MenuNode[]): MenuNode {
   return { name, icon: `lni lni-${icon}`, url: null, permissions: null, children }
 }
@@ -125,6 +147,7 @@ const mockMenu: MenuNode[] = [
       leaf('Bulk Intake Edit', 'layers', '/academic/bulk-intake-edit'),
       leaf('Batch Management', 'users', '/academic/batch-management'),
       leaf('Session Movement', 'reload', '/academic/session-movement'),
+      leaf(STRUCTURE_EXPLORER.name, 'network', STRUCTURE_EXPLORER.url),
     ]),
     section('Course Unit Master', [
       leaf('Repetition Tag', 'reload', '/academic/repetition-tag'),
@@ -693,7 +716,7 @@ export function getMenu(): Promise<MenuResult> {
     .then(data => {
       // Taken as-is apart from the remove/rename steps — see the note above
       // cleanStudentSections.
-      const menu = removeBatchSummary(cleanStudentSections(data ?? []))
+      const menu = addStructureExplorer(removeBatchSummary(cleanStudentSections(data ?? [])))
       return { menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(cleanAssessmentDashboardMenu(renameIaCreation(menu))))) }
     })
 }

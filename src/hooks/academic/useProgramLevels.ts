@@ -83,10 +83,12 @@ export function useProgramLevelsByGuids(guids: string[]) {
 
 // Picker list (get-program-levels-dropdown.md) — guid/name only, in the
 // levels' own sequence. Backs filter dropdowns like Programme Master's.
-export function useProgramLevelsDropdown(enabled = true) {
+// includeDetails adds years, semesters, credits, fees and currency to each
+// item (Programme Master's form) — cached separately from the plain list.
+export function useProgramLevelsDropdown(enabled = true, includeDetails = false) {
   return useQuery({
-    queryKey: [...PROGRAM_LEVELS_KEY, 'dropdown'],
-    queryFn: () => getProgramLevelsDropdown(),
+    queryKey: [...PROGRAM_LEVELS_KEY, 'dropdown', includeDetails ? 'details' : 'plain'],
+    queryFn: () => getProgramLevelsDropdown(includeDetails),
     enabled,
   })
 }
