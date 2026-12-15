@@ -55,7 +55,7 @@ export default function OtpPage() {
       // Same "requested link, else first menu page" rule as the login form
       // (lib/postLoginRedirect.ts). Straight in, no success screen; replace
       // keeps the login pages out of history. loading stays on until it lands.
-      const redirect = await resolvePostLoginTarget(queryClient, result.redirect && result.redirect !== '/academic' ? result.redirect : '/academic/acad-dashboard')
+      const redirect = await resolvePostLoginTarget(queryClient, result.redirect && result.redirect !== '/academic' ? result.redirect : '/profile')
       window.location.replace(redirect)
     } catch (err) {
       if (err instanceof AuthError) {

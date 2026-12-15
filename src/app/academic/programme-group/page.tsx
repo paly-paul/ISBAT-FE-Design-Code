@@ -144,7 +144,8 @@ export default function Page() {
                 minChars={MIN_SEARCH_CHARS}
                 onSelect={(r) => openViewModal(r.id)}
               />
-              {permissions.export && <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button>}
+              {/* Export hidden until the backend provides a Programme Group export API (none in erp-docs yet). */}
+              {/* {permissions.export && <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button>} */}
             </div>
           </div>
           <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>

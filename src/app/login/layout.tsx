@@ -35,7 +35,7 @@ export default function LoginLayout({ children }: { children: React.ReactNode })
       setRedirecting(true)
       // The dashboard itself, not '/academic' — that's only a redirect page,
       // which never settles if the menu lookup above failed.
-      const target = await resolvePostLoginTarget(queryClient, '/academic/acad-dashboard')
+      const target = await resolvePostLoginTarget(queryClient, '/profile')
       if (!cancelled) {
         if (getSessionIdentity()) {
           window.location.replace(target)

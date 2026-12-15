@@ -12,6 +12,7 @@ import { timeAgo } from '@/lib/date'
 import { HeaderDownloads } from '@/components/HeaderDownloads'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
 import { useMyProfile } from '@/hooks/users/useMyProfile'
+import { useHomePage } from '@/hooks/users/useMenu'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
 
 interface HeaderProps {
@@ -82,6 +83,8 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
   const [signingOut, setSigningOut] = useState(false)
   const queryClient = useQueryClient()
   const router = useRouter()
+  // Logo goes to the user's first accessible page (the Academic dashboard was removed).
+  const homeHref = useHomePage()
 
   // The intakes flagged current (academic) and current admission in Intake
   // Master — each left out of the header until it loads (or if none is
@@ -146,7 +149,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
             layout (Academic, Finance, Employee, ...), so there's no single
             "current module's dashboard" to send this to — Academic's
             dashboard is the closest thing this app has to a home screen. */}
-        <button className="hdr-logo-btn" onClick={() => router.push('/academic/acad-dashboard')} aria-label="ISBAT University — go to dashboard" title="Dashboard">
+        <button className="hdr-logo-btn" onClick={() => { if (homeHref) router.push(homeHref) }} aria-label="ISBAT University — go to home page" title="Home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="hdr-logo" src="/isbat-university-logo.png" alt="" width={768} height={252} />
         </button>

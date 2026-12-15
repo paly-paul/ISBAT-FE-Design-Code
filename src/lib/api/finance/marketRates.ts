@@ -1,12 +1,13 @@
 // Market reference rates for Exchange Rate Management's "Fetch market rates"
-// button — fawazahmed0's keyless exchange-api, called straight from the
-// browser (jsDelivr sends access-control-allow-origin: *). Chosen over
-// open.er-api.com, whose free UGX rate came in ~4% under every other quote
-// when compared on 2026-11-03 (4,114 vs Google 4,226, Wise 4,271).
+// button — Frankfurter (https://frankfurter.dev), keyless, called straight
+// from the browser (it sends access-control-allow-origin: *). Its v2 API
+// covers UGX (v1, the ECB-only list, doesn't); rates are reference rates
+// blended from central banks and other official sources, updated through
+// the day. Replaced fawazahmed0's exchange-api (jsDelivr) on 2026-12-15.
 //
-// These are market rates, updated once a day — a starting figure for finance
-// to review, never saved without someone pressing Save.
-const MARKET_RATES_URL = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json'
+// These are market rates — a starting figure for finance to review, never
+// saved without someone pressing Save.
+const MARKET_RATES_URL = 'https://api.frankfurter.dev/v2/rates?base=USD'
 
 export interface MarketRates {
   // Provider's own date for the figures (YYYY-MM-DD).
@@ -15,18 +16,31 @@ export interface MarketRates {
   perUsd: Record<string, number>
 }
 
+// One row of GET /v2/rates: 1 {base} = {rate} {quote}.
+interface FrankfurterRate {
+  date?: string
+  base?: string
+  quote?: string
+  rate?: number
+}
+
 export async function getMarketRates(): Promise<MarketRates> {
-  // no-store: jsDelivr serves this with a 7-day browser max-age, which
-  // would otherwise hand back last week's rates.
+  // no-store: the response carries a long public max-age, which would
+  // otherwise hand back an earlier copy of the day's rates.
   const res = await fetch(MARKET_RATES_URL, { cache: 'no-store' })
   if (!res.ok) throw new Error(`Market rates unavailable (HTTP ${res.status}).`)
-  const data = await res.json() as { date?: string; usd?: Record<string, number> }
-  if (!data.usd || typeof data.usd !== 'object') throw new Error('Market rates came back in an unexpected format.')
-  const perUsd: Record<string, number> = {}
-  for (const [code, rate] of Object.entries(data.usd)) {
-    if (typeof rate === 'number' && rate > 0) perUsd[code.toUpperCase()] = rate
+  const data = await res.json() as FrankfurterRate[] | unknown
+  if (!Array.isArray(data)) throw new Error('Market rates came back in an unexpected format.')
+  // The base itself isn't in the list; 1 USD = 1 USD.
+  const perUsd: Record<string, number> = { USD: 1 }
+  let date = ''
+  for (const row of data as FrankfurterRate[]) {
+    if (typeof row?.quote !== 'string' || typeof row.rate !== 'number' || row.rate <= 0) continue
+    perUsd[row.quote.toUpperCase()] = row.rate
+    if (row.date && row.date > date) date = row.date
   }
-  return { date: data.date ?? '', perUsd }
+  if (Object.keys(perUsd).length === 1) throw new Error('Market rates came back in an unexpected format.')
+  return { date, perUsd }
 }
 
 // "1 {code} = ___ {base}" — the app's exRate direction. null when the

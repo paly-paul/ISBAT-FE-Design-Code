@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { flattenMenuPages, AppPage } from '@/lib/api/users/menu'
+import { flattenMenuPages, firstAccessiblePage, NO_ACCESS_HOME, AppPage } from '@/lib/api/users/menu'
 import { useMenu } from '@/hooks/users/useMenu'
 import { getSessionIdentity } from '@/lib/session'
 
@@ -21,7 +21,6 @@ const EXTRA_PAGES: AppPage[] = [
   { name: 'Notifications', url: '/notifications', module: 'Account', section: null },
 ]
 
-const DASHBOARD = '/academic/acad-dashboard'
 
 // Mon–Thu × 3 periods; null is the slot the page should have been in.
 type Slot = 'Lecture' | 'Lab' | 'Seminar' | 'Study' | null
@@ -115,9 +114,9 @@ export default function NotFound() {
       .slice(0, 6)
   }, [pages, query])
 
-  // Home is the Academic dashboard when the user has it, otherwise the first
-  // page of their own menu — never a module they can't open.
-  const homeHref = !pagesAvailable || pages.some(p => p.url === DASHBOARD) ? DASHBOARD : pages[0]?.url ?? '/profile'
+  // Home is the first page of the user's own menu they can open — never a
+  // module they can't open; their profile while the menu isn't available.
+  const homeHref = pagesAvailable && menuResult ? firstAccessiblePage(menuResult.menu) : NO_ACCESS_HOME
   const home = signedIn
     ? { href: homeHref, label: 'Back to dashboard' }
     : { href: '/login/staff', label: 'Sign in' }

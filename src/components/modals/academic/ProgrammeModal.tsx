@@ -12,7 +12,7 @@ import { stripLeadingZeros } from '@/lib/errorMessages'
 import { StreamMultiSearchPicker } from '@/components/StreamMultiSearchPicker'
 import { useSpecializationsDropdown } from '@/hooks/config/useStreams'
 import { ProgramMasterInput } from '@/lib/api/academic/programMaster'
-import { useProgramLevelsDropdown, useProgramLevel } from '@/hooks/academic/useProgramLevels'
+import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { useProgramGroupsDropdown } from '@/hooks/academic/useProgramGroups'
 import { useCurrenciesDropdown } from '@/hooks/finance/useCurrencies'
 import { useCourseUnit } from '@/hooks/academic/useCourseUnits'
@@ -20,7 +20,7 @@ import { CourseUnitSearchPicker, CourseUnitPickOption } from '@/components/Cours
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import { IntakeSearchPicker } from '@/components/IntakeSearchPicker'
 import { FacultySearchPicker } from '@/components/FacultySearchPicker'
-import { useFacultiesByGuids } from '@/hooks/config/useFaculties'
+import { useFacultyDropdown } from '@/hooks/config/useFaculties'
 import { useUnitTypesDropdown } from '@/hooks/config/useUnitTypes'
 import { useUnitCategoriesDropdown } from '@/hooks/config/useUnitCategories'
 import { LedgerSearchSelect } from '@/components/LedgerSearchSelect'
@@ -405,9 +405,12 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
   // GET /program-groups/dropdown — one cached call, filtered in the browser.
   const programGroupQuery = useProgramGroupsDropdown(isOpen)
-  const programLevelQuery = useProgramLevelsDropdown(isOpen)
-  const selectedProgramLevelQuery = useProgramLevel(programLevelGuid, isOpen && !!programLevelGuid)
-  const selectedProgramLevel = selectedProgramLevelQuery.data
+  // includeDetails=true (ACA-006): each level carries its years, semesters,
+  // min credits, fees and currency, so the picked (or, on Edit, the saved)
+  // level is found here by guid — no GET /program-levels/{guid}, which needs
+  // the Programme Level permission.
+  const programLevelQuery = useProgramLevelsDropdown(isOpen, true)
+  const selectedProgramLevel = programLevelGuid ? programLevelQuery.data?.find(l => l.guid === programLevelGuid) : undefined
 
   const programGroups = useMemo(() => {
     const items = [...(programGroupQuery.data ?? [])]
@@ -432,14 +435,17 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   // Faculty picker (Step 1) — required by validateStep1, though the API itself
   // takes it as optional (post-program-master.md: facultyGuid: guid?). The
   // label comes from the pick itself, or in Edit
-  // from full-details' schoolName; when that's missing the faculty is looked
-  // up by guid so the picker never shows a bare placeholder for a real value.
-  // The same lookup gives the campus of a newly picked faculty.
-  const facultyLookup = useFacultiesByGuids(facultyGuid && (!facultyLabel || !facultyCampus) ? [facultyGuid] : [])
-  const facultyDisplay = facultyLabel || facultyLookup.get(facultyGuid)?.facultyName || null
-  const campusDisplay = facultyCampus || facultyLookup.get(facultyGuid)?.campusName || ''
+  // from full-details' schoolName; when that or the campus is missing, the
+  // saved faculty is found by guid in GET /faculties/dropdown?includeDetails=true
+  // (ACA-006) — no GET /faculties/{guid}, which needs the Faculty permission.
+  const needFacultyLookup = !!facultyGuid && (!facultyLabel || !facultyCampus)
+  const facultyDropdownQuery = useFacultyDropdown(null, isOpen && needFacultyLookup, true)
+  const facultyItem = needFacultyLookup ? facultyDropdownQuery.data?.find(f => f.facultyGuid === facultyGuid) : undefined
+  const facultyDisplay = facultyLabel || facultyItem?.facultyName || null
+  const campusDisplay = facultyCampus || facultyItem?.campusName || ''
   // Only true once the faculty has loaded, so a slow lookup isn't an error.
-  const facultyHasNoCampus = !campusDisplay && !!facultyLookup.get(facultyGuid)
+  // campusGuid/campusName are null when the faculty has no campus.
+  const facultyHasNoCampus = !campusDisplay && !!facultyItem
 
   // Both Create and Update require the real currencyGuid, so use the Finance
   // currency dropdown endpoint rather than loading the full paginated list.
@@ -876,11 +882,16 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
   useEffect(() => {
     if (mode === 'edit' || !selectedProgramLevel) return
-    setAppFee(selectedProgramLevel.appFee ? String(selectedProgramLevel.appFee) : '')
-    setLateFee(selectedProgramLevel.lateFee ? String(selectedProgramLevel.lateFee) : '')
-    const fc = financeCurrencies.find(c => c.currencyCode === selectedProgramLevel.currencyCode)
+    // A fee of 0 is a real value — only null/undefined means "not sent".
+    setAppFee(selectedProgramLevel.appFee != null ? String(selectedProgramLevel.appFee) : '')
+    setLateFee(selectedProgramLevel.lateFee != null ? String(selectedProgramLevel.lateFee) : '')
+    // currencyCode is '' when the backend couldn't resolve the currency, so
+    // match on currencyGuid first and only fall back to a non-empty code.
+    const { currencyGuid: levelCurrencyGuid, currencyCode: levelCurrencyCode } = selectedProgramLevel
+    const fc = financeCurrencies.find(c => !!levelCurrencyGuid && c.currencyGuid === levelCurrencyGuid)
+      ?? (levelCurrencyCode ? financeCurrencies.find(c => c.currencyCode === levelCurrencyCode) : undefined)
     if (fc?.currencyGuid) setCurrencyGuid(fc.currencyGuid)
-    if (selectedProgramLevel.semCount > 0) resizeSemesters(selectedProgramLevel.semCount)
+    if ((selectedProgramLevel.semCount ?? 0) > 0) resizeSemesters(selectedProgramLevel.semCount as number)
   }, [mode, selectedProgramLevel, financeCurrencies])
 
   // Header rules from the program-master validator: code ≤ 25, name ≤ 150,

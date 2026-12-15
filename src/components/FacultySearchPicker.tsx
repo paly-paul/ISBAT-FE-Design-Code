@@ -7,8 +7,8 @@ export interface FacultyPickOption {
   facultyGuid: string
   facultyCode: string
   facultyName: string
-  // The faculty's own campus (each faculty belongs to one), as returned by
-  // GET /faculties.
+  // The faculty's own campus (each faculty belongs to one), from
+  // GET /faculties/dropdown?includeDetails=true; null when it has none.
   campusName?: string | null
 }
 
@@ -82,7 +82,8 @@ export function FacultySearchPicker({ selectedLabel, onSelect, onClear, placehol
     }
   }, [open])
 
-  const { data: dropdownItems = [], isLoading, isError } = useFacultyDropdown(null, open && !disabled)
+  // includeDetails: each item carries its campus (ACA-006), passed on in pick().
+  const { data: dropdownItems = [], isLoading, isError } = useFacultyDropdown(null, open && !disabled, true)
 
   const searchTokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const items = searchTokens.length > 0
@@ -167,7 +168,7 @@ export function FacultySearchPicker({ selectedLabel, onSelect, onClear, placehol
                   <div
                     key={f.facultyGuid}
                     className="col-filter-opt"
-                    onClick={() => pick({ facultyGuid: f.facultyGuid, facultyCode: f.facultyCode ?? '', facultyName: f.facultyName })}
+                    onClick={() => pick({ facultyGuid: f.facultyGuid, facultyCode: f.facultyCode ?? '', facultyName: f.facultyName, campusName: f.campusName ?? null })}
                   >
                     {f.facultyCode && <><span className="font-mono text-b700">{f.facultyCode}</span> — </>}{f.facultyName}
                   </div>

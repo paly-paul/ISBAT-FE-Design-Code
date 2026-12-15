@@ -77,17 +77,38 @@ export function getProgramLevels(search = ''): Promise<ProgramLevel[]> {
 // GET /program-levels/dropdown (get-program-levels-dropdown.md) — lightweight
 // picker list, ordered by the level's own sequence (IntLevel). `guid` is the
 // programLevelGuid.
+//
+// With includeDetails=true (ACA-006) each item also carries the level's
+// details, and the call needs only a signed-in user — unlike
+// GET /program-levels/{guid}, which needs the Programme Level permission.
+// Without it the detail fields are null. A fee of 0 is a real value;
+// currencyCode/currencyName are '' when the currency couldn't be resolved.
 export interface ProgramLevelDropdownItem {
   guid: string
   id: number
   name: string
+  yearCount?: number | null
+  semCount?: number | null
+  minCreditLoad?: number | null
+  appFee?: number | null
+  lateFee?: number | null
+  currencyGuid?: string | null
+  currencyCode?: string | null
+  currencyName?: string | null
 }
 
-export function getProgramLevelsDropdown(): Promise<ProgramLevelDropdownItem[]> {
+export function getProgramLevelsDropdown(includeDetails = false): Promise<ProgramLevelDropdownItem[]> {
   if (MOCK_AUTH) {
-    return Promise.resolve(mockProgramLevels.map((l, i) => ({ guid: l.programLevelGuid, id: i + 1, name: l.levelName })))
+    return Promise.resolve(mockProgramLevels.map((l, i) => ({
+      guid: l.programLevelGuid, id: i + 1, name: l.levelName,
+      ...(includeDetails && {
+        yearCount: l.yearCount, semCount: l.semCount, minCreditLoad: l.minCreditLoad, appFee: l.appFee, lateFee: l.lateFee,
+        currencyGuid: l.currencyGuid, currencyCode: l.currencyCode, currencyName: l.currencyName,
+      }),
+    })))
   }
-  return apiGet<ProgramLevelDropdownItem[] | null>('/api/v1/academic/program-levels/dropdown').then(data => data ?? [])
+  const query = includeDetails ? '?includeDetails=true' : ''
+  return apiGet<ProgramLevelDropdownItem[] | null>(`/api/v1/academic/program-levels/dropdown${query}`).then(data => data ?? [])
 }
 
 // Body for POST and PUT. semCount is not accepted (derived server-side).

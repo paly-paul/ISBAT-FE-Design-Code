@@ -1,12 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useHomePage } from '@/hooks/users/useMenu'
 import { Toast } from '@/components/Toast'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 
 export default function Page() {
   const router = useRouter()
+  const homeHref = useHomePage()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [odpTab, setOdpTab] = useState('personal')
@@ -26,7 +28,7 @@ export default function Page() {
           </div>
           <div className="flex gap-2">
             <span className="badge badge-cyan"><i className="lni lni-world"></i> Online Portal Preview</span>
-            <button className="btn btn-neu" onClick={() => nav('acad-dashboard')}>← Back</button>
+            <button className="btn btn-neu" onClick={() => { if (homeHref) router.push(homeHref) }}>← Back</button>
           </div>
         </div>
 

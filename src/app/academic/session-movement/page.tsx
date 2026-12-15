@@ -316,8 +316,24 @@ export default function SessionMovementPage() {
   const [bulkPhase, setBulkPhase] = useState<'confirm' | 'result' | null>(null)
   const [bulkMovementGuid, setBulkMovementGuid] = useState<string | null>(null)
   const moveAll = useMoveAllSessions()
-  const { data: bulkStatus, isLoading: isBulkStatusLoading } = useBulkMovementStatus(bulkMovementGuid, bulkPhase === 'result')
-  const isBulkRunning = moveAll.isPending || (bulkPhase === 'result' && (isBulkStatusLoading || bulkStatus?.status === 'InProgress'))
+  const { data: bulkStatus, isLoading: isBulkStatusLoading, isError: isBulkStatusError, error: bulkStatusError } = useBulkMovementStatus(bulkMovementGuid, bulkPhase === 'result')
+  // A failed status check stops the polling but leaves the last result (often
+  // still InProgress) cached — so an error must end the "running" state, or the
+  // spinner never stops and the modal can't be closed.
+  const isBulkRunning = moveAll.isPending || (bulkPhase === 'result' && !isBulkStatusError && (isBulkStatusLoading || bulkStatus?.status === 'InProgress'))
+
+  // The run was started but its result couldn't be loaded: close the bulk modal
+  // and say so once, instead of showing empty Moved/Skipped/Failed counts.
+  useEffect(() => {
+    if (bulkPhase !== 'result' || !isBulkStatusError) return
+    setBulkPhase(null)
+    setBulkMovementGuid(null)
+    setOutcome({
+      ok: false,
+      title: "Couldn't Load Bulk Movement Result",
+      subtitle: `The bulk movement was started, but its result couldn't be loaded${bulkStatusError?.message ? ` (${bulkStatusError.message})` : ''}. Check the sessions list before running it again.`,
+    })
+  }, [bulkPhase, isBulkStatusError, bulkStatusError])
 
   function openBulkConfirm() {
     if (!intakeGuid) { showToast('Select an Academic Session first.', 'warn'); return }

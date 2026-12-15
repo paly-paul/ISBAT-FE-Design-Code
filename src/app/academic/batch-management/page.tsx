@@ -147,6 +147,11 @@ export default function Page() {
   const totalCount = listQ.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
+  // Deleting the last row of the last page leaves `page` past the end, so the
+  // list query asks for an empty page — step back to the new last page.
+  useEffect(() => {
+    if (listQ.data && !listQ.isPlaceholderData && page > totalPages) setPage(totalPages)
+  }, [listQ.data, listQ.isPlaceholderData, page, totalPages])
   const hasColumnFilters = Object.values(filters).some(v => v.length > 0)
   const refetching = listQ.isPlaceholderData
 

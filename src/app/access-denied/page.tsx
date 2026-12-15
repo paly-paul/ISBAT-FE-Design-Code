@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { flattenMenuPages, findCatalogPage, AppPage } from '@/lib/api/users/menu'
+import { flattenMenuPages, findCatalogPage, firstAccessiblePage, NO_ACCESS_HOME, AppPage } from '@/lib/api/users/menu'
 import { useMenu } from '@/hooks/users/useMenu'
 import { getSessionIdentity } from '@/lib/session'
 
@@ -17,7 +17,6 @@ import { getSessionIdentity } from '@/lib/session'
 // menu (useMenu), never from the catalog — the catalog is used only to name
 // the page they were turned away from.
 
-const DASHBOARD = '/academic/acad-dashboard'
 
 // The register's other students; bar widths stand in for names.
 const ROWS = [
@@ -59,7 +58,8 @@ export default function AccessDenied() {
     return [...same, ...rest].slice(0, 4)
   }, [pages, moduleSeg])
 
-  const homeHref = !pagesAvailable || pages.some(p => p.url === DASHBOARD) ? DASHBOARD : pages[0]?.url ?? '/profile'
+  // First page of the user's own menu they can open; profile while it isn't available.
+  const homeHref = pagesAvailable && menuResult ? firstAccessiblePage(menuResult.menu) : NO_ACCESS_HOME
   const home = signedIn
     ? { href: homeHref, label: 'Back to dashboard' }
     : { href: '/login/staff', label: 'Sign in' }

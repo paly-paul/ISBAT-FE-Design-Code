@@ -283,8 +283,8 @@ export default function Page() {
                     <td>{r.maxCredits}</td>
                     <td>{r.chapterCount}</td>
                     <td>{flagBadge(r.mid)}</td>
-                    <td>{r.cw}</td>
-                    <td>{r.ca}</td>
+                    <td>{flagBadge(r.cw)}</td>
+                    <td>{flagBadge(r.ca)}</td>
                     <td>
                       {/* Status only — View / Download Syllabus live in the row's action menu. */}
                       {syllabusLoadingGuid === r.courseUnitGuid

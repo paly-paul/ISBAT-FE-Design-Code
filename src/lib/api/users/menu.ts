@@ -59,6 +59,28 @@ function section(name: string, children: MenuNode[]): MenuNode {
   return { name, icon: null, url: null, permissions: null, children }
 }
 
+// Academic Structure Explorer is frontend-only for now (mock data, no API)
+// and /me/menu doesn't send it yet (2026-12-15), so addStructureExplorer()
+// adds it to the real menu for anyone who has the Academic module. Remove
+// that step once the backend menu includes the page.
+const STRUCTURE_EXPLORER = { name: 'Structure Explorer', url: '/academic/structure-explorer', section: 'Academic Core' }
+
+function addStructureExplorer(menu: MenuNode[]): MenuNode[] {
+  const idx = menu.findIndex(m => m.name === 'Academic')
+  if (idx === -1) return menu
+  const acad = menu[idx]
+  const already = (nodes: MenuNode[]): boolean => nodes.some(n => n.url === STRUCTURE_EXPLORER.url || n.url === 'structure-explorer' || already(n.children))
+  if (already(acad.children)) return menu
+  const node: MenuNode = { name: STRUCTURE_EXPLORER.name, icon: 'lni lni-network', url: STRUCTURE_EXPLORER.url, permissions: { get: true }, children: [] }
+  const secIdx = acad.children.findIndex(s => s.name === STRUCTURE_EXPLORER.section)
+  const children = secIdx === -1
+    ? [section(STRUCTURE_EXPLORER.section, [node]), ...acad.children]
+    : acad.children.map((s, i) => (i === secIdx ? { ...s, children: [...s.children, node] } : s))
+  const next = [...menu]
+  next[idx] = { ...acad, children }
+  return next
+}
+
 function module_(name: string, icon: string, children: MenuNode[]): MenuNode {
   return { name, icon: `lni lni-${icon}`, url: null, permissions: null, children }
 }
@@ -120,14 +142,12 @@ const mockMenu: MenuNode[] = [
     ]),
   ]),
   module_('Academic', 'graduation', [
-    section('General', [
-      leaf('Dashboard', 'dashboard', '/academic/acad-dashboard'),
-    ]),
     section('Academic Core', [
       leaf('Intake Master', 'calendar', '/academic/intake-master'),
       leaf('Bulk Intake Edit', 'layers', '/academic/bulk-intake-edit'),
       leaf('Batch Management', 'users', '/academic/batch-management'),
       leaf('Session Movement', 'reload', '/academic/session-movement'),
+      leaf(STRUCTURE_EXPLORER.name, 'network', STRUCTURE_EXPLORER.url),
     ]),
     section('Course Unit Master', [
       leaf('Repetition Tag', 'reload', '/academic/repetition-tag'),
@@ -438,6 +458,10 @@ function stripUnintegratedPages(menu: MenuNode[]): MenuNode[] {
     // /me/menu still sends it, so strip it until the menu API drops it —
     // otherwise the sidebar would link to a 404.
     '/finance/financial-reports',
+    // Page deleted 2026-12-14 (static mock figures, no API). Same as above:
+    // stripped until /me/menu stops sending it. The app's home is now the
+    // user's first accessible page (firstAccessiblePage below).
+    '/academic/acad-dashboard',
   ]
   // The real /me/menu may send bare slugs ("weight-config"), so match on
   // the last path segment too — but only within the hidden URL's own module,
@@ -463,6 +487,15 @@ function stripUnintegratedPages(menu: MenuNode[]): MenuNode[] {
   })
 
   return changed ? merged : menu
+}
+
+// Where a user without any menu access lands — not permission-gated.
+export const NO_ACCESS_HOME = '/profile'
+
+// The app's home for this user: the first page of their own menu they can
+// open, else their profile.
+export function firstAccessiblePage(menu: MenuNode[]): string {
+  return flattenMenuPages(menu).find(p => isRouteAllowed(menu, p.url))?.url ?? NO_ACCESS_HOME
 }
 
 export interface AppPage {
@@ -683,7 +716,7 @@ export function getMenu(): Promise<MenuResult> {
     .then(data => {
       // Taken as-is apart from the remove/rename steps — see the note above
       // cleanStudentSections.
-      const menu = removeBatchSummary(cleanStudentSections(data ?? []))
+      const menu = addStructureExplorer(removeBatchSummary(cleanStudentSections(data ?? [])))
       return { menu: applyMenuRouteMoves(stripUnintegratedPages(stripLectureMaster(cleanAssessmentDashboardMenu(renameIaCreation(menu))))) }
     })
 }

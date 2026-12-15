@@ -50,7 +50,6 @@ No test framework.
 /admission/reports                 → sidebar links here but no page exists yet — will 404
 
 /academic/*                        → protected module (guarded by middleware.ts — see Auth section)
-/academic/acad-dashboard           → academic dashboard
 /academic/intake-master            → intake management                  ← real hook layer
 /academic/skill-master             → lecturer skill approval workflow    ← real hook layer (GET/POST/PUT/DELETE /api/v1/users/skills; NOT the same as /config/skill — see note below)
 /academic/batch-management         → batch setup & editing              ← real hook layer (full CRUD; programGuid/semesterGuid/streamGuid/batchTimeGuid are now real confirmed guids; bInCharge is still an int-only FK with no confirmed guid mapping — see note below; fetched at pageSize=1000 and paginated/searched client-side; dates shown as "Date Month(name) Year")
@@ -178,8 +177,8 @@ src/
 │   │   └── enquiry-followup/page.tsx        ← useEnquiryFollowUpsByAdvisor(page, pageSize) (advisor-scoped); "View" → EnquiryAssignModal; no create form on this page
 │   ├── academic/
 │   │   ├── layout.tsx          # own panelOpen/collapsedSections/activeRail state + real session check (see Auth section) — the ONLY layout with an auth gate
-│   │   ├── page.tsx            # redirect → /academic/acad-dashboard
-│   │   ├── acad-dashboard/, intake-master/ (← useIntakes), skill-master/ (← useLecturerSkills, real; full CRUD),
+│   │   ├── page.tsx            # redirect → first accessible menu page
+│   │   ├── intake-master/ (← useIntakes), skill-master/ (← useLecturerSkills, real; full CRUD),
 │   │   │   room-management/, session-movement/, repetition-tag/, course-units/, programme-level/,
 │   │   │   programme-group/, fee-structure/, timetable/, odl-applications/,
 │   │   │   odl-reconciliation/, student-lookup/

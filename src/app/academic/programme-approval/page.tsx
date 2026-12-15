@@ -41,6 +41,7 @@ export default function Page() {
   
   const [viewingProgramGuid, setViewingProgramGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ programGuid: string; progName: string } | null>(null)
+  const [approveTarget, setApproveTarget] = useState<{ programGuid: string; progName: string } | null>(null)
   // Approve outcome — SuccessPopup / FailurePopup, like the module's other submits.
   const [outcome, setOutcome] = useState<{ ok: boolean; title: string; subtitle: string } | null>(null)
 
@@ -84,18 +85,18 @@ export default function Page() {
     setSearch('')
   }
 
-  function handleApprove(programGuid: string, progName: string, isApproved: boolean) {
-    updateProgramApproval.mutate({ programGuid, isApproved }, {
-      onSuccess: () => setOutcome({
-        ok: true,
-        title: isApproved ? 'Programme Approved!' : 'Programme Rejected',
-        subtitle: `${progName} has been ${isApproved ? 'approved' : 'rejected'} successfully.`,
-      }),
-      onError: (error: Error) => setOutcome({
-        ok: false,
-        title: isApproved ? "Couldn't Approve Programme" : "Couldn't Reject Programme",
-        subtitle: error.message || 'Failed to update approval. Please try again.',
-      }),
+  function confirmApproveProgram() {
+    if (!approveTarget || updateProgramApproval.isPending) return
+    const { programGuid, progName } = approveTarget
+    updateProgramApproval.mutate({ programGuid, isApproved: true }, {
+      onSuccess: () => {
+        setApproveTarget(null)
+        setOutcome({ ok: true, title: 'Programme Approved!', subtitle: `${progName} has been approved successfully.` })
+      },
+      onError: (error: Error) => {
+        setApproveTarget(null)
+        setOutcome({ ok: false, title: "Couldn't Approve Programme", subtitle: error.message || 'Failed to update approval. Please try again.' })
+      },
     })
   }
 
@@ -233,7 +234,7 @@ export default function Page() {
                     <td>
                       <ActionMenu>
                         <button className="btn btn-neu btn-sm" onClick={() => openViewModal(r.programGuid)}><i className="lni lni-eye"></i> View</button>
-                        {permissions.approve && <button className="btn btn-neu btn-sm" style={{ color: 'var(--green, #10b981)' }} onClick={() => handleApprove(r.programGuid, r.progName, true)}><i className="lni lni-checkmark"></i> Approve</button>}
+                        {permissions.approve && <button className="btn btn-neu btn-sm" style={{ color: 'var(--green, #10b981)' }} onClick={() => setApproveTarget({ programGuid: r.programGuid, progName: r.progName })}><i className="lni lni-checkmark"></i> Approve</button>}
                         {permissions.delete && <button className="btn btn-neu btn-sm" style={{ color: 'var(--danger, #ef4444)' }} onClick={() => setDeleteTarget({ programGuid: r.programGuid, progName: r.progName })}><i className="lni lni-trash-can"></i> Delete</button>}
                       </ActionMenu>
                     </td>
@@ -276,6 +277,24 @@ export default function Page() {
         </div>
       )}
       <Toast toast={toast} />
+
+      {approveTarget && (
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
+          <div className="perm-delete-card tab-panel-in" role="dialog" aria-modal="true">
+            <div className="perm-delete-icon" style={{ background: 'var(--green-bg)', borderColor: 'var(--green-bd)', color: 'var(--green)' }}><i className="lni lni-checkmark"></i></div>
+            <div className="perm-delete-title">Approve {approveTarget.progName}?</div>
+            <div className="perm-delete-sub">
+              This programme will be marked as approved and removed from the pending list.
+            </div>
+            <div className="perm-delete-actions">
+              <button className="btn btn-neu" disabled={updateProgramApproval.isPending} onClick={() => setApproveTarget(null)}>Cancel</button>
+              <button className="btn btn-success" disabled={updateProgramApproval.isPending} onClick={confirmApproveProgram}>
+                <i className="lni lni-checkmark"></i> {updateProgramApproval.isPending ? 'Approving…' : 'Approve'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {deleteTarget && (
         <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setDeleteTarget(null)}>
