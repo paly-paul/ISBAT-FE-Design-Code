@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ActionMenu } from '@/components/ActionMenu'
 import { StudentLookup } from '@/components/student/StudentLookup'
@@ -184,7 +185,10 @@ function StudentProfileContent() {
   // Real ID-card record — GET /students/id-cards/{studentGuid}. Resolves to
   // null when the student has no card yet (404 not_found is the common case,
   // not an error — see getIdCardDetails).
-  const { data: card } = useIdCard(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
+  const { data: card, isLoading: cardLoading, isError: cardLoadFailed } = useIdCard(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
+  // Until the card loads we can't tell "no card yet" from "card exists", so
+  // the Issue Card action stays hidden; a failed load must never read as "no card".
+  const cardStatusKnown = !cardLoading && !cardLoadFailed
   const issueOrRenewIdCard = useIssueOrRenewIdCard()
   const updateIdCardDates = useUpdateIdCardDates(effectiveStudentGuid ?? null)
 
@@ -288,6 +292,18 @@ function StudentProfileContent() {
     }
   }, [currentCard])
 
+
+  // "Discard changes?" for the ID card form (dates, remarks) — the only
+  // editable fields here: on the browser Back button, Clear and the page's
+  // own links. The starting values are taken again whenever the card record
+  // (re)loads and reseeds the dates, e.g. after Issue / Save Dates.
+  const unsaved = useUnsavedChangesGuard({
+    isOpen: !!student,
+    ready: card !== undefined,
+    resetKey: `${student?.studentGuid ?? ''}|${currentCard?.joiningDate ?? ''}|${currentCard?.expiryDate ?? ''}`,
+    snapshot: JSON.stringify({ joiningDate, expiryDate, cardRemarks }),
+  })
+  const go = (href: string) => unsaved.confirmThen(() => router.push(href))
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   // Outcome of the ID card actions (issue / renew / update dates).
@@ -444,7 +460,7 @@ function StudentProfileContent() {
   // Master's StudentSponsorModal, which this deep-links to via ?sponsorFor=.
   function handleManageSponsor() {
     if (!student) return
-    router.push(`/student/student-master?sponsorFor=${student.studentGuid}&studentName=${encodeURIComponent(student.studentName)}`)
+    go(`/student/student-master?sponsorFor=${student.studentGuid}&studentName=${encodeURIComponent(student.studentName)}`)
   }
 
   // Refugee status is read-only here — granting/removing lives in Student
@@ -452,7 +468,7 @@ function StudentProfileContent() {
   // opens pre-loaded for this student via ?refugeeFor=).
   function handleManageRefugee() {
     if (!student) return
-    router.push(`/student/student-master?refugeeFor=${student.studentGuid}&studentName=${encodeURIComponent(student.studentName)}`)
+    go(`/student/student-master?refugeeFor=${student.studentGuid}&studentName=${encodeURIComponent(student.studentName)}`)
   }
 
   // Discount is read-only here too — assign/update/cancel lives on Finance's
@@ -463,7 +479,7 @@ function StudentProfileContent() {
     const params = new URLSearchParams({ studentGuid: student.studentGuid, studentName: student.studentName })
     const applicationGuid = detail?.applicationSummary?.applicationGuid
     if (applicationGuid) params.set('applicationGuid', applicationGuid)
-    router.push('/finance/discount-allocation?' + params.toString())
+    go('/finance/discount-allocation?' + params.toString())
   }
 
   return (
@@ -472,13 +488,13 @@ function StudentProfileContent() {
         <div className="pg-hdr">
           <div><div className="pg-title">Student Profile</div><div className="pg-sub">Search a student or navigate from Student Master to view and edit their profile</div></div>
           {cameFromStudentMaster && (
-            <button className="btn btn-neu btn-sm" onClick={() => router.back()}><i className="lni lni-arrow-left"></i> Back to Student Master</button>
+            <button className="btn btn-neu btn-sm" onClick={() => unsaved.confirmThen(() => router.back())}><i className="lni lni-arrow-left"></i> Back to Student Master</button>
           )}
         </div>
 
         <StudentLookup
           onLoad={handleLoad}
-          onClear={handleClear}
+          onClear={() => unsaved.confirmThen(handleClear, 'clear')}
           loaded={!!student}
           hint="Once loaded, all tabs populate at once — including ID card management and credential dispatch."
         />
@@ -552,10 +568,10 @@ function StudentProfileContent() {
                       {/* lni-transfer isn't a real LineIcons 4.0 class (silently renders
                           nothing) — lni-shuffle is what the sidebar leaf uses for this
                           same page, see menu.ts. */}
-                      <button className="btn btn-neu btn-sm" onClick={() => router.push('/student/batch-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-shuffle"></i> Batch Transfer</button>
-                      <button className="btn btn-neu btn-sm" onClick={() => router.push('/student/prog-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-graduation"></i> Prog. Transfer</button>
-                      <button className="btn btn-neu btn-sm" onClick={() => router.push('/student/learning-mode?studentGuid=' + student.studentGuid)}><i className="lni lni-display"></i> Learning Mode</button>
-                      {isDropout && <button className="btn btn-neu btn-sm" onClick={() => router.push('/student/intake-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-calendar"></i> Dropout Rejoin</button>}
+                      <button className="btn btn-neu btn-sm" onClick={() => go('/student/batch-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-shuffle"></i> Batch Transfer</button>
+                      <button className="btn btn-neu btn-sm" onClick={() => go('/student/prog-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-graduation"></i> Prog. Transfer</button>
+                      <button className="btn btn-neu btn-sm" onClick={() => go('/student/learning-mode?studentGuid=' + student.studentGuid)}><i className="lni lni-display"></i> Learning Mode</button>
+                      {isDropout && <button className="btn btn-neu btn-sm" onClick={() => go('/student/intake-transfer?studentGuid=' + student.studentGuid)}><i className="lni lni-calendar"></i> Dropout Rejoin</button>}
                     </ActionMenu>
                   </div>
                 )}
@@ -726,8 +742,18 @@ function StudentProfileContent() {
                   <div className="card sp-card-form">
                     <div className="card-hdr">
                       <div className="card-title"><i className="lni lni-credit-cards"></i> Card Details</div>
-                      <span className={`badge ${currentCard ? 'badge-green' : 'badge-grey'}`}>{currentCard ? 'Issued' : 'Not issued yet'}</span>
+                      {cardLoadFailed
+                        ? <span className="badge badge-red">Status unavailable</span>
+                        : cardLoading
+                          ? <span className="badge badge-grey">Loading…</span>
+                          : <span className={`badge ${currentCard ? 'badge-green' : 'badge-grey'}`}>{currentCard ? 'Issued' : 'Not issued yet'}</span>}
                     </div>
+                    {cardLoadFailed && (
+                      <div className="danger-box" role="alert">
+                        <i className="lni lni-warning" aria-hidden="true"></i>
+                        <span>Couldn&apos;t load this student&apos;s ID card, so it&apos;s unclear whether one has been issued. Issuing is unavailable until the card details load. Reopen the profile to try again.</span>
+                      </div>
+                    )}
                     {/* Photo upload had no field on the real id-cards API (issue/renew
                         only takes studentGuid/joiningDate/expiryDate/remarks/isRenewal)
                         — commented out rather than removed. The preview below falls
@@ -749,11 +775,11 @@ function StudentProfileContent() {
                       <div className="fg"><label className="lbl" htmlFor="sp-card-joining">Joining Date</label><input id="sp-card-joining" className="ctrl" type="date" value={joiningDate} onChange={e => setJoiningDate(e.target.value)} /></div>
                       <div className="fg"><label className="lbl" htmlFor="sp-card-expiry">Expiry Date</label><input id="sp-card-expiry" className="ctrl" type="date" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} /></div>
                     </div>
-                    {!currentCard && (
+                    {cardStatusKnown && !currentCard && (
                       <div className="fg"><label className="lbl" htmlFor="sp-card-remarks">Remarks</label><textarea id="sp-card-remarks" className="ctrl" rows={2} value={cardRemarks} onChange={e => setCardRemarks(e.target.value)} placeholder="Optional — only recorded on first issue" /></div>
                     )}
                     <div className="flex gap-2 sp-card-actions">
-                      {permissions.edit && (
+                      {permissions.edit && cardStatusKnown && (
                         <button
                           className="btn btn-primary btn-sm"
                           onClick={handleIssueCard}
@@ -850,7 +876,7 @@ function StudentProfileContent() {
                       : <IdCardQrImage key={student.studentGuid} studentGuid={student.studentGuid} fallback={<div className="sp-qr-mock">QR code not available</div>} />}
                     <div className="sp-qr-body">
                       <dl className="mp-traits sp-qr-facts">
-                        <div className="mp-trait"><dt><i className="lni lni-checkmark-circle" aria-hidden="true"></i>Card Status</dt><dd>{currentCard ? 'Issued' : 'Not issued yet'}</dd></div>
+                        <div className="mp-trait"><dt><i className="lni lni-checkmark-circle" aria-hidden="true"></i>Card Status</dt><dd>{cardLoadFailed ? 'Status unavailable' : cardLoading ? 'Loading…' : currentCard ? 'Issued' : 'Not issued yet'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-credit-cards" aria-hidden="true"></i>Card No.</dt><dd className="font-mono" title={currentCard?.issueCode || undefined}>{currentCard?.issueCode || '—'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-printer" aria-hidden="true"></i>Printed</dt><dd>{currentCard?.issueDate ? formatDate(currentCard.issueDate) : '—'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-calendar" aria-hidden="true"></i>Expiry</dt><dd>{expiryDate ? formatDate(expiryDate) : '—'}</dd></div>
@@ -964,6 +990,7 @@ function StudentProfileContent() {
       <ChangePhotoModal isOpen={photoModalOpen && !!student} onClose={() => setPhotoModalOpen(false)} onPhoto={handlePhoto} />
       <Toast toast={toast} />
       <ResultPopup result={cardResult} onClose={() => setCardResult(null)} />
+      {unsaved.dialog}
     </>
   )
 }

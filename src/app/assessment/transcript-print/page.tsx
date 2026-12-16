@@ -16,6 +16,7 @@ import {
 } from '@/hooks/assessment/useTranscriptPrint'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
+import { codeName } from '@/lib/codeName'
 
 export default function TranscriptPrintPage() {
   const permissions = usePagePermissions()
@@ -159,7 +160,7 @@ export default function TranscriptPrintPage() {
                 { value: '', label: 'Select Programme' },
                 ...(programs || []).map((p: any) => ({
                   value: p.programGuid,
-                  label: p.programName
+                  label: codeName(p.programCode, p.programName)
                 }))
               ]}
             />

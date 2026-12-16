@@ -162,7 +162,7 @@ export default function VettingPage() {
   const [rejType, setRejType] = useState<VettingApplicantType | ''>('')
   const needPrograms = !!openColFilter?.endsWith('program') || !!(queueProgram || waitProgram || rejProgram)
   const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, needPrograms)
-  const programOptions = programs.map(p => ({ value: p.programGuid, label: p.programName || p.programCode }))
+  const programOptions = programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
   const queueProgramName = programs.find(p => p.programGuid === queueProgram)?.programName ?? ''
 
   function colFilter(key: ColFilterKey, label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, resetPage: () => void, loading = false) {

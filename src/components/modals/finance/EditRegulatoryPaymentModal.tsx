@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { stripLeadingZeros } from '@/lib/errorMessages'
 import { ModalProps } from '../types'
@@ -63,6 +64,15 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, target, category, 
 
   const updatePayment = useUpdateRegulatoryPayment(category)
 
+  // Ask before ✕ / Cancel / browser Back throw away edits. The form is
+  // filled from the payment when it opens, so that's the starting point.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!target && !!applicationGuid,
+    saved: !!savedMsg,
+    snapshot: JSON.stringify({ amount, payDate, pnrNumber, remarks, bankDeposit }),
+    onDiscard: () => onClose(),
+  })
+
   if (!isOpen || !target || !applicationGuid) return null
 
   function handleClose() {
@@ -116,6 +126,7 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, target, category, 
         <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
           <FailurePopup title={`Couldn't Update ${CATEGORY_LABEL[category]} Payment`} subtitle={failure} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -125,7 +136,7 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, target, category, 
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-pencil-alt"></i> Edit {CATEGORY_LABEL[category]} Payment</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div>
           <div className="g2 mb-[14px]">
@@ -172,12 +183,13 @@ export function EditRegulatoryPaymentModal({ isOpen, onClose, target, category, 
           )}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={updatePayment.isPending} onClick={handleSave}>
             <i className="lni lni-checkmark"></i> {updatePayment.isPending ? 'Saving…' : 'Save Changes'}
           </button>
         </div>
       </div>
+      {guard.dialog}
     </div>
   )
 }

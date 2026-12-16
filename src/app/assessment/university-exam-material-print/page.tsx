@@ -23,6 +23,7 @@ import {
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { UE_TYPE, UePrintParams, UeQuestionPrintCourseUnit } from '@/lib/api/assessment/ueMaterialPrint'
 import { UePracticalPrintParams } from '@/lib/api/assessment/uePracticalPrint'
+import { codeName } from '@/lib/codeName'
 
 type EffectiveType = 'Theory' | 'Practical' | 'Project'
 
@@ -348,7 +349,7 @@ export default function UniversityExamMaterialPrintPage() {
               disabled={programsLoading}
               options={(programs ?? []).map((p: any) => ({
                 value: p.programGuid,
-                label: p.programName,
+                label: codeName(p.programCode, p.programName),
               }))}
             />
           </div>

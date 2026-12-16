@@ -27,6 +27,8 @@ import {
 } from '@/hooks/assessment/useResitQuestionPrint'
 import type { ResitScheduledCourseUnitOption } from '@/lib/api/assessment/resitQuestionPrint'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { codeName } from '@/lib/codeName'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 
 type EffectiveType = 'Theory' | 'Practical'
 
@@ -129,14 +131,18 @@ function ResitQuestionPrintContent() {
   const selectedSemesterGuid = selectedUnit?.semesterGuid ?? selection.semesterGuid
   const selectedCourseUnitGuid = selectedUnit?.courseUnitGuid ?? ''
 
+  // The scheduled units carry only the programme name; the code comes from
+  // the shared programme dropdown list.
+  const { data: allPrograms = [] } = useProgramDropdown()
   const programOptions = useMemo(() => {
-    const distinct = new Map<string, { programGuid: string; programName: string }>()
+    const codes = new Map(allPrograms.map(p => [p.programGuid.toLowerCase(), p.programCode]))
+    const distinct = new Map<string, { programGuid: string; programName: string; programCode: string | null }>()
     for (const unit of scheduledUnits) {
       const key = unit.programGuid.toLowerCase()
-      if (!distinct.has(key)) distinct.set(key, { programGuid: unit.programGuid, programName: unit.programName })
+      if (!distinct.has(key)) distinct.set(key, { programGuid: unit.programGuid, programName: unit.programName, programCode: codes.get(key) ?? null })
     }
     return Array.from(distinct.values())
-  }, [scheduledUnits])
+  }, [scheduledUnits, allPrograms])
 
   const semesterOptions = useMemo(() => {
     const distinct = new Map<string, { semesterGuid: string; semesterName: string }>()
@@ -552,7 +558,7 @@ function ResitQuestionPrintContent() {
               disabled={scheduledUnitsQuery.isLoading || scheduledUnitsQuery.isError}
               options={programOptions.map(p => ({
                 value: p.programGuid,
-                label: p.programName,
+                label: codeName(p.programCode, p.programName),
               }))}
             />
           </div>

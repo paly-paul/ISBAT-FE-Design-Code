@@ -13,6 +13,8 @@ import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { useAdmissionBatchDropdown } from '@/hooks/academic/useBatches'
 import { useCountriesForPicker } from '@/hooks/config/useCountries'
 import { useFeeStructureDropdown } from '@/hooks/academic/useProgramFeeStructure'
+import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { codeName } from '@/lib/codeName'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { sanitizePhoneInput, sanitizeNameInput } from '@/lib/errorMessages'
 import { consumeFilingPrefill } from '@/lib/filingHandoff'
@@ -592,8 +594,11 @@ export default function FilingPage() {
 
   // Programme is locked to the application's own, so its one option is labelled
   // from the by-payment detail (or the search result until that loads).
-  const programLabel = (applicationDetail?.programGuid === programGuid ? applicationDetail?.programName : null)
-    || selectedApplication?.programName || 'Selected Programme'
+  // Neither carries the programme code; it comes from the shared programme list.
+  const { data: allPrograms = [] } = useProgramDropdown()
+  const programCode = allPrograms.find(p => p.programGuid.toLowerCase() === programGuid.toLowerCase())?.programCode
+  const programLabel = codeName(programCode, (applicationDetail?.programGuid === programGuid ? applicationDetail?.programName : null)
+    || selectedApplication?.programName) || 'Selected Programme'
   const programOptions = programGuid ? [{ value: programGuid, label: programLabel }] : []
 
   // The application's own batch, when it isn't in the current-intake list.

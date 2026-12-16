@@ -96,9 +96,14 @@ function SessionKeepAlive() {
 // poll below covers that gap without turning into a permanent interval —
 // this is polling local sessionStorage, not the network, and stops the
 // instant identity shows up (or after a few seconds regardless).
+// Public QR verification pages (see components/verify/PublicVerify).
+function isPublicVerifyPath(pathname: string): boolean {
+  return /^\/verify-(transcript|transcript-marks|hallticket)(\/|$)/.test(pathname) || /verification\.aspx\/?$/i.test(pathname)
+}
+
 function NotificationsBridge() {
   const pathname = usePathname()
-  const isPublicRoute = pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/id-card/')
+  const isPublicRoute = pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/id-card/') || isPublicVerifyPath(pathname)
   const [identityTick, setIdentityTick] = useState(0)
   const enabled = !isPublicRoute && !!getSessionIdentity()
 

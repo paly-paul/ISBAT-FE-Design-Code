@@ -266,9 +266,14 @@ function StudentMasterContent() {
   // admission intake).
   const cascadeOptions = isMultiCombo ? multi.options : mergeStudentFilterOptions([singleQuery.data])
   const { data: allPrograms = [] } = useProgramDropdown()
+  // The intake cascade returns only a label, so its programmes take their
+  // code from the programme list already loaded here.
   const programOptions = colFilters.academicIntake.length
-    ? cascadeOptions.programs
-    : allPrograms.map(p => ({ value: p.programGuid, label: p.programName.trim() }))
+    ? cascadeOptions.programs.map(o => {
+        const p = allPrograms.find(x => x.programGuid === o.value)
+        return p ? { value: o.value, label: codeName(p.programCode, p.programName) || o.label } : o
+      })
+    : allPrograms.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
   const joinedIntakeOptions = [
     ...(colFilters.academicIntake.length
       ? cascadeOptions.joinedIntakes

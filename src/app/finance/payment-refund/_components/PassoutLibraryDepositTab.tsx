@@ -25,6 +25,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { AuthError } from '@/lib/api/client'
 import { fmtAmt, RefundStudentCard, todayYmd } from './shared'
 import { mockBulkRefund, mockCreateRefund, mockGetPassoutStudentByGuid, mockSearchPassout } from './mockData'
+import { codeName } from '@/lib/codeName'
 
 // Category 2 — students with RegStatus = Passout, refunding a Library
 // Deposit paid through either/both of two genuinely different backend
@@ -302,7 +303,7 @@ export function PassoutLibraryDepositTab({ permissionsCreate, useMock = false }:
   }
 
   const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode) }))
-  const programOptions = pinSelected(programs.map(p => ({ value: p.programGuid, label: p.programName })), programGuid, selectedLabels.program)
+  const programOptions = pinSelected(programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })), programGuid, selectedLabels.program)
   const batchOptions = pinSelected(batches.map(b => ({ value: b.batchGuid, label: b.batchCode })), batchGuid, selectedLabels.batch)
   const campusOptions = campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))
 

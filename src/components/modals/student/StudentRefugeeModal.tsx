@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ModalProps } from '../types'
@@ -72,6 +73,16 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
     setFailure(null)
   }, [isOpen])
 
+  // Ask before ✕ / Close / Cancel / browser Back throw away the form. Edit
+  // prefills it, so the starting values are taken again on Edit and Cancel.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!studentGuid,
+    ready: !isLoading,
+    resetKey: editing ? 'edit' : 'view',
+    snapshot: JSON.stringify({ countryGuid, refugeeId, remarks, doc: docFile ? `${docFile.name}:${docFile.size}` : null }),
+    onDiscard: () => onClose(),
+  })
+
   if (!isOpen || !studentGuid) return null
 
   // Assign/edit only raise a request, so they continue to the approval page
@@ -80,13 +91,17 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
   // straight to Fee Structure Transfer. `notice` carries the success message
   // across — the toast here would unmount with this page.
   function goToApproval(guid: string, notice: 'submitted' | 'updated') {
-    onClose()
-    router.push(`/student/refugee-approval?studentGuid=${encodeURIComponent(guid)}&notice=${notice}`)
+    guard.leaveNow(() => {
+      onClose()
+      router.push(`/student/refugee-approval?studentGuid=${encodeURIComponent(guid)}&notice=${notice}`)
+    })
   }
 
   function goToFeeTransfer(guid: string) {
-    onClose()
-    router.push(`/student/fee-structure-transfer?studentGuid=${encodeURIComponent(guid)}&notice=refugee-removed`)
+    guard.leaveNow(() => {
+      onClose()
+      router.push(`/student/fee-structure-transfer?studentGuid=${encodeURIComponent(guid)}&notice=refugee-removed`)
+    })
   }
 
   function startEdit() {
@@ -143,6 +158,7 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
         <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
           <FailurePopup title={failure.title} subtitle={failure.msg} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -151,7 +167,7 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
     <>
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
-        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-shield"></i> Refugee Status</div><button className="modal-close" onClick={onClose}>✕</button></div>
+        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-shield"></i> Refugee Status</div><button className="modal-close" onClick={guard.requestClose}>✕</button></div>
         <div>
           {studentName && <div className="fg"><label className="lbl">Student</label><input className="ctrl" readOnly value={studentName} /></div>}
 
@@ -208,8 +224,8 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
         </div>
         <div className="modal-footer">
           {editing
-            ? <button className="btn btn-neu" onClick={() => { setEditing(false); setErrors({}) }} disabled={saving}>Cancel</button>
-            : <button className="btn btn-neu" onClick={onClose}>Close</button>}
+            ? <button className="btn btn-neu" onClick={() => guard.confirmThen(() => { setEditing(false); setErrors({}) }, 'close')} disabled={saving}>Cancel</button>
+            : <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>}
           {!isLoading && (
             refugeeDetail && !editing ? (
               <>
@@ -252,6 +268,7 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
         </div>
       </div>
     )}
+    {guard.dialog}
     </>
   )
 }

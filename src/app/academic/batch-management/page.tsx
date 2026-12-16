@@ -179,7 +179,7 @@ export default function Page() {
     const person = (e: { employeeGuid: string; employeeName: string | null }) => ({ value: e.employeeGuid, label: e.employeeName?.trim() || 'Unknown' })
     return {
       batchCode: o.batchCodes.map(c => ({ value: c, label: c })),
-      programme: uniqueLabels(o.programs.map(p => ({ value: p.programGuid, label: p.programName?.trim() || p.programCode || 'Unnamed programme' }))),
+      programme: uniqueLabels(o.programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) || 'Unnamed programme' }))),
       semester: o.semesters.map(s => ({ value: String(s.semCode), label: s.semesterName?.trim() || semesterLabelFromCode(s.semCode) })),
       stream: uniqueLabels(o.streams.map(s => ({ value: s.streamGuid, label: s.streamName?.trim() || 'Unnamed' }))),
       batchTime: uniqueLabels(o.batchTimes.map(t => ({ value: t.batchTimeGuid, label: t.batchTimeName?.trim() || t.batchTimeCode || 'Unnamed' }))),

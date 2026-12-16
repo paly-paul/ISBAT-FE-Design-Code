@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
@@ -297,6 +298,14 @@ export default function NcheGuildPaymentPage() {
     setErrors({})
   }
 
+  // "Discard changes?" for the payment form: New Search, the browser Back
+  // button and the app's links.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!selectedApplicationGuid,
+    resetKey: `${selectedApplicationGuid ?? ''}|${category}`,
+    snapshot: JSON.stringify({ amount, payDate, pnrNumber, remarks, bankDeposit }),
+  })
+
   function switchCategory(next: PaymentCategory) {
     if (next === category) return
     setCategory(next)
@@ -428,7 +437,7 @@ export default function NcheGuildPaymentPage() {
                 <i className="lni lni-folder"></i> Payment History
               </button>
             )}
-            {selectedApplicationGuid && <button className="btn btn-neu btn-sm" onClick={handleClear}><i className="lni lni-reload"></i> New Search</button>}
+            {selectedApplicationGuid && <button className="btn btn-neu btn-sm" onClick={() => guard.confirmThen(handleClear, 'clear')}><i className="lni lni-reload"></i> New Search</button>}
           </div>
         </div>
 
@@ -835,6 +844,7 @@ export default function NcheGuildPaymentPage() {
 
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }

@@ -68,10 +68,12 @@ export function useUnsavedChangesGuard({
   const backGuard = useBackNavigationGuard(dirty)
 
   // Runs `run` at once, or after "Discard" when there is unsaved input.
-  // A run that leaves the page (router.push) first drops the Back guard's
-  // extra history entry, so Back from the next page doesn't land here twice.
+  // The Back guard's extra history entry is dropped first, so a run that
+  // changes the URL (router.push / replace) can't be undone by that entry's
+  // removal landing after it, and Back from the next page doesn't land here
+  // twice.
   function confirmThen(run: () => void, action: DiscardAction = 'leave') {
-    const go = action === 'leave' || action === 'signout' ? () => backGuard.release(run) : run
+    const go = () => backGuard.release(run)
     if (dirty) setPending({ action, run: go })
     else go()
   }
@@ -88,11 +90,18 @@ export function useUnsavedChangesGuard({
     confirmThen(() => onDiscard?.(), 'close')
   }
 
+  // Leaves without asking, for a save that goes on to another page
+  // (onSuccess → router.push): drops the Back guard's extra history entry
+  // first, so that removal can't land after the new page and bounce back.
+  function leaveNow(run: () => void) {
+    backGuard.release(run)
+  }
+
   const dialog: ReactNode = pending ? (
     <UnsavedChangesDialog open action={pending.action} onStay={() => setPending(null)} onLeave={() => { setPending(null); pending.run() }} />
   ) : (
     <UnsavedChangesDialog open={backGuard.confirmOpen} onStay={backGuard.stay} onLeave={backGuard.leave} />
   )
 
-  return { dirty, requestClose, confirmThen, dialog }
+  return { dirty, requestClose, confirmThen, leaveNow, dialog }
 }

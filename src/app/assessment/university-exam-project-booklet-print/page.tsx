@@ -6,6 +6,7 @@ import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
+import { codeName } from '@/lib/codeName'
 import {
   useUePracticalPrintPrograms as useUeProjectPrintPrograms,
   useUePracticalPrintSemesters as useUeProjectPrintSemesters,
@@ -244,7 +245,7 @@ export default function UniversityExamProjectBookletPrintPage() {
               disabled={programsLoading}
               options={(programs ?? []).map((pr: any) => ({
                 value: pr.programGuid,
-                label: pr.programName,
+                label: codeName(pr.programCode, pr.programName),
               }))}
             />
           </div>
