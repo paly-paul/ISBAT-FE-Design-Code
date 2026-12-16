@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
@@ -15,6 +16,15 @@ export function EnquiryFormModal({ isOpen, onClose }: ModalProps) {
   const [form, setForm]     = useState(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved]   = useState(false)
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: true,
+    snapshot: JSON.stringify({ ...form }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -48,11 +58,12 @@ export function EnquiryFormModal({ isOpen, onClose }: ModalProps) {
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-notepad"></i> New Enquiry &mdash; Information Desk</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="g2 mb-4">
@@ -126,12 +137,14 @@ export function EnquiryFormModal({ isOpen, onClose }: ModalProps) {
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={handleClose}>Cancel</button>
+          <button className="btn" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" onClick={() => { if (validate()) setSaved(true) }}>
             <i className="lni lni-save"></i> Save Enquiry
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

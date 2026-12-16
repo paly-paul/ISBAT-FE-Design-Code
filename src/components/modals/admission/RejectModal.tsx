@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
@@ -29,6 +30,15 @@ export function RejectModal({ isOpen, onClose, showToast, applicationGuid, vetAp
   const [errors, setErrors]   = useState<Record<string, string>>({})
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: true,
+    snapshot: JSON.stringify({ reason, remarks }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -76,20 +86,24 @@ export function RejectModal({ isOpen, onClose, showToast, applicationGuid, vetAp
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Couldn't Reject Application" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-ban"></i> Reject Application</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="danger-box mb-3">
@@ -117,12 +131,14 @@ export function RejectModal({ isOpen, onClose, showToast, applicationGuid, vetAp
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={handleClose}>Cancel</button>
+          <button className="btn" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-danger" disabled={vetApplication.isPending} onClick={handleConfirm}>
             <i className="lni lni-trash-can"></i> {vetApplication.isPending ? 'Rejecting…' : 'Confirm Rejection'}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

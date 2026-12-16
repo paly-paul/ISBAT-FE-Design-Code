@@ -6,6 +6,7 @@ import { useMenu } from '@/hooks/users/useMenu'
 import { MenuNode, isRouteAllowed } from '@/lib/api/users/menu'
 import { canonicalPath } from '@/lib/menuRoutes'
 import { endNavPending, startNavPending } from '@/lib/navPending'
+import { guardLeave, hasLeaveGuard } from '@/lib/leaveGuard'
 
 export type RailId = 'student' | 'finance' | 'academic' | 'admission' | 'employee' | 'attendance' | 'assessment' | 'analytics' | 'configuration'
 
@@ -264,6 +265,13 @@ export function Sidebar({ panelOpen, setPanelOpen, currentPage, collapsedSection
         prefetch={false}
         onMouseEnter={() => router.prefetch(href)}
         onFocus={() => router.prefetch(href)}
+        // A form with unsaved input asks first ("Discard changes?"). Clicks
+        // that open a new tab, and the page you're already on, never ask.
+        onClick={e => {
+          if (active || !hasLeaveGuard() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          guardLeave(() => router.push(href))
+        }}
         className={`sb-item${active ? ' active' : ''}`}
       >
         <span className="sb-icon"><i className={iconClass}></i></span>

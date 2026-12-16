@@ -342,39 +342,6 @@ function ProgramView({ guid, go }: { guid: string; go: Go }) {
         </div>
       </div>
 
-      <SectionCard title="Fee codes" note={plural(p.feeCodes.length, 'fee code')}>
-        {p.feeCodes.length === 0 ? <EmptyLine>No fee codes are set up for this program.</EmptyLine> : (
-          <ScrollTable className="no-sticky-col se-tbl se-tbl-md" hideArrows>
-            <table>
-              <thead>
-                <tr>
-                  <th style={{ width: '30%' }}>Fee code</th>
-                  <th style={{ width: '40%' }}>Description</th>
-                  <th style={{ width: '15%' }}>Student type</th>
-                  <th style={{ width: '15%' }}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.feeCodes.map(f => (
-                  <tr key={f.feeHdGuid}>
-                    <td className="font-mono">{dash(f.feeCode)}</td>
-                    <td>{dash(f.feeDescription)}</td>
-                    <td>{f.isLocal ? 'Local' : 'Foreign'}</td>
-                    <td><span className={f.isActive ? 'badge badge-green' : 'badge badge-grey'}>{f.isActive ? 'Active' : 'Inactive'}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollTable>
-        )}
-      </SectionCard>
-
-      <SectionCard title="Current intake batches" note={plural(p.currentIntakeBatches.length, 'batch', 'batches')}>
-        {p.currentIntakeBatches.length === 0
-          ? <EmptyLine>No batches of this program are running in the current intake.</EmptyLine>
-          : <BatchesTable batches={p.currentIntakeBatches} go={go} />}
-      </SectionCard>
-
       {p.semesters.length > 0 && (
         <div role="group" aria-label="Semester filter" className="flex flex-wrap gap-2">
           <button type="button" className="se-step" aria-pressed={active === 'all'} onClick={() => setStep('all')}>
@@ -424,6 +391,39 @@ function ProgramView({ guid, go }: { guid: string; go: Go }) {
           )}
         </SectionCard>
       ))}
+
+      <SectionCard title="Current intake batches" note={plural(p.currentIntakeBatches.length, 'batch', 'batches')}>
+        {p.currentIntakeBatches.length === 0
+          ? <EmptyLine>No batches of this program are running in the current intake.</EmptyLine>
+          : <BatchesTable batches={p.currentIntakeBatches} go={go} />}
+      </SectionCard>
+
+      <SectionCard title="Fee codes" note={plural(p.feeCodes.length, 'fee code')}>
+        {p.feeCodes.length === 0 ? <EmptyLine>No fee codes are set up for this program.</EmptyLine> : (
+          <ScrollTable className="no-sticky-col se-tbl se-tbl-md" hideArrows>
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: '30%' }}>Fee code</th>
+                  <th style={{ width: '40%' }}>Description</th>
+                  <th style={{ width: '15%' }}>Student type</th>
+                  <th style={{ width: '15%' }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.feeCodes.map(f => (
+                  <tr key={f.feeHdGuid}>
+                    <td className="font-mono">{dash(f.feeCode)}</td>
+                    <td>{dash(f.feeDescription)}</td>
+                    <td>{f.isLocal ? 'Local' : 'Foreign'}</td>
+                    <td><span className={f.isActive ? 'badge badge-green' : 'badge badge-grey'}>{f.isActive ? 'Active' : 'Inactive'}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+        )}
+      </SectionCard>
     </>
   )
 }

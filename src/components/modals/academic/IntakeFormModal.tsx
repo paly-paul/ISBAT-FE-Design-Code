@@ -9,8 +9,7 @@ import { AuthError } from '@/lib/api/client'
 import { CreateIntakeInput } from '@/lib/api/academic/intake'
 import { useIntake } from '@/hooks/academic/useIntakes'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
-import { useBackNavigationGuard } from '@/hooks/useBackNavigationGuard'
-import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 // Create and Edit share this form now — same fields, same calendar UI.
 //
@@ -232,10 +231,6 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
   const [calendarEntries, setCalendarEntries] = useState<CalendarEntryForm[]>([])
   const [activeIdx, setActiveIdx] = useState(0)
 
-  // Snapshot of the form right after it's filled, for the unsaved-input check.
-  const [baseline, setBaseline] = useState<string | null>(null)
-  const [baselinePending, setBaselinePending] = useState(false)
-
   // The API returns full datetime values, so the form strips the time portion for date fields.
   function toDateInputValue(value: string | null | undefined): string {
     if (!value) return ''
@@ -302,28 +297,21 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
       setActiveIdx(0)
       setErrors({})
     }
-    setBaselinePending(isEdit ? !!intake : true)
   }, [isOpen, isEdit, intake])
 
-  // Unsaved-input check for the Back-button guard: the form's values now,
-  // against a snapshot taken right after it was filled (blank for New, the
-  // record for Edit).
-  const formSnapshot = JSON.stringify({
-    description, financialYear, examYear, examMonth, intakeSeq, currentIntake, currentAdmissionIntake,
-    lastDateForReRegistration, grievanceStartDate, grievanceEndDate,
-    calendar: calendarEntries.map(({ id: _id, ...dates }) => dates),
+  // Ask before ✕ / Cancel / browser Back throw away changes: the form's values
+  // now against how it opened (blank for New, the record for Edit).
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!intake : true,
+    snapshot: JSON.stringify({
+      description, financialYear, examYear, examMonth, intakeSeq, currentIntake, currentAdmissionIntake,
+      lastDateForReRegistration, grievanceStartDate, grievanceEndDate,
+      calendar: calendarEntries.map(({ id: _id, ...dates }) => dates),
+    }),
+    onDiscard: () => handleClose(),
   })
-  useEffect(() => {
-    if (!baselinePending) return
-    setBaseline(formSnapshot)
-    setBaselinePending(false)
-  }, [baselinePending, formSnapshot])
-  useEffect(() => {
-    if (!isOpen) setBaseline(null)
-  }, [isOpen])
-  const hasUnsavedInput = isOpen && !saved && !baselinePending && baseline !== null && formSnapshot !== baseline
-  const backGuard = useBackNavigationGuard(hasUnsavedInput)
-  const unsavedDialog = <UnsavedChangesDialog open={backGuard.confirmOpen} onStay={backGuard.stay} onLeave={backGuard.leave} />
 
   // Intake Code is derived, not typed — (Financial Year * 10) + Intake
   // sequence number, e.g. Financial Year 2025, Spring (sequence 1) ->
@@ -619,7 +607,7 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
             <FailurePopup title={isEdit ? "Couldn't Update Intake" : "Couldn't Create Intake"} subtitle={failure} onClose={() => setFailure(null)} />
           </div>
         </div>
-        {unsavedDialog}
+        {guard.dialog}
       </>
     )
   }
@@ -708,7 +696,7 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
           <div className="modal-title">
             <i className={`lni ${isEdit ? 'lni-pencil' : 'lni-calendar'}`}></i> {isEdit ? <>Edit Intake — <span className="font-mono">{intake!.intakeCode}</span></> : 'Create New Intake'}
           </div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         <div className="prog-steps">
@@ -984,7 +972,7 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
         })()}
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <span className="flex-1"></span>
           {step === 2 && (
             <button className="btn btn-neu" onClick={() => setStep(1)}>
@@ -1004,7 +992,7 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
         </div>
       </div>
     </div>
-    {unsavedDialog}
+    {guard.dialog}
     </>
   )
 }

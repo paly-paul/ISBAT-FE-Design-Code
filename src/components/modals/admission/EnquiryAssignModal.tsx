@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useMemo, useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
@@ -100,6 +101,15 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
     setErrors({})
   }, [isOpen, enquiry])
 
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !!enquiry,
+    snapshot: JSON.stringify({ advisorGuid, programGuid, campusGuid, gender }),
+    onDiscard: () => handleClose(),
+  })
+
   if (!isOpen) return null
 
   function handleClose() { setSaved(false); setFailure(null); setErrors({}); onClose() }
@@ -156,11 +166,14 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Couldn't Update Enquiry" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
@@ -195,6 +208,7 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
   }
 
   return (
+    <>
     <div className="modal-overlay open" id="enquiry-assign-modal">
       {/* modal-flex + modal-scroll, not a directly-scrolling plain .modal —
           the base .modal class carries both border-radius and its own
@@ -214,7 +228,7 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
       <div className="modal modal-md modal-flex" style={{ height: 'auto' }} onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-eye"></i> Enquiry Details — {enquiry.enquiryCode}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         {/* A disabled fieldset disables every control inside it at once. */}
@@ -279,7 +293,7 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
         <div className="modal-footer">
           {canAssign ? (
             <>
-              <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+              <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
               <button className="btn btn-primary" disabled={updateEnquiry.isPending} onClick={handleSubmit}>
                 <i className="lni lni-checkmark"></i> {updateEnquiry.isPending ? 'Saving…' : 'Save Assignment'}
               </button>
@@ -287,11 +301,13 @@ export function EnquiryAssignModal({ isOpen, onClose, showToast, enquiryGuid, up
           ) : (
             <>
               <span className="text-sm text-g500 mr-auto"><i className="lni lni-eye" aria-hidden="true"></i> View only. You don&apos;t have permission to assign enquiries.</span>
-              <button className="btn btn-neu" onClick={handleClose}>Close</button>
+              <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>
             </>
           )}
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

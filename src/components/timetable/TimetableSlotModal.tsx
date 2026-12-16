@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { useAvailableRooms, useCreateTimetable, useUpdateTimetable, TimeSlotDropdownItem } from '@/hooks/academic/useTimetable'
@@ -115,6 +116,15 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
     .map(d => ({ value: d.weekDayGuid, label: d.dayName })), [days, allowed])
   const slotOptions = slots.map(s => ({ value: s.timeSlotGuid, label: `${slotName(s)} · ${slotRange(s.startTime, s.endTime, true)}` }))
 
+  // Ask before ✕ / Cancel / browser Back throw away changes to the slot.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!state,
+    saved: !!savedMsg,
+    ready: !!state,
+    snapshot: JSON.stringify({ weekDayGuid, timeSlotGuid, roomGuid, url }),
+    onDiscard: onClose,
+  })
+
   if (!state) return null
 
   const pax = state.batches.reduce((n, b) => n + b.studentCount, 0)
@@ -178,6 +188,7 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
         : typedRooms.length === 0 ? 'No rooms of this type free' : '— Select room —'
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal" style={{ maxWidth: 640 }} role="dialog" aria-modal="true" aria-labelledby="tt-slot-title">
         <div className="modal-hdr modal-hdr-blue">
@@ -192,7 +203,7 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
               </div>
             </div>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><i className="lni lni-close"></i></button>
+          <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         <div style={{ padding: 20 }}>
@@ -307,7 +318,7 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
         <div className="modal-footer" style={{ justifyContent: 'space-between', background: 'var(--g100)' }}>
           <div className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Shift rule: {state.batchTimeName} · {shiftHint(state.batchTimeName)}</div>
           <div className="flex gap-2">
-            <button type="button" className="btn btn-neu btn-sm" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="button" className="btn btn-neu btn-sm" onClick={guard.requestClose} disabled={saving}>Cancel</button>
             <button type="button" className="btn btn-primary btn-sm" onClick={handleSave} disabled={!canSave}>
               <i className="lni lni-checkmark-circle"></i> {saving ? 'Saving…' : state.mode === 'edit' ? 'Update Schedule' : 'Confirm Schedule'}
             </button>
@@ -315,5 +326,7 @@ export function TimetableSlotModal({ state, onClose, intakeGuid, term, days, slo
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }
