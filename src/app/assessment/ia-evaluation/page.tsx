@@ -5,6 +5,7 @@ import { codeName } from '@/lib/codeName'
 import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
+import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
@@ -119,22 +120,30 @@ export default function IaEvaluationPage() {
     }))
   }, [intakesData])
 
-  // ── 2. Dashboard Data Hooks ───────────────────────────────────────────────
+  // ── 2. Dashboard Data Hooks (paged, max 10 rows per page) ─────────────────
+  const IA_PAGE_SIZE = 10
+  const [pendingPage, setPendingPage] = useState(1)
+  const [evaluatedPage, setEvaluatedPage] = useState(1)
+
   const {
-    data: pendingUnitsData,
+    data: pendingUnitsRes,
     isLoading: isPendingLoading,
     isFetching: isPendingFetching,
     error: pendingError,
-  } = usePendingEvaluations(selectedIntakeGuid, Boolean(selectedIntakeGuid))
-  const pendingUnits = pendingUnitsData ?? EMPTY_ARRAY
+  } = usePendingEvaluations(selectedIntakeGuid, pendingPage, IA_PAGE_SIZE, Boolean(selectedIntakeGuid))
+  const pendingUnits = pendingUnitsRes?.items ?? EMPTY_ARRAY
+  const pendingTotalCount = pendingUnitsRes?.totalCount ?? 0
+  const pendingTotalPages = Math.max(1, Math.ceil(pendingTotalCount / IA_PAGE_SIZE))
 
   const {
-    data: evaluatedUnitsData,
+    data: evaluatedUnitsRes,
     isLoading: isEvaluatedLoading,
     isFetching: isEvaluatedFetching,
     error: evaluatedError,
-  } = useEvaluatedList(selectedIntakeGuid, Boolean(selectedIntakeGuid))
-  const evaluatedUnits = evaluatedUnitsData ?? EMPTY_ARRAY
+  } = useEvaluatedList(selectedIntakeGuid, evaluatedPage, IA_PAGE_SIZE, Boolean(selectedIntakeGuid))
+  const evaluatedUnits = evaluatedUnitsRes?.items ?? EMPTY_ARRAY
+  const evaluatedTotalCount = evaluatedUnitsRes?.totalCount ?? 0
+  const evaluatedTotalPages = Math.max(1, Math.ceil(evaluatedTotalCount / IA_PAGE_SIZE))
 
   // Assessment Category Filter (Dashboard)
   const [categoryFilters, setCategoryFilters] = useState<string[]>([])
@@ -658,7 +667,11 @@ export default function IaEvaluationPage() {
                 <SearchSelect
                   options={intakeOptions}
                   value={selectedIntakeGuid}
-                  onChange={setSelectedIntakeGuid}
+                  onChange={val => {
+                    setSelectedIntakeGuid(val)
+                    setPendingPage(1)
+                    setEvaluatedPage(1)
+                  }}
                   placeholder={isIntakesLoading ? 'Loading intakes...' : 'Select intake'}
                   className="w-full text-xs"
                 />
@@ -719,7 +732,7 @@ export default function IaEvaluationPage() {
                         : 'bg-slate-200 text-slate-700'
                     }`}
                   >
-                    {filteredPendingUnits.length}
+                    {categoryFilters.length > 0 || dashboardSearch.trim() ? filteredPendingUnits.length : pendingTotalCount}
                   </span>
                 </button>
 
@@ -741,7 +754,7 @@ export default function IaEvaluationPage() {
                         : 'bg-slate-200 text-slate-700'
                     }`}
                   >
-                    {filteredEvaluatedUnits.length}
+                    {categoryFilters.length > 0 || dashboardSearch.trim() ? filteredEvaluatedUnits.length : evaluatedTotalCount}
                   </span>
                 </button>
               </div>
@@ -821,7 +834,7 @@ export default function IaEvaluationPage() {
                             onClick={() => handleOpenCourseworkRoster(u)}
                             className="hover:bg-blue-50/50 cursor-pointer transition-colors group"
                           >
-                            <td className="p-3 text-center text-slate-400 font-mono">{idx + 1}</td>
+                            <td className="p-3 text-center text-slate-400 font-mono">{(pendingPage - 1) * IA_PAGE_SIZE + idx + 1}</td>
                             <td className="p-3">
                               <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                 {u.unitCode || '—'}
@@ -899,7 +912,7 @@ export default function IaEvaluationPage() {
                           onClick={() => handleOpenCourseworkRoster(u)}
                           className="hover:bg-emerald-50/40 cursor-pointer transition-colors group"
                         >
-                          <td className="p-3 text-center text-slate-400 font-mono">{idx + 1}</td>
+                          <td className="p-3 text-center text-slate-400 font-mono">{(evaluatedPage - 1) * IA_PAGE_SIZE + idx + 1}</td>
                           <td className="p-3">
                             <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                               {u.unitCode || '—'}
@@ -952,6 +965,25 @@ export default function IaEvaluationPage() {
                   </tbody>
                 </table>
               </ScrollTable>
+              <div className="px-4 pb-4">
+                {dashboardTab === 'pending' ? (
+                  <Pagination
+                    page={Math.min(pendingPage, pendingTotalPages)}
+                    totalPages={pendingTotalPages}
+                    totalCount={pendingTotalCount}
+                    itemLabel="units"
+                    onPageChange={setPendingPage}
+                  />
+                ) : (
+                  <Pagination
+                    page={Math.min(evaluatedPage, evaluatedTotalPages)}
+                    totalPages={evaluatedTotalPages}
+                    totalCount={evaluatedTotalCount}
+                    itemLabel="units"
+                    onPageChange={setEvaluatedPage}
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>

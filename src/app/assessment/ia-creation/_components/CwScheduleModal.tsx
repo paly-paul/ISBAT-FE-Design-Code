@@ -9,6 +9,7 @@ import { useIaCwSchedule, useUpdateIaCwSchedule } from '@/hooks/assessment/useIa
 import { useExamRulesDropdown } from '@/hooks/assessment/useExamRules'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ExamRuleLookupModal } from './ExamRuleLookupModal'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
@@ -176,6 +177,24 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
     await persistSchedule()
   }
 
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isOpen && !isLoading,
+    resetKey: courseworkGuid ?? '',
+    snapshot: JSON.stringify({
+      startDate,
+      startTime,
+      endDate,
+      endTime,
+      maxMark,
+      courseworkType,
+      publishStatus,
+      examRuleGuid,
+    }),
+    onDiscard: onClose,
+  })
+
   if (!isOpen) return null
 
   if (saved) {
@@ -189,6 +208,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md" style={{ maxWidth: '610px', borderRadius: '12px', height: 'auto', maxHeight: '90vh', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
         {/* Header */}
@@ -196,7 +216,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
           <div className="modal-title text-white font-medium text-base" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="lni lni-calendar" style={{ fontSize: '18px' }}></i> Schedule Coursework
           </div>
-          <button className="modal-close text-white hover:text-white/80 transition-colors" onClick={onClose} style={{ marginLeft: 'auto', background: 'transparent', border: 'none', cursor: 'pointer' }}>
+          <button className="modal-close text-white hover:text-white/80 transition-colors" onClick={guard.requestClose} style={{ marginLeft: 'auto', background: 'transparent', border: 'none', cursor: 'pointer' }}>
             <i className="lni lni-close" style={{ fontSize: '18px' }}></i>
           </button>
         </div>
@@ -362,7 +382,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
                 </div>
               )}
               <div className="flex justify-end gap-3">
-                <button className="btn btn-neu" onClick={onClose} disabled={updateMut.isPending}>
+                <button className="btn btn-neu" onClick={guard.requestClose} disabled={updateMut.isPending}>
                   Cancel
                 </button>
                 {(permissions.add || permissions.edit) && (
@@ -402,5 +422,7 @@ export function CwScheduleModal({ isOpen, onClose, courseworkGuid }: CwScheduleM
         isSubmitting={updateMut.isPending}
       />
     </div>
+    {guard.dialog}
+    </>
   )
 }

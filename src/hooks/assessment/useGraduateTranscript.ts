@@ -3,6 +3,7 @@ import {
   getGraduateTranscriptPending,
   getHecGraduateTranscriptPending,
   GraduateTranscriptPendingRow,
+  PagedGraduateTranscriptPendingResult,
   generateGraduateTranscripts,
   getHecIntakesDropdown,
   getHecProgramsDropdown,
@@ -45,14 +46,17 @@ export function useGraduateTranscriptPending(
   filterGuid?: string | null,
   enabled = true,
   isHec = false,
+  page = 1,
+  pageSize = 10,
 ) {
   return useQuery({
-    queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid],
+    queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid, page, pageSize],
     queryFn: () =>
       isHec
-        ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined)
-        : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined),
+        ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined, page, pageSize)
+        : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined, page, pageSize),
     enabled: enabled && !!academicIntakeGuid,
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 5 // 5 minutes
   })
 }
@@ -62,33 +66,44 @@ export function useGraduateTranscriptPendingMulti(
   filterGuids: string[],
   enabled: boolean,
   isHec = false,
+  page = 1,
+  pageSize = 10,
 ) {
   const validEnabled = enabled && !!academicIntakeGuid && filterGuids.length > 0
   const results = useQueries({
     queries: filterGuids.map(filterGuid => ({
-      queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid],
+      queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid, 1, 100],
       queryFn: () =>
         isHec
-          ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid)
-          : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid),
+          ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid, 1, 100)
+          : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid, 1, 100),
       enabled: validEnabled,
       staleTime: 1000 * 60 * 5,
     })),
   })
   const ready = validEnabled && results.length > 0 && results.every(r => r.data !== undefined)
   const seen = new Set<string>()
-  const data: GraduateTranscriptPendingRow[] = []
+  const merged: GraduateTranscriptPendingRow[] = []
   if (ready) {
     for (const r of results) {
-      for (const s of r.data ?? []) {
+      for (const s of r.data?.items ?? []) {
         if (!seen.has(s.studentGuid)) {
           seen.add(s.studentGuid)
-          data.push(s)
+          merged.push(s)
         }
       }
     }
-    data.sort((a, b) => (a.studentName ?? '').localeCompare(b.studentName ?? '', undefined, { sensitivity: 'base' }))
+    merged.sort((a, b) => (a.studentName ?? '').localeCompare(b.studentName ?? '', undefined, { sensitivity: 'base' }))
   }
+  const start = (Math.max(1, page) - 1) * pageSize
+  const data: PagedGraduateTranscriptPendingResult | undefined = ready
+    ? {
+        items: merged.slice(start, start + pageSize),
+        totalCount: merged.length,
+        pageNumber: page,
+        pageSize,
+      }
+    : undefined
   const firstErr = results.find(r => r.isError)?.error ?? null
   return {
     data,

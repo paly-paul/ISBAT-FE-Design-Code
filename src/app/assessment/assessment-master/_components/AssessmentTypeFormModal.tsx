@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useCreateAssessmentType, useUpdateAssessmentTypeFee, useAssessmentType } from '@/hooks/assessment/useAssessmentTypes'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
 interface Props {
@@ -47,6 +48,14 @@ export function AssessmentTypeFormModal({ isOpen, onClose, editingGuid }: Props)
       setFailureError(null)
     }
   }, [isOpen, isEditMode, existingData])
+
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !isEditMode || Boolean(existingData),
+    snapshot: JSON.stringify(form),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -143,13 +152,14 @@ export function AssessmentTypeFormModal({ isOpen, onClose, editingGuid }: Props)
   const isSaving = createMut.isPending || updateMut.isPending
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title">
             <i className="lni lni-notepad"></i> {isEditMode ? 'Update Fee Clearance' : 'New Assessment Type'}
           </div>
-          <button className="modal-close" onClick={handleClose} disabled={isSaving}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} disabled={isSaving}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="p-4 relative">
@@ -203,7 +213,7 @@ export function AssessmentTypeFormModal({ isOpen, onClose, editingGuid }: Props)
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={handleClose} disabled={isSaving}>Cancel</button>
+          <button className="btn" onClick={guard.requestClose} disabled={isSaving}>Cancel</button>
           <button className="btn btn-primary" onClick={handleSave} disabled={isSaving}>
             <i className={isSaving ? "lni lni-spinner lni-spin" : "lni lni-save"}></i> 
             {isSaving ? ' Saving...' : (isEditMode ? ' Update Fees' : ' Save')}
@@ -218,5 +228,7 @@ export function AssessmentTypeFormModal({ isOpen, onClose, editingGuid }: Props)
         />
       )}
     </div>
+    {guard.dialog}
+    </>
   )
 }

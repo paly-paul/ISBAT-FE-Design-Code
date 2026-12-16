@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useProjectProposalUnits,
@@ -40,6 +41,25 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
 
   const createMut = useCreateProjectProposal()
   const updateMut = useUpdateProjectProposal()
+
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: Boolean(savedInfo),
+    ready: !isEdit || Boolean(existingData),
+    snapshot: JSON.stringify({
+      unitGuid,
+      studentGuid,
+      projectName,
+      objective,
+      isGroup,
+      studentCount,
+      members,
+      proposalDate,
+      synopsisFile: synopsisFile ? { name: synopsisFile.name, size: synopsisFile.size, lastModified: synopsisFile.lastModified } : null,
+      removeSynopsis,
+    }),
+    onDiscard: onClose,
+  })
 
   useEffect(() => {
     if (!isOpen) {
@@ -141,13 +161,14 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title">
             <i className={`lni ${isEdit ? 'lni-pencil' : 'lni-plus'}`}></i> {isEdit ? 'Edit Project Proposal' : 'Add Project Proposal'}
           </div>
-          <button className="modal-close" type="button" onClick={onClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" type="button" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div>
@@ -311,7 +332,7 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-neu" onClick={onClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
+          <button type="button" className="btn btn-neu" onClick={guard.requestClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
           <button type="button" className="btn btn-primary" disabled={createMut.isPending || updateMut.isPending || (isEdit && isLoadingExisting)} onClick={handleSubmit}>
             {createMut.isPending || updateMut.isPending ? (
               <><i className="lni lni-spinner-solid animate-spin mr-1"></i> Saving...</>
@@ -322,5 +343,7 @@ export function ProjectProposalFormModal({ isOpen, onClose, proposalGuid, onSucc
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

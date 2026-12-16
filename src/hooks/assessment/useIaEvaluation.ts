@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getPendingEvaluations,
   getStudentsForEvaluation,
@@ -14,11 +14,17 @@ import {
  * 1. Hook to fetch pending units/coursework that still have students to mark
  * Spec: get-pending.md
  */
-export function usePendingEvaluations(intakeGuid: string | undefined, enabled = true) {
+export function usePendingEvaluations(
+  intakeGuid: string | undefined,
+  page = 1,
+  pageSize = 10,
+  enabled = true
+) {
   return useQuery({
-    queryKey: ['iaEvaluations', 'pending', intakeGuid],
-    queryFn: () => getPendingEvaluations(intakeGuid!),
+    queryKey: ['iaEvaluations', 'pending', intakeGuid, page, pageSize],
+    queryFn: () => getPendingEvaluations(intakeGuid!, page, pageSize),
     enabled: Boolean(intakeGuid) && enabled,
+    placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   })
 }
@@ -134,11 +140,17 @@ export function useFinalizeStudent() {
  * 6. Hook to fetch evaluated coursework history (read-only)
  * Spec: get-evaluated.md
  */
-export function useEvaluatedList(intakeGuid: string | undefined, enabled = true) {
+export function useEvaluatedList(
+  intakeGuid: string | undefined,
+  page = 1,
+  pageSize = 10,
+  enabled = true
+) {
   return useQuery({
-    queryKey: ['iaEvaluations', 'evaluated', intakeGuid],
-    queryFn: () => getEvaluatedList(intakeGuid!),
+    queryKey: ['iaEvaluations', 'evaluated', intakeGuid, page, pageSize],
+    queryFn: () => getEvaluatedList(intakeGuid!, page, pageSize),
     enabled: Boolean(intakeGuid) && enabled,
+    placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
   })
 }

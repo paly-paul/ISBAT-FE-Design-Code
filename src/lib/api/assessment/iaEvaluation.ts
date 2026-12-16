@@ -21,6 +21,13 @@ export interface PendingEvaluationDto {
   pendingCount: number // attendedCount - evaluatedCount
 }
 
+export interface PagedEvaluationsResult {
+  items: PendingEvaluationDto[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
 /**
  * DTO for students pending evaluation
  * Spec: get-students.md
@@ -387,15 +394,48 @@ const MOCK_QUESTIONS_BY_STUDENT: Record<string, QuestionForEvaluationDto[]> = {
 const BASE_PATH = '/api/v1/assessment/internal-assessment-evaluations'
 
 /**
- * 1. GET /api/v1/assessment/internal-assessment-evaluations/pending?intakeGuid={intakeGuid}
+ * 1. GET /api/v1/assessment/internal-assessment-evaluations/pending?intakeGuid={intakeGuid}&page={page}&pageSize={pageSize}
  * The IA evaluation dashboard's "Pending" list — one row per (course unit, coursework)
- * Spec: get-pending.md
+ * Spec: get-pending.md (pageSize max 10)
  */
-export async function getPendingEvaluations(intakeGuid: string): Promise<PendingEvaluationDto[]> {
-  if (MOCK_AUTH) return MOCK_PENDING_UNITS
-  const url = `${BASE_PATH}/pending?intakeGuid=${encodeURIComponent(intakeGuid)}`
-  const data = await apiGet<any[] | null>(url)
-  return Array.isArray(data) ? data.map(normalizePendingUnit) : []
+export async function getPendingEvaluations(
+  intakeGuid: string,
+  page = 1,
+  pageSize = 10
+): Promise<PagedEvaluationsResult> {
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(10, Math.max(1, pageSize))
+  if (MOCK_AUTH) {
+    const start = (safePage - 1) * safePageSize
+    return {
+      items: MOCK_PENDING_UNITS.slice(start, start + safePageSize),
+      totalCount: MOCK_PENDING_UNITS.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const params = new URLSearchParams({
+    intakeGuid,
+    page: String(safePage),
+    pageSize: String(safePageSize),
+  })
+  const url = `${BASE_PATH}/pending?${params.toString()}`
+  const res = await apiGet<{ items?: any[]; totalCount?: number; pageNumber?: number; pageSize?: number } | any[] | null>(url)
+  if (Array.isArray(res)) {
+    return {
+      items: res.map(normalizePendingUnit),
+      totalCount: res.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const items = Array.isArray(res?.items) ? res.items.map(normalizePendingUnit) : []
+  return {
+    items,
+    totalCount: res?.totalCount ?? items.length,
+    pageNumber: res?.pageNumber ?? safePage,
+    pageSize: res?.pageSize ?? safePageSize,
+  }
 }
 
 /**
@@ -547,13 +587,46 @@ export async function finalizeStudent(
 }
 
 /**
- * 6. GET /api/v1/assessment/internal-assessment-evaluations/evaluated?intakeGuid={intakeGuid}
+ * 6. GET /api/v1/assessment/internal-assessment-evaluations/evaluated?intakeGuid={intakeGuid}&page={page}&pageSize={pageSize}
  * Dashboard's "Evaluated" list — rows where every student has been finalized
- * Spec: get-evaluated.md
+ * Spec: get-evaluated.md (pageSize max 10)
  */
-export async function getEvaluatedList(intakeGuid: string): Promise<PendingEvaluationDto[]> {
-  if (MOCK_AUTH) return MOCK_EVALUATED_UNITS
-  const url = `${BASE_PATH}/evaluated?intakeGuid=${encodeURIComponent(intakeGuid)}`
-  const data = await apiGet<any[] | null>(url)
-  return Array.isArray(data) ? data.map(normalizePendingUnit) : []
+export async function getEvaluatedList(
+  intakeGuid: string,
+  page = 1,
+  pageSize = 10
+): Promise<PagedEvaluationsResult> {
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(10, Math.max(1, pageSize))
+  if (MOCK_AUTH) {
+    const start = (safePage - 1) * safePageSize
+    return {
+      items: MOCK_EVALUATED_UNITS.slice(start, start + safePageSize),
+      totalCount: MOCK_EVALUATED_UNITS.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const params = new URLSearchParams({
+    intakeGuid,
+    page: String(safePage),
+    pageSize: String(safePageSize),
+  })
+  const url = `${BASE_PATH}/evaluated?${params.toString()}`
+  const res = await apiGet<{ items?: any[]; totalCount?: number; pageNumber?: number; pageSize?: number } | any[] | null>(url)
+  if (Array.isArray(res)) {
+    return {
+      items: res.map(normalizePendingUnit),
+      totalCount: res.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const items = Array.isArray(res?.items) ? res.items.map(normalizePendingUnit) : []
+  return {
+    items,
+    totalCount: res?.totalCount ?? items.length,
+    pageNumber: res?.pageNumber ?? safePage,
+    pageSize: res?.pageSize ?? safePageSize,
+  }
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useCreateQuestionFaq, useQuestionFaq, useUpdateQuestionFaq } from '@/hooks/assessment/useQuestionFaqs'
 
 interface QuestionFaqFormModalProps {
@@ -113,6 +114,14 @@ export function QuestionFaqFormModal({ isOpen, onClose, editingGuid }: QuestionF
     onClose()
   }
 
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: showSuccess,
+    ready: !isEdit || Boolean(existingData),
+    snapshot: JSON.stringify({ questionText, answerText }),
+    onDiscard: onClose,
+  })
+
   if (!isOpen) return null
 
   if (showSuccess) {
@@ -130,11 +139,12 @@ export function QuestionFaqFormModal({ isOpen, onClose, editingGuid }: QuestionF
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue shrink-0">
           <div className="modal-title">{isEdit ? 'Edit Question FAQ' : 'New Question FAQ'}</div>
-          <button className="modal-close" onClick={onClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         
         <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
@@ -209,7 +219,7 @@ export function QuestionFaqFormModal({ isOpen, onClose, editingGuid }: QuestionF
           
           <div className="modal-footer shrink-0">
             <span className="flex-1"></span>
-            <button type="button" className="btn btn-neu" onClick={onClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
+            <button type="button" className="btn btn-neu" onClick={guard.requestClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
             <button type="submit" className="btn btn-primary ml-2" disabled={createMut.isPending || updateMut.isPending || (isLoading && isEdit)}>
               {createMut.isPending || updateMut.isPending ? 'Saving...' : (isEdit ? 'Update FAQ' : 'Create FAQ')}
             </button>
@@ -217,5 +227,7 @@ export function QuestionFaqFormModal({ isOpen, onClose, editingGuid }: QuestionF
         </form>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }
