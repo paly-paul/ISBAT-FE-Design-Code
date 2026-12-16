@@ -13,6 +13,7 @@ import {
   UeCourseUnitDto,
   UeQuestionSummaryDto,
   UeQuestionDto,
+  UeQuestionReviewStatus,
 } from '@/lib/api/assessment/ueQuestions'
 
 /**
@@ -49,11 +50,12 @@ export function useUeQuestions(
   courseUnitGuid: string,
   category = 5,
   level: number,
-  ueType = 0
+  ueType = 0,
+  reviewStatus?: UeQuestionReviewStatus
 ) {
   return useQuery<UeQuestionDto[]>({
-    queryKey: ['ueQuestions', courseUnitGuid, category, level, ueType],
-    queryFn: () => getUeQuestions(courseUnitGuid, category, level, ueType),
+    queryKey: ['ueQuestions', courseUnitGuid, category, level, ueType, reviewStatus ?? null],
+    queryFn: () => getUeQuestions(courseUnitGuid, category, level, ueType, reviewStatus),
     enabled: Boolean(courseUnitGuid) && Boolean(level),
     staleTime: 60 * 1000,
   })

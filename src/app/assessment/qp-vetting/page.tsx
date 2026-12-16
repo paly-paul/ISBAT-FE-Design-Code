@@ -19,7 +19,7 @@ import {
   useUeQuestions,
   useVerifyUeQuestions,
 } from '@/hooks/assessment/useUeQuestions'
-import { UeQuestionDto, UeCourseUnitDto } from '@/lib/api/assessment/ueQuestions'
+import { UeQuestionDto, UeCourseUnitDto, UeQuestionReviewStatus } from '@/lib/api/assessment/ueQuestions'
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { UeQuestionModal } from '@/components/modals/assessment/UeQuestionModal'
 import { ViewUeQuestionModal } from '@/components/modals/assessment/ViewUeQuestionModal'
@@ -42,6 +42,7 @@ function QpUploadVettingContent() {
 
   // ── Table Search & Pagination (Faculty Upload) ────────────────────────────
   const [search, setSearch] = useState('')
+  const [reviewStatus, setReviewStatus] = useState<'' | UeQuestionReviewStatus>('')
   const [page, setPage] = useState(1)
   const pageSize = 10
 
@@ -110,12 +111,19 @@ function QpUploadVettingContent() {
     error: summaryError,
   } = useUeQuestionSummary(selectedCourseUnitGuid, 5, ueType)
 
+  const effectiveReviewStatus: UeQuestionReviewStatus | undefined =
+    reviewStatus === 'OpenForReview'
+      ? 'OpenForReview'
+      : reviewStatus === 'Verified' && permissions.verify
+        ? 'Verified'
+        : undefined
+
   const {
     data: questions = [],
     isLoading: isQuestionsLoading,
     isError: isQuestionsError,
     error: questionsError,
-  } = useUeQuestions(selectedCourseUnitGuid, 5, activeLevel, ueType)
+  } = useUeQuestions(selectedCourseUnitGuid, 5, activeLevel, ueType, effectiveReviewStatus)
 
   const verifyMut = useVerifyUeQuestions()
 
@@ -532,14 +540,48 @@ function QpUploadVettingContent() {
                   </button>
                 </div>
 
-                <TableSearch
-                  className="w-56"
-                  placeholder="Search questions..."
-                  value={search}
-                  onChange={setSearch}
-                  results={searchResults}
-                  onSelect={(r) => setSearch(r.primary)}
-                />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200" role="group" aria-label="Review status filter">
+                    <button
+                      type="button"
+                      onClick={() => { setReviewStatus(''); setPage(1) }}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                        !effectiveReviewStatus ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setReviewStatus('OpenForReview'); setPage(1) }}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                        effectiveReviewStatus === 'OpenForReview' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Open for review
+                    </button>
+                    {permissions.verify && (
+                      <button
+                        type="button"
+                        onClick={() => { setReviewStatus('Verified'); setPage(1) }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                          effectiveReviewStatus === 'Verified' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Verified
+                      </button>
+                    )}
+                  </div>
+
+                  <TableSearch
+                    className="w-56"
+                    placeholder="Search questions..."
+                    value={search}
+                    onChange={setSearch}
+                    results={searchResults}
+                    onSelect={(r) => setSearch(r.primary)}
+                  />
+                </div>
               </div>
 
               {/* Scrollable Table */}
@@ -592,8 +634,8 @@ function QpUploadVettingContent() {
                               ? 'Click "+ Add Question" above to prepare questions.'
                               : 'No questions available in this section.'
                         }
-                        hasFilters={Boolean(search || filters['status']?.length || filters['type']?.length)}
-                        onClearFilters={() => { setSearch(''); setFilters({}); }}
+                        hasFilters={Boolean(search || effectiveReviewStatus || filters['status']?.length || filters['type']?.length)}
+                        onClearFilters={() => { setSearch(''); setReviewStatus(''); setFilters({}); setPage(1) }}
                       />
                     ) : (
                       paginatedQuestions.map((q) => {
