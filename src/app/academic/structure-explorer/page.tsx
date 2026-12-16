@@ -40,7 +40,7 @@ const TERMS = [1, 2]
 const STATUS_BADGE: Record<SemesterProgressStatus, string> = { Completed: 'badge badge-green', Current: 'badge badge-blue', 'Not Started': 'badge badge-grey' }
 const DOT_CLASS: Record<SemesterProgressStatus, string> = { Completed: 'is-completed', Current: 'is-current', 'Not Started': 'is-upcoming' }
 
-interface ListItem { key: string; title: string; sub: string; meta: string }
+interface ListItem { key: string; code: string; title: string; sub: string; meta: string }
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -62,13 +62,18 @@ export default function StructureExplorerPage() {
   const [lens, setLens] = useState<Lens>('program')
   const [query, setQuery] = useState('')
   const debounced = useDebounced(query.trim(), 300)
+  // Enter searches at once (skips the debounce) and then opens the best
+  // match on the right — see the effect below the list.
+  const [submitted, setSubmitted] = useState('')
+  const [openOnResult, setOpenOnResult] = useState<string | null>(null)
   // Clearing the box (or switching lens) applies at once, not 300ms later.
-  const search = query.trim() ? debounced : ''
+  const search = !query.trim() ? '' : submitted === query.trim() ? submitted : debounced
   const [page, setPage] = useState(1)
   const [term, setTerm] = useState(1)
   const [selected, setSelected] = useState<Record<Lens, string | null>>({ program: null, unit: null, batch: null, lecturer: null })
 
-  function switchLens(l: Lens) { setLens(l); setQuery(''); setPage(1) }
+  function switchLens(l: Lens) { setLens(l); setQuery(''); setPage(1); setOpenOnResult(null) }
+  function changeQuery(v: string) { setQuery(v); setPage(1); setOpenOnResult(null) }
   function pick(l: Lens, guid: string) { setSelected(s => ({ ...s, [l]: guid })) }
 
   // Once the layout has stacked (narrow screens), the detail sits below the
@@ -90,30 +95,54 @@ export default function StructureExplorerPage() {
   }
 
   // ── Left list ──────────────────────────────────────────────────────────
-  const programsQ = useStructurePrograms(search, lens === 'program')
-  const unitsQ = useStructureCourseUnits(page, PAGE_SIZE, search, lens === 'unit')
-  const batchesQ = useStructureBatches(page, PAGE_SIZE, search, lens === 'batch')
-  const lecturersQ = useStructureLecturers(term, search, lens === 'lecturer')
+  // Nothing is listed until the user searches — no list call on load.
+  const typed = query.trim()
+  const searching = !!search
+  const programsQ = useStructurePrograms(search, searching && lens === 'program')
+  const unitsQ = useStructureCourseUnits(page, PAGE_SIZE, search, searching && lens === 'unit')
+  const batchesQ = useStructureBatches(page, PAGE_SIZE, search, searching && lens === 'batch')
+  const lecturersQ = useStructureLecturers(term, search, searching && lens === 'lecturer')
 
-  let listQ: { isLoading: boolean; isError: boolean; error: unknown }
+  let listQ: { isLoading: boolean; isFetching: boolean; isError: boolean; error: unknown }
   let items: ListItem[] = []
   let totalCount: number | null = null
   if (lens === 'program') {
     listQ = programsQ
-    items = (programsQ.data ?? []).map(p => ({ key: p.programGuid, title: p.programName, sub: `${p.programCode} · ${dash(p.facultyName)}`, meta: '' }))
+    items = (programsQ.data ?? []).map(p => ({ key: p.programGuid, code: p.programCode, title: p.programName, sub: `${p.programCode} · ${dash(p.facultyName)}`, meta: '' }))
   } else if (lens === 'unit') {
     listQ = unitsQ
     totalCount = unitsQ.data?.totalCount ?? 0
-    items = (unitsQ.data?.items ?? []).map(u => ({ key: u.courseUnitGuid, title: u.courseUnitName, sub: u.courseUnitCode, meta: plural(u.credits, 'credit') }))
+    items = (unitsQ.data?.items ?? []).map(u => ({ key: u.courseUnitGuid, code: u.courseUnitCode, title: u.courseUnitName, sub: u.courseUnitCode, meta: plural(u.credits, 'credit') }))
   } else if (lens === 'batch') {
     listQ = batchesQ
     totalCount = batchesQ.data?.totalCount ?? 0
-    items = (batchesQ.data?.items ?? []).map(b => ({ key: b.batchGuid, title: b.batchCode, sub: `${b.programCode} · ${b.intakeLabel} intake`, meta: b.batchTime }))
+    items = (batchesQ.data?.items ?? []).map(b => ({ key: b.batchGuid, code: b.batchCode, title: b.batchCode, sub: `${b.programCode} · ${b.intakeLabel} intake`, meta: b.batchTime }))
   } else {
     listQ = lecturersQ
-    items = (lecturersQ.data ?? []).map(l => ({ key: l.lecturerGuid, title: dash(l.lecturerName), sub: '', meta: `Load ${l.totalLoad}` }))
+    items = (lecturersQ.data ?? []).map(l => ({ key: l.lecturerGuid, code: '', title: dash(l.lecturerName), sub: '', meta: `Load ${l.totalLoad}` }))
   }
   const count = totalCount ?? items.length
+
+  // After Enter: once this term's results are in (not a previous term's
+  // results kept on screen while fetching), open the exact code/name match,
+  // else the first result. No results → nothing opens.
+  const enterReady = openOnResult != null && search === openOnResult && !listQ.isFetching && !listQ.isLoading
+  const enterTarget = !enterReady || listQ.isError ? null : (() => {
+    const t = openOnResult.toLowerCase()
+    return (items.find(it => it.code.toLowerCase() === t || it.title.toLowerCase() === t) ?? items[0])?.key ?? null
+  })()
+  useEffect(() => {
+    if (!enterReady) return
+    setOpenOnResult(null)
+    if (enterTarget) pickFromList(enterTarget)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enterReady, enterTarget])
+
+  function submitSearch() {
+    if (!query.trim()) return
+    setSubmitted(query.trim())
+    setOpenOnResult(query.trim())
+  }
   const [one, many] = NOUNS[lens]
   const current = selected[lens]
 
@@ -149,19 +178,22 @@ export default function StructureExplorerPage() {
           )}
           <TableSearch
             value={query}
-            onChange={v => { setQuery(v); setPage(1) }}
-            onClear={() => { setQuery(''); setPage(1) }}
+            onChange={changeQuery}
+            onClear={() => changeQuery('')}
+            onEnter={submitSearch}
             placeholder={PLACEHOLDERS[lens]}
             ariaLabel={PLACEHOLDERS[lens]}
           />
-          {!listQ.isLoading && !listQ.isError && <div className="se-k">{plural(count, one, many)}</div>}
+          {searching && !listQ.isLoading && !listQ.isError && <div className="se-k">{plural(count, one, many)}</div>}
           <div className="se-list">
-            {listQ.isLoading ? (
+            {!typed ? (
+              <p className="se-muted" style={{ margin: '8px 0' }}>Search to find {many} in the current intake. Press Enter to open the top match.</p>
+            ) : !searching || listQ.isLoading ? (
               <LoadingState title={`Loading ${many}…`} style={{ padding: '32px 8px' }} />
             ) : listQ.isError ? (
               <p style={{ margin: '8px 0', color: 'var(--red)' }}>{errorText(listQ.error, `Could not load ${many}.`)}</p>
             ) : items.length === 0 ? (
-              <p className="se-muted" style={{ margin: '8px 0' }}>{search ? `Nothing matches “${search}”.` : `No ${many} in the current intake.`}</p>
+              <p className="se-muted" style={{ margin: '8px 0' }}>Nothing matches “{search}”.</p>
             ) : items.map(it => (
               <button key={it.key} type="button" className="se-li" aria-pressed={it.key === current} onClick={() => pickFromList(it.key)}>
                 <span className="flex flex-col gap-0.5 min-w-0">
@@ -172,7 +204,7 @@ export default function StructureExplorerPage() {
               </button>
             ))}
           </div>
-          {totalCount != null && !listQ.isError && (
+          {searching && totalCount != null && !listQ.isLoading && !listQ.isError && (
             <Pagination page={page} totalPages={Math.max(1, Math.ceil(totalCount / PAGE_SIZE))} totalCount={totalCount} itemLabel={many} onPageChange={setPage} />
           )}
         </aside>
@@ -180,7 +212,7 @@ export default function StructureExplorerPage() {
         {/* ── Right: the picked item ── */}
         <section ref={mainRef} className="se-main">
           {!current ? (
-            <Placeholder icon="lni-pointer-left">Pick a {one} on the left to see everything linked to it.</Placeholder>
+            <Placeholder icon="lni-pointer-left">Search for a {one} on the left and pick it to see everything linked to it.</Placeholder>
           ) : lens === 'program' ? (
             <ProgramView key={current} guid={current} go={go} />
           ) : lens === 'unit' ? (
