@@ -4,6 +4,7 @@ import { useCreateResitConfig, useResitConfig, useUpdateResitConfig } from '@/ho
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface ResitConfigFormModalProps {
@@ -89,6 +90,14 @@ export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConf
     onClose()
   }
 
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: showSuccess,
+    ready: !isEdit || Boolean(existingData),
+    snapshot: JSON.stringify({ refCode, academicIntakeGuid, startDate, endDate, isActive }),
+    onDiscard: onClose,
+  })
+
   if (!isOpen) return null
 
   if (showSuccess) {
@@ -106,11 +115,12 @@ export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConf
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue shrink-0">
           <div className="modal-title">{isEdit ? 'Edit Resit Config' : 'New Resit Config'}</div>
-          <button className="modal-close" onClick={onClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
@@ -186,7 +196,7 @@ export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConf
           
           <div className="modal-footer shrink-0">
             <span className="flex-1"></span>
-            <button type="button" className="btn btn-neu" onClick={onClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
+            <button type="button" className="btn btn-neu" onClick={guard.requestClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
             <button type="submit" className="btn btn-primary ml-2" disabled={createMut.isPending || updateMut.isPending || (isLoading && isEdit)}>
               {createMut.isPending || updateMut.isPending ? 'Saving...' : (isEdit ? 'Update Config' : 'Create Config')}
             </button>
@@ -194,5 +204,7 @@ export function ResitConfigFormModal({ isOpen, onClose, editingGuid }: ResitConf
         </form>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

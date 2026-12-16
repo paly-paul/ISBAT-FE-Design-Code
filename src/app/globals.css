@@ -8437,7 +8437,7 @@ html:hover::-webkit-scrollbar-thumb {
 .ucd-overlay {
   position: fixed;
   inset: 0;
-  z-index: 600;
+  z-index: 950;
   display: grid;
   place-items: center;
   padding: 20px;

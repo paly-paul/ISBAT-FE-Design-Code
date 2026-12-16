@@ -108,22 +108,36 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
     singleProgram || null,
     !isMultiProgram,
     isHecPending,
+    pendingPage,
+    PENDING_PAGE_SIZE,
   )
   const multiPendingQuery = useGraduateTranscriptPendingMulti(
     effectiveIntake || null,
     programFilters,
     isMultiProgram,
     isHecPending,
+    pendingPage,
+    PENDING_PAGE_SIZE,
   )
   const pendingQuery = isMultiProgram ? multiPendingQuery : singlePendingQuery
-  const pending = pendingQuery.data ?? []
-  const pendingTotalPages = Math.max(1, Math.ceil(pending.length / PENDING_PAGE_SIZE))
+  const pagedPending = pendingQuery.data?.items ?? []
+  const pendingTotalCount = pendingQuery.data?.totalCount ?? 0
+  const pendingTotalPages = Math.max(1, Math.ceil(pendingTotalCount / PENDING_PAGE_SIZE))
   const safePendingPage = Math.min(pendingPage, pendingTotalPages)
-  const pagedPending = pending.slice((safePendingPage - 1) * PENDING_PAGE_SIZE, safePendingPage * PENDING_PAGE_SIZE)
   const generateMut = useGenerateGraduateTranscripts()
 
-  const allSelected = pending.length > 0 && pending.every(s => selected.has(s.studentGuid))
-  function toggleAll() { setSelected(allSelected ? new Set() : new Set(pending.map(s => s.studentGuid))) }
+  const allSelected = pagedPending.length > 0 && pagedPending.every(s => selected.has(s.studentGuid))
+  function toggleAll() {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (allSelected) {
+        pagedPending.forEach(s => next.delete(s.studentGuid))
+      } else {
+        pagedPending.forEach(s => next.add(s.studentGuid))
+      }
+      return next
+    })
+  }
   function toggleOne(guid: string) {
     setSelected(prev => { const next = new Set(prev); if (next.has(guid)) next.delete(guid); else next.add(guid); return next })
   }
@@ -192,7 +206,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
           <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
             activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
           }`}>
-            {pending.length.toLocaleString()}
+            {pendingTotalCount.toLocaleString()}
           </span>
         </button>
         <button
@@ -253,7 +267,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
             <thead>
               <tr>
                 <th className="w-12 text-center">
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={!pending.length} aria-label="Select all" />
+                  <input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={!pagedPending.length} aria-label="Select all" />
                 </th>
                 <th>Student No</th>
                 <th>Student Name</th>
@@ -280,7 +294,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
                   <span style={{ color: 'var(--red)' }}>{(pendingQuery.error as { message?: string } | null)?.message || 'Could not load pending students.'}</span>{' '}
                   <button className="btn btn-neu btn-sm ml-2" onClick={() => pendingQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
                 </td></tr>
-              ) : pending.length === 0 ? (
+              ) : pagedPending.length === 0 ? (
                 <EmptyState colSpan={4} title={pendingEmptyTitle || 'No students are pending a certificate for this selection.'} />
               ) : (
                 pagedPending.map(s => (
@@ -300,7 +314,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
         <Pagination
           page={safePendingPage}
           totalPages={pendingTotalPages}
-          totalCount={pending.length}
+          totalCount={pendingTotalCount}
           itemLabel="students"
           onPageChange={setPendingPage}
         />

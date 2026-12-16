@@ -16,6 +16,7 @@ import TimeRangePicker from '@/components/TimeRangePicker'
 import DatePicker from '@/components/DatePicker'
 import TimePicker from '@/components/TimePicker'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { PublishScheduleConfirmationModal } from '@/components/modals/shared/PublishScheduleConfirmationModal'
 
@@ -309,6 +310,28 @@ export function BulkScheduleModal({
     scope?.isAlreadyScheduled || (previewStats && previewStats.scheduledCount > 0)
   )
 
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: Boolean(savedInfo),
+    ready: isOpen && !isPreviewLoading,
+    resetKey: scope
+      ? `${scope.intakeGuid}|${scope.campusGuid ?? ''}|${scope.programGuid ?? ''}|${scope.semesterGuid ?? ''}|${scope.term}|${scheduleType}`
+      : scheduleType,
+    snapshot: JSON.stringify({
+      startDateTime,
+      endDateTime,
+      maxMark,
+      publishStatus,
+      selectedExamRuleGuid,
+      assessmentTypeMode,
+      durationMinutes,
+      examDate,
+      startTime,
+      endTime,
+    }),
+    onDiscard: onClose,
+  })
+
   if (!isOpen || !scope) return null
 
   if (savedInfo) {
@@ -500,7 +523,7 @@ export function BulkScheduleModal({
               </span>
             )}
           </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={isSubmitting}>
+          <button type="button" className="modal-close" onClick={guard.requestClose} disabled={isSubmitting}>
             <i className="lni lni-close"></i>
           </button>
         </div>
@@ -802,7 +825,7 @@ export function BulkScheduleModal({
             <button
               type="button"
               className="btn btn-neu text-xs"
-              onClick={onClose}
+              onClick={guard.requestClose}
               disabled={isSubmitting}
             >
               Cancel
@@ -842,6 +865,7 @@ export function BulkScheduleModal({
       }}
       isSubmitting={isSubmitting}
     />
+    {guard.dialog}
     </>
   )
 }

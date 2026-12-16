@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useCreateExamRule, useExamRule, useUpdateExamRule } from '@/hooks/assessment/useExamRules'
 import { ExamRuleSectionDto } from '@/lib/api/assessment/examRule'
 
@@ -148,6 +149,14 @@ export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleForm
     onClose()
   }
 
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: showSuccess,
+    ready: !isEdit || Boolean(existingData),
+    snapshot: JSON.stringify({ ruleName, sections }),
+    onDiscard: onClose,
+  })
+
   if (!isOpen) return null
 
   if (showSuccess) {
@@ -170,11 +179,12 @@ export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleForm
   }
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-lg flex flex-col" onClick={e => e.stopPropagation()} style={{ height: '80vh', maxHeight: '600px' }}>
         <div className="modal-hdr modal-hdr-blue shrink-0">
           <div className="modal-title">{isEdit ? 'Edit Exam Rule' : 'New Exam Rule'}</div>
-          <button className="modal-close" onClick={onClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
@@ -298,7 +308,7 @@ export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleForm
           </div>
           
           <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50 shrink-0">
-            <button type="button" className="btn btn-neu" onClick={onClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
+            <button type="button" className="btn btn-neu" onClick={guard.requestClose} disabled={createMut.isPending || updateMut.isPending}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={createMut.isPending || updateMut.isPending || totalMarks > 100 || (isLoading && isEdit)}>
               {createMut.isPending || updateMut.isPending ? 'Saving...' : (isEdit ? 'Update Rule' : 'Create Rule')}
             </button>
@@ -306,5 +316,7 @@ export function ExamRuleFormModal({ isOpen, onClose, editingGuid }: ExamRuleForm
         </form>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }
