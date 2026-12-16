@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -71,6 +71,17 @@ export default function StructureExplorerPage() {
   function switchLens(l: Lens) { setLens(l); setQuery(''); setPage(1) }
   function pick(l: Lens, guid: string) { setSelected(s => ({ ...s, [l]: guid })) }
 
+  // Once the layout has stacked (narrow screens), the detail sits below the
+  // list — bring it into view when an item is picked from the list.
+  const layoutRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  function pickFromList(guid: string) {
+    pick(lens, guid)
+    if (layoutRef.current && getComputedStyle(layoutRef.current).flexDirection === 'column') {
+      requestAnimationFrame(() => mainRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+  }
+
   // Jump to another view (from any link in a detail view).
   const go: Go = {
     prog: g => { switchLens('program'); pick('program', g) },
@@ -107,7 +118,7 @@ export default function StructureExplorerPage() {
   const current = selected[lens]
 
   return (
-    <div className="page active">
+    <div className="page active se-page">
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Academic structure explorer</div>
@@ -115,7 +126,7 @@ export default function StructureExplorerPage() {
         </div>
       </div>
 
-      <div className="se-layout">
+      <div ref={layoutRef} className="se-layout">
         {/* ── Left: find by + list ── */}
         <aside className="card se-aside">
           <div className="flex flex-col gap-1.5">
@@ -152,7 +163,7 @@ export default function StructureExplorerPage() {
             ) : items.length === 0 ? (
               <p className="se-muted" style={{ margin: '8px 0' }}>{search ? `Nothing matches “${search}”.` : `No ${many} in the current intake.`}</p>
             ) : items.map(it => (
-              <button key={it.key} type="button" className="se-li" aria-pressed={it.key === current} onClick={() => pick(lens, it.key)}>
+              <button key={it.key} type="button" className="se-li" aria-pressed={it.key === current} onClick={() => pickFromList(it.key)}>
                 <span className="flex flex-col gap-0.5 min-w-0">
                   <span className="font-semibold">{it.title}</span>
                   {it.sub && <span className="se-k">{it.sub}</span>}
@@ -167,7 +178,7 @@ export default function StructureExplorerPage() {
         </aside>
 
         {/* ── Right: the picked item ── */}
-        <section className="se-main">
+        <section ref={mainRef} className="se-main">
           {!current ? (
             <Placeholder icon="lni-pointer-left">Pick a {one} on the left to see everything linked to it.</Placeholder>
           ) : lens === 'program' ? (
@@ -243,7 +254,7 @@ function BatchStatusBadge({ status }: { status: string }) {
 // Current-intake batches table (program detail).
 function BatchesTable({ batches, go }: { batches: StructureBatch[]; go: Go }) {
   return (
-    <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+    <ScrollTable className="no-sticky-col se-tbl se-tbl-lg" hideArrows>
       <table>
         <thead>
           <tr>
@@ -301,7 +312,7 @@ function ProgramView({ guid, go }: { guid: string; go: Go }) {
 
       <SectionCard title="Fee codes" note={plural(p.feeCodes.length, 'fee code')}>
         {p.feeCodes.length === 0 ? <EmptyLine>No fee codes are set up for this program.</EmptyLine> : (
-          <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+          <ScrollTable className="no-sticky-col se-tbl se-tbl-md" hideArrows>
             <table>
               <thead>
                 <tr>
@@ -352,7 +363,7 @@ function ProgramView({ guid, go }: { guid: string; go: Go }) {
       {shown.map(s => (
         <SectionCard key={s.semesterGuid} title={s.semesterName} note={`Year ${s.yearNumber} · ${plural(s.courseUnits.length, 'course unit')}`}>
           {s.courseUnits.length === 0 ? <EmptyLine>No course units are allocated to this semester.</EmptyLine> : (
-            <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+            <ScrollTable className="no-sticky-col se-tbl se-tbl-lg" hideArrows>
               <table>
                 <thead>
                   <tr>
@@ -416,7 +427,7 @@ function UnitView({ guid, go }: { guid: string; go: Go }) {
         </div>
         {u.programs.length > 0 && (
           <TableSearch
-            className="w-[280px]"
+            className="se-filter"
             value={filter}
             onChange={setFilter}
             onClear={() => setFilter('')}
@@ -430,7 +441,7 @@ function UnitView({ guid, go }: { guid: string; go: Go }) {
       {u.programs.length > 0 && rows.length === 0 && <EmptyLine>No program matches “{filter}”.</EmptyLine>}
 
       {rows.length > 0 && (
-        <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+        <ScrollTable className="no-sticky-col se-tbl se-tbl-md" hideArrows>
           <table>
             <thead>
               <tr>
@@ -488,7 +499,7 @@ function BatchView({ guid }: { guid: string }) {
       <div className="card se-card">
         <div className="flex flex-wrap justify-between" style={{ gap: 20 }}>
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Tag>{b.programCode}</Tag>
               <span className="font-semibold">{b.programName}</span>
             </div>
@@ -578,7 +589,7 @@ function LecturerView({ guid, term, go }: { guid: string; term: number; go: Go }
             <h2 className="se-h2">{dash(L.lecturerName)}</h2>
             {L.designationName && <div className="se-muted">{L.designationName}</div>}
           </div>
-          <div className="text-right">
+          <div className="se-fig">
             <div className="se-k">Total load · Term {term}</div>
             <div className="se-big">{L.totalLoad}</div>
           </div>
@@ -601,7 +612,7 @@ function LecturerView({ guid, term, go }: { guid: string; term: number; go: Go }
 
       <SectionCard title="Course units" note={plural(L.courseUnits.length, 'course unit')}>
         {L.courseUnits.length === 0 ? <EmptyLine>No course units are allocated to this lecturer for Term {term}.</EmptyLine> : (
-          <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+          <ScrollTable className="no-sticky-col se-tbl se-tbl-sm" hideArrows>
             <table>
               <thead>
                 <tr>
@@ -626,7 +637,7 @@ function LecturerView({ guid, term, go }: { guid: string; term: number; go: Go }
 
       <SectionCard title="Timetable" note={`Term ${term} · ${plural(L.timetableEntries.length, 'session')}`}>
         {L.timetableEntries.length === 0 ? <EmptyLine>Nothing is scheduled for this lecturer in Term {term}.</EmptyLine> : (
-          <ScrollTable className="no-sticky-col se-tbl" hideArrows>
+          <ScrollTable className="no-sticky-col se-tbl se-tbl-xl" hideArrows>
             <table>
               <thead>
                 <tr>
