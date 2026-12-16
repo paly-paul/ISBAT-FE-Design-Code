@@ -28,6 +28,15 @@ export interface ProjectReviewHistoryDto {
   synopsisFileName: string | null
   synopsisUrl: string | null
   reviews: ProjectReviewDto[]
+  totalCount?: number
+  pageNumber?: number
+  pageSize?: number
+}
+
+export interface GetProjectReviewsParams {
+  page?: number
+  pageSize?: number
+  search?: string
 }
 
 export function getProjectReviewUnits() {
@@ -38,8 +47,18 @@ export function getProjectReviewStudents(unitGuid: string) {
   return apiGet<StudentRow[]>(`/api/v1/assessment/project-reviews/units/${unitGuid}/students`)
 }
 
-export function getProjectReviews(proposalGuid: string) {
-  return apiGet<ProjectReviewHistoryDto>(`/api/v1/assessment/project-reviews/proposals/${proposalGuid}/reviews`)
+export function getProjectReviews(proposalGuid: string, params?: GetProjectReviewsParams) {
+  const qs = new URLSearchParams({
+    page: String(Math.max(1, params?.page ?? 1)),
+    pageSize: String(Math.max(1, params?.pageSize ?? 10)),
+  })
+  const search = params?.search?.trim()
+  if (search) {
+    qs.set('search', search)
+  }
+  return apiGet<ProjectReviewHistoryDto>(
+    `/api/v1/assessment/project-reviews/proposals/${proposalGuid}/reviews?${qs.toString()}`
+  )
 }
 
 export function getProjectReviewByGuid(reviewGuid: string) {

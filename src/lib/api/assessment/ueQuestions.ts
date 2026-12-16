@@ -21,6 +21,8 @@ export interface UeQuestionSummaryDto {
   isVerified: boolean
 }
 
+export type UeQuestionReviewStatus = 'OpenForReview' | 'Verified'
+
 export interface UeQuestionDto {
   questionGuid: string
   courseUnitGuid: string | null
@@ -116,7 +118,8 @@ export async function getUeQuestions(
   courseUnitGuid: string,
   category = 5,
   level: number,
-  ueType = 0
+  ueType = 0,
+  reviewStatus?: UeQuestionReviewStatus
 ): Promise<UeQuestionDto[]> {
   if (!courseUnitGuid) {
     return []
@@ -128,6 +131,9 @@ export async function getUeQuestions(
     level: String(level),
     ueType: String(ueType),
   })
+  if (reviewStatus) {
+    params.set('reviewStatus', reviewStatus)
+  }
 
   const data = await apiGet<UeQuestionDto[]>(`/api/v1/assessment/ue-question/questions?${params.toString()}`)
   if (data && Array.isArray(data)) {

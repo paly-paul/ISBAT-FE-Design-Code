@@ -3,6 +3,7 @@ import {
   getProjectReviewUnits,
   getProjectReviewStudents,
   getProjectReviews,
+  GetProjectReviewsParams,
   getProjectReviewByGuid,
   createProjectReview,
   updateProjectReview,
@@ -26,11 +27,16 @@ export function useProjectReviewStudents(unitGuid: string) {
   })
 }
 
-export function useProjectReviews(proposalGuid: string | null) {
+export function useProjectReviews(proposalGuid: string | null, params?: GetProjectReviewsParams) {
+  const page = Math.max(1, params?.page ?? 1)
+  const pageSize = Math.max(1, params?.pageSize ?? 10)
+  const search = params?.search?.trim() ?? ''
+
   return useQuery({
-    queryKey: ['assessment', 'project-reviews', 'history', proposalGuid],
-    queryFn: () => getProjectReviews(proposalGuid!),
+    queryKey: ['assessment', 'project-reviews', 'history', proposalGuid, page, pageSize, search],
+    queryFn: () => getProjectReviews(proposalGuid!, { page, pageSize, search }),
     enabled: !!proposalGuid,
+    placeholderData: (prev) => (prev && prev.proposalGuid === proposalGuid ? prev : undefined),
     retry: false,
   })
 }

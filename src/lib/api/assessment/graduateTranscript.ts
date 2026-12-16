@@ -81,6 +81,7 @@ export interface GraduateTranscriptGenerateResponse {
   requested: number
   created: number
   refreshed: number
+  transcriptGuids?: string[]
 }
 
 export function getGraduateTranscriptPending(academicIntakeGuid: string, programGuid?: string) {
@@ -99,6 +100,20 @@ export function getGraduateTranscriptPending(academicIntakeGuid: string, program
   return apiGet<GraduateTranscriptPendingRow[]>(`/api/v1/assessment/graduate-transcript/pending?${qs.toString()}`)
 }
 
+export function getHecGraduateTranscriptPending(academicIntakeGuid: string, programGroupGuid?: string) {
+  if (MOCK_AUTH) {
+    return Promise.resolve([
+      { studentGuid: 'hec-st-1', studentNumber: '012250738', studentName: 'JANE DOE SAMPLE', programGuid: 'p-hec-1', programName: 'Higher Education Certificate', programCode: 'HEC' },
+    ] as GraduateTranscriptPendingRow[])
+  }
+
+  const qs = new URLSearchParams()
+  qs.set('academicIntakeGuid', academicIntakeGuid || '')
+  if (programGroupGuid) qs.set('programGroupGuid', programGroupGuid)
+
+  return apiGet<GraduateTranscriptPendingRow[]>(`/api/v1/assessment/graduate-transcript/hec/pending?${qs.toString()}`)
+}
+
 export function generateGraduateTranscripts(req: GraduateTranscriptGenerateRequest) {
   if (MOCK_AUTH) {
     return new Promise<GraduateTranscriptGenerateResponse>(resolve => {
@@ -106,7 +121,8 @@ export function generateGraduateTranscripts(req: GraduateTranscriptGenerateReque
         resolve({
           requested: req.studentGuids.length,
           created: req.studentGuids.length - 1,
-          refreshed: 1
+          refreshed: 1,
+          transcriptGuids: ['tg-1'],
         })
       }, 1000)
     })
@@ -130,6 +146,8 @@ export interface GraduateTranscriptCollectionListParams {
   searchTerm?: string
   programGuid?: string
   collected?: boolean
+  examMonth?: number
+  examYear?: number
   page?: number
   pageSize?: number // 1–100
 }
@@ -178,6 +196,8 @@ export function getGraduateTranscriptCollectionList(
   if (searchTerm) qs.set('searchTerm', searchTerm)
   appendGuidParam(qs, 'programGuid', params?.programGuid)
   if (params?.collected !== undefined) qs.set('collected', String(params.collected))
+  if (params?.examMonth != null) qs.set('examMonth', String(params.examMonth))
+  if (params?.examYear != null) qs.set('examYear', String(params.examYear))
 
   return apiGet<PagedGraduateTranscriptCollectionResult | null>(
     `/api/v1/assessment/graduate-transcript/collection/list?${qs.toString()}`,

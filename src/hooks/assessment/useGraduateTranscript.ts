@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { 
   getGraduateTranscriptPending,
+  getHecGraduateTranscriptPending,
   GraduateTranscriptPendingRow,
   generateGraduateTranscripts,
   getHecIntakesDropdown,
@@ -39,10 +40,18 @@ export function useProgramGroupsDropdown() {
   })
 }
 
-export function useGraduateTranscriptPending(academicIntakeGuid: string | null, programGuid?: string | null, enabled = true) {
+export function useGraduateTranscriptPending(
+  academicIntakeGuid: string | null,
+  filterGuid?: string | null,
+  enabled = true,
+  isHec = false,
+) {
   return useQuery({
-    queryKey: ['graduate-transcript-pending', academicIntakeGuid, programGuid],
-    queryFn: () => getGraduateTranscriptPending(academicIntakeGuid!, programGuid || undefined),
+    queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid],
+    queryFn: () =>
+      isHec
+        ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined)
+        : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid || undefined),
     enabled: enabled && !!academicIntakeGuid,
     staleTime: 1000 * 60 * 5 // 5 minutes
   })
@@ -50,14 +59,18 @@ export function useGraduateTranscriptPending(academicIntakeGuid: string | null, 
 
 export function useGraduateTranscriptPendingMulti(
   academicIntakeGuid: string | null,
-  programGuids: string[],
+  filterGuids: string[],
   enabled: boolean,
+  isHec = false,
 ) {
-  const validEnabled = enabled && !!academicIntakeGuid && programGuids.length > 0
+  const validEnabled = enabled && !!academicIntakeGuid && filterGuids.length > 0
   const results = useQueries({
-    queries: programGuids.map(programGuid => ({
-      queryKey: ['graduate-transcript-pending', academicIntakeGuid, programGuid],
-      queryFn: () => getGraduateTranscriptPending(academicIntakeGuid!, programGuid),
+    queries: filterGuids.map(filterGuid => ({
+      queryKey: ['graduate-transcript-pending', isHec ? 'hec' : 'regular', academicIntakeGuid, filterGuid],
+      queryFn: () =>
+        isHec
+          ? getHecGraduateTranscriptPending(academicIntakeGuid!, filterGuid)
+          : getGraduateTranscriptPending(academicIntakeGuid!, filterGuid),
       enabled: validEnabled,
       staleTime: 1000 * 60 * 5,
     })),
@@ -90,9 +103,11 @@ export function useGenerateGraduateTranscripts() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (req: GraduateTranscriptGenerateRequest) => generateGraduateTranscripts(req),
-    onSuccess: (data, variables) => {
-      // Invalidate the pending list so generated students disappear
-      queryClient.invalidateQueries({ queryKey: ['graduate-transcript-pending', variables.academicIntakeGuid] })
+    onSuccess: () => {
+      // Invalidate pending list (regular & HEC) so generated students drop out, and refresh
+      // the generated certificates list so newly created/refreshed rows appear.
+      queryClient.invalidateQueries({ queryKey: ['graduate-transcript-pending'] })
+      queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-list'] })
     }
   })
 }

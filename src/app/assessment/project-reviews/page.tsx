@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
+import { Pagination } from '@/components/Pagination'
+import { TableSearch } from '@/components/TableSearch'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -28,6 +30,21 @@ export default function ProjectReviewsPage() {
   // Filters
   const [unitGuid, setUnitGuid] = useState('')
   const [proposalGuid, setProposalGuid] = useState('')
+  const [reviewSearchInput, setReviewSearchInput] = useState('')
+  const [reviewSearch, setReviewSearch] = useState('')
+  const [reviewPage, setReviewPage] = useState(1)
+  const REVIEW_PAGE_SIZE = 10
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = reviewSearchInput.trim()
+      setReviewSearch(prev => {
+        if (prev !== next) setReviewPage(1)
+        return next
+      })
+    }, 350)
+    return () => clearTimeout(t)
+  }, [reviewSearchInput])
 
   const { data: units, isLoading: isLoadingUnits, error: unitsError } = useProjectReviewUnits()
   const { data: students, isLoading: isLoadingStudents, error: studentsError } = useProjectReviewStudents(unitGuid)
@@ -35,9 +52,18 @@ export default function ProjectReviewsPage() {
   const {
     data: reviewData,
     isLoading: isLoadingReviews,
+    isFetching: isFetchingReviews,
     isError: isReviewsError,
     error: reviewsError,
-  } = useProjectReviews(proposalGuid || null)
+  } = useProjectReviews(proposalGuid || null, {
+    page: reviewPage,
+    pageSize: REVIEW_PAGE_SIZE,
+    search: reviewSearch,
+  })
+  const totalReviewCount = reviewData?.totalCount ?? reviewData?.reviews?.length ?? 0
+  const effectiveReviewPageSize = reviewData?.pageSize && reviewData.pageSize > 0 ? reviewData.pageSize : REVIEW_PAGE_SIZE
+  const totalReviewPages = Math.max(1, Math.ceil(totalReviewCount / effectiveReviewPageSize))
+  const currentReviewPage = Math.min(reviewData?.pageNumber ?? reviewPage, totalReviewPages)
   const deleteMut = useDeleteProjectReview()
 
   useEffect(() => {
@@ -128,6 +154,9 @@ export default function ProjectReviewsPage() {
                 onChange={(val) => {
                   setUnitGuid(val)
                   setProposalGuid('')
+                  setReviewSearchInput('')
+                  setReviewSearch('')
+                  setReviewPage(1)
                 }}
               />
             </div>
@@ -142,7 +171,12 @@ export default function ProjectReviewsPage() {
                 placeholder="Select Student..."
                 options={studentOptions}
                 value={proposalGuid}
-                onChange={setProposalGuid}
+                onChange={(val) => {
+                  setProposalGuid(val)
+                  setReviewSearchInput('')
+                  setReviewSearch('')
+                  setReviewPage(1)
+                }}
                 disabled={!unitGuid || isLoadingStudents}
               />
             </div>
@@ -174,15 +208,30 @@ export default function ProjectReviewsPage() {
 
       {/* Reviews Table */}
       <div className="card">
-        <div className="card-hdr">
+        <div className="card-hdr flex-wrap gap-3">
           <div className="font-semibold text-lg flex items-center gap-2">
             <span className="ctitle-icon"><i className="lni lni-list"></i></span> Review History
+            {proposalGuid && reviewData && (
+              <span className="badge badge-grey text-xs tabular-nums">{totalReviewCount}</span>
+            )}
           </div>
-          {proposalGuid && permissions.add && (
-            <button className="btn btn-primary btn-sm" onClick={() => { setEditingGuid(null); setIsFormOpen(true) }}>
-              <i className="lni lni-plus"></i> Add New Review
-            </button>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {proposalGuid && (
+              <TableSearch
+                className="w-full sm:w-64"
+                placeholder="Search status or recommendations..."
+                value={reviewSearchInput}
+                onChange={setReviewSearchInput}
+                results={[]}
+                minChars={999}
+              />
+            )}
+            {proposalGuid && permissions.add && (
+              <button className="btn btn-primary btn-sm" onClick={() => { setEditingGuid(null); setIsFormOpen(true) }}>
+                <i className="lni lni-plus"></i> Add New Review
+              </button>
+            )}
+          </div>
         </div>
         
         <ScrollTable>
@@ -195,7 +244,7 @@ export default function ProjectReviewsPage() {
                 <th>Recommendations</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 bg-white">
+            <tbody className="divide-y divide-slate-200/80 bg-white" style={{ opacity: isFetchingReviews && !isLoadingReviews ? 0.6 : 1 }}>
               {!proposalGuid ? (
                 <EmptyState colSpan={4} title="Select a Student" subtitle="Please select a course unit and a student to view their project reviews." />
               ) : isLoadingReviews ? (
@@ -207,7 +256,12 @@ export default function ProjectReviewsPage() {
                   </td>
                 </tr>
               ) : !reviewData || !reviewData.reviews || reviewData.reviews.length === 0 ? (
-                <EmptyState colSpan={4} title="No reviews found for this project proposal." />
+                <EmptyState
+                  colSpan={4}
+                  title={reviewSearch ? 'No reviews match your search.' : 'No reviews found for this project proposal.'}
+                  hasFilters={Boolean(reviewSearch)}
+                  onClearFilters={() => { setReviewSearchInput(''); setReviewSearch(''); setReviewPage(1) }}
+                />
               ) : (
                 reviewData.reviews.map((row) => (
                   <tr key={row.reviewGuid} className="hover:bg-slate-50/70 transition-colors">
@@ -238,6 +292,15 @@ export default function ProjectReviewsPage() {
             </tbody>
           </table>
         </ScrollTable>
+        {proposalGuid && (
+          <Pagination
+            page={currentReviewPage}
+            totalPages={totalReviewPages}
+            totalCount={totalReviewCount}
+            itemLabel="reviews"
+            onPageChange={setReviewPage}
+          />
+        )}
       </div>
 
       {/* Add / Edit Review Modal */}

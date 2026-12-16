@@ -19,6 +19,8 @@ export default function HecGraduateTranscriptPage() {
       programOptions={programs}
       programsLoading={programsLoading}
       programLabel="Program Group"
+      isHecPending
+      pendingEmptyTitle="No HEC students are waiting for a certificate for this intake."
       notice={
         <div className="info-box mb-4 text-sm">
           <i className="lni lni-information mt-0.5"></i>
