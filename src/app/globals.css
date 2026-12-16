@@ -18772,13 +18772,7 @@ body:has(.photo-lb) { overflow: hidden; }
 .se-campus .lni { color: var(--b600); font-size: 14px; }
 .se-skill { padding: 5px 10px; font-size: 13px; background: var(--g100); color: var(--g900); border-radius: 6px; }
 
-/* Semester stat tiles */
-.se-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.se-tile { background: var(--g100); border-radius: var(--rsm); padding: 14px; }
-.se-tile-v { font-size: 22px; font-weight: 700; color: var(--g900); }
-
 @media (max-width: 1024px) {
   .se-layout { flex-direction: column; height: auto; }
   .se-aside { flex: none; width: auto; max-height: 420px; }
-  .se-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
