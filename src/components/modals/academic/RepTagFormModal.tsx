@@ -10,6 +10,7 @@ import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { AuthError } from '@/lib/api/client'
 import { flattenUniquePages } from '@/lib/pagination'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 // post-/put-course-unit-repetition.md (CreateCourseUnitRepetitionCommandValidator):
 // tagCode required ≤ 50 (uppercased server-side, unique → duplicate_tag_code),
@@ -72,6 +73,15 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
     const matchingLevel = programLevels.find(p => p.name === tag.levelName || p.name === tag.levelCode)
     if (matchingLevel) setProgramLevelGuid(matchingLevel.guid)
   }, [isOpen, isEdit, tag, programLevels, programLevelGuid])
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!tag && !levelQuery.isLoading : true,
+    snapshot: JSON.stringify({ tagCode, tagName, programLevelGuid }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -158,11 +168,14 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title={isEdit ? "Couldn't Update Repetition Tag" : "Couldn't Add Repetition Tag"} subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
@@ -197,11 +210,12 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
   }
 
   return (
+    <>
     <div className="modal-overlay open" id={isEdit ? 'edit-rep-tag-modal' : 'new-rep-tag-modal'}>
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-reload'}`}></i> {isEdit ? 'Edit Repetition Tag' : 'Add Repetition Tag'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="g2">
           <div className="fg">
@@ -245,12 +259,14 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Repetition Tag' : 'Add Repetition Tag')}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

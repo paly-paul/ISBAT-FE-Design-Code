@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { applicantProfileHref } from '@/lib/applicantProfileLink'
@@ -75,6 +76,16 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
     setFailure(null)
   }, [isOpen, detail])
 
+  // Ask before ✕ / Cancel / browser Back throw away changes. The starting
+  // values are taken once the on-file Refugee details are filled in.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!applicationGuid,
+    saved: registerStudent.isSuccess,
+    ready: !!detail,
+    snapshot: JSON.stringify({ registrationTypeId, isRefugee, refugeeId, aptech }),
+    onDiscard: () => handleClose(),
+  })
+
   if (!isOpen || !applicationGuid) return null
 
   function handleClose() {
@@ -120,6 +131,7 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
         <div className="modal" style={{ maxWidth: 420 }}>
           <FailurePopup title="Couldn't Register Student" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -185,7 +197,7 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
           <div className="modal-title flex items-center gap-2">
             <i className="lni lni-graduation" aria-hidden="true"></i> Complete Registration
           </div>
-          <button className="modal-close" onClick={handleClose} aria-label="Close"><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         <div className="modal-scroll">
@@ -339,7 +351,7 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
             </div>
           )}
           <div className="vd-actions">
-            <button type="button" className="btn btn-neu" onClick={handleClose}>Cancel</button>
+            <button type="button" className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
             <div className="vd-actions-end">
               <button type="button" className="btn btn-success" disabled={registerStudent.isPending} onClick={handleSubmit}>
                 <i className="lni lni-checkmark-circle" aria-hidden="true" /> {registerStudent.isPending ? 'Registering…' : 'Complete Registration & Onboard Student'}
@@ -348,6 +360,7 @@ export function CompleteRegistrationModal({ isOpen, onClose, showToast, applicat
           </div>
         </div>
       </div>
+      {guard.dialog}
     </div>
   )
 }

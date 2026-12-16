@@ -2,6 +2,7 @@
 import React, { Suspense, useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { ImportSourceModal } from '@/components/modals/admission/ImportSourceModal'
@@ -327,27 +328,16 @@ function PaymentPageContent() {
   const errorFor = (k: keyof FormData) =>
     fieldErrors[k] && errorSnapshot && form[k] === errorSnapshot[k] ? fieldErrors[k] : undefined
 
-  // Warn on leaving with unfilled work — same beforeunload + confirm-on-nav
-  // pattern as the Filing page's hasUnsavedWork/confirmLeave. "Unsaved" here
+  // Ask before leaving with unfilled work ("Discard changes?", as on the
+  // Filing page): the browser Back button and the page's own Dashboard
+  // link. "Unsaved" here
   // means the form has drifted from its blank initial state and the payment
   // hasn't actually saved yet (showReceipt flips true — and the form itself
   // gets reset — right after a successful save, so this naturally clears
   // itself post-save without needing a separate "submitted" flag like
   // Filing's own submitted state).
   const hasUnsavedWork = !showReceipt && JSON.stringify(form) !== JSON.stringify(initialForm)
-  useEffect(() => {
-    function handleBeforeUnload(e: BeforeUnloadEvent) {
-      if (!hasUnsavedWork) return
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [hasUnsavedWork])
-
-  function confirmLeave() {
-    return !hasUnsavedWork || window.confirm("You have unsaved changes on this payment. If you leave now, they won't be saved. Continue?")
-  }
+  const guard = useUnsavedChangesGuard({ changed: hasUnsavedWork })
 
   // Confirming "leave" only ever navigated away — it never actually cleared
   // `form`, so the fields were still sitting in React state the moment you
@@ -358,11 +348,12 @@ function PaymentPageContent() {
   // an explicit reset here, a confirmed "leave" was never actually leaving
   // the data behind.
   function leaveTo(path: string) {
-    if (!confirmLeave()) return
-    setForm({ ...initialForm }); setFieldErrors({})
-    setPayProofFile(null)
-    appliedEnquiryGuidRef.current = null
-    router.push(path)
+    guard.confirmThen(() => {
+      setForm({ ...initialForm }); setFieldErrors({})
+      setPayProofFile(null)
+      appliedEnquiryGuidRef.current = null
+      router.push(path)
+    })
   }
 
   // Cascading resets: changing an upstream selection invalidates whatever
@@ -1489,6 +1480,7 @@ function PaymentPageContent() {
         date={today}
         onSaved={() => closeModal('exchange-rate')}
       />
+      {guard.dialog}
       <Toast toast={toast} />
 
       {showSuccessPopup && (

@@ -14,6 +14,7 @@ import { useCurrentAcademicIntake, useCurrentAdmissionIntake } from '@/hooks/aca
 import { useMyProfile } from '@/hooks/users/useMyProfile'
 import { useHomePage } from '@/hooks/users/useMenu'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
+import { guardLeave } from '@/lib/leaveGuard'
 
 interface HeaderProps {
   panelOpen: boolean
@@ -105,11 +106,21 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
   function openNotification(n: NotificationItem) {
     if (!n.isRead) markRead.mutate(n.notificationGuid)
     setBellOpen(false)
-    router.push(notificationHref(n))
+    guardLeave(() => router.push(notificationHref(n)))
   }
 
-  async function handleSignOut(e: React.MouseEvent) {
+  // Every way out of the page here asks first when a form has unsaved
+  // input (lib/leaveGuard).
+  function go(href: string) {
+    guardLeave(() => router.push(href))
+  }
+
+  function handleSignOut(e: React.MouseEvent) {
     e.stopPropagation()
+    guardLeave(signOut, 'signout')
+  }
+
+  async function signOut() {
     setSigningOut(true)
     try {
       await logout()
@@ -149,7 +160,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
             layout (Academic, Finance, Employee, ...), so there's no single
             "current module's dashboard" to send this to — Academic's
             dashboard is the closest thing this app has to a home screen. */}
-        <button className="hdr-logo-btn" onClick={() => { if (homeHref) router.push(homeHref) }} aria-label="ISBAT University — go to home page" title="Home">
+        <button className="hdr-logo-btn" onClick={() => { if (homeHref) go(homeHref) }} aria-label="ISBAT University — go to home page" title="Home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="hdr-logo" src="/isbat-university-logo.png" alt="" width={768} height={252} />
         </button>
@@ -172,7 +183,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
           >
             <button
               className={`hdr-bell${unreadCount > 0 ? ' has-unread' : ''}`}
-              onClick={() => router.push('/notifications')}
+              onClick={() => go('/notifications')}
               aria-label={unreadCount > 0 ? `Notifications — ${unreadCount} unread` : 'Notifications'}
               title="Notifications"
             >
@@ -193,7 +204,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
                     {unreadCount > 0 && <span className="badge badge-blue">{unreadCount} new</span>}
                   </div>
                   <NotificationBellList onOpen={openNotification} />
-                  <button className="hdr-bell-dropdown-viewall" onClick={() => { setBellOpen(false); router.push('/notifications') }}>
+                  <button className="hdr-bell-dropdown-viewall" onClick={() => { setBellOpen(false); go('/notifications') }}>
                     View all notifications <i className="lni lni-arrow-right"></i>
                   </button>
                 </div>
@@ -216,7 +227,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
                 <div className="profile-dropdown-divider" />
                 <button
                   className="profile-dropdown-link"
-                  onClick={() => { setProfileOpen(false); router.push('/profile') }}
+                  onClick={() => { setProfileOpen(false); go('/profile') }}
                 >
                   <i className="lni lni-user"></i> Profile
                 </button>

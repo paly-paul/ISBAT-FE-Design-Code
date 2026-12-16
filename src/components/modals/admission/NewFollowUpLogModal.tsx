@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
@@ -50,9 +51,9 @@ const MIN_ENQUIRY_SEARCH = 3
 const MAX_ENQUIRY_OPTIONS = 100
 
 export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp, initialData }: NewFollowUpLogModalProps) {
-  const { data: followUpStatuses = [] } = useFollowUpStatusesDropdown(isOpen)
+  const { data: followUpStatuses = [], isLoading: followUpStatusesLoading } = useFollowUpStatusesDropdown(isOpen)
   const { data: followUpModes = [] }   = useFollowUpModesDropdown(isOpen)
-  const { data: enquiryStatuses = [] } = useEnquiryStatusesDropdown(isOpen)
+  const { data: enquiryStatuses = [], isLoading: enquiryStatusesLoading } = useEnquiryStatusesDropdown(isOpen)
   const { data: interestLevels = [] }  = useInterestLevelsDropdown(isOpen)
 
   // The advisor is the signed-in user (GET /employees/me, shared with the
@@ -127,6 +128,15 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
       if (matched) setFollowUpStatusGuid(matched.followUpStatusGuid)
     }
   }, [isOpen, initialData, enquiryStatuses, followUpStatuses])
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !initialData || (!enquiryStatusesLoading && !followUpStatusesLoading),
+    snapshot: JSON.stringify({ enquiryGuid, followUpStatusGuid, followUpModeGuid, enquiryStatusGuid, interestLevelGuid, nextFollowDate, remarks }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -221,20 +231,24 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Couldn't Log Follow-up" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
   return (
+    <>
     <div className="modal-overlay open" id="new-followup-log-modal">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-phone"></i> Log Follow-up</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="g2">
@@ -321,12 +335,14 @@ export function NewFollowUpLogModal({ isOpen, onClose, showToast, createFollowUp
         </div>
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={createFollowUp.isPending || meLoading} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {createFollowUp.isPending ? 'Saving…' : 'Save Follow-up'}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

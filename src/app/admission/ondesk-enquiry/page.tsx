@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
@@ -139,6 +140,18 @@ export default function OnDeskEnquiryPage() {
   const genderOptions  = genders.map(g => ({ value: String(g.value), label: g.name }))
   const countryOptions = countryPickerOptions(countries, allCountries, countryGuid)
   const phoneCodeOptions = phoneCountryOptions(countries, allCountries, mobileCountryGuid)
+
+  // "Discard changes?" on the browser Back button and Clear. The starting
+  // values are taken once the countries have loaded, so the Uganda defaults
+  // filled in above don't count as a change.
+  const guard = useUnsavedChangesGuard({
+    ready: !countriesLoading,
+    saved: savedCode !== null,
+    snapshot: JSON.stringify({
+      firstName, lastName, gender, mobileCountryGuid, phone, email, dob, enquiryDate,
+      campusGuid, programGuid, countryGuid, notes, isbatSourceGuid, sourceName, sponsor,
+    }),
+  })
 
   function setCampus(v: string) { setCampusGuid(v); setProgramGuid(''); clearError('campusGuid') }
 
@@ -427,7 +440,7 @@ export default function OnDeskEnquiryPage() {
             </div>
           )}
           <div className="flex gap-2">
-            <button type="button" className="btn btn-ghost" disabled={createEnquiry.isPending} onClick={resetForm}>Clear</button>
+            <button type="button" className="btn btn-ghost" disabled={createEnquiry.isPending} onClick={() => guard.confirmThen(resetForm, 'clear')}>Clear</button>
             {permissions.add && (
               <button className="btn btn-primary" disabled={createEnquiry.isPending || !isVerifiedFor(verifiedEmail, email)} onClick={handleSave}>
                 {createEnquiry.isPending ? 'Saving…' : 'Save Enquiry'}
@@ -457,6 +470,7 @@ export default function OnDeskEnquiryPage() {
           </div>
         </div>
       )}
+      {guard.dialog}
     </div>
   )
 }
