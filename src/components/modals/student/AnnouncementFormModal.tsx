@@ -11,6 +11,7 @@ import { useAnnouncement, AnnouncementCreateInput, AnnouncementUpdateInput } fro
 import { AuthError } from '@/lib/api/client'
 import { openDocumentForViewing } from '@/lib/documentViewer'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 const SUBJECT_MAX = 150
 
@@ -59,6 +60,15 @@ export function AnnouncementFormModal({ isOpen, onClose, showToast, mode, announ
       setSubject(''); setProgramGuid(''); setAnnounceDate(''); setBody(''); setAttachment(null); setErrors({})
     }
   }, [isOpen, isEdit, announcement])
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!announcement : true,
+    snapshot: JSON.stringify({ subject, programGuid, announceDate, body, attachment: attachment ? `${attachment.name}:${attachment.size}` : null }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -141,11 +151,14 @@ export function AnnouncementFormModal({ isOpen, onClose, showToast, mode, announ
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title={isEdit ? "Couldn't Update Announcement" : "Couldn't Add Announcement"} subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
@@ -180,11 +193,12 @@ export function AnnouncementFormModal({ isOpen, onClose, showToast, mode, announ
   }
 
   return (
+    <>
     <div className="modal-overlay open" id={isEdit ? 'edit-announcement-modal' : 'new-announcement-modal'}>
       <div className="modal modal-lg" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-bullhorn'}`}></i> {isEdit ? 'Edit Announcement' : 'Add Announcement'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="g2">
           <div className="fg">
@@ -249,12 +263,14 @@ export function AnnouncementFormModal({ isOpen, onClose, showToast, mode, announ
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Announcement' : 'Add Announcement')}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCourseUnitById } from '@/lib/api/academic/courseUnit'
@@ -243,6 +244,9 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   // Same "don't re-POST" guard as createdProgramGuid, for Step 2's bulk-add —
   // resubmitting unchanged units would hit duplicate_program_unit.
   const [unitsSubmitted, setUnitsSubmitted] = useState(false)
+  // Bumped each time Step 1 or 2 is saved, so the unsaved-changes check then
+  // only counts what's changed since.
+  const [stepSaves, setStepSaves] = useState(0)
   const createProgramStep1 = useCreateProgramMasterStep1()
   const updateProgramStep1 = useUpdateProgramMasterStep1()
   const addProgramCourseUnits = useAddProgramCourseUnitsBulk()
@@ -1009,6 +1013,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       await updateProgramStep1.mutateAsync({ programGuid, input })
       if (editBaselineRef.current) editBaselineRef.current.s1 = step1Snapshot
       showToast('Basic details updated successfully', 'success')
+      setStepSaves(n => n + 1)
       setStep(2)
     } catch (err) {
       if (applyStep1ServerError(err)) return
@@ -1060,6 +1065,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       await updateProgramCourseUnits.mutateAsync({ programGuid, input })
       if (editBaselineRef.current) editBaselineRef.current.s2 = step2Snapshot
       showToast('Course units updated successfully', 'success')
+      setStepSaves(n => n + 1)
       setStep(3)
     } catch (err) {
       const code = err instanceof AuthError ? err.code : undefined
@@ -1190,6 +1196,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       setCreatedProgramGuid(created.programGuid)
       setCreatedSemesters(created.semesters)
       showToast('Programme details saved', 'success')
+      setStepSaves(n => n + 1)
       setStep(2)
     } catch (err) {
       if (applyStep1ServerError(err)) return
@@ -1238,6 +1245,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       await addProgramCourseUnits.mutateAsync({ programGuid: createdProgramGuid, programName, units })
       setUnitsSubmitted(true)
       showToast('Course units saved', 'success')
+      setStepSaves(n => n + 1)
       setStep(3)
     } catch (err) {
       const code = err instanceof AuthError ? err.code : undefined
@@ -1245,6 +1253,16 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       setFailure(msg)
     }
   }
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: mode === 'edit' ? !!fullDetails : !!currentAcademicIntake,
+    snapshot: JSON.stringify({ step1: step1Snapshot, step2: step2Snapshot, step3: step3Snapshot }),
+    onDiscard: () => handleClose(),
+    resetKey: stepSaves,
+  })
 
   if (!isOpen) return null
 
@@ -1726,20 +1744,24 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Couldn't Save Programme" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
   return (
+    <>
     <div className="modal-overlay open" id="new-prog-modal">
       <div className="modal modal-80 modal-flex" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-graduation"></i> {mode === 'edit' ? 'Edit' : 'Add'} Programme Version</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="prog-steps">
@@ -2485,7 +2507,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
         })()}
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <span className="flex-1"></span>
           {step > 1 && (
             <button className="btn btn-neu" onClick={() => setStep(s => s - 1)}>
@@ -2684,5 +2706,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
         title={syllabusPreview?.title}
       />
     </div>
+    {guard.dialog}
+    </>
   )
 }

@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
@@ -326,6 +327,20 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
     return extra
   })()
 
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: mode === 'edit' ? !!feeLines : true,
+    snapshot: JSON.stringify({ copySourceId,
+      // Row ids are generated on the client, not input — left out.
+      structures: structures.map(({ id: _id, semFees, ...rest }) => ({
+        ...rest,
+        semFees: Object.fromEntries(Object.entries(semFees).map(([sem, items]) => [sem, items.map(({ id: _rowId, ...item }) => item)])),
+      })) }),
+    onDiscard: () => handleClose(),
+  })
+
   if (!isOpen) return null
 
   if (mode === 'edit' && editData && feeLinesError) {
@@ -561,20 +576,24 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Couldn't Save Fee Structure" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
   return (
+    <>
     <div className="modal-overlay open" id="new-fee-structure-modal">
       <div className="modal modal-80 modal-flex" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-dollar"></i> {mode === 'edit' ? 'Edit' : 'Add'} Fee Structure</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         {/* ── Two-panel layout ──────────────────────────────────── */}
@@ -842,9 +861,11 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
         </div>
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

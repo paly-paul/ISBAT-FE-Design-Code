@@ -6,6 +6,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
@@ -418,27 +419,12 @@ export default function FilingPage() {
     if (payment) selectApplication(filingResultFromNewPayment(payment))
   }, [])
 
-  // Once an application is picked, warn on leaving until it's actually been
-  // submitted for vetting — covers tab close/refresh/typing a new URL/
-  // navigating to an external site. beforeunload never fires for in-app
-  // client-side route changes (Next.js router.push), so this doesn't
-  // interfere with the redirect after a successful submit; the explicit
-  // "Stage 1" button below is guarded separately since that's an in-app
-  // navigation this page controls directly.
+  // Once an application is picked, ask before leaving until it's actually
+  // been submitted for vetting ("Discard changes?"): the browser Back button
+  // and the "Stage 1" button below. After a submit nothing asks, so the
+  // Submitted popup's links go straight on.
   const hasUnsavedWork = !!selectedApplication && !submitted
-  useEffect(() => {
-    function handleBeforeUnload(e: BeforeUnloadEvent) {
-      if (!hasUnsavedWork) return
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [hasUnsavedWork])
-
-  function confirmLeave() {
-    return !hasUnsavedWork || window.confirm("You have unsaved changes on this application. If you leave now, they won't be saved. Continue?")
-  }
+  const guard = useUnsavedChangesGuard({ changed: hasUnsavedWork })
 
   // Prefills the editable Personal Info fields from the search result —
   // this data is already known server-side, no reason to make the counsellor
@@ -1397,7 +1383,7 @@ export default function FilingPage() {
           <h1 className="text-xl font-bold text-g900">Stage 2 &middot; Application Filing</h1>
           <p className="text-sm text-g500 mt-1">Counsellor enters applicant details, qualifications, family info and uploads documents.</p>
         </div>
-        {canOpenPayment && <button className="btn" onClick={() => { if (confirmLeave()) router.push('/admission/payment') }}><i className="lni lni-arrow-left" /> Stage 1</button>}
+        {canOpenPayment && <button className="btn" onClick={() => guard.confirmThen(() => router.push('/admission/payment'))}><i className="lni lni-arrow-left" /> Stage 1</button>}
       </div>
 
       <div className="pipeline">
@@ -1927,6 +1913,7 @@ export default function FilingPage() {
       </div>
 
       <DocumentPreviewModal isOpen={!!docPreview} onClose={closeDocPreview} url={docPreview?.url ?? null} title={docPreview?.title} />
+      {guard.dialog}
       <Toast toast={toast} />
 
       {/* No auto-close (unlike SuccessPopup): the user moves on to Vetting

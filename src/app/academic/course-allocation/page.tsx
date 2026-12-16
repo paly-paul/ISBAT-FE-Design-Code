@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Toast } from '@/components/Toast'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
@@ -207,6 +208,20 @@ export default function CourseAllocationPage() {
   // straight back to the filled-in fields.
   const [failure, setFailure] = useState<{ title: string; subtitle: string } | null>(null)
 
+  // Ask before the form's ✕ / Cancel / browser Back throw away changes. The
+  // snapshot is taken as the form opens, so the Session / Term / School kept
+  // from the last Allocate (and a row loaded for Edit) don't count.
+  const guard = useUnsavedChangesGuard({
+    isOpen: formOpen,
+    saved: !!saved,
+    ready: formOpen,
+    snapshot: JSON.stringify({
+      intakeGuid, term, lecturerGuid, schoolGuid, load, courseUnit: courseUnit?.value ?? null,
+      units: units.map(u => [u.value, u.term, u.load]),
+    }),
+    onDiscard: () => handleCancel(),
+  })
+
   const totalCount = list.data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -407,7 +422,7 @@ export default function CourseAllocationPage() {
           <div className="modal-title" id="ca-form-title">
             <i className={`lni ${editingRow ? 'lni-pencil' : 'lni-agenda'}`}></i> {editingRow ? 'Edit Allocation' : 'Allocate Lecturer'}
           </div>
-          <button className="modal-close" onClick={handleCancel} aria-label="Close"><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
         <div className="modal-scroll">
         {editingRow && (
@@ -582,7 +597,7 @@ export default function CourseAllocationPage() {
         )}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleCancel}><i className="lni lni-close"></i> {editingRow ? 'Cancel Edit' : 'Cancel'}</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}><i className="lni lni-close"></i> {editingRow ? 'Cancel Edit' : 'Cancel'}</button>
           {editingRow ? (
             permissions.edit && (
               <button className="btn btn-primary" disabled={isAllocating} onClick={handleUpdate}>
@@ -745,6 +760,7 @@ export default function CourseAllocationPage() {
         </div>
       )}
 
+      {guard.dialog}
       {failure && (
         <div className="modal-overlay open">
           <div className="modal" style={{ maxWidth: 400 }}>

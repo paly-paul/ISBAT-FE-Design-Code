@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { DocumentPreviewModal } from '../shared/DocumentPreviewModal'
@@ -89,6 +90,14 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
     setPhotoError(false)
   }, [photoUrl])
 
+  // Ask before ✕ / browser Back throw away typed Hold Remarks.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!applicationGuid,
+    saved: approved || waited,
+    snapshot: JSON.stringify({ remarks }),
+    onDiscard: () => handleClose(),
+  })
+
   if (!isOpen || !applicationGuid) return null
 
   function handleClose() { setApproved(false); setWaited(false); setFailure(null); setRemarks(''); setPreview(null); onClose() }
@@ -144,6 +153,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title="Action Failed" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -220,7 +230,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
           <div className="modal-title flex items-center gap-2">
             <i className="lni lni-eye" aria-hidden="true"></i> Review Application
           </div>
-          <button className="modal-close" onClick={handleClose} aria-label="Close"><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         <div className="modal-scroll">
@@ -404,6 +414,7 @@ export function VettingReviewModal({ isOpen, onClose, showToast, applicationGuid
         url={preview?.url ?? null}
         title={preview?.title}
       />
+      {guard.dialog}
     </div>
   )
 }

@@ -25,6 +25,8 @@ export function useBackNavigationGuard(active: boolean) {
   const pushed = useRef(false)
   const ignoreNextPop = useRef(false)
   const leaving = useRef(false)
+  // Runs once the entry release() removed is gone.
+  const afterPop = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (active && !pushed.current) {
@@ -43,7 +45,13 @@ export function useBackNavigationGuard(active: boolean) {
 
   useEffect(() => {
     function onPopState() {
-      if (ignoreNextPop.current) { ignoreNextPop.current = false; return }
+      if (ignoreNextPop.current) {
+        ignoreNextPop.current = false
+        const run = afterPop.current
+        afterPop.current = null
+        run?.()
+        return
+      }
       if (!pushed.current || leaving.current) return
       pushGuardEntry()
       setConfirmOpen(true)
@@ -64,5 +72,20 @@ export function useBackNavigationGuard(active: boolean) {
     window.history.go(-2)
   }
 
-  return { confirmOpen, stay, leave }
+  // For leaving the page some other way (a link the page controls): drops
+  // the extra entry first, then runs `run` (e.g. router.push), so Back from
+  // the next page comes straight here instead of to a duplicate entry.
+  function release(run: () => void) {
+    pushed.current = false
+    setConfirmOpen(false)
+    if (window.history.state?.[GUARD_KEY]) {
+      ignoreNextPop.current = true
+      afterPop.current = run
+      window.history.back()
+    } else {
+      run()
+    }
+  }
+
+  return { confirmOpen, stay, leave, release }
 }

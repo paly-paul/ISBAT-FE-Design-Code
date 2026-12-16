@@ -13,6 +13,7 @@ import { useRepetitionTagDropdown } from '@/hooks/academic/useRepetitionTags'
 import { AuthError } from '@/lib/api/client'
 import { checkCourseUnitAvailability } from '@/lib/api/academic/courseUnit'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 // Add and Edit share this form — differ in prefill, whether Step 1 POSTs or
 // PUTs the unit details, and whether there's an existing-syllabus panel to show.
@@ -65,6 +66,9 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // that endpoint only ever creates, so a second call would either 400 on
   // the same courseUnitCode or create a second, orphaned unit.
   const [createdCourseUnitGuid, setCreatedCourseUnitGuid] = useState<string | null>(null)
+  // Bumped each time Step 1 is saved, so the unsaved-changes check then only
+  // counts what's changed since (the chapters).
+  const [step1Saves, setStep1Saves] = useState(0)
   const [chapters, setChapters]         = useState<Chapter[]>([blankChapter()])
   const [activeChapterIdx, setActiveChapterIdx] = useState(0)
   const [unitCode, setUnitCode]         = useState('')
@@ -395,6 +399,20 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     }
   }
 
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!courseUnit : true,
+    snapshot: JSON.stringify({ unitCode, unitName, numChapters, credits, repetitionTagGuid, includeCW, includeCBT, includeMid, cwAssessed, cbtAssessed, ueAssessed, cwFinal, cbtFinal, ueFinal, removeSyllabus, syllabus: syllabusFile ? `${syllabusFile.name}:${syllabusFile.size}` : null,
+      // Blank chapters/topics (Step 2 adds them to match the chapter count) aren't input.
+      chapters: chapters
+        .map(c => ({ title: c.title.trim(), topics: c.topics.filter(t => t.name.trim() || t.taughtBy).map(t => [t.name.trim(), t.taughtBy, t.studySequence]) }))
+        .filter(c => c.title || c.topics.length) }),
+    onDiscard: () => handleClose(),
+    resetKey: step1Saves,
+  })
+
   if (!isOpen) return null
 
   const repetitionTagOptions = repetitionTags.map(t => ({ value: t.courseUnitRepetitionGuid, label: `${t.tagCode} — ${t.tagName}` }))
@@ -466,6 +484,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // trim the excess from the end, then advance — shared by both the "PUT
   // succeeded" path and the "nothing changed, skip the PUT" path below.
   function advanceToStep2() {
+    setStep1Saves(n => n + 1)
     syncChaptersToCount()
     setStep(2)
   }
@@ -580,7 +599,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         syllabus: syllabusFile,
       },
       {
-        onSuccess: (unit: CourseUnit) => { setCreatedCourseUnitGuid(unit.courseUnitGuid); showToast('Unit details saved'); setStep(2) },
+        onSuccess: (unit: CourseUnit) => { setCreatedCourseUnitGuid(unit.courseUnitGuid); setStep1Saves(n => n + 1); showToast('Unit details saved'); setStep(2) },
         onError: handleStep1Error,
       },
     )
@@ -665,11 +684,14 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title={isEdit ? "Couldn't Update Course Unit" : "Couldn't Add Course Unit"} subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
@@ -704,11 +726,12 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   }
 
   return (
+    <>
     <div className="modal-overlay open" id={isEdit ? 'cu-edit-modal' : 'cu-new-modal'}>
       <div className="modal modal-80 modal-flex" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-book'}`}></i> {isEdit ? 'Edit Course Unit' : 'Add Course Unit'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="prog-steps">
@@ -1241,7 +1264,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         })()}
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <span className="flex-1"></span>
           {step === 2 && (
             <button className="btn btn-neu" onClick={() => setStep(1)}>
@@ -1267,5 +1290,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         title={`Syllabus — ${courseUnit?.courseUnitCode ?? ''}`}
       />
     </div>
+    {guard.dialog}
+    </>
   )
 }

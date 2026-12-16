@@ -9,6 +9,7 @@ import { EventInput, eventDateToYmd, ymdToEventDate } from '@/lib/api/student/ev
 import { useEvent } from '@/hooks/student/useEventManagement'
 import { AuthError } from '@/lib/api/client'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 const SUBJECT_MAX = 100
 const BODY_MAX = 5000
@@ -53,6 +54,15 @@ export function EventFormModal({ isOpen, onClose, showToast, mode, eventGuid, cr
       setSubject(''); setEventDateYmd(''); setEventBody(''); setErrors({})
     }
   }, [isOpen, isEdit, event])
+
+  // Ask before ✕ / Cancel / browser Back throw away changes.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!event : true,
+    snapshot: JSON.stringify({ subject, eventDateYmd, eventBody }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -112,11 +122,14 @@ export function EventFormModal({ isOpen, onClose, showToast, mode, eventGuid, cr
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup title={isEdit ? "Couldn't Update Event" : "Couldn't Add Event"} subtitle={failure} onClose={() => setFailure(null)} />
         </div>
       </div>
+      </>
     )
   }
 
@@ -151,11 +164,12 @@ export function EventFormModal({ isOpen, onClose, showToast, mode, eventGuid, cr
   }
 
   return (
+    <>
     <div className="modal-overlay open" id={isEdit ? 'edit-event-modal' : 'new-event-modal'}>
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-calendar'}`}></i> {isEdit ? 'Edit Event' : 'Add Event'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="g2">
           <div className="fg">
@@ -191,12 +205,14 @@ export function EventFormModal({ isOpen, onClose, showToast, mode, eventGuid, cr
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Event' : 'Add Event')}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

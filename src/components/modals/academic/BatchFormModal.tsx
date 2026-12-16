@@ -15,6 +15,7 @@ import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { AuthError } from '@/lib/api/client'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 // Create and Edit share this form — same fields, just different prefill,
 // locked fields, and which mutation runs on submit.
@@ -253,6 +254,16 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
   const startChanged = !isEdit || startDate !== originalStart
   const enforceMinStart = !!minStart && (startChanged || originalStart >= minStart)
 
+  // Ask before ✕ / Cancel / browser Back throw away changes. Create is ready
+  // once the current intake (preselected) has loaded; Edit once the record has.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: isEdit ? !!batch : !currentIntake.isLoading,
+    snapshot: JSON.stringify({ programGuid, intakeGuid, semesterGuid, streamGuid, batchTimeGuid, inChargeGuid, pHeadGuid, startDate, endDate, active }),
+    onDiscard: () => handleClose(),
+  })
+
   if (!isOpen) return null
 
   function clearError(field: string) {
@@ -381,6 +392,8 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
 
   if (failure) {
     return (
+      <>
+      {guard.dialog}
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup
@@ -390,6 +403,7 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
           />
         </div>
       </div>
+      </>
     )
   }
 
@@ -425,13 +439,14 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
   }
 
   return (
+    <>
     <div className="modal-overlay open" id={isEdit ? 'edit-batch-modal' : 'new-batch-modal'}>
       <div className="modal modal-xl" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title">
             <i className={`lni ${isEdit ? 'lni-pencil' : 'lni-users'}`}></i> {isEdit ? `Edit Batch — ${batch!.batchCode}` : 'Create New Batch'}
           </div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
 
         <div className="g3">
@@ -560,12 +575,14 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
         </div>
 
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Creating…') : (isEdit ? 'Update Batch' : 'Create Batch')}
           </button>
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }
