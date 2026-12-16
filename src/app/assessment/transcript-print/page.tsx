@@ -44,7 +44,8 @@ export default function TranscriptPrintPage() {
   const bulkPrintMut = useDownloadTranscriptPrintBulkPdf()
 
   const handlePrintSingle = (studentGuid: string, studentName: string) => {
-    singlePrintMut.mutate(studentGuid, {
+    if (!academicIntakeGuid || !programGuid || !semesterGuid) return
+    singlePrintMut.mutate({ studentGuid, intakeGuid: academicIntakeGuid, programGuid, semesterGuid }, {
       onSuccess: (data: any) => {
         const url = window.URL.createObjectURL(data.blob)
         const a = document.createElement('a')

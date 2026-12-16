@@ -19,25 +19,31 @@ export function getTranscriptPrintEligibility(academicIntakeGuid: string, progra
   }
   
   const qs = new URLSearchParams()
-  qs.set('academicIntakeGuid', academicIntakeGuid?.toUpperCase() || '')
-  qs.set('programGuid', programGuid?.toUpperCase() || '')
-  qs.set('semesterGuid', semesterGuid?.toUpperCase() || '')
+  qs.set('intakeGuid', academicIntakeGuid || '')
+  qs.set('programGuid', programGuid || '')
+  qs.set('semesterGuid', semesterGuid || '')
   
   return apiGet<TranscriptPrintEligibilityRow[]>(`/api/v1/assessment/transcript-print/eligibility?${qs.toString()}`)
 }
 
-export function getTranscriptPrintPdf(studentGuid: string) {
+export function getTranscriptPrintPdf(studentGuid: string, intakeGuid: string, programGuid: string, semesterGuid: string) {
   if (MOCK_AUTH) return Promise.resolve({ blob: new Blob(['mock transcript pdf content'], { type: 'application/pdf' }), filename: `transcript-${studentGuid}.pdf` })
-  return apiGetBlob(`/api/v1/assessment/transcript-print/${studentGuid}/pdf`)
+
+  const qs = new URLSearchParams()
+  qs.set('intakeGuid', intakeGuid || '')
+  qs.set('programGuid', programGuid || '')
+  qs.set('semesterGuid', semesterGuid || '')
+
+  return apiGetBlob(`/api/v1/assessment/transcript-print/${studentGuid}/pdf?${qs.toString()}`)
 }
 
 export function getTranscriptPrintBulkPdf(academicIntakeGuid: string, programGuid: string, semesterGuid: string) {
   if (MOCK_AUTH) return Promise.resolve({ blob: new Blob(['mock bulk transcript pdf content'], { type: 'application/pdf' }), filename: 'bulk-transcripts.pdf' })
   
   const qs = new URLSearchParams()
-  qs.set('academicIntakeGuid', academicIntakeGuid?.toUpperCase() || '')
-  qs.set('programGuid', programGuid?.toUpperCase() || '')
-  qs.set('semesterGuid', semesterGuid?.toUpperCase() || '')
+  qs.set('intakeGuid', academicIntakeGuid || '')
+  qs.set('programGuid', programGuid || '')
+  qs.set('semesterGuid', semesterGuid || '')
   
   return apiGetBlob(`/api/v1/assessment/transcript-print/bulk/pdf?${qs.toString()}`)
 }

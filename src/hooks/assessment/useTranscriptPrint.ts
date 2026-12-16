@@ -16,7 +16,8 @@ export function useTranscriptPrintEligibility(academicIntakeGuid: string | null,
 
 export function useDownloadTranscriptPrintPdf() {
   return useMutation({
-    mutationFn: (studentGuid: string) => getTranscriptPrintPdf(studentGuid)
+    mutationFn: (params: { studentGuid: string; intakeGuid: string; programGuid: string; semesterGuid: string }) =>
+      getTranscriptPrintPdf(params.studentGuid, params.intakeGuid, params.programGuid, params.semesterGuid)
   })
 }
 
