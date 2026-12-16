@@ -35,6 +35,22 @@ export interface UeAttendanceStudentDto {
   isPresent: boolean
 }
 
+export interface PagedUeAttendanceStudentsResult {
+  items: UeAttendanceStudentDto[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+  presentCount: number
+  absentCount: number
+}
+
+export interface AllUeAttendanceStudentsResult {
+  items: UeAttendanceStudentDto[]
+  totalCount: number
+  presentCount: number
+  absentCount: number
+}
+
 export interface UeAttendanceSavePayload {
   programGuid: string
   semesterGuid: string
@@ -88,13 +104,37 @@ export function getUeAttendanceSchedule(programGuid: string, semesterGuid: strin
   return apiGet<UeAttendanceScheduleDto>(`/api/v1/assessment/ue-attendance/schedule?programGuid=${programGuid}&semesterGuid=${semesterGuid}&unitGuid=${unitGuid}&intakeGuid=${intakeGuid}&ueType=${ueType}`)
 }
 
-export function getUeAttendanceStudents(programGuid: string, semesterGuid: string, unitGuid: string, intakeGuid: string, ueType: number, unitCat: number, streamGuid?: string) {
-  if (!programGuid || !semesterGuid || !unitGuid || !intakeGuid) return Promise.resolve([])
+export async function getUeAttendanceStudents(
+  programGuid: string,
+  semesterGuid: string,
+  unitGuid: string,
+  intakeGuid: string,
+  ueType: number,
+  unitCat: number,
+  streamGuid?: string,
+  page = 1,
+  pageSize = 100
+): Promise<PagedUeAttendanceStudentsResult> {
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(100, Math.max(1, pageSize))
+  if (!programGuid || !semesterGuid || !unitGuid || !intakeGuid) {
+    return { items: [], totalCount: 0, pageNumber: safePage, pageSize: safePageSize, presentCount: 0, absentCount: 0 }
+  }
   if (MOCK_AUTH) {
-    return Promise.resolve([
+    const mock: UeAttendanceStudentDto[] = [
       { studentGuid: 'std-1', studentRegNo: '012230035', studentName: 'ALINDA DAVID WAMUMBI', isPresent: true },
       { studentGuid: 'std-2', studentRegNo: '012230294', studentName: 'NAMANYA T ELIAS', isPresent: false }
-    ])
+    ]
+    const start = (safePage - 1) * safePageSize
+    const presentCount = mock.filter(s => s.isPresent).length
+    return {
+      items: mock.slice(start, start + safePageSize),
+      totalCount: mock.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+      presentCount,
+      absentCount: mock.length - presentCount,
+    }
   }
   const params = new URLSearchParams({
     programGuid,
@@ -102,10 +142,62 @@ export function getUeAttendanceStudents(programGuid: string, semesterGuid: strin
     unitGuid,
     intakeGuid,
     ueType: ueType.toString(),
-    unitCat: unitCat.toString()
+    unitCat: unitCat.toString(),
+    page: safePage.toString(),
+    pageSize: safePageSize.toString(),
   })
   if (streamGuid) params.append('streamGuid', streamGuid)
-  return apiGet<UeAttendanceStudentDto[]>(`/api/v1/assessment/ue-attendance/students?${params.toString()}`)
+  const res = await apiGet<PagedUeAttendanceStudentsResult | UeAttendanceStudentDto[]>(`/api/v1/assessment/ue-attendance/students?${params.toString()}`)
+  if (Array.isArray(res)) {
+    const presentCount = res.filter(s => s.isPresent).length
+    return {
+      items: res,
+      totalCount: res.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+      presentCount,
+      absentCount: res.length - presentCount,
+    }
+  }
+  const items = Array.isArray(res?.items) ? res.items : []
+  const totalCount = res?.totalCount ?? items.length
+  const presentCount = res?.presentCount ?? items.filter(s => s.isPresent).length
+  const absentCount = res?.absentCount ?? Math.max(0, totalCount - presentCount)
+  return {
+    items,
+    totalCount,
+    pageNumber: res?.pageNumber ?? safePage,
+    pageSize: res?.pageSize ?? safePageSize,
+    presentCount,
+    absentCount,
+  }
+}
+
+export async function getAllUeAttendanceStudents(
+  programGuid: string,
+  semesterGuid: string,
+  unitGuid: string,
+  intakeGuid: string,
+  ueType: number,
+  unitCat: number,
+  streamGuid?: string
+): Promise<AllUeAttendanceStudentsResult> {
+  const first = await getUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, ueType, unitCat, streamGuid, 1, 100)
+  const collected: UeAttendanceStudentDto[] = [...first.items]
+  const totalCount = first.totalCount
+  let page = 2
+  while (collected.length < totalCount) {
+    const next = await getUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, ueType, unitCat, streamGuid, page, 100)
+    if (next.items.length === 0) break
+    collected.push(...next.items)
+    page += 1
+  }
+  return {
+    items: collected,
+    totalCount,
+    presentCount: first.presentCount,
+    absentCount: first.absentCount,
+  }
 }
 
 export function saveUeAttendance(payload: UeAttendanceSavePayload) {

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { QuestionPreviewItem } from '@/hooks/assessment/useQuestionBank'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 export interface QuestionEditModalProps {
   question?: QuestionPreviewItem
@@ -102,7 +103,16 @@ export function QuestionEditModal({
 
   const isMultiQuestions = allQuestions.length > 1
 
+  const guard = useUnsavedChangesGuard({
+    isOpen: true,
+    ready: true,
+    resetKey: currentIndex,
+    snapshot: JSON.stringify(formData),
+    onDiscard: onClose,
+  })
+
   return (
+    <>
     <div className="modal-overlay open" style={{ zIndex: 650 }}>
       <div
         className="modal modal-lg flex flex-col"
@@ -122,7 +132,7 @@ export function QuestionEditModal({
               )}
             </div>
           </div>
-          <button type="button" className="modal-close text-white hover:bg-white/20 p-1.5 rounded transition" onClick={onClose}>
+          <button type="button" className="modal-close text-white hover:bg-white/20 p-1.5 rounded transition" onClick={guard.requestClose}>
             <i className="lni lni-close text-base"></i>
           </button>
         </div>
@@ -328,7 +338,7 @@ export function QuestionEditModal({
           )}
 
           <div className="flex items-center gap-2">
-            <button type="button" className="btn btn-neu" onClick={onClose}>
+            <button type="button" className="btn btn-neu" onClick={guard.requestClose}>
               Cancel
             </button>
 
@@ -350,5 +360,7 @@ export function QuestionEditModal({
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

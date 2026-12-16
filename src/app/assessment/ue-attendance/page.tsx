@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
+import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
@@ -21,7 +22,7 @@ import {
   getUeAttendanceSemesters,
   getUeAttendanceUnits,
   getUeAttendanceSchedule,
-  getUeAttendanceStudents,
+  getAllUeAttendanceStudents,
   saveUeAttendance
 } from '@/lib/api/assessment/ueAttendance'
 
@@ -42,10 +43,12 @@ export default function UeAttendancePage() {
   const [unitGuid, setUnitGuid] = useState('')
   const [ueTypeManual, setUeTypeManual] = useState<string>('0')
 
-  // Search & Column Filter State
+  // Search, Column Filter & Pagination State
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilters, setStatusFilters] = useState<string[]>([])
   const [openCol, setOpenCol] = useState<'status' | null>(null)
+  const [studentPage, setStudentPage] = useState(1)
+  const UE_PAGE_SIZE = 20
 
   // Modal State
   const [confirmStudent, setConfirmStudent] = useState<{ studentGuid: string, name: string, isPresent: boolean } | null>(null)
@@ -128,13 +131,14 @@ export default function UeAttendancePage() {
     ? (scheduleNotice ?? 'Attendance can be marked only after the exam starts.')
     : undefined
 
-  // 5. Students
-  const { data: students, isLoading: loadingStudents, isFetching: fetchingStudents, error: studentsError } = useQuery({
+  // 5. Students (load all pages so Save sends the full exam roster)
+  const { data: studentsData, isLoading: loadingStudents, isFetching: fetchingStudents, error: studentsError } = useQuery({
     queryKey: ['ueAttendanceStudents', programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedUnit?.unitCat],
-    queryFn: () => getUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedUnit!.unitCat),
+    queryFn: () => getAllUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedUnit!.unitCat),
     enabled: isReadyForData && !!schedule, // Only load students if schedule exists
     retry: false,
   })
+  const students = studentsData?.items
 
   // Sync local attendance state when students fetch
   useEffect(() => {
@@ -144,8 +148,31 @@ export default function UeAttendancePage() {
         newState[s.studentGuid] = s.isPresent
       })
       setAttendanceState(newState)
+      setStudentPage(1)
     }
   }, [students])
+
+  const attendanceSummary = useMemo(() => {
+    if (!studentsData) return { totalCount: 0, presentCount: 0, absentCount: 0 }
+    const hasLocalState = Object.keys(attendanceState).length > 0
+    if (!hasLocalState) {
+      return {
+        totalCount: studentsData.totalCount,
+        presentCount: studentsData.presentCount,
+        absentCount: studentsData.absentCount,
+      }
+    }
+    let presentCount = 0
+    for (const s of studentsData.items) {
+      if (attendanceState[s.studentGuid]) presentCount += 1
+    }
+    const totalCount = Math.max(studentsData.totalCount, studentsData.items.length)
+    return {
+      totalCount,
+      presentCount,
+      absentCount: Math.max(0, totalCount - presentCount),
+    }
+  }, [studentsData, attendanceState])
 
   // Save Mutation
   const { mutate: saveMutate, isPending: saving } = useMutation({
@@ -282,6 +309,13 @@ export default function UeAttendancePage() {
     })
   }, [students, searchTerm, statusFilters, attendanceState])
 
+  const studentTotalPages = Math.max(1, Math.ceil(filteredStudents.length / UE_PAGE_SIZE))
+  const safeStudentPage = Math.min(studentPage, studentTotalPages)
+  const pagedStudents = useMemo(
+    () => filteredStudents.slice((safeStudentPage - 1) * UE_PAGE_SIZE, safeStudentPage * UE_PAGE_SIZE),
+    [filteredStudents, safeStudentPage]
+  )
+
   const isLoadingData = loadingSchedule || fetchingStudents
 
   return (
@@ -408,8 +442,16 @@ export default function UeAttendancePage() {
 
       <div className="card">
         <div className="card-hdr">
-          <div className="card-title">
-            <span className="ctitle-icon"><i className="lni lni-users"></i></span> Eligible Students
+          <div className="card-title flex items-center gap-2 flex-wrap">
+            <span className="ctitle-icon"><i className="lni lni-users"></i></span>
+            <span>Eligible Students</span>
+            {studentsData && (
+              <div className="flex items-center gap-1.5 text-xs font-semibold ml-1">
+                <span className="badge badge-neu">{attendanceSummary.totalCount} Total</span>
+                <span className="badge badge-green">{attendanceSummary.presentCount} Present</span>
+                <span className="badge badge-red">{attendanceSummary.absentCount} Absent</span>
+              </div>
+            )}
           </div>
           <div className="card-hdr-actions">
             {canSave && (
@@ -457,7 +499,7 @@ export default function UeAttendancePage() {
             </div>
           )}
           <div className="w-full md:w-64">
-            <TableSearch value={searchTerm} onChange={setSearchTerm} placeholder="Search students..." disabled={!isReadyForData} />
+            <TableSearch value={searchTerm} onChange={v => { setSearchTerm(v); setStudentPage(1) }} placeholder="Search students..." disabled={!isReadyForData} />
           </div>
         </div>
 
@@ -478,8 +520,8 @@ export default function UeAttendancePage() {
                   isOpen={openCol === 'status'}
                   activeFilter={statusFilters}
                   onToggle={(e) => { e.stopPropagation(); setOpenCol(c => c === 'status' ? null : 'status') }}
-                  onSelect={(vals) => { setStatusFilters(vals); setOpenCol(null) }}
-                  onClear={() => { setStatusFilters([]); setOpenCol(null) }}
+                  onSelect={(vals) => { setStatusFilters(vals); setStudentPage(1); setOpenCol(null) }}
+                  onClear={() => { setStatusFilters([]); setStudentPage(1); setOpenCol(null) }}
                   onClose={() => setOpenCol(null)}
                 />
               </tr>
@@ -500,7 +542,7 @@ export default function UeAttendancePage() {
               ) : filteredStudents.length === 0 ? (
                 <EmptyState colSpan={5} hasFilters={true} onClearFilters={() => { setSearchTerm(''); setStatusFilters([]) }} />
               ) : (
-                filteredStudents.map((student, index) => {
+                pagedStudents.map((student, index) => {
                   const isPresent = attendanceState[student.studentGuid]
                   return (
                     <tr key={student.studentGuid}>
@@ -522,7 +564,7 @@ export default function UeAttendancePage() {
                           </ActionMenu>
                         )}
                       </td>
-                      <td className="text-slate-500 font-mono text-[12px]">{index + 1}</td>
+                      <td className="text-slate-500 font-mono text-[12px]">{(safeStudentPage - 1) * UE_PAGE_SIZE + index + 1}</td>
                       <td className="font-mono text-slate-700">{student.studentRegNo}</td>
                       <td className="font-medium text-slate-900">{student.studentName}</td>
                       <td>
@@ -560,6 +602,17 @@ export default function UeAttendancePage() {
             </tbody>
           </table>
         </ScrollTable>
+        {filteredStudents.length > 0 && (
+          <div className="px-4 pb-4">
+            <Pagination
+              page={safeStudentPage}
+              totalPages={studentTotalPages}
+              totalCount={filteredStudents.length}
+              itemLabel="students"
+              onPageChange={setStudentPage}
+            />
+          </div>
+        )}
       </div>
 
       {canEditAttendance && confirmStudent && (

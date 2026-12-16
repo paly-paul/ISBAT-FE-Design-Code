@@ -70,6 +70,13 @@ export interface GraduateTranscriptPendingRow {
   programName: string | null
 }
 
+export interface PagedGraduateTranscriptPendingResult {
+  items: GraduateTranscriptPendingRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
 export interface GraduateTranscriptGenerateRequest {
   academicIntakeGuid: string
   examMonth: number
@@ -84,34 +91,102 @@ export interface GraduateTranscriptGenerateResponse {
   transcriptGuids?: string[]
 }
 
-export function getGraduateTranscriptPending(academicIntakeGuid: string, programGuid?: string) {
+export async function getGraduateTranscriptPending(
+  academicIntakeGuid: string,
+  programGuid?: string,
+  page = 1,
+  pageSize = 10,
+): Promise<PagedGraduateTranscriptPendingResult> {
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(100, Math.max(1, pageSize))
+
   if (MOCK_AUTH) {
-    return Promise.resolve([
+    const mock: GraduateTranscriptPendingRow[] = [
       { studentGuid: 'st-1', studentNumber: '012221001', studentName: 'Alice Smith', programGuid: programGuid || 'p-1', programName: 'BSc IT' },
       { studentGuid: 'st-2', studentNumber: '012221002', studentName: 'Bob Jones', programGuid: programGuid || 'p-1', programName: 'BSc IT' },
       { studentGuid: 'st-3', studentNumber: '012221003', studentName: 'Charlie Brown', programGuid: programGuid || 'p-1', programName: 'BSc IT' },
-    ] as GraduateTranscriptPendingRow[])
+    ]
+    const start = (safePage - 1) * safePageSize
+    return {
+      items: mock.slice(start, start + safePageSize),
+      totalCount: mock.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
   }
-  
-  const qs = new URLSearchParams()
-  qs.set('academicIntakeGuid', academicIntakeGuid || '')
+
+  const qs = new URLSearchParams({
+    academicIntakeGuid: academicIntakeGuid || '',
+    page: String(safePage),
+    pageSize: String(safePageSize),
+  })
   if (programGuid) qs.set('programGuid', programGuid)
-  
-  return apiGet<GraduateTranscriptPendingRow[]>(`/api/v1/assessment/graduate-transcript/pending?${qs.toString()}`)
+
+  const res = await apiGet<PagedGraduateTranscriptPendingResult | GraduateTranscriptPendingRow[]>(
+    `/api/v1/assessment/graduate-transcript/pending?${qs.toString()}`,
+  )
+  if (Array.isArray(res)) {
+    return {
+      items: res,
+      totalCount: res.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const items = Array.isArray(res?.items) ? res.items : []
+  return {
+    items,
+    totalCount: res?.totalCount ?? items.length,
+    pageNumber: res?.pageNumber ?? safePage,
+    pageSize: res?.pageSize ?? safePageSize,
+  }
 }
 
-export function getHecGraduateTranscriptPending(academicIntakeGuid: string, programGroupGuid?: string) {
+export async function getHecGraduateTranscriptPending(
+  academicIntakeGuid: string,
+  programGroupGuid?: string,
+  page = 1,
+  pageSize = 10,
+): Promise<PagedGraduateTranscriptPendingResult> {
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(100, Math.max(1, pageSize))
+
   if (MOCK_AUTH) {
-    return Promise.resolve([
+    const mock: GraduateTranscriptPendingRow[] = [
       { studentGuid: 'hec-st-1', studentNumber: '012250738', studentName: 'JANE DOE SAMPLE', programGuid: 'p-hec-1', programName: 'Higher Education Certificate', programCode: 'HEC' },
-    ] as GraduateTranscriptPendingRow[])
+    ]
+    const start = (safePage - 1) * safePageSize
+    return {
+      items: mock.slice(start, start + safePageSize),
+      totalCount: mock.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
   }
 
   const qs = new URLSearchParams()
   qs.set('academicIntakeGuid', academicIntakeGuid || '')
   if (programGroupGuid) qs.set('programGroupGuid', programGroupGuid)
 
-  return apiGet<GraduateTranscriptPendingRow[]>(`/api/v1/assessment/graduate-transcript/hec/pending?${qs.toString()}`)
+  const res = await apiGet<PagedGraduateTranscriptPendingResult | GraduateTranscriptPendingRow[]>(
+    `/api/v1/assessment/graduate-transcript/hec/pending?${qs.toString()}`,
+  )
+  if (Array.isArray(res)) {
+    const start = (safePage - 1) * safePageSize
+    return {
+      items: res.slice(start, start + safePageSize),
+      totalCount: res.length,
+      pageNumber: safePage,
+      pageSize: safePageSize,
+    }
+  }
+  const items = Array.isArray(res?.items) ? res.items : []
+  return {
+    items,
+    totalCount: res?.totalCount ?? items.length,
+    pageNumber: res?.pageNumber ?? safePage,
+    pageSize: res?.pageSize ?? safePageSize,
+  }
 }
 
 export function generateGraduateTranscripts(req: GraduateTranscriptGenerateRequest) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useProjectProposals,
@@ -34,6 +35,17 @@ export function ProjectProposalUploadModal({
   const activeGuid = propGuid || selectedGuid
   const { data: proposalDetail, isLoading: isLoadingDetail } = useProjectProposal(activeGuid || null)
   const uploadMut = useUploadProjectProposalDocument()
+
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: Boolean(savedInfo),
+    ready: isOpen,
+    snapshot: JSON.stringify({
+      selectedGuid,
+      selectedFile: selectedFile ? { name: selectedFile.name, size: selectedFile.size, lastModified: selectedFile.lastModified } : null,
+    }),
+    onDiscard: onClose,
+  })
 
   // Find active proposal row for quick summary info
   const activeProposal = initialRow || allProposals?.find(p => p.proposalGuid === activeGuid) || null
@@ -148,13 +160,14 @@ export function ProjectProposalUploadModal({
   }))
 
   return (
+    <>
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title">
             <i className="lni lni-cloud-upload"></i> Upload Project Document
           </div>
-          <button className="modal-close" type="button" onClick={onClose}>
+          <button className="modal-close" type="button" onClick={guard.requestClose}>
             <i className="lni lni-close"></i>
           </button>
         </div>
@@ -318,7 +331,7 @@ export function ProjectProposalUploadModal({
           <button
             type="button"
             className="btn btn-neu"
-            onClick={onClose}
+            onClick={guard.requestClose}
             disabled={uploadMut.isPending}
           >
             Cancel
@@ -342,5 +355,7 @@ export function ProjectProposalUploadModal({
         </div>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

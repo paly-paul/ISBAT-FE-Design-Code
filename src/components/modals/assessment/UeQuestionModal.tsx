@@ -5,6 +5,7 @@ import { UeQuestionDto, SaveUeQuestionRequest } from '@/lib/api/assessment/ueQue
 import { useCreateUeQuestion, useUpdateUeQuestion } from '@/hooks/assessment/useUeQuestions'
 import { RichTextEditor, isHtmlEmpty, sanitizeRichContent } from '@/components/RichTextEditor'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface UeQuestionModalProps {
@@ -46,6 +47,24 @@ export function UeQuestionModal({
 
   const createMut = useCreateUeQuestion()
   const updateMut = useUpdateUeQuestion()
+
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: Boolean(savedInfo),
+    ready: isOpen,
+    snapshot: JSON.stringify({
+      questionType,
+      level,
+      questionText,
+      option1Text,
+      option2Text,
+      option3Text,
+      option4Text,
+      selectedCorrectOptionIndex,
+      descriptiveAnswer,
+    }),
+    onDiscard: onClose,
+  })
 
   useEffect(() => {
     if (question) {
@@ -196,6 +215,7 @@ export function UeQuestionModal({
   const isPending = createMut.isPending || updateMut.isPending
 
   return (
+    <>
     <div className="modal-overlay open" style={{ zIndex: 650 }}>
       <div
         className="modal modal-lg flex flex-col"
@@ -208,7 +228,7 @@ export function UeQuestionModal({
             <i className={isEdit ? 'lni lni-pencil-alt' : 'lni lni-plus'}></i>
             <span>{isEdit ? 'Edit UE Question' : 'Add University Exam Question'}</span>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={isPending}>
+          <button type="button" className="modal-close" onClick={guard.requestClose} disabled={isPending}>
             <i className="lni lni-close"></i>
           </button>
         </div>
@@ -389,7 +409,7 @@ export function UeQuestionModal({
             <button
               type="button"
               className="btn btn-neu btn-sm"
-              onClick={onClose}
+              onClick={guard.requestClose}
               disabled={isPending}
             >
               Cancel
@@ -406,5 +426,7 @@ export function UeQuestionModal({
         </form>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }

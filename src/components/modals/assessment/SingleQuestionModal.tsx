@@ -10,6 +10,7 @@ import {
 } from '@/hooks/assessment/useQuestions'
 import { RichTextEditor, isHtmlEmpty, sanitizeRichContent, stripHtmlTags } from '@/components/RichTextEditor'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 interface SingleQuestionModalProps {
@@ -94,6 +95,27 @@ export function SingleQuestionModal({
   const updateMut = useUpdateQuestion()
   const uploadImageMut = useUploadQuestionImage()
   const deleteImageMut = useDeleteQuestionImage()
+
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved: Boolean(savedInfo),
+    ready: isOpen,
+    snapshot: JSON.stringify({
+      ueType,
+      questionType,
+      level,
+      questionText,
+      option1Text,
+      option2Text,
+      option3Text,
+      option4Text,
+      selectedCorrectOptionIndex,
+      descriptiveAnswer,
+      selectedFile: selectedFile ? { name: selectedFile.name, size: selectedFile.size, lastModified: selectedFile.lastModified } : null,
+      isImageMarkedForDeletion,
+    }),
+    onDiscard: onClose,
+  })
 
   useEffect(() => {
     if (question) {
@@ -361,6 +383,7 @@ export function SingleQuestionModal({
   const isPending = createMut.isPending || updateMut.isPending || uploadImageMut.isPending || deleteImageMut.isPending
 
   return (
+    <>
     <div className="modal-overlay open" style={{ zIndex: 650 }}>
       <div
         className="modal modal-lg flex flex-col"
@@ -373,7 +396,7 @@ export function SingleQuestionModal({
             <i className={isEdit ? 'lni lni-pencil-alt' : 'lni lni-plus'}></i>
             <span>{isEdit ? 'Edit Question' : 'Add New Question to Bank'}</span>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={isPending}>
+          <button type="button" className="modal-close" onClick={guard.requestClose} disabled={isPending}>
             <i className="lni lni-close"></i>
           </button>
         </div>
@@ -865,7 +888,7 @@ export function SingleQuestionModal({
             <button
               type="button"
               className="btn btn-neu"
-              onClick={onClose}
+              onClick={guard.requestClose}
               disabled={isPending}
             >
               Cancel
@@ -891,5 +914,7 @@ export function SingleQuestionModal({
         </form>
       </div>
     </div>
+    {guard.dialog}
+    </>
   )
 }
