@@ -537,7 +537,7 @@ export default function ResitEvaluationPage() {
               <strong>Total {fmtMark(selectedStudent.mark)} / {fmtMark(selectedStudent.maxMark)}</strong>
             ) : (
               <span className="text-g600" title="The final total counts the best N marks in each section (N = the section's attempt count) and is calculated when you submit.">
-                Marks entered: <strong>{fmtMark(marksSum)}</strong> <i className="lni lni-information"></i>
+                Marks entered: <strong>{fmtMark(marksSum)}</strong>
               </span>
             )}
           </div>
