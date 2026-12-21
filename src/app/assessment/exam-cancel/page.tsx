@@ -306,7 +306,7 @@ export default function ExamCancelPage() {
             <div className="text-xs text-g500 mb-4">
               Deletes the student&apos;s {categoryLabel} answers and marks for this unit so they can sit it again. This also works after the attempt was submitted.
             </div>
-            {(permissions.delete || permissions.cancel || permissions.edit) && (
+            {permissions.cancel && (
             <button className="btn btn-danger" onClick={doCancel} disabled={!ready || busy || statusMissing}>
               <i className="lni lni-trash-can"></i> {cancelMut.isPending ? 'Deleting…' : `Delete ${categoryLabel} Attempt`}
             </button>

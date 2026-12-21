@@ -14,8 +14,13 @@ import {
   GraduateTranscriptGenerateRequest,
   searchGraduateTranscriptCollection,
   recordGraduateTranscriptCollection,
-  RecordCollectionRequest
+  RecordCollectionRequest,
+  GraduateTranscriptPrintParams,
+  getGraduateTranscriptPrintList,
+  getGraduateTranscriptPrintPdf,
+  getGraduateTranscriptPrintAllPdf,
 } from '@/lib/api/assessment/graduateTranscript'
+import { isNonEmptyGuid } from '@/lib/api/assessment/queryParams'
 
 export function useHecIntakesDropdown() {
   return useQuery({
@@ -160,5 +165,38 @@ export function useRecordGraduateTranscriptCollection() {
       queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-list'] })
       queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-search'] })
     }
+  })
+}
+
+export function useGraduateTranscriptPrintList(
+  params: GraduateTranscriptPrintParams | null,
+  enabled = true,
+) {
+  const isValid = Boolean(
+    enabled &&
+    params &&
+    isNonEmptyGuid(params.academicIntakeGuid) &&
+    isNonEmptyGuid(params.programGroupGuid) &&
+    Number.isInteger(params.registrationType) &&
+    params.registrationType >= 1 &&
+    params.registrationType <= 3,
+  )
+  return useQuery({
+    queryKey: ['graduate-transcript-print-list', params ?? null],
+    queryFn: () => getGraduateTranscriptPrintList(params!),
+    enabled: isValid,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useDownloadGraduateTranscriptPrintPdf() {
+  return useMutation({
+    mutationFn: (transcriptGuid: string) => getGraduateTranscriptPrintPdf(transcriptGuid),
+  })
+}
+
+export function useDownloadGraduateTranscriptPrintAllPdf() {
+  return useMutation({
+    mutationFn: (params: GraduateTranscriptPrintParams) => getGraduateTranscriptPrintAllPdf(params),
   })
 }

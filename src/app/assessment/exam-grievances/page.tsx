@@ -443,8 +443,15 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
 
   // Pre-select the current status; Response starts empty (doc, flow 3).
   useEffect(() => {
-    if (g) setStatus(String(g.status))
-  }, [g])
+    if (!g) return
+    const matched = statuses.find(
+      s =>
+        String(s.value) === String(g.status) ||
+        s.name === String(g.status) ||
+        (s as { status?: string }).status === String(g.status),
+    )
+    setStatus(matched ? String(matched.value) : String(g.status))
+  }, [g, statuses])
 
   // 404 on open — the student may have deleted it.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getTranscriptPrintEligibility,
   getTranscriptPrintPdf,
@@ -15,15 +15,23 @@ export function useTranscriptPrintEligibility(academicIntakeGuid: string | null,
 }
 
 export function useDownloadTranscriptPrintPdf() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (params: { studentGuid: string; intakeGuid: string; programGuid: string; semesterGuid: string }) =>
-      getTranscriptPrintPdf(params.studentGuid, params.intakeGuid, params.programGuid, params.semesterGuid)
+      getTranscriptPrintPdf(params.studentGuid, params.intakeGuid, params.programGuid, params.semesterGuid),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transcript-print-eligibility'] })
+    },
   })
 }
 
 export function useDownloadTranscriptPrintBulkPdf() {
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (params: { academicIntakeGuid: string, programGuid: string, semesterGuid: string }) => 
-      getTranscriptPrintBulkPdf(params.academicIntakeGuid, params.programGuid, params.semesterGuid)
+    mutationFn: (params: { academicIntakeGuid: string, programGuid: string, semesterGuid: string }) =>
+      getTranscriptPrintBulkPdf(params.academicIntakeGuid, params.programGuid, params.semesterGuid),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transcript-print-eligibility'] })
+    },
   })
 }

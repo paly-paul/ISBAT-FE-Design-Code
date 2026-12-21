@@ -23,6 +23,7 @@ export interface BatchLifecycleFilters {
 }
 
 export const BATCH_LIFECYCLE_PAGE_SIZE = 15
+export const BATCH_LIFECYCLE_MAX_INTAKES = 50
 
 // ── Preview ────────────────────────────────────────────────────────────────
 

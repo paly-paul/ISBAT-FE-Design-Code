@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { FilterPanel } from '@/components/FilterPanel'
@@ -23,6 +23,7 @@ import { AttendancePct, ReportSkeleton, TargetMeter, isBelowTarget, reportErrorM
 // without a name falls back to the student lookup. Changing any filter clears a
 // loaded report, and Download PDF always uses the loaded filters.
 
+const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 const PAGE_SIZES = [15, 30, 50].map(n => ({ value: String(n), label: String(n) }))
 const REPORT_KEY = ['attendance', 'reports'] as const
 
@@ -82,9 +83,12 @@ export default function Page() {
   const [errorMsg, setErrorMsg] = useState('')
   const [paging, setPaging] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const loadSeqRef = useRef(0)
 
-  const canLoad = scopeReady && phase !== 'loading'
+  const loading = phase === 'loading'
+  const canLoad = scopeReady && !loading
   const canDownload = phase === 'ready' && !!report && report.totalCount > 0 && !pdfBusy
+  const dropdownError = [intakesQ, termsQ, lecturersQ, unitsQ].find(q => q.isError)?.error
 
   // Rows the preview returned without a name: one cached student lookup
   // each, resolved per page. Normally none — the API sends the name.
@@ -99,6 +103,7 @@ export default function Page() {
   const studentInfo = new Map(unresolved.map((r, i) => [r.studentGuid, lookups[i]]))
 
   function resetReport() {
+    loadSeqRef.current += 1
     setReport(null)
     setPhase('idle')
   }
@@ -131,12 +136,14 @@ export default function Page() {
 
   async function loadReport() {
     if (!canLoad) return
+    const seq = ++loadSeqRef.current
     const filters: StudentPctFilters = { intakeGuid, term: +term, lecturerEmployeeGuid: lecturerGuid || null, courseUnitGuid: unitGuid || null }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
     setFiltersOpen(false)
     try {
       const res = await getStudentPctPreview(filters, 1, pageSize, true)
+      if (seq !== loadSeqRef.current) return
       if (res.totalCount === 0) {
         setReport(null)
         setPhase('empty')
@@ -149,6 +156,7 @@ export default function Page() {
       })
       setPhase('ready')
     } catch (e) {
+      if (seq !== loadSeqRef.current) return
       setReport(null)
       setErrorMsg(reportErrorMessage(e, 'Failed to load report. Please try again.'))
       setPhase('error')
@@ -236,7 +244,7 @@ export default function Page() {
           <div className="rpt-filter-grid">
             <div className="fg m-0">
               <label className="lbl">Intake <span className="req">*</span></label>
-              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} isLoading={intakesQ.isLoading} />
+              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} disabled={loading} isLoading={intakesQ.isLoading} />
             </div>
             <div className="fg m-0">
               <label className="lbl">Term <span className="req">*</span></label>
@@ -245,7 +253,7 @@ export default function Page() {
                 options={termsQ.data ?? []}
                 value={term}
                 onChange={onTermChange}
-                disabled={!intakeGuid || termsQ.isLoading}
+                disabled={loading || !intakeGuid || termsQ.isLoading}
                 isLoading={termsQ.isLoading}
               />
             </div>
@@ -256,7 +264,7 @@ export default function Page() {
                 options={lecturersQ.data ?? []}
                 value={lecturerGuid}
                 onChange={onLecturerChange}
-                disabled={!scopeReady}
+                disabled={loading || !scopeReady}
                 isLoading={lecturersQ.isLoading}
               />
             </div>
@@ -267,11 +275,16 @@ export default function Page() {
                 options={unitsQ.data ?? []}
                 value={unitGuid}
                 onChange={onUnitChange}
-                disabled={!scopeReady || !lecturerGuid}
+                disabled={loading || !scopeReady || !lecturerGuid}
                 isLoading={unitsQ.isLoading}
               />
             </div>
           </div>
+          {dropdownError && (
+            <p className="abd-field-err" role="alert" style={{ marginTop: 8 }}>
+              <i className="lni lni-warning" aria-hidden="true"></i> {reportErrorMessage(dropdownError, 'Could not load filter options. Please refresh and try again.')}
+            </p>
+          )}
         </FilterPanel>
 
         {phase === 'error' && (
@@ -296,7 +309,7 @@ export default function Page() {
           </div>
         )}
 
-        {phase === 'loading' && <ReportSkeleton />}
+        {phase === 'loading' && <ReportSkeleton showSummary={MOCK_AUTH} />}
 
         {phase === 'empty' && (
           <div className="card att-placeholder abd-placeholder">
@@ -379,10 +392,10 @@ export default function Page() {
               <div className="as-footer">
                 <label className="as-page-size">
                   Show
-                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} />
+                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} disabled={paging || loading} />
                   per page
                 </label>
-                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="students" onPageChange={p => goTo(p)} />
+                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="students" disabled={paging || loading} onPageChange={p => goTo(p)} />
               </div>
             </div>
           </div>

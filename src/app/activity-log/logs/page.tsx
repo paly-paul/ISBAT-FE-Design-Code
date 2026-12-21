@@ -7,11 +7,19 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import DatePicker from '@/components/DatePicker'
 import { useAuditSources, useAuditLogs } from '@/hooks/audit/useAudit'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
+
+const MAX_CONSOLIDATED_RANGE_DAYS = 90
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+// Backend audit timestamps are UTC without a trailing `Z` (get-audit-log.md);
+// parse as UTC so local time (EAT = UTC+3) renders accurately.
 function formatTimestamp(iso: string) {
-  const d = new Date(iso)
+  if (!iso) return '—'
+  const utcIso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`
+  const d = new Date(utcIso)
+  if (Number.isNaN(d.getTime())) return iso
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
   const pad = (n: number) => String(n).padStart(2, '0')
   let h = d.getHours()
@@ -20,18 +28,41 @@ function formatTimestamp(iso: string) {
   return `${pad(d.getDate())} ${months[d.getMonth()]} ${d.getFullYear()}, ${h}:${pad(d.getMinutes())}${ampm}`
 }
 
-function getNextDayISO(dateStr: string) {
-  const d = new Date(dateStr)
-  d.setDate(d.getDate() + 1)
-  return d.toISOString()
+function parseYmdParts(ymd: string): [number, number, number] | null {
+  const parts = ymd.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null
+  return [parts[0], parts[1], parts[2]]
+}
+
+function getDayStartISO(dateStr: string): string | undefined {
+  const parsed = parseYmdParts(dateStr)
+  if (!parsed) return undefined
+  const [y, m, d] = parsed
+  return new Date(y, m - 1, d, 0, 0, 0, 0).toISOString()
+}
+
+function getNextDayISO(dateStr: string): string | undefined {
+  const parsed = parseYmdParts(dateStr)
+  if (!parsed) return undefined
+  const [y, m, d] = parsed
+  return new Date(y, m - 1, d + 1, 0, 0, 0, 0).toISOString()
+}
+
+function getRangeDays(fromStr: string, toStr: string): number {
+  const a = parseYmdParts(fromStr)
+  const b = parseYmdParts(toStr)
+  if (!a || !b) return 0
+  const start = Date.UTC(a[0], a[1] - 1, a[2])
+  const end = Date.UTC(b[0], b[1] - 1, b[2])
+  return Math.round((end - start) / 86_400_000) + 1
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default function ActivityLogPage() {
   // Master data
-  const { data: sources = [] } = useAuditSources()
-  const { data: employeesData } = useEmployeeDropdown()
+  const { data: sources = [], isLoading: sourcesLoading, isError: sourcesError, error: sourcesErrObj } = useAuditSources()
+  const { data: employeesData, isLoading: employeesLoading, isError: employeesError, error: employeesErrObj } = useEmployeeDropdown()
 
   // Build filter options
   const entityOptions = [
@@ -58,6 +89,7 @@ export default function ActivityLogPage() {
   const [selectedUserGuid,  setSelectedUserGuid]  = useState('')
   const [fromDate,          setFromDate]          = useState('')
   const [toDate,            setToDate]            = useState('')
+  const [resetKey,          setResetKey]          = useState(0)
 
   // ── Active filter state (passed to React Query) ──────────────
   const [activeFilters, setActiveFilters] = useState<{
@@ -75,14 +107,19 @@ export default function ActivityLogPage() {
   const hasUser = !!selectedUserGuid
   const hasEntity = !!selectedEntityVal
   const hasBothDates = !!(fromDate && toDate)
-  
+  const isInvertedDates = !!(fromDate && toDate && fromDate > toDate)
+  const exceedsMaxRange = hasUser && hasBothDates && !isInvertedDates && getRangeDays(fromDate, toDate) > MAX_CONSOLIDATED_RANGE_DAYS
+
   // Validation Rules:
-  // 1. If User is selected, Dates are always mandatory.
-  // 2. If NO Entity is selected, it forces an 'All' (consolidated) search. 
+  // 1. If User is selected, Dates are always mandatory and max range is 90 days.
+  // 2. If NO Entity is selected, it forces an 'All' (consolidated) search.
   //    The backend requires User + Dates for a consolidated search.
-  const isValid = hasEntity 
-    ? (hasUser ? hasBothDates : true) // Entity selected: Date only mandatory if User is also selected
-    : (hasUser && hasBothDates)       // No Entity selected: User AND Date are both mandatory
+  const isDateRangeValid = !isInvertedDates && !exceedsMaxRange
+  const isValid = isDateRangeValid && (
+    hasEntity
+      ? (hasUser ? hasBothDates : true) // Entity selected: Date only mandatory if User is also selected
+      : (hasUser && hasBothDates)       // No Entity selected: User AND Date are both mandatory
+  )
 
   function applyFilters() {
     if (!isValid) return
@@ -97,7 +134,7 @@ export default function ActivityLogPage() {
 
     setActiveFilters({
       userGuid: selectedUserGuid || undefined,
-      from: fromDate ? new Date(fromDate).toISOString() : undefined,
+      from: fromDate ? getDayStartISO(fromDate) : undefined,
       to: toDate ? getNextDayISO(toDate) : undefined,
       entityType: entityType || undefined,
       auditPath: auditPath || undefined,
@@ -110,20 +147,26 @@ export default function ActivityLogPage() {
     setSelectedUserGuid('')
     setFromDate('')
     setToDate('')
+    setResetKey(k => k + 1)
     setActiveFilters({ ready: false })
   }
 
   // ── Data Fetching ───────────────────────────────────────────────────────────
-  const { 
-    data, 
-    fetchNextPage, 
-    hasNextPage, 
-    isFetchingNextPage, 
-    isLoading 
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isLoading,
+    isError,
+    error,
+    refetch,
   } = useAuditLogs(activeFilters, activeFilters.ready)
 
   const rows = data?.pages.flatMap(p => p.items) ?? []
   const isInitialLoad = isLoading && activeFilters.ready
+  const isInitialError = isError && rows.length === 0 && activeFilters.ready
 
   return (
     <div id="page-activity-log">
@@ -162,10 +205,11 @@ export default function ActivityLogPage() {
           <div className="fg mb-0">
             <label className="lbl">Employee (User)</label>
             <SearchSelect
-              placeholder="— All Users —"
+              placeholder={employeesLoading ? 'Loading employees…' : '— All Users —'}
               value={selectedUserGuid}
               onChange={setSelectedUserGuid}
               options={userOptions}
+              isLoading={employeesLoading}
             />
           </div>
 
@@ -173,10 +217,11 @@ export default function ActivityLogPage() {
           <div className="fg mb-0">
             <label className="lbl">Module Entity</label>
             <SearchSelect
-              placeholder="— All Entities —"
+              placeholder={sourcesLoading ? 'Loading entities…' : '— All Entities —'}
               value={selectedEntityVal}
               onChange={setSelectedEntityVal}
               options={entityOptions}
+              isLoading={sourcesLoading}
             />
           </div>
 
@@ -185,9 +230,11 @@ export default function ActivityLogPage() {
             <label className="lbl">From Date {hasUser && <span className="text-red-500">*</span>}</label>
             <DatePicker
               value={fromDate}
+              resetKey={resetKey}
               onChange={setFromDate}
               placeholder="dd/mm/yyyy"
               maxYmd={toDate || undefined}
+              rangeMessage="From Date cannot be after To Date."
             />
           </div>
 
@@ -196,17 +243,46 @@ export default function ActivityLogPage() {
             <label className="lbl">To Date {hasUser && <span className="text-red-500">*</span>}</label>
             <DatePicker
               value={toDate}
+              resetKey={resetKey}
               onChange={setToDate}
               placeholder="dd/mm/yyyy"
+              minYmd={fromDate || undefined}
+              rangeMessage="To Date cannot be before From Date."
             />
           </div>
 
         </div>
 
+        {(sourcesError || employeesError) && (
+          <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5">
+            <i className="lni lni-warning" />
+            <span>
+              {extractApiErrorMessage(
+                sourcesError ? sourcesErrObj : employeesErrObj,
+                'Could not load audit filter options.',
+              )}
+            </span>
+          </div>
+        )}
+
         {hasUser && !hasBothDates && (
           <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5">
             <i className="lni lni-warning" />
             Please select both From Date and To Date when filtering by an Employee.
+          </div>
+        )}
+
+        {isInvertedDates && (
+          <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5">
+            <i className="lni lni-warning" />
+            To Date cannot be earlier than From Date.
+          </div>
+        )}
+
+        {exceedsMaxRange && (
+          <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5">
+            <i className="lni lni-warning" />
+            Employee audit log searches cannot exceed {MAX_CONSOLIDATED_RANGE_DAYS} days.
           </div>
         )}
 
@@ -258,14 +334,30 @@ export default function ActivityLogPage() {
               <tbody>
                 {isInitialLoad
                   ? <TableLoadingState colSpan={8} />
-                  : rows.length === 0
-                    ? <EmptyState 
-                        colSpan={8} 
-                        hasFilters={true} 
-                        onClearFilters={clearFilters} 
-                        subtitle="No audit records match the selected filters."
-                      />
-                    : null}
+                  : isInitialError
+                    ? (
+                      <tr>
+                        <td colSpan={8} className="text-center py-8 px-4">
+                          <div className="inline-flex flex-col items-center gap-2 max-w-lg mx-auto">
+                            <div className="text-sm font-medium text-red-600 flex items-center gap-1.5">
+                              <i className="lni lni-warning" />
+                              <span>{extractApiErrorMessage(error, 'Could not load audit records. Please try again.')}</span>
+                            </div>
+                            <button type="button" className="btn btn-neu btn-sm" onClick={() => void refetch()}>
+                              <i className="lni lni-reload" /> Retry
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                    : rows.length === 0
+                      ? <EmptyState
+                          colSpan={8}
+                          hasFilters={true}
+                          onClearFilters={clearFilters}
+                          subtitle="No audit records match the selected filters."
+                        />
+                      : null}
                 {rows.map(row => (
                   <tr key={row.cursor}>
                     <td className="font-mono text-xs text-g700 whitespace-nowrap">
@@ -288,7 +380,7 @@ export default function ActivityLogPage() {
                       {row.changes || '—'}
                     </td>
                     <td className="font-mono text-xs text-g600 whitespace-nowrap">
-                      {row.ipAddress}
+                      {row.ipAddress || '—'}
                     </td>
                   </tr>
                 ))}
@@ -297,7 +389,22 @@ export default function ActivityLogPage() {
           </ScrollTable>
 
           {/* Load More Pagination */}
-          {!isInitialLoad && hasNextPage && (
+          {!isInitialLoad && isFetchNextPageError && (
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <span className="text-xs text-red-600">
+                {extractApiErrorMessage(error, 'Failed to load more audit records.')}
+              </span>
+              <button
+                className="btn btn-neu btn-sm"
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+              >
+                <i className="lni lni-reload" /> Retry
+              </button>
+            </div>
+          )}
+
+          {!isInitialLoad && !isFetchNextPageError && hasNextPage && (
             <div className="mt-4 flex justify-center">
               <button 
                 className="btn btn-neu btn-sm" 

@@ -649,7 +649,7 @@ function QuestionBankUploadContent() {
         if (!sLabel || !repoSecFilters.includes(sLabel)) return false
       }
       if (repoCategory === '5') {
-        if (repoUeFilterType === 'THEORY' && q.universityExamType !== 0) return false
+        if (repoUeFilterType === 'THEORY' && q.universityExamType === 1) return false
         if (repoUeFilterType === 'PRACTICAL' && q.universityExamType !== 1) return false
       }
       if (repoSearch.trim()) {
@@ -670,7 +670,7 @@ function QuestionBankUploadContent() {
   const liveMcqCount = useMemo(() => {
     let list = liveQuestions || []
     if (repoCategory === '5') {
-      if (repoUeFilterType === 'THEORY') list = list.filter(q => q.universityExamType === 0)
+      if (repoUeFilterType === 'THEORY') list = list.filter(q => q.universityExamType !== 1)
       if (repoUeFilterType === 'PRACTICAL') list = list.filter(q => q.universityExamType === 1)
     }
     return list.filter(q => q.questionType === 1).length
@@ -679,13 +679,13 @@ function QuestionBankUploadContent() {
   const liveDqCount = useMemo(() => {
     let list = liveQuestions || []
     if (repoCategory === '5') {
-      if (repoUeFilterType === 'THEORY') list = list.filter(q => q.universityExamType === 0)
+      if (repoUeFilterType === 'THEORY') list = list.filter(q => q.universityExamType !== 1)
       if (repoUeFilterType === 'PRACTICAL') list = list.filter(q => q.universityExamType === 1)
     }
     return list.filter(q => q.questionType === 2).length
   }, [liveQuestions, repoCategory, repoUeFilterType])
   const repoTheoryCount = useMemo(
-    () => liveQuestions?.filter(q => q.universityExamType === 0).length ?? 0,
+    () => liveQuestions?.filter(q => q.universityExamType !== 1).length ?? 0,
     [liveQuestions],
   )
   const repoPracticalCount = useMemo(

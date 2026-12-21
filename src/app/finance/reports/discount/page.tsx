@@ -55,7 +55,21 @@ function fmtCount(n: number): string { return n.toLocaleString('en-US') }
 
 const SOURCE_LABEL: Record<number, string> = { 1: 'Direct payment', 2: 'Advance adjustment' }
 const STATUS_LABEL: Record<number, string> = { 1: 'Applied', 2: 'Not applied', 3: 'Cancelled' }
+const STATUS_BADGE: Record<number, string> = { 1: 'badge-green', 2: 'badge-amber', 3: 'badge-red' }
+const CALC_TYPE_LABEL: Record<number, string> = { 1: 'Amount', 2: 'Percentage' }
 const PAYMODE_LABEL: Record<number, string> = { 1: 'Cash', 2: 'Cheque', 3: 'Bank', 4: 'Demand draft', 5: 'Online' }
+
+function isAssignedRow(r: DiscountReportRow): boolean {
+  if (r.status) return r.status.value !== 1
+  return r.payDate == null && r.assignedDate != null
+}
+
+function formatAssigned(r: DiscountReportRow): string {
+  if (!isAssignedRow(r) || r.assignedAmtPer == null || !r.assignedCalcType) return ''
+  const typeLabel = CALC_TYPE_LABEL[r.assignedCalcType.value] ?? r.assignedCalcType.name
+  const val = Number(r.assignedAmtPer).toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return `${typeLabel} ${val}`
+}
 
 // Turn the form into the filters the API takes: trimmed, empties dropped.
 function toFilters(f: FormState): DiscountReportFilters {
@@ -80,6 +94,7 @@ export default function DiscountReportPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
   const [filtersOpen, setFiltersOpen] = useState(true)
+  const [resetKey, setResetKey] = useState(0)
   function setField<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm(prev => ({ ...prev, [k]: v }))
     setErrors(prev => (prev[k] ? { ...prev, [k]: '' } : prev))
@@ -128,7 +143,7 @@ export default function DiscountReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}) }
+  function handleReset() { setForm(EMPTY_FORM); setErrors({}); setResetKey(k => k + 1) }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({
@@ -229,11 +244,11 @@ export default function DiscountReportPage() {
             <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0">
                 <label className="lbl">From date</label>
-                <DatePicker value={form.fromDate} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
+                <DatePicker value={form.fromDate} resetKey={resetKey} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
               </div>
               <div className="fg m-0">
                 <label className="lbl">To date</label>
-                <DatePicker value={form.toDate} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate} />
+                <DatePicker value={form.toDate} resetKey={resetKey} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate} />
                 {errors.toDate && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.toDate}</p>}
               </div>
               <div className="fg m-0">
@@ -307,6 +322,12 @@ export default function DiscountReportPage() {
             <div className="rpt-results-hdr">
               <div className="rpt-count">
                 <strong>{fmtCount(totalCount)}</strong> rows · <strong>{fmtCount(summary?.totalStudents ?? 0)}</strong> students
+                {(summary?.notAppliedCount ?? 0) > 0 && (
+                  <> · <strong>{fmtCount(summary!.notAppliedCount!)}</strong> not applied</>
+                )}
+                {(summary?.cancelledCount ?? 0) > 0 && (
+                  <> · <strong>{fmtCount(summary!.cancelledCount!)}</strong> cancelled</>
+                )}
               </div>
               <ReportExportControls
                 resetKey={runId}
@@ -321,21 +342,25 @@ export default function DiscountReportPage() {
                   <tr>
                     <th>Date</th><th>Receipt</th><th>Student No</th><th>Student Name</th><th>Programme</th>
                     <th>Semester</th><th>Discount</th>{columns.header('sources')}{columns.header('payTypes')}{columns.header('currencyGuids')}
-                    <th className="num">Discount Amount</th>
+                    <th className="num">Discount Amount</th><th>Status</th><th>Assigned</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
+                  {rows.map((r, i) => {
+                    const assigned = isAssignedRow(r)
+                    const rowDate = r.payDate ? fmtPayDate(r.payDate) : fmtPayDate(r.assignedDate)
+                    const assignedLabel = formatAssigned(r)
+                    return (
                     // Same receipt can legitimately repeat (adjustment rows), so
                     // the key includes the position.
-                    <tr key={`${r.receipt}-${r.semCode}-${r.discountName}-${i}`}>
-                      <td>{fmtPayDate(r.payDate)}</td>
-                      <td className="rpt-mono">{r.receipt}</td>
-                      <td className="rpt-mono">{r.studentNumber}</td>
-                      <td>{r.studentName}</td>
-                      <td>{codeName(r.programCode, r.programName)}</td>
-                      <td>{r.semesterName}</td>
-                      <td>{r.discountName === 'Unknown discount' ? <span className="text-g400">Unknown discount</span> : r.discountName}</td>
+                    <tr key={`${r.receipt ?? 'assigned'}-${r.studentNumber}-${r.semCode ?? 0}-${r.discountName}-${i}`}>
+                      <td>{rowDate}</td>
+                      <td className="rpt-mono">{r.receipt || '—'}</td>
+                      <td className="rpt-mono">{r.studentNumber || '—'}</td>
+                      <td>{r.studentName || '—'}</td>
+                      <td>{codeName(r.programCode, r.programName) || '—'}</td>
+                      <td>{r.semesterName || '—'}</td>
+                      <td>{r.discountName === 'Unknown discount' ? <span className="text-g400">Unknown discount</span> : (r.discountName || '—')}</td>
                       <td>
                         {r.source ? (
                           <span className={`badge ${r.source.value === 2 ? 'badge-amber' : 'badge-grey'}`}>
@@ -344,12 +369,32 @@ export default function DiscountReportPage() {
                         ) : '—'}
                       </td>
                       <td>{r.payMode ? (PAYMODE_LABEL[r.payMode.value] ?? r.payMode.name) : '—'}</td>
-                      <td>{r.currencyCode}</td>
-                      <td className="num"><span className="rpt-amt">{fmtAmount(r.discountAmount)}</span><span className="rpt-cur">{r.currencyCode}</span></td>
+                      <td>{r.currencyCode || '—'}</td>
+                      <td className="num">
+                        {assigned || r.discountAmount == null ? (
+                          <span className="rpt-amt">—</span>
+                        ) : (
+                          <>
+                            <span className="rpt-amt">{fmtAmount(r.discountAmount)}</span>
+                            {r.currencyCode && <span className="rpt-cur">{r.currencyCode}</span>}
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        {r.status ? (
+                          <span className={`badge ${STATUS_BADGE[r.status.value] ?? 'badge-grey'}`}>
+                            {STATUS_LABEL[r.status.value] ?? r.status.name}
+                          </span>
+                        ) : (
+                          <span className="badge badge-green">Applied</span>
+                        )}
+                      </td>
+                      <td>{assignedLabel || ''}</td>
                     </tr>
-                  ))}
+                    )
+                  })}
                   <tr ref={sentinelRef} className="rpt-foot-row">
-                    <td colSpan={11}>
+                    <td colSpan={13}>
                       {nextPageFailed ? (
                         <span className="inline-flex items-center gap-3">
                           <span style={{ color: 'var(--red)' }}>Couldn’t load more rows.</span>

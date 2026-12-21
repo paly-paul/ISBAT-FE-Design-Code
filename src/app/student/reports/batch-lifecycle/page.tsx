@@ -12,7 +12,7 @@ import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getBatchDropdownForSemesters } from '@/lib/api/academic/batch'
 import {
-  BatchLifecycleFilters, BatchLifecycleRow, exportBatchLifecycleReport, getBatchLifecyclePreview,
+  BATCH_LIFECYCLE_MAX_INTAKES, BatchLifecycleFilters, BatchLifecycleRow, exportBatchLifecycleReport, getBatchLifecyclePreview,
 } from '@/lib/api/student/batchLifecycleReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 import { codeName } from '@/lib/codeName'
@@ -56,6 +56,7 @@ function Count({ n }: { n: number }) {
 export default function BatchLifecycleReportPage() {
   // ── Form ────────────────────────────────────────────────────────────────
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [intakeError, setIntakeError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
 
   // Changing a filter clears the ones below it.
@@ -86,7 +87,7 @@ export default function BatchLifecycleReportPage() {
     enabled: !!form.programGuid && !!form.semesterGuid,
   })
 
-  const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: i.description })), [intakesQuery.data])
+  const intakeOptions = useMemo(() => (intakesQuery.data ?? []).map(i => ({ value: i.intakeGuid, label: i.description || (i.intakeCode != null ? String(i.intakeCode) : 'Unnamed intake') })), [intakesQuery.data])
   const campusOptions = useMemo(() => (campusesQuery.data ?? []).map(c => ({ value: c.campusGuid, label: c.campusName })), [campusesQuery.data])
   const programOptions = useMemo(() => (programsQuery.data ?? []).map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })), [programsQuery.data])
   const semesterOptions = useMemo(() => (semestersQuery.data ?? []).map(s => ({ value: s.semesterGuid, label: s.semName })), [semestersQuery.data])
@@ -101,6 +102,11 @@ export default function BatchLifecycleReportPage() {
 
   function handleProcess() {
     if (!form.intakeGuids.length) return
+    if (form.intakeGuids.length > BATCH_LIFECYCLE_MAX_INTAKES) {
+      setIntakeError(`Select at most ${BATCH_LIFECYCLE_MAX_INTAKES} intakes (now ${form.intakeGuids.length})`)
+      return
+    }
+    setIntakeError('')
     const label = (opts: { value: string; label: string }[], v: string) => opts.find(o => o.value === v)?.label ?? 'Selected'
     const chips = [{ label: 'Intakes', value: form.intakeGuids.length === 1 ? label(intakeOptions, form.intakeGuids[0]) : `${form.intakeGuids.length} intakes` }]
     if (form.campusGuid) chips.push({ label: 'Campus', value: label(campusOptions, form.campusGuid) })
@@ -114,7 +120,7 @@ export default function BatchLifecycleReportPage() {
     tableTopRef.current?.closest('.tbl-wrap')?.scrollTo({ top: 0 })
   }
 
-  function handleReset() { setForm(EMPTY_FORM) }
+  function handleReset() { setForm(EMPTY_FORM); setIntakeError('') }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({
@@ -203,7 +209,8 @@ export default function BatchLifecycleReportPage() {
             <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0 span2">
                 <label className="lbl">Intake <span className="req">*</span></label>
-                <MultiSelect placeholder="Select one or more intakes" options={intakeOptions} value={form.intakeGuids} onChange={v => setForm(prev => ({ ...prev, intakeGuids: v }))} isLoading={intakesQuery.isLoading} />
+                <MultiSelect placeholder="Select one or more intakes" options={intakeOptions} value={form.intakeGuids} onChange={v => { setForm(prev => ({ ...prev, intakeGuids: v })); setIntakeError('') }} isLoading={intakesQuery.isLoading} />
+                {intakeError && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{intakeError}</p>}
               </div>
               <div className="fg m-0 span2">
                 <label className="lbl">Campus</label>

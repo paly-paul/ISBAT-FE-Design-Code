@@ -9,6 +9,7 @@ import { Pagination } from '@/components/Pagination'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { AuthError } from '@/lib/api/client'
@@ -98,7 +99,14 @@ export default function ResitReportPage() {
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(form.campusGuid || undefined)
+  const { data: allPrograms = [], isLoading: allProgramsLoading } = useProgramDropdown(undefined, !form.campusGuid)
+  const { data: campusPrograms = [], isLoading: campusProgramsLoading } = useQuery({
+    queryKey: ['academic', 'program-master', 'dropdown-by-campus', form.campusGuid],
+    queryFn: () => getApprovedProgramsByCampus(form.campusGuid),
+    enabled: !!form.campusGuid,
+  })
+  const programs = form.campusGuid ? campusPrograms : allPrograms
+  const programsLoading = form.campusGuid ? campusProgramsLoading : allProgramsLoading
   const { data: courseUnits = [], isLoading: unitsLoading } = useCourseUnitDropdown()
 
   const intakeOptions = useMemo(
@@ -143,7 +151,15 @@ export default function ResitReportPage() {
     queryKey: ['resit-report-preview', saved, page, runId],
     queryFn: () => getResitReportPreview(saved!, page, RESIT_REPORT_PAGE_SIZE),
     enabled: saved !== null,
+    // Keep current page + summary mounted while turning pages of the same run
+    // so the summary bar and table do not flash; Process bumps runId to reset.
+    placeholderData: (prev, prevQuery) => {
+      const prevRunId = (prevQuery?.queryKey as unknown[] | undefined)?.[3]
+      return prevRunId === runId ? prev : undefined
+    },
   })
+
+  const paging = previewQuery.isFetching && previewQuery.isPlaceholderData
 
   const firstPage = previewQuery.data
   const summary = firstPage?.summary
@@ -155,7 +171,8 @@ export default function ResitReportPage() {
     previewQuery.isError &&
     previewQuery.error instanceof AuthError &&
     previewQuery.error.status === 400 &&
-    previewQuery.error.code === 'bad_request'
+    previewQuery.error.code === 'bad_request' &&
+    /no active resit|active resit period/i.test(previewQuery.error.message || '')
 
   function handleProcess() {
     setSaved(formToFilters(form))
@@ -461,61 +478,64 @@ export default function ResitReportPage() {
               />
             </div>
 
-            <ScrollTable key={runId} className="rpt-scroll">
-              <table className="iar-table">
-                <thead>
-                  <tr>
-                    <th>Student No</th>
-                    <th>Student Name</th>
-                    <th>Programme</th>
-                    <th>Programme Code</th>
-                    <th>Campus</th>
-                    <th>Semester</th>
-                    <th>Unit Code</th>
-                    <th>Unit Name</th>
-                    <th>Unit Type</th>
-                    <th>UE Type</th>
-                    <th>CW</th>
-                    <th>UE</th>
-                    <th>Fee Status</th>
-                    <th>Exam Scheduled</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(r => (
-                    <tr key={r.resitApplicationGuid}>
-                      <td className="rpt-mono">{dash(r.studentNum || r.studentRegNo)}</td>
-                      <td className="iar-name">{dash(r.studentName)}</td>
-                      <td className="iar-wrap">{dash(r.programName)}</td>
-                      <td className="rpt-mono">{dash(r.programCode)}</td>
-                      <td className="iar-nowrap">{dash(r.campusName)}</td>
-                      <td className="iar-nowrap">{dash(r.semesterName)}</td>
-                      <td className="rpt-mono">{dash(r.unitCode)}</td>
-                      <td className="iar-wrap">{dash(r.unitName)}</td>
-                      <td className="iar-nowrap">{dash(r.unitTypeName)}</td>
-                      <td className="iar-nowrap">{r.ueType === 1 ? 'Practical' : 'Theory'}</td>
-                      <td className="text-center">{r.cw ? '✓' : '✕'}</td>
-                      <td className="text-center">{r.ue ? '✓' : '✕'}</td>
-                      <td>
-                        <span className={`badge ${r.feeStatus === 1 ? 'badge-green' : 'badge-red'}`}>
-                          {r.feeStatus === 1 ? 'Paid' : 'Unpaid'}
-                        </span>
-                      </td>
-                      <td className="text-center">{r.examScheduled ? '✓' : '✕'}</td>
-                      <td className="iar-nowrap">{dash(r.email)}</td>
-                      <td className="rpt-mono">{dash(r.phone)}</td>
+            <div className={`tbl-refetch-wrap${paging ? ' is-refetching' : ''}`} aria-busy={paging}>
+              <ScrollTable key={runId} className="rpt-scroll">
+                <table className="iar-table">
+                  <thead>
+                    <tr>
+                      <th>Student No</th>
+                      <th>Student Name</th>
+                      <th>Programme</th>
+                      <th>Programme Code</th>
+                      <th>Campus</th>
+                      <th>Semester</th>
+                      <th>Unit Code</th>
+                      <th>Unit Name</th>
+                      <th>Unit Type</th>
+                      <th>UE Type</th>
+                      <th>CW</th>
+                      <th>UE</th>
+                      <th>Fee Status</th>
+                      <th>Exam Scheduled</th>
+                      <th>Email</th>
+                      <th>Phone</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollTable>
+                  </thead>
+                  <tbody>
+                    {rows.map(r => (
+                      <tr key={r.resitApplicationGuid}>
+                        <td className="rpt-mono">{dash(r.studentRegNo || r.studentNum)}</td>
+                        <td className="iar-name">{dash(r.studentName)}</td>
+                        <td className="iar-wrap">{dash(r.programName)}</td>
+                        <td className="rpt-mono">{dash(r.programCode)}</td>
+                        <td className="iar-nowrap">{dash(r.campusName)}</td>
+                        <td className="iar-nowrap">{dash(r.semesterName)}</td>
+                        <td className="rpt-mono">{dash(r.unitCode)}</td>
+                        <td className="iar-wrap">{dash(r.unitName)}</td>
+                        <td className="iar-nowrap">{dash(r.unitTypeName)}</td>
+                        <td className="iar-nowrap">{r.ueType === 1 ? 'Practical' : 'Theory'}</td>
+                        <td className="text-center">{r.cw ? '✓' : '✕'}</td>
+                        <td className="text-center">{r.ue ? '✓' : '✕'}</td>
+                        <td>
+                          <span className={`badge ${r.feeStatus === 1 ? 'badge-green' : 'badge-red'}`}>
+                            {r.feeStatus === 1 ? 'Paid' : 'Unpaid'}
+                          </span>
+                        </td>
+                        <td className="text-center">{r.examScheduled ? '✓' : '✕'}</td>
+                        <td className="iar-nowrap">{dash(r.email)}</td>
+                        <td className="rpt-mono">{dash(r.phone)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+            </div>
             <Pagination
               page={page}
               totalPages={totalPages}
               totalCount={totalCount}
               itemLabel="applications"
+              disabled={paging}
               onPageChange={setPage}
             />
           </>

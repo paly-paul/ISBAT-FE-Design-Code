@@ -17,6 +17,7 @@ interface Props {
   hasError?: boolean
   onError?: (msg: string) => void
   disabled?: boolean
+  resetKey?: unknown
 }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
@@ -73,7 +74,7 @@ function compareYmd(left?: string, right?: string) {
   return leftD - rightD
 }
 
-export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy', maxYmd, minYmd, rangeMessage, hasError, onError, disabled }: Props) {
+export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy', maxYmd, minYmd, rangeMessage, hasError, onError, disabled, resetKey }: Props) {
   // null when ymd is allowed, otherwise the message to show.
   function outOfRange(ymd: string): string | null {
     if (maxYmd && compareYmd(ymd, maxYmd) > 0) return rangeMessage ?? 'Date cannot be in the future'
@@ -106,6 +107,16 @@ export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy'
   useEffect(() => {
     setError('')
   }, [value])
+
+  // Also clear stale typed text & validation errors when a parent form resets
+  // while `value` was already `''` (so `[value]` alone would not fire).
+  const lastResetKeyRef = useRef(resetKey)
+  useEffect(() => {
+    if (lastResetKeyRef.current === resetKey) return
+    lastResetKeyRef.current = resetKey
+    setDisplay(toDisplay(value))
+    setError('')
+  }, [resetKey, value])
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -206,6 +217,10 @@ export default function DatePicker({ value, onChange, placeholder = 'dd/mm/yyyy'
     } else if (!text) {
       setError('')
       if (value !== '') onChange('')
+    } else {
+      const msg = 'Enter a valid date as dd/mm/yyyy'
+      setError(msg)
+      onError?.(msg)
     }
   }
 

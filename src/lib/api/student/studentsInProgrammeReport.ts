@@ -32,6 +32,8 @@ export interface StudentsInProgrammeFilters {
 }
 
 export const STUDENTS_IN_PROGRAMME_PAGE_SIZE = 15
+export const STUDENTS_IN_PROG_MAX_SEMESTERS = 50
+export const STUDENTS_IN_PROG_MAX_INTAKES = 50
 
 // ── Preview ────────────────────────────────────────────────────────────────
 

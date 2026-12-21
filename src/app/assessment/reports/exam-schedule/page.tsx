@@ -115,11 +115,11 @@ function fmtCount(n: number | null | undefined): string {
 
 function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) {
-    if (err.message && err.message !== 'unknown') return err.message
-    const code = (err as any).code
+    const code = (err as { code?: string }).code
     if (code === 'forbidden') return 'You do not have permission to view the Exam Schedule Report (assessment.examschedulereport.get).'
     if (code === 'not_found') return 'Exam Schedule Report preview endpoint is not yet available on the backend server.'
     if (code === 'unauthorized') return 'Your session has expired. Please sign in again.'
+    if (err.message && err.message !== 'unknown' && err.message !== code) return err.message
   }
   return fallback
 }
@@ -146,6 +146,7 @@ export default function ExamScheduleReportPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
   const [filtersOpen, setFiltersOpen] = useState(true)
+  const [resetKey, setResetKey] = useState(0)
 
   function setField<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm(prev => ({ ...prev, [k]: v }))
@@ -214,26 +215,22 @@ export default function ExamScheduleReportPage() {
   // Course unit options: programme-scoped if programme selected, otherwise full global dropdown
   const courseUnitOptions = useMemo(() => {
     if (form.programGuids.length > 0) {
-      const map = new Map<string, { code: string; name: string; semesterGuid: string }>()
+      // Filter against selected semesters BEFORE deduplicating by courseUnitGuid
+      // so units shared across multiple semesters remain selectable.
+      const map = new Map<string, { code: string; name: string }>()
       for (const q of courseUnitQueries) {
         for (const u of q.data ?? []) {
+          if (form.semesterGuids.length > 0 && !form.semesterGuids.includes(u.semesterGuid)) continue
           if (!map.has(u.courseUnitGuid)) {
             map.set(u.courseUnitGuid, {
               code: u.courseUnitCode,
               name: u.courseUnitName,
-              semesterGuid: u.semesterGuid,
             })
           }
         }
       }
 
-      let entries = Array.from(map.entries())
-      // If semesters are selected, filter units belonging to those semesters
-      if (form.semesterGuids.length > 0) {
-        entries = entries.filter(([, u]) => form.semesterGuids.includes(u.semesterGuid))
-      }
-
-      return entries.map(([guid, u]) => ({
+      return Array.from(map.entries()).map(([guid, u]) => ({
         value: guid,
         label: `${u.code} — ${u.name}`,
       }))
@@ -362,6 +359,7 @@ export default function ExamScheduleReportPage() {
     setForm(EMPTY_FORM)
     setErrors({})
     setUnitSearch('')
+    setResetKey(k => k + 1)
   }
 
   // ── Infinite Query (Preview) ───────────────────────────────────────────────
@@ -568,6 +566,7 @@ export default function ExamScheduleReportPage() {
                 <label className="lbl">From date</label>
                 <DatePicker
                   value={form.fromDate}
+                  resetKey={resetKey}
                   onChange={v => setField('fromDate', v)}
                   maxYmd={form.toDate || undefined}
                   rangeMessage="From date can’t be after the to date"
@@ -578,6 +577,7 @@ export default function ExamScheduleReportPage() {
                 <label className="lbl">To date</label>
                 <DatePicker
                   value={form.toDate}
+                  resetKey={resetKey}
                   onChange={v => setField('toDate', v)}
                   minYmd={form.fromDate || undefined}
                   rangeMessage="To date can’t be before the from date"

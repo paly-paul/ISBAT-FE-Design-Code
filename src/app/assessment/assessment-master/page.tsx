@@ -151,10 +151,10 @@ export default function AssessmentTypesPage() {
                   <td className="font-mono text-sm">{r.assessmentCode}</td>
                   <td className="font-medium">{r.assessmentName}</td>
                   <td className="text-right font-mono">
-                    {r.feeClearance !== null ? r.feeClearance.toFixed(2) : <span className="text-g400">—</span>}
+                    {r.feeClearance != null ? r.feeClearance.toFixed(2) : <span className="text-g400">—</span>}
                   </td>
                   <td className="text-right font-mono text-g600">
-                    {r.displayFeeClearance !== null ? r.displayFeeClearance.toFixed(2) : <span className="text-g400">—</span>}
+                    {r.displayFeeClearance != null ? r.displayFeeClearance.toFixed(2) : <span className="text-g400">—</span>}
                   </td>
                 </tr>
               ))}

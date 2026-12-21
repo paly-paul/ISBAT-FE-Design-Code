@@ -57,22 +57,24 @@ export function Dash() {
   return <span className="text-g400" aria-label="Not applicable">—</span>
 }
 
-// Four KPI cells and a table's worth of rows, while a report loads.
-export function ReportSkeleton() {
+// Four KPI cells (when the report has a summary) and a table's worth of rows, while a report loads.
+export function ReportSkeleton({ showSummary = true }: { showSummary?: boolean }) {
   return (
     <div aria-hidden="true">
-      <div className="card fd-kpis abd-kpis">
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} className="fd-kpi">
-            <span className="fd-kpi-top">
-              <span className="fd-kpi-ic"></span>
-              <span className="fd-skel" style={{ width: '55%' }} />
-            </span>
-            <span className="fd-kpi-num"><span className="fd-skel" style={{ width: '45%' }} /></span>
-            <span className="fd-kpi-foot"><span className="fd-skel" style={{ width: '65%' }} /></span>
-          </div>
-        ))}
-      </div>
+      {showSummary && (
+        <div className="card fd-kpis abd-kpis">
+          {[0, 1, 2, 3].map(i => (
+            <div key={i} className="fd-kpi">
+              <span className="fd-kpi-top">
+                <span className="fd-kpi-ic"></span>
+                <span className="fd-skel" style={{ width: '55%' }} />
+              </span>
+              <span className="fd-kpi-num"><span className="fd-skel" style={{ width: '45%' }} /></span>
+              <span className="fd-kpi-foot"><span className="fd-skel" style={{ width: '65%' }} /></span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="card abd-panel">
         <span className="abd-skel abd-skel--title" />
         {[0, 1, 2, 3, 4, 5].map(i => <span key={i} className="abd-skel abd-skel--row" />)}

@@ -88,20 +88,23 @@ export default function ResultModerationPage() {
   const canModerate = (permissions.moderate ?? true) && isCurrentIntake
   const canEditRow = (permissions.edit ?? true) && isCurrentIntake
 
+  // ── Results Grid & Infinite Scroll ──────────────────────────────
+  const [page, setPage] = useState(1)
+  const pageSize = 15
+  const [loadedRows, setLoadedRows] = useState<ExamResultRow[]>([])
+
   // ── Search with 400ms Debounce ──────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(prev => {
-        if (prev === searchQuery) return prev
-        setPage(1)
-        return searchQuery
-      })
+      if (searchQuery === debouncedSearch) return
+      setDebouncedSearch(searchQuery)
+      setPage(1)
     }, 400)
     return () => clearTimeout(timer)
-  }, [searchQuery])
+  }, [searchQuery, debouncedSearch])
 
   // Panels state
   const [filterPanelOpen, setFilterPanelOpen] = useState(false)
@@ -265,11 +268,6 @@ export default function ResultModerationPage() {
   }
 
   const handleCuChange = (val: string) => applyCuFilters(val ? [val] : [])
-
-  // ── Results Grid & Infinite Scroll ──────────────────────────────
-  const [page, setPage] = useState(1)
-  const pageSize = 15
-  const [loadedRows, setLoadedRows] = useState<ExamResultRow[]>([])
 
   const combos = useMemo<ResultFilters[]>(() => {
     if (!selectedIntake) return []

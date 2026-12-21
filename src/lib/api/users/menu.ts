@@ -277,6 +277,7 @@ const mockMenu: MenuNode[] = [
   module_('Analytics', 'bar-chart', [
     section('Student', [
       leaf('Students in Programme Report', 'bar-chart', '/student/reports/students-in-programme'),
+      leaf('Batch Lifecycle Report', 'bar-chart', '/student/reports/batch-lifecycle'),
     ]),
     section('Finance', [
       leaf('Payment History', 'bar-chart', '/finance/payment-history'),
@@ -296,7 +297,7 @@ const mockMenu: MenuNode[] = [
     section('Assessment', [
       leaf('Exam Schedule Report', 'bar-chart', '/assessment/reports/exam-schedule'),
       leaf('IA Evaluation Report', 'bar-chart', '/assessment/reports/ia-evaluation'),
-      leaf('Resit Application Report', 'bar-chart', '/assessment/resit-report'),
+      leaf('Resit Report', 'bar-chart', '/assessment/resit-report'),
     ]),
     // Sent by the menu API but not listed in v7 (2026-11-20).
     section('Employee', [
@@ -625,11 +626,15 @@ export function isRouteAllowed(menu: MenuNode[], pathname: string): boolean {
 
 // undefined: the page isn't in the menu; null: it is, with no permission data.
 function findLeafPermissions(menu: MenuNode[], path: string): MenuPermissions | null | undefined {
+  const normTarget = canonicalPath(path).trim().replace(/\/+$/, '').toLowerCase()
   for (const m of menu) {
     const base = '/' + m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
     const walk = (nodes: MenuNode[]): MenuPermissions | null | undefined => {
       for (const n of nodes) {
-        if (n.url && (n.url.startsWith('/') ? n.url : `${base}/${n.url}`) === path) return n.permissions
+        if (n.url) {
+          const full = n.url.trim().startsWith('/') ? n.url.trim() : `${base}/${n.url.trim()}`
+          if (canonicalPath(full).replace(/\/+$/, '').toLowerCase() === normTarget) return n.permissions
+        }
         const found = n.children.length ? walk(n.children) : undefined
         if (found !== undefined) return found
       }
