@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { PermissionGroup, PermissionGroupInput } from '@/lib/api/academic/permissionGroup'
 import { moduleIcon, moduleLabel, CatalogPage } from '@/hooks/users/usePermissionCatalog'
@@ -50,6 +51,16 @@ export function PermissionFormModal({ isOpen, onClose, mode, permissionGroup, cr
 
   // A new module starts at the top of the pane.
   useEffect(() => { paneRef.current?.scrollTo({ top: 0 }) }, [currentModule])
+
+  // Ask before ✕ / Cancel / browser Back throw away typed changes; an
+  // untouched form closes straight away.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: catalogLoaded && (!isEdit || !!permissionGroup),
+    snapshot: JSON.stringify({ groupName, selected: [...selected].sort((a, b) => a - b) }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen || (isEdit && !permissionGroup)) return null
 
@@ -163,10 +174,11 @@ export function PermissionFormModal({ isOpen, onClose, mode, permissionGroup, cr
 
   return (
     <div className="modal-overlay open" id={isEdit ? 'edit-permission-modal' : 'new-permission-modal'}>
+      {guard.dialog}
       <div className="modal pm-modal" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-lock'}`}></i> {isEdit ? 'Edit Permission Group' : 'Add Permission Group'}</div>
-          <button className="modal-close" onClick={handleClose} aria-label="Close"><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         {!confirming ? (
@@ -308,7 +320,7 @@ export function PermissionFormModal({ isOpen, onClose, mode, permissionGroup, cr
                   : <><strong>{selectedCount}</strong> permission{selectedCount === 1 ? '' : 's'} · <strong>{selections.length}</strong> module{selections.length === 1 ? '' : 's'}</>}
                 {selectedCount > 0 && !groupName.trim() && <span className="pm-foot-warn"> — name the group to continue</span>}
               </div>
-              <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+              <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
               <button className="btn btn-primary" disabled={!canSubmit} onClick={() => setConfirming(true)}>
                 Review <i className="lni lni-arrow-right"></i>
               </button>

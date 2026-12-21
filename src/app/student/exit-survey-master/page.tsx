@@ -842,7 +842,7 @@ export default function ExitSurveyMasterPage() {
 
       {/* ---- Add / Edit Question Modal ---- */}
       {questionModal && (
-        <div className="modal-overlay open" onClick={closeQuestionModal}>
+        <div className="modal-overlay open">
           <div className="modal modal-md" onClick={e => e.stopPropagation()}>
             <div className="modal-hdr modal-hdr-blue">
               <div className="modal-title">
@@ -974,7 +974,6 @@ export default function ExitSurveyMasterPage() {
         <div
           className="perm-delete-overlay"
           style={{ position: 'fixed', zIndex: 500 }}
-          onClick={() => !confirmBusy && setConfirm(null)}
         >
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div

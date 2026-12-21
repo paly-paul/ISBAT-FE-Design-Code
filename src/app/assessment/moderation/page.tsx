@@ -1474,9 +1474,6 @@ export default function ResultModerationPage() {
         <div
           className="perm-delete-overlay"
           style={{ position: 'fixed', zIndex: 500 }}
-          onClick={() => {
-            if (!isRemovingMod) setRemoveRow(null)
-          }}
         >
           <div className="perm-delete-card tab-panel-in" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>

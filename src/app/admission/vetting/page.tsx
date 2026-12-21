@@ -5,7 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
 import { InfiniteSearchSelect } from '@/components/InfiniteSearchSelect'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { RejectModal } from '@/components/modals/admission/RejectModal'
@@ -189,7 +189,7 @@ export default function VettingPage() {
     )
   }
 
-  const { data, isLoading } = useVettingQueue(page, DISPLAY_PAGE_SIZE, {
+  const { data, isLoading, isError, error, refetch } = useVettingQueue(page, DISPLAY_PAGE_SIZE, {
     ...(looksLikeAppRefNo ? { appRefNo: searchTrimmed || undefined } : { studentName: searchTrimmed || undefined }),
     programName: queueProgramName || undefined,
     type: queueType || undefined,
@@ -384,10 +384,12 @@ export default function VettingPage() {
                 <tbody>
                   {isLoading
                     ? <TableLoadingState colSpan={7} />
+                    : isError
+                      ? <TableErrorState colSpan={7} title="Couldn't load the vetting queue" error={error} onRetry={() => refetch()} />
                     : visibleRows.length === 0
                       ? <EmptyState colSpan={7} hasFilters={queueHasFilters} onClearFilters={clearQueueFilters} />
                       : null}
-                  {visibleRows.map(row => (
+                  {!isError && visibleRows.map(row => (
                     <tr key={row.applicationGuid}>
                       <td><ReviewButton onClick={() => handleReview(row.applicationGuid)} name={row.studentName} /></td>
                       <td className="text-sm tabular-nums">{orDash(row.appRefNo)}</td>
@@ -454,6 +456,8 @@ export default function VettingPage() {
                 <tbody>
                   {waiting.isLoading
                     ? <TableLoadingState colSpan={9} />
+                    : waiting.isError
+                      ? <TableErrorState colSpan={9} title="Couldn't load the waiting list" error={waiting.error} onRetry={() => waiting.refetch()} />
                     : waitItems.length === 0
                       ? <EmptyState
                           colSpan={9}
@@ -463,7 +467,7 @@ export default function VettingPage() {
                           onClearFilters={clearWaitFilters}
                         />
                       : null}
-                  {waitItems.map(w => (
+                  {!waiting.isError && waitItems.map(w => (
                     <tr key={w.applicationGuid}>
                       <td><ReviewButton onClick={() => handleReview(w.applicationGuid, 'waiting')} name={w.studentName} /></td>
                       <td className="text-sm tabular-nums">{orDash(w.appRefNo)}</td>
@@ -538,6 +542,8 @@ export default function VettingPage() {
                 <tbody>
                   {rejections.isLoading
                     ? <TableLoadingState colSpan={rejColSpan} />
+                    : rejections.isError
+                      ? <TableErrorState colSpan={rejColSpan} title="Couldn't load rejections" error={rejections.error} onRetry={() => rejections.refetch()} />
                     : rejItems.length === 0
                       ? <EmptyState
                           colSpan={rejColSpan}
@@ -547,7 +553,7 @@ export default function VettingPage() {
                           onClearFilters={clearRejFilters}
                         />
                       : null}
-                  {rejItems.map(r => (
+                  {!rejections.isError && rejItems.map(r => (
                     <tr key={r.applicationGuid}>
                       <td>
                         <ActionMenu>

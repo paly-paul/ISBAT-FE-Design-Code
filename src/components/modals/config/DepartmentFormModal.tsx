@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -56,6 +57,16 @@ export function DepartmentFormModal({ isOpen, onClose, mode, department, createD
     }
     setErrors({})
   }, [isOpen, isEdit, department])
+
+  // Ask before ✕ / Cancel / browser Back throw away typed changes; an
+  // untouched form closes straight away.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !isEdit || !!department,
+    snapshot: JSON.stringify({ shortCode, deptName, hod }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen || (isEdit && !department)) return null
 
@@ -122,10 +133,11 @@ export function DepartmentFormModal({ isOpen, onClose, mode, department, createD
 
   return (
     <div className="modal-overlay open" id={isEdit ? 'edit-dept-modal' : 'new-dept-modal'}>
+      {guard.dialog}
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-apartment'}`}></i> {isEdit ? 'Edit Department' : 'Add Department'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="g2">
           <div className="fg">
@@ -164,7 +176,7 @@ export function DepartmentFormModal({ isOpen, onClose, mode, department, createD
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Department' : 'Add Department')}
           </button>

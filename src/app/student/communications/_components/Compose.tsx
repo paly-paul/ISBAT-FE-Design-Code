@@ -492,7 +492,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
 
       {/* Confirm send — a job can't be cancelled once started. */}
       {confirmOpen && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => !send.isPending && setConfirmOpen(false)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
           <div className="perm-delete-card cm-confirm-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-warning"></i></div>
             <div className="perm-delete-title">Send &quot;{subject.trim()}&quot; to {recipientCount.toLocaleString()} student{recipientCount === 1 ? '' : 's'}?</div>

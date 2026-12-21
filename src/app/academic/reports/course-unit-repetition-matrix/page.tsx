@@ -1,0 +1,99 @@
+'use client'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ScrollTable } from '@/components/ScrollTable'
+import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { exportRepetitionMatrixReport, getRepetitionMatrixPreview } from '@/lib/api/academic/courseUnitRepetitionMatrixReport'
+import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
+
+// Course Unit Repetition Matrix — erp-docs/pages/academic/course-unit-repetition-matrix-page.md.
+// No filters: the matrix loads when the page opens, Refresh loads it again.
+// Unit columns come from data.maxUnitCount, never a fixed number.
+
+export default function CourseUnitRepetitionMatrixPage() {
+  const [runId, setRunId] = useState(0)
+  const preview = useQuery({
+    queryKey: ['academic', 'course-unit-repetition-matrix-report', runId],
+    queryFn: getRepetitionMatrixPreview,
+    gcTime: 0,
+  })
+  const data = preview.data
+  const loading = preview.isFetching
+  const isEmpty = !!data && data.rows.length === 0
+  const unitCols = Array.from({ length: data?.maxUnitCount ?? 0 }, (_, i) => i)
+
+  return (
+    <div className="page active">
+      <div className="pg-hdr">
+        <div>
+          <div className="pg-title">Course Unit Repetition Matrix</div>
+          <div className="pg-sub">Every repetition tag with the course units that carry it</div>
+        </div>
+        <div>
+          <button type="button" className="btn btn-neu btn-sm" onClick={() => setRunId(r => r + 1)} disabled={loading} aria-busy={loading}>
+            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" /> Refresh
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        {preview.isError ? (
+          <div className="rpt-empty">
+            <i className="lni lni-warning" aria-hidden="true" style={{ color: 'var(--red)' }} />
+            <div className="rpt-empty-title">Couldn’t load the report</div>
+            <div style={{ fontSize: 13 }}>{reportErrorMessage(preview.error, 'Something went wrong. Please try again.')}</div>
+          </div>
+        ) : !data ? (
+          <div className="rpt-empty">
+            <i className="lni lni-spinner-arrow spin" aria-hidden="true" />
+            <div className="rpt-empty-title">Loading the matrix…</div>
+          </div>
+        ) : (
+          <>
+            <div className="rpt-results-hdr">
+              <div className="rpt-count">
+                <strong>{fmtReportCount(data.rows.length)}</strong> tags
+              </div>
+              {!isEmpty && (
+                <ReportExportControls
+                  resetKey={runId}
+                  mockFileName="Course_Unit_Repetition_Matrix.xlsx"
+                  hideWithoutPermission
+                  startExport={exportRepetitionMatrixReport}
+                />
+              )}
+            </div>
+
+            {isEmpty ? (
+              <div className="rpt-empty">
+                <i className="lni lni-search-alt" aria-hidden="true" />
+                <div className="rpt-empty-title">No repetition tags found</div>
+              </div>
+            ) : (
+              <ScrollTable key={runId} className="rpt-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tag Code</th><th>Tag Name</th><th>Programme Level</th>
+                      {unitCols.map(i => <th key={i}>Unit {i + 1}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rows.map((r, ri) => (
+                      <tr key={`${r.tagCode}-${ri}`}>
+                        <td className="rpt-mono">{r.tagCode}</td>
+                        <td>{r.tagName}</td>
+                        <td>{r.programLevelName}</td>
+                        {unitCols.map(i => <td key={i} className="rpt-mono">{r.unitCodes[i] ?? ''}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

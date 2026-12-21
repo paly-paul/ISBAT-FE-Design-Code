@@ -6,7 +6,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignModal'
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
@@ -121,8 +121,10 @@ export default function EnquiryFollowupMasterPage() {
     [programs],
   )
 
-  const { data, isLoading, isFetching } = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch, programGuid, !hasClientFilters)
-  const { data: allRows = [], isLoading: allRowsLoading } = useAllEnquiryFollowUps(debouncedSearch, programGuid, needAllRows)
+  const pageQ = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch, programGuid, !hasClientFilters)
+  const { data, isLoading, isFetching } = pageQ
+  const allQ = useAllEnquiryFollowUps(debouncedSearch, programGuid, needAllRows)
+  const { data: allRows = [], isLoading: allRowsLoading } = allQ
 
   const enquiryStatusEntries = useMemo(
     () => buildFilterEntries(
@@ -164,6 +166,8 @@ export default function EnquiryFollowupMasterPage() {
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || (hasClientFilters ? allRowsLoading : isFetching))
   const tableLoading = (hasClientFilters ? allRowsLoading : isLoading) || searchPending
+  // Whichever list the table is showing failed to load.
+  const listQ = hasClientFilters ? allQ : pageQ
 
   // Reset back to page 1 whenever the (debounced) search term changes — the
   // previous page offset almost never lands on a valid page of the newly-
@@ -314,10 +318,12 @@ export default function EnquiryFollowupMasterPage() {
             <tbody>
               {tableLoading
                 ? <TableLoadingState colSpan={999} />
+                : listQ.isError
+                  ? <TableErrorState colSpan={999} title="Couldn't load follow-ups" error={listQ.error} onRetry={() => listQ.refetch()} />
                 : pageItems.length === 0
                   ? <EmptyState colSpan={999} hasFilters={hasFilters} onClearFilters={clearAllFilters} />
                   : null}
-              {!tableLoading && pageItems.map(r => (
+              {!tableLoading && !listQ.isError && pageItems.map(r => (
                 <tr key={r.enquiryGuid}>
                   <td>
                     <ActionMenu>

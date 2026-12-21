@@ -7,7 +7,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { SearchSelect } from '@/components/SearchSelect'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryFormModal } from '@/components/modals/admission/EnquiryFormModal'
 import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignModal'
@@ -85,7 +85,7 @@ export default function EnquiryListPage() {
   // they cover every source, not just the ones on this page.
   const { data: enquirySources = [], isLoading: sourcesLoading } = useEnquirySourceMastersDropdown()
   const channelName = enquirySources.find(s => s.enquirySourceGuid === channel)?.enquirySourceName ?? ''
-  const { data, isLoading: loading } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid, {
+  const { data, isLoading: loading, isError, error, refetch } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid, {
     programGuid: programGuid || undefined,
     campusGuid: campusGuid || undefined,
     enquirySourceName: channelName || undefined,
@@ -259,10 +259,12 @@ export default function EnquiryListPage() {
             <tbody>
               {loading
                 ? <TableLoadingState colSpan={999} />
+                : isError
+                  ? <TableErrorState colSpan={999} title="Couldn't load enquiries" error={error} onRetry={() => refetch()} />
                 : pageItems.length === 0
                   ? <EmptyState colSpan={999} hasFilters={hasActiveFilters} onClearFilters={clearFilters} />
                   : null}
-              {pageItems.map(r => (
+              {!isError && pageItems.map(r => (
                 <tr key={r.enquiryGuid}>
                   <td>
                     <ActionMenu>

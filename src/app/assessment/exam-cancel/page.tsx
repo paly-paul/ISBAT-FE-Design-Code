@@ -349,7 +349,7 @@ export default function ExamCancelPage() {
       </div>
 
       {confirm && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={() => setConfirm(null)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon" style={confirm.danger ? undefined : { background: 'var(--b50)', color: 'var(--b700)' }}>
               <i className={`lni ${confirm.danger ? 'lni-trash-can' : 'lni-timer'}`}></i>

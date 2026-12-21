@@ -6,7 +6,7 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Pagination } from '@/components/Pagination'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ViewApplicantModal } from '@/components/modals/admission/ViewApplicantModal'
 import { useApplicants, ApplicantListItem, ApplicantStatus, ApplicationListItem } from '@/hooks/admission/useApplicationFiling'
@@ -198,16 +198,16 @@ export default function DashboardPage() {
 
   // Recent Applications (Task 2: from All Applicants page API)
   const [appsPage, setAppsPage] = useState(1)
-  const { data: applicantsData, isLoading: isApplicantsLoading, error: applicantsError } = useApplicants(appsPage, PAGE_SIZE)
+  const { data: applicantsData, isLoading: isApplicantsLoading, error: applicantsError, refetch: refetchApplicants } = useApplicants(appsPage, PAGE_SIZE)
   const applicantItems = applicantsData?.items ?? []
   const applicantsTotalCount = applicantsData?.totalCount ?? 0
   const applicantsTotalPages = Math.max(1, Math.ceil(applicantsTotalCount / PAGE_SIZE))
 
   // Vetting Queue (Task 3: from Vetting Desk page API)
-  const { data: vettingData, isLoading: isVettingLoading, error: vettingError } = useVettingQueue(1, 5)
+  const { data: vettingData, isLoading: isVettingLoading, error: vettingError, refetch: refetchVetting } = useVettingQueue(1, 5)
 
   // Ready to Register (Task 4: from Registrar Desk page API)
-  const { data: regDeskData, isLoading: isRegDeskLoading, error: regDeskError } = useRegistrarDeskApplications(1, 5)
+  const { data: regDeskData, isLoading: isRegDeskLoading, error: regDeskError, refetch: refetchRegDesk } = useRegistrarDeskApplications(1, 5)
 
   // A 403 from Recent Applications or either queue's API hides that section
   // entirely; if only one bottom box is left, it takes the full row.
@@ -406,6 +406,8 @@ export default function DashboardPage() {
             <tbody>
               {isApplicantsLoading ? (
                 <TableLoadingState colSpan={8} />
+              ) : applicantsError ? (
+                <TableErrorState colSpan={8} title="Couldn't load recent applications" error={applicantsError} onRetry={() => refetchApplicants()} />
               ) : applicantItems.length === 0 ? (
                 <EmptyState colSpan={8} hasFilters={false} title="No applications found" />
               ) : (
@@ -475,6 +477,11 @@ export default function DashboardPage() {
           </div>
           {isVettingLoading ? (
             <div className="adm-queue-state">Loading queue…</div>
+          ) : vettingError ? (
+            <div className="adm-queue-state" role="alert">
+              Couldn&apos;t load the vetting queue.{' '}
+              <button type="button" className="btn btn-neu btn-sm" onClick={() => refetchVetting()}><i className="lni lni-reload" /> Retry</button>
+            </div>
           ) : (vettingData?.items ?? []).length === 0 ? (
             <div className="adm-queue-state">No applicants in vetting queue</div>
           ) : (
@@ -532,6 +539,11 @@ export default function DashboardPage() {
           </div>
           {isRegDeskLoading ? (
             <div className="adm-queue-state">Loading queue…</div>
+          ) : regDeskError ? (
+            <div className="adm-queue-state" role="alert">
+              Couldn&apos;t load the registration queue.{' '}
+              <button type="button" className="btn btn-neu btn-sm" onClick={() => refetchRegDesk()}><i className="lni lni-reload" /> Retry</button>
+            </div>
           ) : (regDeskData?.items ?? []).length === 0 ? (
             <div className="adm-queue-state">No applicants waiting to register</div>
           ) : (

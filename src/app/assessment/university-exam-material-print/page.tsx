@@ -461,7 +461,7 @@ export default function UniversityExamMaterialPrintPage() {
       </div>
 
       {confirmation && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setConfirmation(null)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-warning" /></div>
             <div className="perm-delete-title">Confirmation Required</div>

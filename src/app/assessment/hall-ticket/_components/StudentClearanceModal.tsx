@@ -100,7 +100,7 @@ export function StudentClearanceModal({
   const showChecks = !checking && !eligError && !!elig && !elig.alreadyIssued
 
   return (
-    <div className="modal-overlay open" onClick={onClose}>
+    <div className="modal-overlay open">
       {/* .ht-panel sets overflow: hidden — keep the modal's scroll on short screens. */}
       <section
         className="modal modal-lg ht-panel"

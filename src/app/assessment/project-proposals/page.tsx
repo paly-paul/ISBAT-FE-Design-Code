@@ -355,7 +355,7 @@ export default function ProjectProposalsPage() {
       />
 
       {isConfirmDeleteOpen && deletingGuid && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => { setIsConfirmDeleteOpen(false); setDeletingGuid(null) }}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
             <div className="perm-delete-title">Delete Proposal?</div>

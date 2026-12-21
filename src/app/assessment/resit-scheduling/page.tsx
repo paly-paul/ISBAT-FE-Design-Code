@@ -179,7 +179,7 @@ const publishLabel = (p: number | null | undefined) => (p === 1 ? 'Published' : 
 
 function DiscardConfirm({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   return (
-    <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={e => { e.stopPropagation(); onKeep() }}>
+    <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={e => e.stopPropagation()}>
       <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
         <div className="perm-delete-icon"><i className="lni lni-warning"></i></div>
         <div className="perm-delete-title">Discard changes?</div>
@@ -1088,7 +1088,7 @@ function ExamScheduleModal({ mode, guid, readOnly: readOnlyProp, readOnlyReason:
   // Portalled to <body>: the tab panel's enter animation leaves a transform
   // on its wrapper, which would otherwise trap this fixed overlay inside it.
   return createPortal(
-    <div className="modal-overlay open" onClick={requestClose}>
+    <div className="modal-overlay open">
       <div 
         className="modal modal-lg" 
         style={{ maxWidth: '640px', borderRadius: '12px', height: 'auto', maxHeight: '90vh', overflow: 'hidden' }} 

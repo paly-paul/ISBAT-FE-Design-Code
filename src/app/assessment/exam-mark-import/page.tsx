@@ -312,7 +312,7 @@ export default function ExamMarkImportPage() {
       )}
 
       {confirmSave && rows && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setConfirmSave(false)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-save"></i></div>
             <div className="perm-delete-title">Save and publish?</div>

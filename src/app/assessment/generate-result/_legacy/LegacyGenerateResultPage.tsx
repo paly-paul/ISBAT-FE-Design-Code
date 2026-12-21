@@ -852,7 +852,7 @@ export default function LegacyGenerateResultPage() {
 
       {/* Confirm dialog */}
       {confirm && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={() => setConfirm(null)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon" style={confirm.danger ? undefined : { background: 'var(--b50)', color: 'var(--b700)' }}>
               <i className={`lni ${confirm.danger ? 'lni-trash-can' : 'lni-question-circle'}`}></i>
@@ -925,7 +925,7 @@ export default function LegacyGenerateResultPage() {
 
       {/* Weightage validation modal */}
 {showWeightageModal && weightageError && (
-  <div className="modal-overlay open" onClick={() => setShowWeightageModal(false)} style={{ zIndex: 600 }}>
+  <div className="modal-overlay open" style={{ zIndex: 600 }}>
     <div
       className="modal modal-flex"
       style={{ maxWidth: 720, borderRadius: 12, height: 'auto', maxHeight: '88vh' }}
