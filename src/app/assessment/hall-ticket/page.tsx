@@ -1112,7 +1112,6 @@ function HallTicketPageContent() {
         <div
           className="perm-delete-overlay"
           style={{ position: 'fixed', zIndex: 600 }}
-          onClick={() => setConfirmIssueAllOpen(false)}
         >
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div

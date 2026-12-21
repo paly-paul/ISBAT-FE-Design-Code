@@ -6,7 +6,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignModal'
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
@@ -54,7 +54,7 @@ export default function EnquiryFollowupPage() {
   const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid)
   const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
 
-  const { data, isLoading, isFetching } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid)
+  const { data, isLoading, isFetching, isError, error, refetch } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid)
   const rows = data?.items ?? []
   const updateEnquiry = useUpdateEnquiry('enquiry-followups')
   const createFollowUp = useCreateEnquiryFollowUp('enquiry-followups')
@@ -142,10 +142,12 @@ export default function EnquiryFollowupPage() {
             <tbody>
               {(isLoading || searchPending)
                 ? <TableLoadingState colSpan={999} />
+                : isError
+                  ? <TableErrorState colSpan={999} title="Couldn't load your follow-ups" error={error} onRetry={() => refetch()} />
                 : rows.length === 0
                   ? <EmptyState colSpan={999} hasFilters={!!search.trim() || !!programGuid} onClearFilters={() => { setSearch(''); setProgramGuid(''); setPage(1) }} />
                   : null}
-              {!(isLoading || searchPending) && rows.map(r => (
+              {!(isLoading || searchPending) && !isError && rows.map(r => (
                 <tr key={r.enquiryGuid}>
                   <td>
                     <ActionMenu>

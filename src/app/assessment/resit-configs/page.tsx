@@ -274,7 +274,7 @@ export default function ResitConfigsPage() {
       )}
 
       {deleteTarget && permissions.delete && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setDeleteTarget(null)}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
             <div className="perm-delete-title">Delete Resit Config?</div>

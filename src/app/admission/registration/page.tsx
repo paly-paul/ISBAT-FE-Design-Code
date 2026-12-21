@@ -5,7 +5,7 @@ import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { OnboardModal } from '@/components/modals/admission/OnboardModal'
 import { CompleteRegistrationModal } from '@/components/modals/admission/CompleteRegistrationModal'
@@ -100,8 +100,12 @@ export default function RegistrationPage() {
     // intake itself (and returns an empty list for any other).
   }
   const hasRegFeeFilter = !!regFeeFilter
-  const { data, isLoading } = useRegistrarDeskApplications(page, PAGE_SIZE, serverFilters, !hasRegFeeFilter)
-  const { data: allItems = [], isLoading: allLoading } = useAllRegistrarDeskApplications(serverFilters, hasRegFeeFilter)
+  const pageQ = useRegistrarDeskApplications(page, PAGE_SIZE, serverFilters, !hasRegFeeFilter)
+  const { data, isLoading } = pageQ
+  const allQ = useAllRegistrarDeskApplications(serverFilters, hasRegFeeFilter)
+  const { data: allItems = [], isLoading: allLoading } = allQ
+  // Whichever list the table is showing (one page, or all rows for the Reg. Fee filter).
+  const listQ = hasRegFeeFilter ? allQ : pageQ
   const { data: counts } = useRegistrarDeskCounts()
 
   const filteredAllItems = useMemo(
@@ -241,6 +245,8 @@ export default function RegistrationPage() {
             <tbody>
               {tableLoading
                 ? <TableLoadingState colSpan={colSpan} />
+                : listQ.isError
+                  ? <TableErrorState colSpan={colSpan} title="Couldn't load applicants" error={listQ.error} onRetry={() => listQ.refetch()} />
                 : items.length === 0
                   ? <EmptyState
                       colSpan={colSpan}
@@ -250,7 +256,7 @@ export default function RegistrationPage() {
                       onClearFilters={clearFilters}
                     />
                   : null}
-              {items.map(r => (
+              {!listQ.isError && items.map(r => (
                 <tr key={r.applicationGuid}>
                   {/* Register is no longer gated on r.regPaid (per request,
                       2026-09-10) — Reg. Fee is shown as information only.

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { EnquiryStatusInput } from '@/lib/api/academic/enquiryStatus'
@@ -42,6 +43,16 @@ export function EnquiryStatusFormModal({ isOpen, onClose, mode, enquiryStatusGui
     }
     setErrors({})
   }, [isOpen, isEdit, enquiryStatus])
+
+  // Ask before ✕ / Cancel / browser Back throw away typed changes; an
+  // untouched form closes straight away.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !isEdit || !!enquiryStatus,
+    snapshot: JSON.stringify({ enquiryStatusCode, enquiryStatusName }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -131,10 +142,11 @@ export function EnquiryStatusFormModal({ isOpen, onClose, mode, enquiryStatusGui
 
   return (
     <div className="modal-overlay open" id={isEdit ? 'edit-enquiry-status-modal' : 'new-enquiry-status-modal'}>
+      {guard.dialog}
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-flag'}`}></i> {isEdit ? 'Edit Enquiry Status' : 'Add Enquiry Status'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="g2">
           <div className="fg">
@@ -164,7 +176,7 @@ export function EnquiryStatusFormModal({ isOpen, onClose, mode, enquiryStatusGui
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Enquiry Status' : 'Add Enquiry Status')}
           </button>

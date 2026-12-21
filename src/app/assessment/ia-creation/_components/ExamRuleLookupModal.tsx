@@ -38,7 +38,7 @@ export function ExamRuleLookupModal({
   }
 
   return (
-    <div className="modal-overlay open" style={{ zIndex: 1100 }} onClick={onClose}>
+    <div className="modal-overlay open" style={{ zIndex: 1100 }}>
       <div
         className="modal modal-flex"
         style={{

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { UnitCategoryInput } from '@/lib/api/academic/unitCategory'
@@ -40,6 +41,16 @@ export function UnitCategoryFormModal({ isOpen, onClose, mode, unitCatGuid, crea
     }
     setErrors({})
   }, [isOpen, isEdit, unitCategory])
+
+  // Ask before ✕ / Cancel / browser Back throw away typed changes; an
+  // untouched form closes straight away.
+  const guard = useUnsavedChangesGuard({
+    isOpen,
+    saved,
+    ready: !isEdit || !!unitCategory,
+    snapshot: JSON.stringify({ unitCatName }),
+    onDiscard: () => handleClose(),
+  })
 
   if (!isOpen) return null
 
@@ -128,10 +139,11 @@ export function UnitCategoryFormModal({ isOpen, onClose, mode, unitCatGuid, crea
 
   return (
     <div className="modal-overlay open" id={isEdit ? 'edit-unit-category-modal' : 'new-unit-category-modal'}>
+      {guard.dialog}
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className={`lni ${isEdit ? 'lni-pencil' : 'lni-tag'}`}></i> {isEdit ? 'Edit Unit Category' : 'Add Unit Category'}</div>
-          <button className="modal-close" onClick={handleClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={guard.requestClose}><i className="lni lni-close"></i></button>
         </div>
         <div className="fg">
           <div className="lbl">Unit Category Name <span className="req">*</span></div>
@@ -146,7 +158,7 @@ export function UnitCategoryFormModal({ isOpen, onClose, mode, unitCatGuid, crea
           {errors.unitCatName && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.unitCatName}</p>}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
           <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Updating…' : 'Adding…') : (isEdit ? 'Update Unit Category' : 'Add Unit Category')}
           </button>

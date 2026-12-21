@@ -699,7 +699,7 @@ function GrievanceModal({ grievanceGuid, statuses, onClose, onSaved, onStale }: 
 
       {/* Discard confirmation — same pattern as Resit Apply's delete confirm */}
       {confirmDiscard && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={e => { e.stopPropagation(); setConfirmDiscard(false) }}>
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 600 }} onClick={e => e.stopPropagation()}>
           <div className="perm-delete-card tab-panel-in" onClick={e => e.stopPropagation()}>
             <div className="perm-delete-icon"><i className="lni lni-warning"></i></div>
             <div className="perm-delete-title">Discard this response?</div>

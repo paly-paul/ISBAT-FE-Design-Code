@@ -132,7 +132,7 @@ export function FailurePopupModal({ title, subtitle, onClose, zIndex = 900, maxW
   }, [stableClose])
 
   const content = (
-    <div className="modal-overlay open" style={{ zIndex }} onClick={stableClose}>
+    <div className="modal-overlay open" style={{ zIndex }}>
       <div className="modal" style={{ maxWidth }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <FailurePopup title={title} subtitle={subtitle} onClose={stableClose} />
       </div>
