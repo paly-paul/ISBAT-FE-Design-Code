@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FilterPanel } from '@/components/FilterPanel'
 import DatePicker from '@/components/DatePicker'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
@@ -87,6 +88,7 @@ export default function Page() {
   })), [timetables])
 
   // ── Report ──
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [phase, setPhase] = useState<Phase>('idle')
   const [report, setReport] = useState<LoadedReport | null>(null)
   const [emptyFilters, setEmptyFilters] = useState<AttendanceByDateFilters | null>(null)
@@ -158,6 +160,7 @@ export default function Page() {
     const filters: AttendanceByDateFilters = { timetableGuid, fromDate: fromDate || null, toDate: toDate || null }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
+    setFiltersOpen(false)
     try {
       const res = await getAttendanceByDatePreview(filters, 1, pageSize, true)
       if (seq !== loadSeqRef.current) return
@@ -216,6 +219,12 @@ export default function Page() {
 
   const totalPages = report ? Math.max(1, Math.ceil(report.totalCount / report.pageSize)) : 1
 
+  // Toolbar chips: the timetable and dates the report on screen was loaded with.
+  const recap: { label: string; value: string }[] = report ? [
+    { label: 'Timetable', value: `${report.timetable.courseUnitCode} · ${report.timetable.batchCode} · ${report.timetable.dayName.slice(0, 3)} ${fmtTime(report.timetable.startTime)}–${fmtTime(report.timetable.endTime)}` },
+    ...(report.filters.fromDate || report.filters.toDate ? [{ label: 'Dates', value: rangeLabel(report.filters.fromDate, report.filters.toDate) }] : []),
+  ] : []
+
   return (
     <>
       <div className="page active" id="page-attendance-by-date">
@@ -231,14 +240,36 @@ export default function Page() {
           </button>
         </div>
 
-        {/* ── Filters ── */}
-        <div className="card abd-filters-card">
-          <div className="abd-filters abd-filters--bydate">
-            <div className="fg abd-filter">
+        {/* ── Filters — toolbar + floating panel, as on Results & Moderation ── */}
+        <FilterPanel
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          activeCount={recap.length}
+          leading={report ? (
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+              <div className="rpt-recap" style={{ flex: 1 }}>
+                {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+              </div>
+            </div>
+          ) : (
+            <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Choose a timetable in Filters, then Load Report</span>
+          )}
+          footer={<>
+            <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Intake, term, lecturer and timetable are required. Dates are optional; leave them empty for the whole term.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={loadReport} disabled={!canLoad} aria-busy={phase === 'loading'}>
+              {phase === 'loading'
+                ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Loading…</>
+                : <><i className="lni lni-bar-chart" aria-hidden="true"></i> Load Report</>}
+            </button>
+          </>}
+        >
+          <div className="rpt-filter-grid">
+            <div className="fg m-0">
               <label className="lbl">Intake <span className="req">*</span></label>
               <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} disabled={loading} isLoading={intakesQ.isLoading} />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">Term <span className="req">*</span></label>
               <SearchSelect
                 placeholder={intakeGuid ? 'Select term…' : 'Select an intake first'}
@@ -249,7 +280,7 @@ export default function Page() {
                 isLoading={termsQ.isLoading}
               />
             </div>
-            <div className="fg abd-filter abd-filter--span2">
+            <div className="fg m-0 span2">
               <label className="lbl">Lecturer <span className="req">*</span></label>
               <SearchSelect
                 placeholder={scopeReady ? (lecturersQ.data?.length === 0 ? 'No lecturers timetabled this term' : 'Select lecturer…') : 'Select a term first'}
@@ -260,7 +291,7 @@ export default function Page() {
                 isLoading={lecturersQ.isLoading}
               />
             </div>
-            <div className="fg abd-filter abd-filter--span2">
+            <div className="fg m-0 span2">
               <label className="lbl">Timetable <span className="req">*</span></label>
               <SearchSelect
                 placeholder={!lecturerGuid ? 'Select a lecturer first' : timetablesQ.data?.length === 0 ? 'No timetabled slots for this lecturer' : 'Select timetable…'}
@@ -271,11 +302,11 @@ export default function Page() {
                 isLoading={timetablesQ.isLoading}
               />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">From Date</label>
               <DatePicker value={fromDate} onChange={onFromChange} placeholder="Any date" disabled={loading} />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">To Date</label>
               <DatePicker value={toDate} resetKey={dateResetKey} onChange={onToChange} placeholder="Any date" minYmd={fromDate || undefined} rangeMessage={TO_DATE_ERROR} hasError={!!toError} disabled={loading} />
               {toError && (
@@ -284,33 +315,20 @@ export default function Page() {
                 </p>
               )}
             </div>
-            <div className="abd-filter-actions">
-              <button type="button" className="btn btn-primary" onClick={loadReport} disabled={!canLoad} aria-busy={phase === 'loading'}>
-                {phase === 'loading'
-                  ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Loading…</>
-                  : <><i className="lni lni-bar-chart" aria-hidden="true"></i> Load Report</>}
-              </button>
-            </div>
           </div>
           {dropdownError && (
             <p className="abd-field-err" role="alert" style={{ marginTop: 8 }}>
               <i className="lni lni-warning" aria-hidden="true"></i> {reportErrorMessage(dropdownError, 'Could not load filter options. Please refresh and try again.')}
             </p>
           )}
-          {!timetableGuid && (
-            <p className="abd-filter-hint">
-              <i className="lni lni-information" aria-hidden="true"></i>
-              Pick the intake, term and lecturer to list their timetabled slots. Dates are optional; leave them empty to report on the whole term.
-            </p>
-          )}
-        </div>
+        </FilterPanel>
 
         {phase === 'error' && (
           <div className="abd-alert" role="alert">
             <i className="lni lni-warning" aria-hidden="true"></i>
             <div>
               <strong>{errorMsg}</strong>
-              <span>Select Load Report to try again.</span>
+              <span>Open Filters and select Load Report to try again.</span>
             </div>
           </div>
         )}
@@ -322,7 +340,7 @@ export default function Page() {
             <div className="att-placeholder-sub">
               {timetableGuid
                 ? 'Every session of this slot is listed with its attendance. Add a From or To date first to narrow the range.'
-                : 'Each report covers one timetable slot: a course unit, batch and weekly time. Pick the intake, term and lecturer above, then the slot, then select Load Report.'}
+                : 'Each report covers one timetable slot: a course unit, batch and weekly time. In Filters, pick the intake, term and lecturer, then the slot, then select Load Report.'}
             </div>
           </div>
         )}
@@ -367,7 +385,7 @@ export default function Page() {
                 {stale && (
                   <p className="abd-stale" role="status">
                     <i className="lni lni-reload" aria-hidden="true"></i>
-                    Dates changed. Select Load Report to update.
+                    Dates changed. Open Filters and select Load Report to update.
                   </p>
                 )}
               </div>

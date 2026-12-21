@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBackNavigationGuard } from '@/hooks/useBackNavigationGuard'
 import { UnsavedChangesDialog, type DiscardAction } from '@/components/UnsavedChangesDialog'
-import { registerLeaveGuard } from '@/lib/leaveGuard'
+import { isUnloadAllowed, registerLeaveGuard } from '@/lib/leaveGuard'
 
 interface Options {
   // The form is on screen. A modal passes its isOpen; a page form leaves it
@@ -84,6 +84,20 @@ export function useUnsavedChangesGuard({
   useEffect(() => {
     if (!dirty) return
     return registerLeaveGuard((run, action) => confirmRef.current(run, action))
+  }, [dirty])
+
+  // Reload, tab close and typing another address never reach the app, and
+  // browsers allow no custom dialog there: while there is unsaved input,
+  // ask for the browser's own "Leave site? / Reload site?" prompt instead.
+  useEffect(() => {
+    if (!dirty) return
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (isUnloadAllowed()) return
+      e.preventDefault()
+      e.returnValue = '' // older Chrome / Edge need it set
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [dirty])
 
   function requestClose() {

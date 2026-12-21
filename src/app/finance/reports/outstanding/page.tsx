@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
 import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummary'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -224,11 +225,32 @@ export default function OutstandingReportPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="card" id="rpt-filters">
-        {filtersOpen ? (
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {[...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set filters, then Process</span>
+        )}
+        footer={<>
+              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Empty checks the current intake with the default statuses.</span>
+              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+              {/* Page 1 takes several seconds on a whole intake: loading state,
+                  and disabled until the response arrives. */}
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || batchesQuery.isFetching} aria-busy={processing}>
+                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
+              </button>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0">
                 <label className="lbl">Campus</label>
                 <SearchSelect placeholder="All campuses" options={campusOptions} value={form.campusGuid} onChange={pickCampus} isLoading={campusesQuery.isLoading} />
@@ -281,28 +303,7 @@ export default function OutstandingReportPage() {
                 {errors.search && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.search}</p>}
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Empty checks the current intake with the default statuses.</span>
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-              {/* Page 1 takes several seconds on a whole intake: loading state,
-                  and disabled until the response arrives. */}
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || batchesQuery.isFetching} aria-busy={processing}>
-                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-            <div className="rpt-recap" style={{ flex: 1 }}>
-              {[...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
-            </div>
-            <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
-              <i className="lni lni-pencil" aria-hidden="true" /> Change filters
-            </button>
-          </div>
-        )}
-      </div>
+      </FilterPanel>
 
       {/* Results */}
       <div className="card">

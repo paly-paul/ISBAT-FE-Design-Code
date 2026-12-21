@@ -15,6 +15,7 @@ import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getProgramCourseUnitsDropdown } from '@/lib/api/academic/programCourseUnits'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import {
   ExamScheduleReportFilters,
   ExamScheduleReportRow,
@@ -492,11 +493,42 @@ export default function ExamScheduleReportPage() {
         </div>
       </div>
 
-      {/* Filters Card */}
-      <div className="card" id="rpt-filters">
-        {filtersOpen ? (
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {recap.length === 0
+                ? <span className="rpt-chip">All assessments, all dates</span>
+                : recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set filters, then Process</span>
+        )}
+        footer={<>
+              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
+                Every filter is optional. Leave them all empty to report on everything.
+              </span>
+              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>
+                Reset
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleProcess}
+                disabled={preview.isFetching && !preview.isFetchingNextPage}
+              >
+                <i className="lni lni-play" aria-hidden="true" />{' '}
+                {preview.isFetching && !preview.isFetchingNextPage ? 'Processing…' : 'Process'}
+              </button>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               {/* Row 1: Schedule Type & Intake */}
               <div className="fg m-0 span2">
                 <label className="lbl">Schedule type</label>
@@ -671,78 +703,7 @@ export default function ExamScheduleReportPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
-                Every filter is optional. Leave them all empty to report on everything.
-              </span>
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>
-                Reset
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleProcess}
-                disabled={preview.isFetching && !preview.isFetchingNextPage}
-              >
-                <i className="lni lni-play" aria-hidden="true" />{' '}
-                {preview.isFetching && !preview.isFetchingNextPage ? 'Processing…' : 'Process'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold">
-                  <i className="lni lni-funnel" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Active Filters</span>
-                  <span className="text-xs text-slate-400 ml-2">
-                    {recap.length === 0 ? 'None (showing all assessments)' : `${recap.length} filter${recap.length > 1 ? 's' : ''} applied`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                <button
-                  type="button"
-                  className="btn btn-neu btn-sm flex items-center gap-1.5 hover:bg-slate-100 transition-colors"
-                  onClick={() => setFiltersOpen(true)}
-                  title="Modify active filters"
-                >
-                  <i className="lni lni-pencil" aria-hidden="true" />
-                  <span>Change filters</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              {recap.length === 0 ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                  <i className="lni lni-checkmark-circle text-green-600 text-xs" />
-                  All assessments, all dates
-                </span>
-              ) : (
-                recap.map(c => (
-                  <div
-                    key={c.label}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-slate-50 border border-slate-200/90 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-100/60 transition-all max-w-full"
-                    title={`${c.label}: ${c.value}`}
-                  >
-                    <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10.5px]">
-                      {c.label}:
-                    </span>
-                    <span className="font-semibold text-slate-900 max-w-[240px] sm:max-w-[340px] truncate">
-                      {c.value}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      </FilterPanel>
 
       {/* Results Card */}
       <div className="card">

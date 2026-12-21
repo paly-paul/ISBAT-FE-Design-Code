@@ -111,6 +111,13 @@ export default function VettingPage() {
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [activeTab, setActiveTab] = useState<Tab>('queue')
   const [search, setSearch] = useState('')
+  // The queue is filtered by this: the box value once typing pauses for
+  // 300 ms (same as the Waiting list and Rejections tabs).
+  const [committedSearch, setCommittedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => { setCommittedSearch(search.trim()); setPage(1) }, 300)
+    return () => clearTimeout(t)
+  }, [search])
   const [openColFilter, setOpenColFilter] = useState<ColFilterKey | null>(null)
   const [page, setPage] = useState(1)
   const [selectedApplicationGuid, setSelectedApplicationGuid] = useState<string | null>(null)
@@ -144,7 +151,7 @@ export default function VettingPage() {
   // looks like an App Ref No goes to appRefNo, everything else to
   // studentName, same "guess intent from shape" approach as the rest of
   // this app's single-box searches over two differently-typed fields.
-  const searchTrimmed = search.trim()
+  const searchTrimmed = committedSearch
   // Just the "APP" prefix, not a stricter shape — this app's App Ref No
   // formats aren't consistent everywhere (vetting's own mock data uses
   // "APP-2025-0041", All Applicants' real data uses "APP20261/7115", no
@@ -193,15 +200,21 @@ export default function VettingPage() {
   const summary = data?.summary
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / DISPLAY_PAGE_SIZE))
+  // Approve / Reject / Hold takes the application off the queue: when that
+  // was the last row of the last page, step back to the new last page
+  // instead of showing an empty table (same as Intake Master).
+  useEffect(() => {
+    if (data && page > totalPages) setPage(totalPages)
+  }, [data, page, totalPages])
 
   // Every queue filter is applied server-side (see useVettingQueue above).
   const visibleRows = items
   const queueHasFilters = !!search.trim() || !!queueProgram || !!queueType
-  function clearQueueFilters() { setSearch(''); setQueueProgram(''); setQueueType(''); setPage(1) }
+  function clearQueueFilters() { setSearch(''); setCommittedSearch(''); setQueueProgram(''); setQueueType(''); setPage(1) }
 
-  function updateSearch(value: string) { setSearch(value); setPage(1) }
+  function updateSearch(value: string) { setSearch(value) }
 
-  const searchMatches = search.trim() ? items.slice(0, 8) : []
+  const searchMatches = committedSearch ? items.slice(0, 8) : []
 
   function handleReview(applicationGuid: string, from: 'queue' | 'waiting' | 'rejections' = 'queue') {
     setSelectedApplicationGuid(applicationGuid)
@@ -245,6 +258,10 @@ export default function VettingPage() {
   const rejItems = rejections.data?.items ?? []
   const rejTotal = rejections.data?.totalCount ?? 0
   const rejTotalPages = Math.max(1, Math.ceil(rejTotal / DISPLAY_PAGE_SIZE))
+  // Revert takes the application off this list — same step-back as the queue.
+  useEffect(() => {
+    if (rejections.data && rejPage > rejTotalPages) setRejPage(rejTotalPages)
+  }, [rejections.data, rejPage, rejTotalPages])
   const rejHasFilters = !!(rejCommittedSearch || rejIntake || rejCampus || rejProgram || rejType)
   // Revert has no server-side permission check either — the action column
   // only shows with edit permission.
@@ -274,6 +291,10 @@ export default function VettingPage() {
   const waitItems = waiting.data?.items ?? []
   const waitTotal = waiting.data?.totalCount ?? 0
   const waitTotalPages = Math.max(1, Math.ceil(waitTotal / DISPLAY_PAGE_SIZE))
+  // Approving or rejecting a waiting application takes it off this list.
+  useEffect(() => {
+    if (waiting.data && waitPage > waitTotalPages) setWaitPage(waitTotalPages)
+  }, [waiting.data, waitPage, waitTotalPages])
   const waitHasFilters = !!(waitCommittedSearch || waitIntake || waitCampus || waitProgram || waitType)
   function clearWaitFilters() { setWaitSearch(''); setWaitCommittedSearch(''); setWaitIntake(''); setWaitCampus(''); setWaitProgram(''); setWaitType(''); setWaitPage(1) }
 

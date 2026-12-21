@@ -17,6 +17,7 @@ import {
   PreviewQuestion
 } from '@/lib/api/assessment/questionBankPractical'
 import { postQuestionBankSheets, getQuestionBankTemplate } from '@/lib/api/assessment/questionBank'
+import { allowUnload } from '@/lib/leaveGuard'
 
 // UE Practical Question Bank Import — combined course units. Flow: pick a
 // course unit → pick an Excel file → pick a sheet → Import (server preview,
@@ -180,6 +181,7 @@ export default function QuestionBankPracticalPage() {
     try {
       const res = await getQuestionBankTemplate()
       if (res && res.url) {
+        allowUnload() // a download, not leaving the page
         window.location.href = res.url
       } else {
         throw new Error('Template URL not received')

@@ -1,5 +1,5 @@
 'use client'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -54,6 +54,9 @@ export default function RegistrationPage() {
   const [registeredResult, setRegisteredResult] = useState<RegisterStudentResponse | null>(null)
   const [registeredLetter, setRegisteredLetter] = useState<{ registrationTypeId: number; documentsVerified: boolean } | null>(null)
   const [search, setSearch] = useState('')
+  // What the list is actually filtered by: the box value once typing pauses
+  // for 300 ms, so the desk isn't refetched on every keystroke.
+  const [committedSearch, setCommittedSearch] = useState('')
   const [page, setPage] = useState(1)
   const [openColFilter, setOpenColFilter] = useState<ColKey | null>(null)
   const [programGuid, setProgramGuid] = useState('')
@@ -63,7 +66,11 @@ export default function RegistrationPage() {
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
   function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
-  function updateSearch(value: string) { setSearch(value); setPage(1) }
+  function updateSearch(value: string) { setSearch(value) }
+  useEffect(() => {
+    const t = setTimeout(() => { setCommittedSearch(search.trim()); setPage(1) }, 300)
+    return () => clearTimeout(t)
+  }, [search])
 
   // The registrar desk is current-admission-intake only (2026-10 handoff):
   // the list API returns nothing else, and detail/register reject other
@@ -78,7 +85,7 @@ export default function RegistrationPage() {
     [programs],
   )
 
-  const searchTrimmed = search.trim()
+  const searchTrimmed = committedSearch
   // An App Ref No starts with "APP", "ADM", contains "/", or is digits (e.g. APP20261/7117, ADM-26-0019, 7117).
   const looksLikeAppRefNo = /^app/i.test(searchTrimmed) || /^adm/i.test(searchTrimmed) || searchTrimmed.includes('/') || /^\d+$/.test(searchTrimmed)
 
@@ -104,6 +111,12 @@ export default function RegistrationPage() {
   const totalCount = hasRegFeeFilter ? filteredAllItems.length : (data?.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
+  // Registering takes the applicant off the desk: when that was the last row
+  // of the last page, step back to the new last page instead of an empty table.
+  const listReady = hasRegFeeFilter ? !allLoading : !!data
+  useEffect(() => {
+    if (listReady && page > totalPages) setPage(totalPages)
+  }, [listReady, page, totalPages])
   const items = hasRegFeeFilter
     ? filteredAllItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
     : (data?.items ?? [])
@@ -112,6 +125,7 @@ export default function RegistrationPage() {
 
   function clearFilters() {
     setSearch('')
+    setCommittedSearch('')
     setProgramGuid('')
     setRegFeeFilter('')
     setPage(1)
@@ -134,7 +148,7 @@ export default function RegistrationPage() {
     )
   }
 
-  const searchMatches = search.trim() ? items.slice(0, 8) : []
+  const searchMatches = committedSearch ? items.slice(0, 8) : []
   const colSpan = permissions.register ? 5 : 4
 
   function handleRegister(applicationGuid: string) {

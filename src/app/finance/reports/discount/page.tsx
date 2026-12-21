@@ -10,6 +10,7 @@ import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { codeName } from '@/lib/codeName'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
 import { useFinanceEnum } from '@/hooks/finance/useFinanceEnum'
 import {
@@ -215,11 +216,32 @@ export default function DiscountReportPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="card" id="rpt-filters">
-        {filtersOpen ? (
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {recap.length === 0 && !columns.isActive
+                ? <span className="rpt-chip">All discounts, all dates</span>
+                : [...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set filters, then Process</span>
+        )}
+        footer={<>
+              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Leave them all empty to report on everything.</span>
+              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={preview.isFetching && !preview.isFetchingNextPage}>
+                <i className="lni lni-play" aria-hidden="true" /> {preview.isFetching && !preview.isFetchingNextPage ? 'Processing…' : 'Process'}
+              </button>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0">
                 <label className="lbl">From date</label>
                 <DatePicker value={form.fromDate} resetKey={resetKey} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
@@ -264,28 +286,7 @@ export default function DiscountReportPage() {
                 {errors.search && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.search}</p>}
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Leave them all empty to report on everything.</span>
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={preview.isFetching && !preview.isFetchingNextPage}>
-                <i className="lni lni-play" aria-hidden="true" /> {preview.isFetching && !preview.isFetchingNextPage ? 'Processing…' : 'Process'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-            <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.length === 0 && !columns.isActive
-                ? <span className="rpt-chip">All discounts, all dates</span>
-                : [...recap, ...columns.chips].map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
-            </div>
-            <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
-              <i className="lni lni-pencil" aria-hidden="true" /> Change filters
-            </button>
-          </div>
-        )}
-      </div>
+      </FilterPanel>
 
       {/* Results */}
       <div className="card">

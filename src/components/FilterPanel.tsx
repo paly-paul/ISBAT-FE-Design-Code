@@ -71,7 +71,7 @@ export function FilterPanel({ open, onOpenChange, activeCount = 0, leading, chil
         <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-[0_16px_40px_rgba(16,24,40,0.16)]">
           {children}
           {footer && (
-            <div className="flex items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
               {footer}
             </div>
           )}
