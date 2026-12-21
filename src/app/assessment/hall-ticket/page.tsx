@@ -32,6 +32,7 @@ import {
 } from '@/lib/api/assessment/hallTicketIssue'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { codeName } from '@/lib/codeName'
 import {
   CriterionPill,
   formatIntakeLabel,
@@ -337,7 +338,7 @@ function HallTicketPageContent() {
     [intakes],
   )
   const programOptions = useMemo(
-    () => programs.map(p => ({ value: p.programGuid, label: p.programName })),
+    () => programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })),
     [programs],
   )
   const semesterOptions = useMemo(

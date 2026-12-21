@@ -38,6 +38,7 @@ import {
   AdvanceDepositSummary,
 } from '@/hooks/finance/useAdvancePayment'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
+import { useProgramFeeStructures } from '@/hooks/academic/useProgramFeeStructure'
 import {
   useSearchStudentsInfinite,
   useStudentProfile,
@@ -1137,6 +1138,14 @@ export default function PaymentConsolePage() {
   const programName = profile?.programName
   const batchCode = profile?.batchCode
   const semName = profile?.semesterName ?? semesters.find(s => s.semesterGuid === profile?.semesterGuid)?.semName
+  // The student-profile API returns only feeCode/feeHdGuid, while Student
+  // Profile shows the fee structure's name (feeDesc). Look the name up from the
+  // programme's fee structures so both pages show the same value; fall back to
+  // the code while it loads or if it isn't found.
+  const { data: programFeeStructures } = useProgramFeeStructures(1, 1000, profile?.programGuid ?? undefined, !!profile?.programGuid && !!profile?.feeHdGuid)
+  const feeStructureName = profile?.feeHdGuid
+    ? programFeeStructures?.items.find(f => f.feeHdGuid === profile.feeHdGuid)?.feeDesc?.trim() || null
+    : null
 
   const selectedCurrency = currencies.find(c => c.currencyGuid === currencyGuid)
 
@@ -2120,7 +2129,7 @@ export default function PaymentConsolePage() {
               { label: 'Semester', value: semesterLabel(semName) },
               { label: 'Intake', value: intake },
               { label: 'Batch · Year', value: [batchCode, profile.yearCode].filter(Boolean).join(' · ') || null },
-              { label: 'Fee Structure', value: profile.feeCode },
+              { label: 'Fee Structure', value: feeStructureName ?? profile.feeCode },
               { label: 'Phone', value: profile.phone },
               { label: 'Email', value: email },
               { label: 'Refugee', value: refugeeLabel(profile.refugee) },

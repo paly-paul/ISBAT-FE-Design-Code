@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -88,6 +89,16 @@ function LearningModeContent() {
     setRemarks(''); setDocFile(null); setFileInputKey(k => k + 1); setErrors({})
   }
 
+  // "Discard changes?" on the browser Back button, Clear and the app's
+  // links. The starting values are taken once the student's current mode is
+  // in the picker, and again when a request is submitted (status changes).
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!student,
+    ready: !isDetailLoading,
+    resetKey: `${student?.studentGuid ?? ''}|${detail?.learningModeChangeStatus ?? ''}`,
+    snapshot: JSON.stringify({ selectedMode, remarks, doc: docFile ? `${docFile.name}:${docFile.size}` : null }),
+  })
+
   function handleLoad(s: StudentDto) { setStudent(s); resetForm() }
   function handleClear() {
     setStudent(null); setSelectedMode(''); resetForm()
@@ -124,7 +135,7 @@ function LearningModeContent() {
           <Link className="btn btn-neu" href="/student/learning-mode-approval"><i className="lni lni-checkmark-circle"></i> Approvals</Link>
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={handleClear} loaded={!!student} />
+        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
 
         {!student ? (
           <div className="empty">
@@ -199,6 +210,7 @@ function LearningModeContent() {
         )}
       </div>
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }

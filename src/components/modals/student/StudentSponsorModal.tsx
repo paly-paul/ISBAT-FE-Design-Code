@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { ModalProps } from '../types'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -47,6 +48,16 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
     setFailure(null)
   }, [isOpen])
 
+  // Ask before ✕ / Close / browser Back throw away a changed category. The
+  // starting value is the student's current one, once it has loaded.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!studentGuid,
+    ready: !isLoading,
+    saved: !!savedTitle,
+    snapshot: JSON.stringify({ choice }),
+    onDiscard: () => onClose(),
+  })
+
   if (!isOpen || !studentGuid) return null
 
   if (savedTitle) {
@@ -59,6 +70,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
         <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
           <FailurePopup title="Couldn't Save Sponsor Category" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -88,7 +100,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
   return (
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
-        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-handshake"></i> Sponsor Assignment</div><button className="modal-close" onClick={onClose}>✕</button></div>
+        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-handshake"></i> Sponsor Assignment</div><button className="modal-close" onClick={guard.requestClose}>✕</button></div>
         <div>
           {studentName && <div className="fg"><label className="lbl">Student</label><input className="ctrl" readOnly value={studentName} /></div>}
 
@@ -113,7 +125,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
           )}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={onClose}>Close</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>
           {!isLoading && !restricted && (
             <button className="btn btn-primary" onClick={handleSave} disabled={assignSponsorCategory.isPending || unchanged}>
               <i className="lni lni-checkmark"></i> {assignSponsorCategory.isPending ? 'Saving…' : assigned ? 'Update Sponsor' : 'Assign Sponsor'}
@@ -121,6 +133,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
           )}
         </div>
       </div>
+      {guard.dialog}
     </div>
   )
 }

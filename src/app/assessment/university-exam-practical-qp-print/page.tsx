@@ -6,6 +6,7 @@ import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
+import { codeName } from '@/lib/codeName'
 import {
   useUePracticalPrintPrograms,
   useUePracticalPrintSemesters,
@@ -302,7 +303,7 @@ export default function UniversityExamPracticalQpPrintPage() {
               disabled={programsLoading}
               options={(programs ?? []).map((p: any) => ({
                 value: p.programGuid,
-                label: p.programName,
+                label: codeName(p.programCode, p.programName),
               }))}
             />
           </div>

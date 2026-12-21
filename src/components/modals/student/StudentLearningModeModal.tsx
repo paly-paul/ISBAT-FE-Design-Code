@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ModalProps } from '../types'
@@ -54,6 +55,15 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
     setFailure(null)
   }, [isOpen])
 
+  // Ask before ✕ / Close / browser Back throw away the request. The starting
+  // values are taken once the student's current mode is in the picker.
+  const guard = useUnsavedChangesGuard({
+    isOpen: isOpen && !!studentGuid,
+    ready: !isLoading,
+    snapshot: JSON.stringify({ selectedMode, remarks, doc: docFile ? `${docFile.name}:${docFile.size}` : null }),
+    onDiscard: () => onClose(),
+  })
+
   if (!isOpen || !studentGuid) return null
 
   const isPending = detail?.learningModeChangeStatus === 1
@@ -63,8 +73,10 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
   // this student's review open, like StudentRefugeeModal. `notice` carries the
   // success message across — the toast here would unmount with this page.
   function goToApproval(guid: string, notice?: 'submitted') {
-    onClose()
-    router.push(`/student/learning-mode-approval?studentGuid=${encodeURIComponent(guid)}${notice ? `&notice=${notice}` : ''}`)
+    guard.leaveNow(() => {
+      onClose()
+      router.push(`/student/learning-mode-approval?studentGuid=${encodeURIComponent(guid)}${notice ? `&notice=${notice}` : ''}`)
+    })
   }
 
   function handleApply() {
@@ -94,6 +106,7 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
         <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
           <FailurePopup title="Couldn't Submit Request" subtitle={failure} onClose={() => setFailure(null)} />
         </div>
+        {guard.dialog}
       </div>
     )
   }
@@ -101,7 +114,7 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
   return (
     <div className="modal-overlay open">
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
-        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-display"></i> Learning Mode</div><button className="modal-close" onClick={onClose}>✕</button></div>
+        <div className="modal-hdr modal-hdr-blue"><div className="modal-title"><i className="lni lni-display"></i> Learning Mode</div><button className="modal-close" onClick={guard.requestClose}>✕</button></div>
         <div>
           <div className="fg"><label className="lbl">Student</label><input className="ctrl" readOnly value={detail?.studentName ?? studentName ?? '—'} /></div>
 
@@ -171,7 +184,7 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
           )}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-neu" onClick={onClose}>Close</button>
+          <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>
           {!isLoading && (isPending ? (
             <button className="btn btn-primary" onClick={() => goToApproval(studentGuid)}>
               <i className="lni lni-eye"></i> Review Request
@@ -183,6 +196,7 @@ export function StudentLearningModeModal({ isOpen, onClose, studentGuid, student
           ) : null)}
         </div>
       </div>
+      {guard.dialog}
     </div>
   )
 }

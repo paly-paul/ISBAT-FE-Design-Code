@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/date'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { codeName } from '@/lib/codeName'
 import {
   getUeAttendanceSemesters,
   getUeAttendanceUnits,
@@ -332,7 +333,7 @@ export default function UeAttendancePage() {
             <div>
               <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Programme</label>
               <SearchSelect
-                options={programs?.map(p => ({ value: p.programGuid, label: p.programName })) || []}
+                options={programs?.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })) || []}
                 value={programGuid}
                 onChange={handleProgramChange}
                 isLoading={loadingInit}

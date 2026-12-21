@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
@@ -205,6 +206,17 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
     if (searchParams.get('studentGuid')) router.replace('/student/intake-transfer')
   }
 
+  // "Discard changes?" for the rejoin form: Back to Dropout List / Cancel,
+  // the browser Back button and the app's links. The starting values are
+  // taken once the candidate's defaults are in the form.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!selectedGuid,
+    ready: !!candidate,
+    resetKey: selectedGuid ?? '',
+    snapshot: JSON.stringify({ targetSemester, targetBatchTime, targetBatch, targetFeeHead, remarks }),
+    onDiscard: () => handleClear(),
+  })
+
   const targetSemesterOpt = candidate?.availableSemesters?.find(s => s.semesterGuid === targetSemester)
   const targetBatchOpt = rejoinBatches.find(b => b.batchGuid === targetBatch)
   const targetFeeHeadOpt = candidate?.availableFeeHeads?.find(f => f.feeHdGuid === targetFeeHead)
@@ -215,7 +227,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
     rejoin.mutate(
       { studentGuid: candidate.studentGuid, payload: { newSemesterGuid: targetSemester, newBatchGuid: targetBatch, newFeeGuid: targetFeeHead } },
       {
-        onSuccess: () => { onResult({ ok: true, title: 'Student Rejoined!', msg: `${candidate.studentName} has been moved back into an active intake.` }); setConfirmOpen(false); handleClear() },
+        onSuccess: () => { onResult({ ok: true, title: 'Student Rejoined!', msg: `${candidate.studentName} has been moved back into an active intake.` }); setConfirmOpen(false); guard.leaveNow(handleClear) },
         onError: (error: Error) => onResult({ ok: false, title: "Couldn't Rejoin Student", msg: error.message || 'Could not rejoin student' }),
       },
     )
@@ -288,7 +300,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
 
   return (
     <>
-      <button className="btn btn-neu btn-sm mb-4" onClick={handleClear}><i className="lni lni-arrow-left"></i> Back to Dropout List</button>
+      <button className="btn btn-neu btn-sm mb-4" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Dropout List</button>
 
       {candidateLoading && <div className="empty"><div className="empty-title">Loading candidate…</div></div>}
 
@@ -413,7 +425,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                 <div className="warn-box" role="status" style={{ marginBottom: 12 }}><i className="lni lni-warning" aria-hidden="true"></i><div>{feeMessage}</div></div>
               )}
               <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
                 {permissions.execute && <button className="btn btn-primary" disabled={!canExecute} onClick={() => setConfirmOpen(true)}><i className="lni lni-checkmark"></i> Rejoin Student</button>}
               </div>
             </div>
@@ -450,6 +462,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
           </div>
         </div>
       )}
+      {guard.dialog}
     </>
   )
 }

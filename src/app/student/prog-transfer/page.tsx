@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
@@ -21,6 +22,7 @@ import {
   usePostProgramTransfer,
 } from '@/hooks/student/useProgramTransfer'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { codeName } from '@/lib/codeName'
 
 // Ported from isbat_student_module.html's Programme Transfer page, then
 // rewired to the real students/program-transfer/*.md endpoints (2026-08-18/
@@ -99,7 +101,7 @@ function ProgTransferContent() {
 
   const { data: programmes = [] } = useProgramDropdown(undefined, !!student)
   const programOptions = programmes.length > 0
-    ? programmes.map(p => ({ value: p.programGuid, label: p.programName }))
+    ? programmes.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
     : TARGET_PROGRAMMES_FALLBACK
 
   const [targetProg, setTargetProg] = useState('')
@@ -121,6 +123,13 @@ function ProgTransferContent() {
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   const [result, setResult] = useState<ActionResult | null>(null)
+  // "Discard changes?" on the browser Back button, Clear and the app's links.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!student,
+    resetKey: student?.studentGuid ?? '',
+    snapshot: JSON.stringify({ targetProg, targetSemester, targetBatch, targetFeeStructure, remarks }),
+  })
+
   function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
     setStudent(null); setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks('')
@@ -156,7 +165,7 @@ function ProgTransferContent() {
       <div className="page active">
         <div className="pg-hdr"><div><div className="pg-title">Programme Transfer</div><div className="pg-sub">Move a student to a different academic programme</div></div></div>
 
-        <StudentLookup onLoad={handleLoad} onClear={handleClear} loaded={!!student} />
+        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
 
         {!student && (
           <div className="empty">
@@ -274,6 +283,7 @@ function ProgTransferContent() {
       )}
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }

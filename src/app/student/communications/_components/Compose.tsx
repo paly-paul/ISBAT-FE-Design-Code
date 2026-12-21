@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pagination } from '@/components/Pagination'
 import { FieldError } from '@/components/FieldError'
@@ -230,7 +231,6 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   const [fileError, setFileError] = useState<string | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [discardOpen, setDiscardOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const send = useSendBulkEmail()
@@ -250,22 +250,17 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   const canSend = recipientCount >= 1 && !overLimit && !subjectMissing && !bodyMissing && subject.length <= MAX_SUBJECT_LENGTH && !send.isPending
   const dirty = recipientCount > 0 || !subjectMissing || !bodyMissing
 
-  // Warn before closing the tab with unsent input.
-  useEffect(() => {
-    if (!dirty) return
-    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [dirty])
-
-  function requestCancel() { if (dirty) setDiscardOpen(true); else onCancel() }
+  // "Discard changes?" with unsent input: Back to list / Cancel, the browser
+  // Back button and the app's links.
+  const guard = useUnsavedChangesGuard({ changed: dirty, onDiscard: () => onCancel() })
+  const requestCancel = guard.requestClose
 
   function doSend() {
     setSendError(null)
     send.mutate(
       { subject: subject.trim(), body, studentGuids: [...selected.keys()], file },
       {
-        onSuccess: res => { setConfirmOpen(false); onSent(res?.selectedRecipients ?? recipientCount) },
+        onSuccess: res => { setConfirmOpen(false); guard.leaveNow(() => onSent(res?.selectedRecipients ?? recipientCount)) },
         onError: (err: Error) => {
           setConfirmOpen(false)
           const code = err instanceof AuthError ? err.code : ''
@@ -312,7 +307,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           </div>
           <div className="fg"><label className="lbl">Programme</label>
             {form.schoolGuid ? (
-              <SearchSelect options={[...opt('All programmes'), ...schoolPrograms.map(p => ({ value: p.programGuid, label: p.programName || p.programCode }))]} value={form.programGuid} onChange={setProgram} isLoading={programsLoading} />
+              <SearchSelect options={[...opt('All programmes'), ...schoolPrograms.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))]} value={form.programGuid} onChange={setProgram} isLoading={programsLoading} />
             ) : (
               // Scoped to the campus when one is picked, otherwise all programmes.
               // From the programme dropdown (login only, approved programmes),
@@ -321,7 +316,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
                 key={form.campusGuid || 'all'}
                 queryKey={['program-dropdown', 'bulk-email', form.campusGuid]}
                 fetchPage={dropdownAsPage<ProgramDropdownItem>(search => form.campusGuid ? getApprovedProgramsByCampus(form.campusGuid, search) : searchProgramDropdown(search))}
-                toOption={p => ({ value: p.programGuid, label: p.programName || p.programCode })}
+                toOption={p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })}
                 allLabel="All programmes"
                 value={form.programGuid}
                 onChange={setProgram}
@@ -514,19 +509,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
         </div>
       )}
 
-      {discardOpen && (
-        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }} onClick={() => setDiscardOpen(false)}>
-          <div className="perm-delete-card cm-confirm-card tab-panel-in" onClick={e => e.stopPropagation()}>
-            <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
-            <div className="perm-delete-title">Discard this email?</div>
-            <div className="perm-delete-sub">Your selected students, subject and message will be lost.</div>
-            <div className="perm-delete-actions">
-              <button className="btn btn-neu" onClick={() => setDiscardOpen(false)}>Keep Editing</button>
-              <button className="btn btn-danger" onClick={onCancel}><i className="lni lni-trash-can"></i> Discard</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {guard.dialog}
 
       {/* Selected students */}
       {drawerOpen && (

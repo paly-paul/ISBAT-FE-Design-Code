@@ -137,7 +137,7 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
   const programOptions = useMemo(() => {
     const arr = programDropdownItems.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
     if (batch?.programName && programGuid === batch.programGuid && !arr.some(option => option.value === programGuid)) {
-      arr.unshift({ value: programGuid, label: batch.programName })
+      arr.unshift({ value: programGuid, label: batch.programCode ? `${batch.programName} (${batch.programCode})` : batch.programName })
     }
     return arr
   }, [programDropdownItems, programGuid, batch])

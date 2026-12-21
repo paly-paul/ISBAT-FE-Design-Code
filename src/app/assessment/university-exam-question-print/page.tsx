@@ -30,6 +30,7 @@ import {
 } from '@/hooks/assessment/useUePracticalPrint'
 import { UE_TYPE } from '@/lib/api/assessment/ueMaterialPrint'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { codeName } from '@/lib/codeName'
 
 const THEORY_QP_UNIT_TYPES = ['Theory', 'Combined']
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ExamRuleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
@@ -490,7 +491,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 setFailurePopup(null)
               }}
               disabled={programsLoading || intakeLoading}
-              options={(programs ?? []).map(program => ({ value: program.programGuid, label: program.programName }))}
+              options={(programs ?? []).map(program => ({ value: program.programGuid, label: codeName(program.programCode, program.programName) }))}
             />
           </div>
           <div className="fg mb-0">

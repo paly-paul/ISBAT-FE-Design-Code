@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { flattenMenuPages, firstAccessiblePage, NO_ACCESS_HOME, AppPage } from '@/lib/api/users/menu'
 import { useMenu } from '@/hooks/users/useMenu'
 import { getSessionIdentity } from '@/lib/session'
+import PublicVerify, { matchVerifyRoute } from '@/components/verify/PublicVerify'
+import type { VerifyKind } from '@/hooks/assessment/usePublicVerify'
 
 // App-wide 404 — "This page skipped class.": a week's timetable where the
 // requested page is the one empty slot. Client-only: in the static S3 build
@@ -67,7 +69,18 @@ function score(path: string, page: AppPage): number {
   return s
 }
 
+// The static S3 build has no page for a printed QR's address
+// (/verify-transcript/{uuid}, an old …Verification.aspx?…), so it lands on
+// 404.html; show the public verification view for those instead of the 404.
+// Nothing renders until the address is read, so a QR scan never flashes the 404.
 export default function NotFound() {
+  const [verifyKind, setVerifyKind] = useState<VerifyKind | null | undefined>(undefined)
+  useEffect(() => { setVerifyKind(matchVerifyRoute(window.location.pathname)) }, [])
+  if (verifyKind === undefined) return null
+  return verifyKind ? <PublicVerify kind={verifyKind} /> : <NotFoundPage />
+}
+
+function NotFoundPage() {
   const router = useRouter()
   const [path, setPath] = useState('')
   const [signedIn, setSignedIn] = useState(false)

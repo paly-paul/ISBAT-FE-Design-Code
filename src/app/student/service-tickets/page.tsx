@@ -1,5 +1,6 @@
 'use client'
 
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -267,6 +268,10 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
     status !== String(ticket.status) ||
     responseText !== (ticket.responseText ?? '')
   )
+  // Ask before ✕ / Cancel / the browser Back button / the app's links throw
+  // away a changed category, status or response.
+  const guard = useUnsavedChangesGuard({ changed: dirty, saved: updateMut.isSuccess, onDiscard: () => onClose() })
+
   // Reopening clears closedDate server-side, so hide it as soon as the
   // status moves away from Closed in the panel (doc, Notes).
   const showClosedDate = !!ticket?.closedDate && selectedStatus?.name === 'Closed'
@@ -305,7 +310,7 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
           </div>
           <button
             className="modal-close text-white hover:text-white/80 transition-colors"
-            onClick={onClose}
+            onClick={guard.requestClose}
             disabled={saving}
             style={{ marginLeft: 'auto', background: 'transparent', border: 'none', cursor: 'pointer' }}
           >
@@ -402,7 +407,7 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
 
               {/* Footer */}
               <div className="flex justify-end gap-3 mt-6 pt-5 border-t border-slate-200">
-                <button className="btn btn-neu" onClick={onClose} disabled={saving}>Cancel</button>
+                <button className="btn btn-neu" onClick={guard.requestClose} disabled={saving}>Cancel</button>
                 <span title={!dirty ? 'Nothing has changed.' : undefined}>
                   <button className="btn btn-primary" onClick={handleSave} disabled={!dirty || saving}>
                     <i className="lni lni-checkmark"></i> {saving ? 'Saving...' : 'Save & Notify'}
@@ -414,6 +419,7 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
         </div>
       </div>
       <ResultPopup result={failure} onClose={() => setFailure(null)} />
+      {guard.dialog}
     </div>
   )
 }

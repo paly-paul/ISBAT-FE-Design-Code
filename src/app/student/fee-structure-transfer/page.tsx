@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
@@ -74,6 +75,13 @@ function FeeStructureTransferContent() {
       label: f.feeCode
     }))
 
+  // "Discard changes?" on the browser Back button, Clear and the app's links.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!student,
+    resetKey: student?.studentGuid ?? '',
+    snapshot: JSON.stringify({ targetFeeStructure, applyPrevious, remarks }),
+  })
+
   function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
     setStudent(null)
@@ -122,7 +130,7 @@ function FeeStructureTransferContent() {
           </div>
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={handleClear} loaded={!!student} />
+        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
 
         {!student && (
           <div className="empty">
@@ -249,6 +257,7 @@ function FeeStructureTransferContent() {
       )}
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }

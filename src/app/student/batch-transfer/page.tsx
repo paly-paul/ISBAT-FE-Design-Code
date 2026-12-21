@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
@@ -85,6 +86,16 @@ function BatchTransferContent() {
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   const [result, setResult] = useState<ActionResult | null>(null)
 
+  // "Discard changes?" on the browser Back button, Clear and the app's
+  // links. The starting values are taken again when the student, the
+  // eligible batches or the history changes (e.g. after a transfer).
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!student,
+    ready: !eligibleLoading,
+    resetKey: `${student?.studentGuid ?? ''}|${eligibleBatches.map(b => b.batchGuid).join()}|${history.length}`,
+    snapshot: JSON.stringify({ transferType, targetBatch, discount, reason, remarks }),
+  })
+
   function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
     setStudent(null); setDiscount(0); setReason(REASONS[0]); setRemarks(''); setErrors({})
@@ -137,7 +148,7 @@ function BatchTransferContent() {
       <div className="page active">
         <div className="pg-hdr"><div><div className="pg-title">Batch Transfer</div><div className="pg-sub">Reassign a student to a different batch or shift their intake period</div></div></div>
 
-        <StudentLookup onLoad={handleLoad} onClear={handleClear} loaded={!!student} />
+        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
 
         {!student && (
           <div className="empty">
@@ -317,6 +328,7 @@ function BatchTransferContent() {
       )}
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }

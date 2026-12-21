@@ -1,4 +1,5 @@
 'use client'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
@@ -77,6 +78,16 @@ function PassoutConfirmationContent() {
     if (searchParams.get('studentGuid')) router.replace('/student/passout-confirmation')
   }
 
+  // "Discard changes?" for typed remarks: Back to Candidates / Cancel, the
+  // browser Back button and the app's links.
+  const guard = useUnsavedChangesGuard({
+    isOpen: !!selectedGuid,
+    saved: !!successInfo,
+    resetKey: selectedGuid ?? '',
+    snapshot: JSON.stringify({ remarks }),
+    onDiscard: () => handleClear(),
+  })
+
   function handleConfirmClick() {
     if (!permissions.approve) { showToast('You do not have permission to confirm Passout.', 'warn'); return }
     setConfirmOpen(true)
@@ -116,7 +127,7 @@ function PassoutConfirmationContent() {
             <div className="pg-sub">PCSE / PCIM students — manually confirm programme completion</div>
           </div>
           {selectedGuid && (
-            <button className="btn btn-neu btn-sm" onClick={handleClear}><i className="lni lni-arrow-left"></i> Back to Candidates</button>
+            <button className="btn btn-neu btn-sm" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Candidates</button>
           )}
         </div>
 
@@ -225,7 +236,7 @@ function PassoutConfirmationContent() {
                       <div style={{ fontSize: 11.5, color: 'var(--g500)', marginTop: 4 }}>Appended to the audit record as &quot;Passout Confirmed: …&quot;. Max 500 characters.</div>
                     </div>
                     <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                      <button className="btn btn-neu" onClick={guard.requestClose}>Cancel</button>
                       {permissions.approve && <button className="btn btn-primary" onClick={handleConfirmClick}><i className="lni lni-checkmark"></i> Confirm Passout</button>}
                     </div>
                   </div>
@@ -278,6 +289,7 @@ function PassoutConfirmationContent() {
 
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
+      {guard.dialog}
     </>
   )
 }
