@@ -261,7 +261,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
 
         <ScrollTable
           filters={{ program: programFilters }}
-          onResetFilters={() => { setProgramFilters([]); setSelected(new Set()) }}
+          onResetFilters={() => { setProgramFilters([]); setPendingPage(1); setSelected(new Set()) }}
         >
           <table>
             <thead>
@@ -385,13 +385,12 @@ function GeneratedCertificates({
   useEffect(() => {
     const t = setTimeout(() => {
       const next = input.trim()
-      setTerm(prev => {
-        if (prev !== next) onPageChange(1)
-        return next
-      })
+      if (next === term) return
+      setTerm(next)
+      onPageChange(1)
     }, 400)
     return () => clearTimeout(t)
-  }, [input, onPageChange])
+  }, [input, term, onPageChange])
 
   const parsedMonth = certMonth ? Number(certMonth) : undefined
   const parsedYear = certYear ? Number(certYear) : undefined

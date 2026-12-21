@@ -1,5 +1,5 @@
 import { apiGet, apiGetBlob, apiPost } from '@/lib/api/client'
-import { appendGuidParam } from './queryParams'
+import { appendGuidParam, isNonEmptyGuid } from './queryParams'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -316,4 +316,112 @@ export function recordGraduateTranscriptCollection(req: RecordCollectionRequest)
     collectedByName: req.collectedByName,
     phone: req.phone
   })
+}
+
+// ── Graduate Transcript Print (/assessment/graduate-transcript/print) ────────
+export interface GraduateTranscriptPrintRow {
+  transcriptGuid: string
+  studentGuid: string
+  studentNumber: string | null
+  studentName: string | null
+  registrationType: number | null
+}
+
+export interface GraduateTranscriptPrintParams {
+  academicIntakeGuid: string
+  programGroupGuid: string
+  registrationType: number
+}
+
+const MOCK_PRINT_ROWS: GraduateTranscriptPrintRow[] = [
+  { transcriptGuid: '3171ea92-a6ca-4720-8423-d7145aa473f2', studentGuid: 'be4f16ec-bafe-4dd5-a8a8-4e90e03f3e65', studentNumber: '012221279', studentName: 'JANE DOE SAMPLE', registrationType: 1 },
+  { transcriptGuid: '4171ea92-a6ca-4720-8423-d7145aa473f3', studentGuid: 'ce4f16ec-bafe-4dd5-a8a8-4e90e03f3e66', studentNumber: '012221280', studentName: 'JOHN PAUL SAMPLE', registrationType: 1 },
+  { transcriptGuid: '5171ea92-a6ca-4720-8423-d7145aa473f4', studentGuid: 'de4f16ec-bafe-4dd5-a8a8-4e90e03f3e67', studentNumber: '012221281', studentName: 'MARY ANNE SAMPLE', registrationType: 2 },
+  { transcriptGuid: '6171ea92-a6ca-4720-8423-d7145aa473f5', studentGuid: 'ee4f16ec-bafe-4dd5-a8a8-4e90e03f3e68', studentNumber: '012221282', studentName: 'PETER MARK SAMPLE', registrationType: 3 },
+]
+
+function buildPrintFilterParams(params: GraduateTranscriptPrintParams): URLSearchParams {
+  if (!isNonEmptyGuid(params.academicIntakeGuid)) {
+    throw new Error('Academic session is required.')
+  }
+  if (!isNonEmptyGuid(params.programGroupGuid)) {
+    throw new Error('Programme is required.')
+  }
+  if (!Number.isInteger(params.registrationType) || params.registrationType < 1 || params.registrationType > 3) {
+    throw new Error('Registration type is invalid.')
+  }
+  return new URLSearchParams({
+    academicIntakeGuid: params.academicIntakeGuid.trim(),
+    programGroupGuid: params.programGroupGuid.trim(),
+    registrationType: String(params.registrationType),
+  })
+}
+
+/**
+ * GET /api/v1/assessment/graduate-transcript/print/list
+ * Lists graduates with a generated transcript matching the intake's exam month/year,
+ * programme group, and printable registration type (1–3).
+ */
+export function getGraduateTranscriptPrintList(
+  params: GraduateTranscriptPrintParams,
+): Promise<GraduateTranscriptPrintRow[]> {
+  let qs: URLSearchParams
+  try {
+    qs = buildPrintFilterParams(params)
+  } catch (err) {
+    return Promise.reject(err)
+  }
+
+  if (MOCK_AUTH) {
+    return Promise.resolve(
+      MOCK_PRINT_ROWS.filter(row => row.registrationType === params.registrationType),
+    )
+  }
+
+  return apiGet<GraduateTranscriptPrintRow[] | null>(
+    `/api/v1/assessment/graduate-transcript/print/list?${qs.toString()}`,
+  ).then(rows => (Array.isArray(rows) ? rows : []))
+}
+
+/**
+ * GET /api/v1/assessment/graduate-transcript/{transcriptGuid}/print-pdf
+ * Downloads the full graduate transcript (statement of marks where applicable + certificate).
+ */
+export function getGraduateTranscriptPrintPdf(
+  transcriptGuid: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const cleanGuid = transcriptGuid.trim()
+  if (!isNonEmptyGuid(cleanGuid)) {
+    return Promise.reject(new Error('Transcript is required.'))
+  }
+  if (MOCK_AUTH) {
+    return Promise.resolve({
+      blob: new Blob(['%PDF-1.4 mock full graduate transcript'], { type: 'application/pdf' }),
+      filename: `graduate-transcript-full_${cleanGuid.replace(/-/g, '')}.pdf`,
+    })
+  }
+  return apiGetBlob(`/api/v1/assessment/graduate-transcript/${encodeURIComponent(cleanGuid)}/print-pdf`)
+}
+
+/**
+ * GET /api/v1/assessment/graduate-transcript/print/all/pdf
+ * Downloads one merged PDF containing the full graduate transcript of every student in the grid.
+ */
+export function getGraduateTranscriptPrintAllPdf(
+  params: GraduateTranscriptPrintParams,
+): Promise<{ blob: Blob; filename: string | null }> {
+  let qs: URLSearchParams
+  try {
+    qs = buildPrintFilterParams(params)
+  } catch (err) {
+    return Promise.reject(err)
+  }
+
+  if (MOCK_AUTH) {
+    return Promise.resolve({
+      blob: new Blob(['%PDF-1.4 mock merged graduate transcripts'], { type: 'application/pdf' }),
+      filename: `graduate-transcripts_${params.registrationType}.pdf`,
+    })
+  }
+  return apiGetBlob(`/api/v1/assessment/graduate-transcript/print/all/pdf?${qs.toString()}`)
 }

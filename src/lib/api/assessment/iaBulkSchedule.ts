@@ -1,4 +1,4 @@
-import { apiGet, apiPut } from '../client'
+import { apiGet, apiPutWithMessage } from '../client'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Reference Data (Init)
@@ -80,9 +80,9 @@ export interface BulkUpdateCwScheduleRequest {
 }
 
 export interface BulkUpdateResponse {
-  success: boolean
+  success?: boolean
   data: number // updated records count
-  message: string
+  message: string | null
 }
 
 /** Check status for a single Programme Semester (CW1 or CA) */
@@ -140,7 +140,7 @@ export async function updateBulkCwSchedule(
     qs.set('campusGuid', params.campusGuid)
   }
 
-  return apiPut<BulkUpdateResponse>(`/api/v1/assessment/ia-bulk-cw-schedule?${qs.toString()}`, body)
+  return apiPutWithMessage<number>(`/api/v1/assessment/ia-bulk-cw-schedule?${qs.toString()}`, body)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -222,7 +222,7 @@ export async function updateBulkTestSchedule(
     qs.set('campusGuid', params.campusGuid)
   }
 
-  return apiPut<BulkUpdateResponse>(`/api/v1/assessment/ia-bulk-test-schedule?${qs.toString()}`, body)
+  return apiPutWithMessage<number>(`/api/v1/assessment/ia-bulk-test-schedule?${qs.toString()}`, body)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -306,7 +306,7 @@ export async function updateBulkUeSchedule(
     qs.set('campusGuid', params.campusGuid)
   }
 
-  return apiPut<BulkUpdateResponse>(`/api/v1/assessment/ia-bulk-ue-schedule?${qs.toString()}`, body)
+  return apiPutWithMessage<number>(`/api/v1/assessment/ia-bulk-ue-schedule?${qs.toString()}`, body)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -376,5 +376,5 @@ export async function updateBulkMockSchedule(
     qs.set('campusGuid', params.campusGuid)
   }
 
-  return apiPut<BulkUpdateResponse>(`/api/v1/assessment/ia-bulk-mock-schedule?${qs.toString()}`, body)
+  return apiPutWithMessage<number>(`/api/v1/assessment/ia-bulk-mock-schedule?${qs.toString()}`, body)
 }

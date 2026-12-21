@@ -202,7 +202,7 @@ export default function ExamMarkImportPage() {
 
           <label className="lbl mb-0">Select sheet <span className="text-red-500">*</span></label>
           <div className="flex items-center gap-3 flex-wrap">
-            <select className="ctrl" style={{ minWidth: 280 }} value={sheet} onChange={e => { setSheet(e.target.value); setFileError(null) }} disabled={!sheetNames.length || busy}>
+            <select className="ctrl" style={{ minWidth: 280 }} value={sheet} onChange={e => { setSheet(e.target.value); setRows(null); setSaveMessages([]); setSaveRejected(false); setOnlyProblems(false); setFileError(null) }} disabled={!sheetNames.length || busy}>
               <option value="">{sheetNames.length ? 'Select a sheet…' : 'Choose a file first'}</option>
               {sheetNames.map(n => <option key={n} value={n}>{n}</option>)}
             </select>

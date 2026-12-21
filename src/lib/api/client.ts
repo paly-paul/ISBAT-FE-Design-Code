@@ -490,6 +490,10 @@ export async function apiPutForm<T>(path: string, formData: FormData, retried = 
 }
 
 export async function apiPut<T>(path: string, body: unknown, retried = false): Promise<T> {
+  return (await apiPutWithMessage<T>(path, body, retried)).data
+}
+
+export async function apiPutWithMessage<T>(path: string, body: unknown, retried = false): Promise<{ data: T; message: string | null }> {
   console.log(` [apiPut] ${path}:`, body)
   const res = await send(path, {
     method: 'PUT',
@@ -512,15 +516,15 @@ export async function apiPut<T>(path: string, body: unknown, retried = false): P
 
   if (unauthorized && !isAuthEndpoint(path) && !retried) {
     await handleUnauthorized(path, res)
-    return apiPut<T>(path, body, true)
+    return apiPutWithMessage<T>(path, body, true)
   }
 
   if (res.ok) {
-    if (!envelope) return null as T
+    if (!envelope) return { data: null as T, message: null }
     if (!envelope.success) {
       throw new AuthError(envelope.code ?? 'unknown', envelope.errors?.[0] ?? envelope.message ?? undefined, Array.isArray(envelope.errors) ? envelope.errors : undefined)
     }
-    return envelope.data as T
+    return { data: envelope.data as T, message: envelope.message ?? null }
   }
 
   throwHttpEnvelopeError(res, envelope, responseText)

@@ -46,14 +46,14 @@ export function AssessmentTypeViewModal({ isOpen, onClose, onEdit, viewingGuid, 
               <div className="fg">
                 <label className="text-[var(--fs-xs)] text-g500 block mb-1">Fee Clearance Amount</label>
                 <div className="text-g900 font-mono">
-                  {record.feeClearance !== null ? record.feeClearance.toFixed(2) : <span className="text-g400">—</span>}
+                  {record.feeClearance != null ? record.feeClearance.toFixed(2) : <span className="text-g400">—</span>}
                 </div>
               </div>
 
               <div className="fg">
                 <label className="text-[var(--fs-xs)] text-g500 block mb-1">Actual Fee Clearance</label>
                 <div className="text-g900 font-mono">
-                  {record.displayFeeClearance !== null ? record.displayFeeClearance.toFixed(2) : <span className="text-g400">—</span>}
+                  {record.displayFeeClearance != null ? record.displayFeeClearance.toFixed(2) : <span className="text-g400">—</span>}
                 </div>
               </div>
             </div>

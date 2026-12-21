@@ -427,7 +427,10 @@ export default function UeMarkImportPage() {
                   <SearchSelect
                     options={sheetNames.map(s => ({ value: s, label: s }))}
                     value={selectedSheet}
-                    onChange={setSelectedSheet}
+                    onChange={v => {
+                      setSelectedSheet(v)
+                      setPreviewRows(null)
+                    }}
                     disabled={!file || sheetNames.length === 0}
                     placeholder={!file ? 'Upload file first' : 'Select Sheet'}
                   />
@@ -453,7 +456,7 @@ export default function UeMarkImportPage() {
                   type="button"
                   className="btn btn-success"
                   onClick={handleImport}
-                  disabled={!previewRows || previewMut.isPending || importMut.isPending}
+                  disabled={!previewRows || previewRows.length === 0 || previewMut.isPending || importMut.isPending}
                 >
                   {importMut.isPending ? 'Saving...' : 'Save & Import'}
                 </button>
