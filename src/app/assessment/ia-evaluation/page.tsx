@@ -1461,7 +1461,7 @@ export default function IaEvaluationPage() {
                 <div className="tbl-empty-sub">This student has not submitted any answers for this coursework.</div>
               </div>
             </div>
-          ) : selectedStudent.evaluationStatus === 'Evaluated' ? (
+          ) : selectedStudent.evaluationStatus === 'Evaluated' || !permissions.edit ? (
             /* ═══════════════════════════════════════════════════════════════════
                EVALUATED STUDENT: READ-ONLY QUESTIONS LIST
                No mark inputs, no Save/Finalize buttons
@@ -1783,7 +1783,7 @@ export default function IaEvaluationPage() {
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
-                  {permissions.edit && (
+                  {(permissions.submit ?? permissions.edit) && (
                   <button
                     type="button"
                     onClick={handleFinalize}

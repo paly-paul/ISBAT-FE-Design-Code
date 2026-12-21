@@ -8,7 +8,7 @@ import { TableSearch } from '@/components/TableSearch'
 import { Pagination } from '@/components/Pagination'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
-import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useProgramDropdown, useProgramMastersByCampus } from '@/hooks/academic/useProgramMaster'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { AuthError } from '@/lib/api/client'
@@ -98,7 +98,10 @@ export default function ResitReportPage() {
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(form.campusGuid || undefined)
+  const { data: allPrograms = [], isLoading: allProgramsLoading } = useProgramDropdown(undefined, !form.campusGuid)
+  const { data: campusPrograms = [], isLoading: campusProgramsLoading } = useProgramMastersByCampus(form.campusGuid, !!form.campusGuid)
+  const programs = form.campusGuid ? campusPrograms : allPrograms
+  const programsLoading = form.campusGuid ? campusProgramsLoading : allProgramsLoading
   const { data: courseUnits = [], isLoading: unitsLoading } = useCourseUnitDropdown()
 
   const intakeOptions = useMemo(
