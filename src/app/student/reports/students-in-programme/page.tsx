@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
@@ -143,11 +144,30 @@ export default function StudentsInProgrammeReportPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="card" id="rpt-filters">
-        {filtersOpen ? (
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Choose a programme in Filters, then Process</span>
+        )}
+        footer={<>
+              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Programme is required. Every other filter is optional.</span>
+              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || !form.programGuid} aria-busy={processing}>
+                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
+              </button>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0 span2">
                 <label className="lbl">Programme <span className="req">*</span></label>
                 <SearchSelect placeholder="Select a programme" options={programOptions} value={form.programGuid} onChange={pickProgram} isLoading={programsQuery.isLoading} />
@@ -165,26 +185,7 @@ export default function StudentsInProgrammeReportPage() {
                 <MultiSelect placeholder="All statuses" options={STATUS_OPTIONS} value={form.statuses} onChange={v => setField('statuses', v)} />
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Programme is required. Every other filter is optional.</span>
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || !form.programGuid} aria-busy={processing}>
-                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-            <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
-            </div>
-            <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
-              <i className="lni lni-chevron-down" aria-hidden="true" /> Show filters
-            </button>
-          </div>
-        )}
-      </div>
+      </FilterPanel>
 
       {/* Results */}
       <div className="card">

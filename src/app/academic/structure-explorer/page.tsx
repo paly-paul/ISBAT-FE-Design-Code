@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -19,6 +19,8 @@ import {
 // gives the GUID to open it.
 
 type Lens = 'program' | 'unit' | 'batch' | 'lecturer'
+// One step of the breadcrumb trail: an item the user came from by a link.
+interface Crumb { lens: Lens; guid: string; term: number }
 
 const LENS_OPTIONS = [
   { value: 'program', label: 'Program' },
@@ -71,6 +73,9 @@ export default function StructureExplorerPage() {
   const [page, setPage] = useState(1)
   const [term, setTerm] = useState(1)
   const [selected, setSelected] = useState<Record<Lens, string | null>>({ program: null, unit: null, batch: null, lecturer: null })
+  // Items left by following a link in a detail view, oldest first. A fresh
+  // pick (list, Enter, or changing "Find by") starts a new trail.
+  const [trail, setTrail] = useState<Crumb[]>([])
 
   function switchLens(l: Lens) { setLens(l); setQuery(''); setPage(1); setOpenOnResult(null) }
   function changeQuery(v: string) { setQuery(v); setPage(1); setOpenOnResult(null) }
@@ -80,18 +85,57 @@ export default function StructureExplorerPage() {
   // list — bring it into view when an item is picked from the list.
   const layoutRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
+  const hdrRef = useRef<HTMLDivElement>(null)
+
+  // The two panels run down to 10px above the window's bottom edge. Where
+  // they start depends on the header (its text can wrap) and the page's
+  // responsive top padding, so measure it rather than guess a fixed offset;
+  // the CSS reads it as --se-top.
+  useLayoutEffect(() => {
+    const el = layoutRef.current
+    if (!el) return
+    function update() {
+      if (el) el.style.setProperty('--se-top', `${el.getBoundingClientRect().top + window.scrollY}px`)
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    if (hdrRef.current) ro.observe(hdrRef.current)
+    window.addEventListener('resize', update)
+    return () => { ro.disconnect(); window.removeEventListener('resize', update) }
+  }, [])
   function pickFromList(guid: string) {
     pick(lens, guid)
+    setTrail([])
     if (layoutRef.current && getComputedStyle(layoutRef.current).flexDirection === 'column') {
       requestAnimationFrame(() => mainRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     }
   }
 
-  // Jump to another view (from any link in a detail view).
+  // Jump to another view (from any link in a detail view). The item being
+  // left joins the breadcrumb trail.
+  function follow(l: Lens, g: string) {
+    const from = selected[lens]
+    if (l === lens && g === from) return
+    // Linking to an item already in the trail goes back to it instead of
+    // adding it again (Program › Course unit › the same Program).
+    const seen = trail.findIndex(c => c.lens === l && c.guid === g)
+    if (seen >= 0) { backTo(seen); return }
+    if (from) setTrail(t => [...t, { lens, guid: from, term }])
+    switchLens(l)
+    pick(l, g)
+  }
   const go: Go = {
-    prog: g => { switchLens('program'); pick('program', g) },
-    unit: g => { switchLens('unit'); pick('unit', g) },
-    batch: g => { switchLens('batch'); pick('batch', g) },
+    prog: g => follow('program', g),
+    unit: g => follow('unit', g),
+    batch: g => follow('batch', g),
+  }
+  // Back to a step in the trail; the steps after it are dropped.
+  function backTo(i: number) {
+    const c = trail[i]
+    switchLens(c.lens)
+    pick(c.lens, c.guid)
+    if (c.lens === 'lecturer') setTerm(c.term)
+    setTrail(t => t.slice(0, i))
   }
 
   // ── Left list ──────────────────────────────────────────────────────────
@@ -148,7 +192,7 @@ export default function StructureExplorerPage() {
 
   return (
     <div className="page active se-page">
-      <div className="pg-hdr">
+      <div ref={hdrRef} className="pg-hdr">
         <div>
           <div className="pg-title">Academic structure explorer</div>
           <div className="pg-sub">Choose what to find by, pick an item, and everything linked to it in the current intake shows on the right.</div>
@@ -163,7 +207,7 @@ export default function StructureExplorerPage() {
             <SearchSelect
               options={LENS_OPTIONS}
               value={lens}
-              onChange={v => { if (v) switchLens(v as Lens) }}
+              onChange={v => { if (v) { switchLens(v as Lens); setTrail([]) } }}
               placeholder="Program"
             />
           </div>
@@ -211,6 +255,28 @@ export default function StructureExplorerPage() {
 
         {/* ── Right: the picked item ── */}
         <section ref={mainRef} className="se-main">
+          {current && trail.length > 0 && (
+            <nav aria-label="Breadcrumb" className="se-crumbs">
+              <button type="button" className="se-back" onClick={() => backTo(trail.length - 1)}>
+                <i className="lni lni-arrow-left" aria-hidden="true" /> Back
+              </button>
+              <ol>
+                {trail.map((c, i) => (
+                  <li key={`${i}-${c.lens}-${c.guid}`}>
+                    <button type="button" className="se-crumb" onClick={() => backTo(i)}>
+                      <CrumbLabel lens={c.lens} guid={c.guid} term={c.term} />
+                    </button>
+                    <i className="lni lni-chevron-right se-crumb-sep" aria-hidden="true" />
+                  </li>
+                ))}
+                <li>
+                  <span className="se-crumb is-current" aria-current="page">
+                    <CrumbLabel lens={lens} guid={current} term={term} />
+                  </span>
+                </li>
+              </ol>
+            </nav>
+          )}
           {!current ? (
             <Placeholder icon="lni-pointer-left">Search for a {one} on the left and pick it to see everything linked to it.</Placeholder>
           ) : lens === 'program' ? (
@@ -232,6 +298,27 @@ interface Go {
   prog: (guid: string) => void
   unit: (guid: string) => void
   batch: (guid: string) => void
+}
+
+// A breadcrumb step's label: the item's type and its code (or a lecturer's
+// name), read from the detail already loaded for it — no extra request.
+const CRUMB_NOUN: Record<Lens, string> = { program: 'Program', unit: 'Course unit', batch: 'Batch', lecturer: 'Lecturer' }
+function CrumbLabel({ lens, guid, term }: Crumb) {
+  const prog = useStructureProgram(lens === 'program' ? guid : null)
+  const unit = useStructureCourseUnit(lens === 'unit' ? guid : null)
+  const batch = useStructureBatch(lens === 'batch' ? guid : null)
+  const lect = useStructureLecturer(lens === 'lecturer' ? guid : null, term)
+  const name =
+    lens === 'program' ? prog.data?.programCode
+    : lens === 'unit' ? unit.data?.courseUnitCode
+    : lens === 'batch' ? batch.data?.batchCode
+    : lect.data?.lecturerName
+  return (
+    <>
+      <span className="se-crumb-k">{CRUMB_NOUN[lens]}</span>
+      <span className="se-crumb-v">{name || '…'}</span>
+    </>
+  )
 }
 
 function Tag({ children }: { children: ReactNode }) {

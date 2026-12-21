@@ -116,6 +116,9 @@ function getPaymentDateMinYmd(): string {
   return monthsAgoYmd(RECENT_DATE_MONTHS)
 }
 
+// paymentDate is blank here on purpose: today's date is filled in each time
+// the form starts fresh (see resetForm), not once when the module loads,
+// which left a stale default on a page kept open past midnight.
 const initialForm: FormData = {
   intakeGuid: '', enquiryGuid: '',
   firstName: '', lastName: '', phoneCode: '+256', phone: '', email: '', countryGuid: '',
@@ -123,7 +126,7 @@ const initialForm: FormData = {
   feeHdGuid: '',
   exemptionTypeGuid: '', payType: '',
   receiptBookGuid: '', feeAmount: '', currencyGuid: '',
-  paymentDate: getTodayYmd(),
+  paymentDate: '',
   bankGuid: '', remarks: '',
 }
 
@@ -233,7 +236,28 @@ function PaymentPageContent() {
   // "confirm what just happened" need as every other save flow in the app.
   const [showSuccessPopup, setShowSuccessPopup] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [form, setForm]         = useState<FormData>({ ...initialForm })
+  // The date the form was last started with; an untouched Payment Date is
+  // this value, so it doesn't count as the user's change.
+  const [payDateDefault, setPayDateDefault] = useState(getTodayYmd)
+  const [form, setForm]         = useState<FormData>(() => ({ ...initialForm, paymentDate: payDateDefault }))
+  function resetForm(extra: Partial<FormData> = {}) {
+    const today = getTodayYmd()
+    setPayDateDefault(today)
+    setForm({ ...initialForm, paymentDate: today, ...extra })
+  }
+  // Coming back to a form left open past midnight: if its Payment Date was
+  // never touched, move it on to the new today.
+  useEffect(() => {
+    function rollDate() {
+      const today = getTodayYmd()
+      if (today === payDateDefault) return
+      setForm(prev => prev.paymentDate === payDateDefault ? { ...prev, paymentDate: today } : prev)
+      setPayDateDefault(today)
+    }
+    window.addEventListener('focus', rollDate)
+    document.addEventListener('visibilitychange', rollDate)
+    return () => { window.removeEventListener('focus', rollDate); document.removeEventListener('visibilitychange', rollDate) }
+  }, [payDateDefault])
   const [enquirySearch, setEnquirySearch] = useState('')
   const [payProofFile, setPayProofFile] = useState<File | null>(null)
   // Per Application_Payment_Change_Requests_Final_Updated.md #6 — Receipt
@@ -328,17 +352,6 @@ function PaymentPageContent() {
   const errorFor = (k: keyof FormData) =>
     fieldErrors[k] && errorSnapshot && form[k] === errorSnapshot[k] ? fieldErrors[k] : undefined
 
-  // Ask before leaving with unfilled work ("Discard changes?", as on the
-  // Filing page): the browser Back button and the page's own Dashboard
-  // link. "Unsaved" here
-  // means the form has drifted from its blank initial state and the payment
-  // hasn't actually saved yet (showReceipt flips true — and the form itself
-  // gets reset — right after a successful save, so this naturally clears
-  // itself post-save without needing a separate "submitted" flag like
-  // Filing's own submitted state).
-  const hasUnsavedWork = !showReceipt && JSON.stringify(form) !== JSON.stringify(initialForm)
-  const guard = useUnsavedChangesGuard({ changed: hasUnsavedWork })
-
   // Confirming "leave" only ever navigated away — it never actually cleared
   // `form`, so the fields were still sitting in React state the moment you
   // came back. That's a real gap given what the confirm dialog just
@@ -349,7 +362,7 @@ function PaymentPageContent() {
   // the data behind.
   function leaveTo(path: string) {
     guard.confirmThen(() => {
-      setForm({ ...initialForm }); setFieldErrors({})
+      resetForm(); setFieldErrors({})
       setPayProofFile(null)
       appliedEnquiryGuidRef.current = null
       router.push(path)
@@ -482,6 +495,25 @@ function PaymentPageContent() {
       : []),
     [currencyDropdownItems],
   )
+
+  // Ask before leaving with unfilled work ("Discard changes?", as on the
+  // Filing page): the browser Back button, reload, and the page's own
+  // Dashboard link. "Unsaved" means a field differs from the blank form and
+  // the payment hasn't saved yet (showReceipt flips true, and the form is
+  // reset, right after a successful save). The page fills in the default
+  // currency and the home country + its dial code by itself on load and
+  // after Clear; those defaults don't count as the user's work.
+  const defaultCurrencyGuid = getDefaultFinanceCurrencyGuid(currencies)
+  const hasUnsavedWork = !showReceipt && (Object.keys(initialForm) as (keyof FormData)[]).some(k => {
+    const v = form[k]
+    if (k === 'paymentDate') return v !== payDateDefault
+    if (v === initialForm[k]) return false
+    if (k === 'currencyGuid') return v !== defaultCurrencyGuid
+    if (k === 'countryGuid') return v !== defaultCountryGuid
+    if (k === 'phoneCode') return v !== defaultPhoneCode
+    return true
+  })
+  const guard = useUnsavedChangesGuard({ changed: hasUnsavedWork })
   // The payment-scoped Dropdowns/ReceiptBooks.bru endpoint 500s server-side
   // (undocumented required "category" int query param) — fall back to the
   // generic Finance Receipt Books dropdown instead, which returns active
@@ -924,7 +956,7 @@ function PaymentPageContent() {
           setReceiptRetryError(null)
           setShowReceipt(true)
           setShowSuccessPopup(true)
-          setForm({ ...initialForm, currencyGuid: getDefaultFinanceCurrencyGuid(currencies) })
+          resetForm({ currencyGuid: getDefaultFinanceCurrencyGuid(currencies) })
           setPayProofFile(null)
           appliedEnquiryGuidRef.current = null
         },
@@ -956,7 +988,7 @@ function PaymentPageContent() {
   }
 
   function handleClear() {
-    setForm({ ...initialForm, currencyGuid: getDefaultFinanceCurrencyGuid(currencies) }); setFieldErrors({}); setShowReceipt(false); setPayProofFile(null); setSavedReceipt({}); setReceiptRetryError(null)
+    resetForm({ currencyGuid: getDefaultFinanceCurrencyGuid(currencies) }); setFieldErrors({}); setShowReceipt(false); setPayProofFile(null); setSavedReceipt({}); setReceiptRetryError(null)
     setEnquirySearch('')
     appliedEnquiryGuidRef.current = null
   }

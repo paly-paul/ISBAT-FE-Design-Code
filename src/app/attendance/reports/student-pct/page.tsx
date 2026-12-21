@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
@@ -75,6 +76,7 @@ export default function Page() {
   const unitLabel = unitsQ.data?.find(o => o.value === unitGuid)?.label ?? null
 
   // ── Report ──
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [phase, setPhase] = useState<Phase>('idle')
   const [report, setReport] = useState<Loaded | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
@@ -132,6 +134,7 @@ export default function Page() {
     const filters: StudentPctFilters = { intakeGuid, term: +term, lecturerEmployeeGuid: lecturerGuid || null, courseUnitGuid: unitGuid || null }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
+    setFiltersOpen(false)
     try {
       const res = await getStudentPctPreview(filters, 1, pageSize, true)
       if (res.totalCount === 0) {
@@ -183,6 +186,14 @@ export default function Page() {
   const totalPages = report ? Math.max(1, Math.ceil(report.totalCount / report.pageSize)) : 1
   const termPlaceholder = !intakeGuid ? 'Select an intake first' : termsQ.isLoading ? 'Loading terms…' : 'Select term…'
 
+  // Toolbar chips: the filters the report on screen was loaded with.
+  const recap: { label: string; value: string }[] = report ? [
+    { label: 'Intake', value: report.labels.intake },
+    { label: 'Term', value: report.labels.term },
+    ...(report.labels.lecturer ? [{ label: 'Lecturer', value: report.labels.lecturer }] : []),
+    ...(report.labels.unit ? [{ label: 'Course unit', value: report.labels.unit }] : []),
+  ] : []
+
   return (
     <>
       <div className="page active" id="page-attendance-student-pct">
@@ -198,14 +209,36 @@ export default function Page() {
           </button>
         </div>
 
-        {/* ── Filters ── */}
-        <div className="card abd-filters-card">
-          <div className="abd-filters abd-filters--scope">
-            <div className="fg abd-filter">
+        {/* ── Filters — toolbar + floating panel, as on Results & Moderation ── */}
+        <FilterPanel
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          activeCount={recap.length}
+          leading={report ? (
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+              <div className="rpt-recap" style={{ flex: 1 }}>
+                {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+              </div>
+            </div>
+          ) : (
+            <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Choose an intake and term in Filters, then Load Report</span>
+          )}
+          footer={<>
+            <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Intake and term are required. Lecturer and course unit are optional.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={loadReport} disabled={!canLoad} aria-busy={phase === 'loading'}>
+              {phase === 'loading'
+                ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Loading…</>
+                : <><i className="lni lni-bar-chart" aria-hidden="true"></i> Load Report</>}
+            </button>
+          </>}
+        >
+          <div className="rpt-filter-grid">
+            <div className="fg m-0">
               <label className="lbl">Intake <span className="req">*</span></label>
               <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} isLoading={intakesQ.isLoading} />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">Term <span className="req">*</span></label>
               <SearchSelect
                 placeholder={termPlaceholder}
@@ -216,7 +249,7 @@ export default function Page() {
                 isLoading={termsQ.isLoading}
               />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">Lecturer</label>
               <SearchSelect
                 placeholder={scopeReady ? 'All lecturers' : 'Select a term first'}
@@ -227,7 +260,7 @@ export default function Page() {
                 isLoading={lecturersQ.isLoading}
               />
             </div>
-            <div className="fg abd-filter">
+            <div className="fg m-0">
               <label className="lbl">Course Unit</label>
               <SearchSelect
                 placeholder={!scopeReady ? 'Select a term first' : !lecturerGuid ? 'Select a lecturer first' : 'All course units'}
@@ -238,49 +271,15 @@ export default function Page() {
                 isLoading={unitsQ.isLoading}
               />
             </div>
-            <div className="abd-filter-actions">
-              <button type="button" className="btn btn-primary" onClick={loadReport} disabled={!canLoad} aria-busy={phase === 'loading'}>
-                {phase === 'loading'
-                  ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Loading…</>
-                  : <><i className="lni lni-bar-chart" aria-hidden="true"></i> Load Report</>}
-              </button>
-            </div>
           </div>
-
-          {(lecturerGuid || unitGuid) ? (
-            <div className="abd-chips" aria-label="Active filters">
-              <span className="abd-chips-lbl"><i className="lni lni-funnel" aria-hidden="true"></i> Narrowed to</span>
-              {lecturerGuid && (
-                <span className="abd-chip">
-                  <span className="abd-chip-key">Lecturer</span> {lecturerLabel}
-                  <button type="button" className="abd-chip-x" onClick={() => onLecturerChange('')} aria-label={`Remove lecturer filter: ${lecturerLabel ?? ''}`}>
-                    <i className="lni lni-close" aria-hidden="true"></i>
-                  </button>
-                </span>
-              )}
-              {unitGuid && (
-                <span className="abd-chip">
-                  <span className="abd-chip-key">Unit</span> {unitLabel}
-                  <button type="button" className="abd-chip-x" onClick={() => onUnitChange('')} aria-label={`Remove course unit filter: ${unitLabel ?? ''}`}>
-                    <i className="lni lni-close" aria-hidden="true"></i>
-                  </button>
-                </span>
-              )}
-            </div>
-          ) : !scopeReady && (
-            <p className="abd-filter-hint">
-              <i className="lni lni-information" aria-hidden="true"></i>
-              Lecturer and Course Unit are optional. Leave them empty to include everyone in the term; pick a lecturer to choose one of their course units.
-            </p>
-          )}
-        </div>
+        </FilterPanel>
 
         {phase === 'error' && (
           <div className="abd-alert" role="alert">
             <i className="lni lni-warning" aria-hidden="true"></i>
             <div>
               <strong>{errorMsg}</strong>
-              <span>Select Load Report to try again.</span>
+              <span>Open Filters and select Load Report to try again.</span>
             </div>
           </div>
         )}
