@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AuthError } from '@/lib/api/client'
 import { simulateReportStatus } from '@/lib/notificationsHub'
@@ -43,11 +43,14 @@ export function ReportExportControls({ startExport, resetKey, mockFileName, hide
   const [downloading, setDownloading] = useState(false)
   const [autoDownloaded, setAutoDownloaded] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function showToast(msg: string, type = 'error') {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
+    toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, 3500)
   }
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
   const showError = (msg: string) => showToast(msg, 'error')
   const guard = useActionGuard(showToast)
 

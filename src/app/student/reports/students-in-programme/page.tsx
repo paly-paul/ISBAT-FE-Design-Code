@@ -9,7 +9,7 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import {
-  STUDENT_STATUSES, StudentsInProgrammeFilters, StudentsInProgrammeRow,
+  STUDENTS_IN_PROG_MAX_INTAKES, STUDENTS_IN_PROG_MAX_SEMESTERS, STUDENT_STATUSES, StudentsInProgrammeFilters, StudentsInProgrammeRow,
   exportStudentsInProgrammeReport, getStudentsInProgrammePreview,
 } from '@/lib/api/student/studentsInProgrammeReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
@@ -48,12 +48,17 @@ export default function StudentsInProgrammeReportPage() {
 
   // ── Form ────────────────────────────────────────────────────────────────
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
   const [filtersOpen, setFiltersOpen] = useState(true)
   function setField<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm(prev => ({ ...prev, [k]: v }))
+    setErrors(prev => (prev[k] ? { ...prev, [k]: '' } : prev))
   }
   // Semesters belong to the programme, so a new programme clears them.
-  function pickProgram(v: string) { setForm(prev => ({ ...prev, programGuid: v, semesterGuids: [] })) }
+  function pickProgram(v: string) {
+    setForm(prev => ({ ...prev, programGuid: v, semesterGuids: [] }))
+    setErrors(prev => (prev.semesterGuids ? { ...prev, semesterGuids: '' } : prev))
+  }
 
   const semestersQuery = useSemestersForProgram(form.programGuid || null, !!form.programGuid)
 
@@ -70,6 +75,15 @@ export default function StudentsInProgrammeReportPage() {
 
   function handleProcess() {
     if (!form.programGuid) return
+    const nextErrors: Partial<Record<'semesterGuids' | 'intakeGuids', string>> = {}
+    if (form.semesterGuids.length > STUDENTS_IN_PROG_MAX_SEMESTERS) {
+      nextErrors.semesterGuids = `Select at most ${STUDENTS_IN_PROG_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
+    }
+    if (form.intakeGuids.length > STUDENTS_IN_PROG_MAX_INTAKES) {
+      nextErrors.intakeGuids = `Select at most ${STUDENTS_IN_PROG_MAX_INTAKES} intakes (now ${form.intakeGuids.length})`
+    }
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
     setSaved(toFilters(form))
     setSavedForm(form)
     setSavedSemesterOptions(semesterOptions)
@@ -77,7 +91,7 @@ export default function StudentsInProgrammeReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM) }
+  function handleReset() { setForm(EMPTY_FORM); setErrors({}) }
 
   // ── Preview: infinite scroll ────────────────────────────────────────────
   const preview = useInfiniteQuery({
@@ -155,10 +169,12 @@ export default function StudentsInProgrammeReportPage() {
               <div className="fg m-0 span2">
                 <label className="lbl">Semester</label>
                 <MultiSelect placeholder={form.programGuid ? 'All semesters' : 'Choose a programme first'} options={semesterOptions} value={form.semesterGuids} onChange={v => setField('semesterGuids', v)} disabled={!form.programGuid} isLoading={semestersQuery.isFetching} />
+                {errors.semesterGuids && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.semesterGuids}</p>}
               </div>
               <div className="fg m-0 span2">
                 <label className="lbl">Intake</label>
                 <MultiSelect placeholder="All intakes" options={intakeOptions} value={form.intakeGuids} onChange={v => setField('intakeGuids', v)} isLoading={intakesQuery.isLoading} />
+                {errors.intakeGuids && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.intakeGuids}</p>}
               </div>
               <div className="fg m-0 span2">
                 <label className="lbl">Student status</label>
@@ -217,6 +233,7 @@ export default function StudentsInProgrammeReportPage() {
                   resetKey={runId}
                   mockFileName="Students_in_Programme_Report.xlsx"
                   startExport={() => exportStudentsInProgrammeReport(saved)}
+                  hideWithoutPermission
                 />
               )}
             </div>

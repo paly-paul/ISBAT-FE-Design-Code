@@ -508,15 +508,15 @@ export default function ResitApplyPage() {
                       const hints = [
                         editingGuid && "The unit can't be changed while editing.",
                         nothingLeft && 'Nothing left to resit for this unit.',
-                        courseUnitGuid && iaPassed && !uePassed && 'IA is passed — only UE can be resat.',
-                        courseUnitGuid && uePassed && !iaPassed && 'UE is passed — only IA can be resat.',
+                        courseUnitGuid && iaPassed && !uePassed && 'IA is passed — only UE is available for resit.',
+                        courseUnitGuid && uePassed && !iaPassed && 'UE is passed — only IA is available for resit.',
                         isTheoryPracticalUnit && ueType === 1 && 'A practical resit is UE only.',
                         isTheoryPracticalUnit && appliedPartsForUnit.hasTheory && !appliedPartsForUnit.hasPractical && 'Theory is already applied — only Practical is available.',
                         isTheoryPracticalUnit && appliedPartsForUnit.hasPractical && !appliedPartsForUnit.hasTheory && 'Practical is already applied — only Theory is available.',
                       ].filter(Boolean)
                       return hints.length > 0 && (
-                        <div className="text-xs text-slate-500 mt-3 flex items-center gap-1.5">
-                          <i className="lni lni-information"></i> {hints.join(' ')}
+                        <div className="text-xs text-slate-500 mt-3">
+                          {hints.join(' ')}
                         </div>
                       )
                     })()}

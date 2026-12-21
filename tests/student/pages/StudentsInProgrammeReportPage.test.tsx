@@ -5,12 +5,21 @@ import { pickOptionFor, renderUi } from '../../helpers/ui'
 
 const getPreviewMock = vi.fn()
 const exportMock = vi.fn()
+let lastHideWithoutPermission: boolean | undefined
 
 vi.mock('@/hooks/academic/useProgramMaster', () => ({
   useProgramDropdown: () => ({ data: [{ programGuid: 'p1', programName: 'BSc IT', programCode: 'BIT' }], isLoading: false }),
 }))
 vi.mock('@/hooks/academic/useIntakes', () => ({
-  useIntakesDropdown: () => ({ data: [{ intakeGuid: 'in1', intakeCode: 20271, description: 'Spring 2027', currentIntake: true }], isLoading: false }),
+  useIntakesDropdown: () => ({
+    data: Array.from({ length: 51 }, (_, idx) => ({
+      intakeGuid: `in${idx + 1}`,
+      intakeCode: 20270 + idx,
+      description: `Intake ${idx + 1}`,
+      currentIntake: idx === 0,
+    })),
+    isLoading: false,
+  }),
 }))
 vi.mock('@/hooks/academic/useSemesters', () => ({
   useSemestersForProgram: () => ({ data: [{ semesterGuid: 'sem1', semName: 'Semester 1' }], isFetching: false }),
@@ -24,9 +33,10 @@ vi.mock('@/lib/api/student/studentsInProgrammeReport', async o => {
   }
 })
 vi.mock('@/components/finance/ReportExportControls', () => ({
-  ReportExportControls: ({ startExport }: { startExport: () => void }) => (
-    <button type="button" onClick={startExport}>Export Excel</button>
-  ),
+  ReportExportControls: ({ startExport, hideWithoutPermission }: { startExport: () => void; hideWithoutPermission?: boolean }) => {
+    lastHideWithoutPermission = hideWithoutPermission
+    return <button type="button" onClick={startExport}>Export Excel</button>
+  },
 }))
 
 import StudentsInProgrammeReportPage from '@/app/student/reports/students-in-programme/page'
@@ -62,6 +72,7 @@ describe('Students in Programme Report page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Export Excel' }))
     expect(exportMock).toHaveBeenCalledWith({ programGuid: 'p1', semesterGuids: undefined, intakeGuids: undefined, statuses: undefined })
+    expect(lastHideWithoutPermission).toBe(true)
   })
 
   it('displays error card with Try again button on failure and resets back to form', async () => {
@@ -73,5 +84,16 @@ describe('Students in Programme Report page', () => {
     await waitFor(() => expect(screen.getByText('Preview timeout')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /Try again/ }))
     await waitFor(() => expect(screen.getByText('Kato Samuel')).toBeInTheDocument())
+  })
+
+  it('blocks Process with inline validation when more than 50 intakes are selected (ANL-019)', async () => {
+    const { user } = renderUi(<StudentsInProgrammeReportPage />)
+    await pickOptionFor(user, 'Programme', 'BSc IT (BIT)')
+    await user.click(screen.getByRole('button', { name: 'All intakes' }))
+    await user.click(screen.getByText('Select All'))
+    await user.click(screen.getByRole('button', { name: 'Process' }))
+
+    expect(screen.getByText('Select at most 50 intakes (now 51)')).toBeInTheDocument()
+    expect(getPreviewMock).not.toHaveBeenCalled()
   })
 })

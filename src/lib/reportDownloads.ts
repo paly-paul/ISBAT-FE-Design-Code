@@ -53,6 +53,25 @@ export function updateReportJob(queryClient: QueryClient, guid: string, update: 
   upsertReportJob(queryClient, update(prev))
 }
 
+// Track the newest occurredAtUtc seen per job over SignalR so reconnect replays
+// or out-of-order deliveries older than what is already displayed are ignored.
+const lastEventTimeByJob = new Map<string, number>()
+
+export function shouldAcceptReportStatus(guid: string, occurredAtUtc?: string | null): boolean {
+  if (!occurredAtUtc) return true
+  const utcIso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(occurredAtUtc) ? occurredAtUtc : `${occurredAtUtc}Z`
+  const ts = Date.parse(utcIso)
+  if (Number.isNaN(ts)) return true
+  const prev = lastEventTimeByJob.get(guid)
+  if (prev !== undefined && ts < prev) return false
+  lastEventTimeByJob.set(guid, ts)
+  return true
+}
+
+export function resetReportStatusTimestampsForTests() {
+  lastEventTimeByJob.clear()
+}
+
 // ── Live links + "not downloaded yet" ─────────────────────────────────────
 
 const liveLinks = new Map<string, { url: string; expiresAt: number }>()

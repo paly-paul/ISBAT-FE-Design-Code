@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -24,6 +24,7 @@ import { AttendancePct, ReportSkeleton, TargetMeter, isBelowTarget, reportErrorM
 // every row shows its lecturer, as in the app's other tables. Changing a
 // filter clears a loaded report.
 
+const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 const PAGE_SIZES = [15, 30, 50].map(n => ({ value: String(n), label: String(n) }))
 const REPORT_KEY = ['attendance', 'reports'] as const
 
@@ -74,9 +75,12 @@ export default function Page() {
   const [errorMsg, setErrorMsg] = useState('')
   const [paging, setPaging] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const loadSeqRef = useRef(0)
 
-  const canLoad = scopeReady && phase !== 'loading'
+  const loading = phase === 'loading'
+  const canLoad = scopeReady && !loading
   const canDownload = phase === 'ready' && !!report && report.totalCount > 0 && !pdfBusy
+  const dropdownError = [intakesQ, termsQ, lecturersQ].find(q => q.isError)?.error
 
   // Name resolution for what the preview didn't send. Lecturers: the term's
   // lecturer list. Units: only for rows without a unit code — each such
@@ -98,6 +102,7 @@ export default function Page() {
   const unitNames = new Map(unitLookups.flatMap(q => q.data ?? []).map(u => [u.value, u]))
 
   function resetReport() {
+    loadSeqRef.current += 1
     setReport(null)
     setPhase('idle')
   }
@@ -122,11 +127,13 @@ export default function Page() {
 
   async function loadReport() {
     if (!canLoad) return
+    const seq = ++loadSeqRef.current
     const filters: FacultyPctFilters = { intakeGuid, term: +term, lecturerEmployeeGuid: lecturerGuid || null }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
     try {
       const res = await getFacultyPctPreview(filters, 1, pageSize, true)
+      if (seq !== loadSeqRef.current) return
       if (res.totalCount === 0) {
         setReport(null)
         setPhase('empty')
@@ -139,6 +146,7 @@ export default function Page() {
       })
       setPhase('ready')
     } catch (e) {
+      if (seq !== loadSeqRef.current) return
       setReport(null)
       setErrorMsg(reportErrorMessage(e, 'Failed to load report. Please try again.'))
       setPhase('error')
@@ -160,7 +168,7 @@ export default function Page() {
 
   function downloadPdf() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setPdfBusy(true)
       try {
         const { mock } = await downloadFacultyPctPdf(report.filters)
@@ -196,7 +204,7 @@ export default function Page() {
           <div className="abd-filters abd-filters--scope abd-filters--three">
             <div className="fg abd-filter">
               <label className="lbl">Intake <span className="req">*</span></label>
-              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} isLoading={intakesQ.isLoading} />
+              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} disabled={loading} isLoading={intakesQ.isLoading} />
             </div>
             <div className="fg abd-filter">
               <label className="lbl">Term <span className="req">*</span></label>
@@ -205,7 +213,7 @@ export default function Page() {
                 options={termsQ.data ?? []}
                 value={term}
                 onChange={onTermChange}
-                disabled={!intakeGuid || termsQ.isLoading}
+                disabled={loading || !intakeGuid || termsQ.isLoading}
                 isLoading={termsQ.isLoading}
               />
             </div>
@@ -216,25 +224,31 @@ export default function Page() {
                 options={lecturersQ.data ?? []}
                 value={lecturerGuid}
                 onChange={onLecturerChange}
-                disabled={!scopeReady}
+                disabled={loading || !scopeReady}
                 isLoading={lecturersQ.isLoading}
               />
             </div>
             <div className="abd-filter-actions">
-              <button type="button" className="btn btn-primary" onClick={loadReport} disabled={!canLoad} aria-busy={phase === 'loading'}>
-                {phase === 'loading'
+              <button type="button" className="btn btn-primary" onClick={loadReport} disabled={!canLoad} aria-busy={loading}>
+                {loading
                   ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Loading…</>
                   : <><i className="lni lni-bar-chart" aria-hidden="true"></i> Load Report</>}
               </button>
             </div>
           </div>
 
+          {dropdownError && (
+            <p className="abd-field-err" role="alert" style={{ marginTop: 8 }}>
+              <i className="lni lni-warning" aria-hidden="true"></i> {reportErrorMessage(dropdownError, 'Could not load filter options. Please refresh and try again.')}
+            </p>
+          )}
+
           {lecturerGuid ? (
             <div className="abd-chips" aria-label="Active filters">
               <span className="abd-chips-lbl"><i className="lni lni-funnel" aria-hidden="true"></i> Narrowed to</span>
               <span className="abd-chip">
                 <span className="abd-chip-key">Lecturer</span> {lecturerLabel}
-                <button type="button" className="abd-chip-x" onClick={() => onLecturerChange('')} aria-label={`Remove lecturer filter: ${lecturerLabel ?? ''}`}>
+                <button type="button" className="abd-chip-x" disabled={loading} onClick={() => onLecturerChange('')} aria-label={`Remove lecturer filter: ${lecturerLabel ?? ''}`}>
                   <i className="lni lni-close" aria-hidden="true"></i>
                 </button>
               </span>
@@ -269,7 +283,7 @@ export default function Page() {
           </div>
         )}
 
-        {phase === 'loading' && <ReportSkeleton />}
+        {phase === 'loading' && <ReportSkeleton showSummary={MOCK_AUTH} />}
 
         {phase === 'empty' && (
           <div className="card att-placeholder abd-placeholder">
@@ -352,10 +366,10 @@ export default function Page() {
               <div className="as-footer">
                 <label className="as-page-size">
                   Show
-                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} />
+                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} disabled={paging || loading} />
                   per page
                 </label>
-                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="course units" onPageChange={p => goTo(p)} />
+                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="course units" disabled={paging || loading} onPageChange={p => goTo(p)} />
               </div>
             </div>
           </div>

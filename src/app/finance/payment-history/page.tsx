@@ -26,7 +26,7 @@ import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { CancelPaymentModal } from '@/components/modals/finance/CancelPaymentModal'
 import { CancelledBadge } from '@/components/finance/CancelledBadge'
 import { codeName } from '@/lib/codeName'
-import { useCancelPayment /* , useCancelPermissions */ } from '@/hooks/finance/usePaymentCancel'
+import { useCancelPayment, useCancelPermissions } from '@/hooks/finance/usePaymentCancel'
 import { CancellableCategory, isCancellableCategory } from '@/lib/api/finance/paymentCancel'
 
 // pageSize must be 1–100 (get-payment-receipts.md); default 20.
@@ -188,11 +188,7 @@ export default function Page() {
   // Edit (put-payment.md) — Tuition rows only (category 1).
   const [editEntry, setEditEntry] = useState<EditablePaymentTarget | null>(null)
 
-  // Cancel permission check commented out for now (2026-11-27): /me/menu
-  // doesn't send `cancel` on Payment Console / NCHE & Guild / Advanced
-  // Payments yet, which hid the button on every row. Restore it, and the
-  // canCancel condition on the button below, once the menu sends it.
-  // const cancelPerms = useCancelPermissions()
+  const cancelPerms = useCancelPermissions()
   const cancelPayment = useCancelPayment()
   const [cancelTarget, setCancelTarget] = useState<{ category: CancellableCategory; guid: string; label: string } | null>(null)
 
@@ -363,13 +359,14 @@ export default function Page() {
                         {r.category === 1 && permissions.edit && (
                           <button
                             className="btn btn-neu btn-sm"
-                            disabled={!!r.isCancelled}
+                            disabled={!!r.isCancelled || r.amount < 0}
+                            title={r.amount < 0 ? 'Discount adjustment lines cannot be edited individually.' : undefined}
                             onClick={() => setEditEntry({ paymentGuid: r.paymentGuid, amount: r.amount, payDate: r.payDate, payType: r.payType, label: r.receiptNo || '—' })}
                           >
                             <i className="lni lni-pencil-alt"></i> Edit
                           </button>
                         )}
-                        {isCancellableCategory(r.category) /* && cancelPerms.canCancel(r.category) */ && !r.isCancelled && (
+                        {isCancellableCategory(r.category) && cancelPerms.canCancel(r.category) && !r.isCancelled && (
                           <button
                             className="btn btn-neu btn-sm"
                             onClick={() => setCancelTarget({
