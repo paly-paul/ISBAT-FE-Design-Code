@@ -31,22 +31,26 @@ export const DISCOUNT_REPORT_MAX_SEARCH = 100
 
 // ── Preview ────────────────────────────────────────────────────────────────
 
-// Real responses can leave fields null (confirmed for payDate, which crashed
-// the page), so the ones the table formats are typed nullable.
+// Real responses can leave fields null (confirmed for payDate and on
+// NotApplied/Cancelled assigned rows where no payment exists yet).
 export interface DiscountReportRow {
   payDate: string | null   // calendar date, time always 00:00:00; no TZ conversion
-  receipt: string
+  receipt: string | null
   studentNumber: string    // AppRefNo
   studentName: string
   programCode?: string | null
-  programName: string      // the semester's programme, not the student's current one
-  semesterName: string
-  semCode: number
+  programName: string | null      // the semester's programme, or student's current on assigned rows
+  semesterName: string | null
+  semCode: number | null
   discountName: string
   source: { value: number; name: string } | null   // 1 DirectPayment, 2 AdvanceAdjustment
   payMode: { value: number; name: string } | null  // 1 Cash, 2 Cheque, 3 Bank, 4 DemandDraft, 5 Online
-  currencyCode: string
-  discountAmount: number | null   // always positive when present
+  currencyCode: string | null
+  discountAmount: number | null   // positive on Applied, 0 on NotApplied / Cancelled
+  status?: { value: number; name: string } | null           // 1 Applied, 2 NotApplied, 3 Cancelled
+  assignedCalcType?: { value: number; name: string } | null // 1 Amount, 2 Percentage
+  assignedAmtPer?: number | null
+  assignedDate?: string | null                              // calendar date when no payment exists
 }
 
 export interface DiscountReportCurrencyTotal {
@@ -62,6 +66,8 @@ export interface DiscountReportSummary {
   // a student paid in two currencies is counted under each.
   totalStudents: number
   byCurrency: DiscountReportCurrencyTotal[]
+  notAppliedCount?: number | null
+  cancelledCount?: number | null
 }
 
 export interface DiscountReportPreview {
@@ -173,26 +179,70 @@ const mockDiscounts: DiscountDropdownItem[] = [
 
 const MOCK_NAMES = ['Amina Nakato', 'James Okello', 'Grace Nampijja', 'Brian Kamya', 'Esther Tumukunde', 'Peter Ssemwogerere', 'Ruth Achieng', 'Daniel Mugisha']
 const MOCK_PROGS = ['BSc Computer Science', 'MBA Business Administration', 'BBA Accounting', 'Diploma in Nursing']
-const MOCK_ROWS: DiscountReportRow[] = Array.from({ length: 64 }, (_, i) => {
-  const usd = i % 9 === 0
-  const discount = mockDiscounts[i % mockDiscounts.length]
-  const day = new Date(Date.UTC(2026, 8, 30 - Math.floor(i / 3)))
-  const sem = (i % 6) + 1
-  return {
-    payDate: `${day.toISOString().slice(0, 10)}T00:00:00`,
-    receipt: String(169300 - i),
-    studentNumber: `APP/2026/${String(1800 + (i % 40)).padStart(5, '0')}`,
-    studentName: MOCK_NAMES[i % MOCK_NAMES.length],
-    programName: MOCK_PROGS[i % MOCK_PROGS.length],
-    semesterName: `Semester ${sem}`,
-    semCode: sem,
-    discountName: i === 17 ? 'Unknown discount' : discount.discountName,
-    source: i % 5 === 0 ? { value: 2, name: 'AdvanceAdjustment' } : { value: 1, name: 'DirectPayment' },
-    payMode: [{ value: 1, name: 'Cash' }, { value: 3, name: 'Bank' }, { value: 5, name: 'Online' }][i % 3],
-    currencyCode: usd ? 'USD' : 'UGX',
-    discountAmount: usd ? 120 + (i % 4) * 35 : 150000 + (i % 7) * 75000,
-  }
-})
+const MOCK_ROWS: DiscountReportRow[] = [
+  ...Array.from({ length: 64 }, (_, i) => {
+    const usd = i % 9 === 0
+    const discount = mockDiscounts[i % mockDiscounts.length]
+    const day = new Date(Date.UTC(2026, 8, 30 - Math.floor(i / 3)))
+    const sem = (i % 6) + 1
+    return {
+      payDate: `${day.toISOString().slice(0, 10)}T00:00:00`,
+      receipt: String(169300 - i),
+      studentNumber: `APP/2026/${String(1800 + (i % 40)).padStart(5, '0')}`,
+      studentName: MOCK_NAMES[i % MOCK_NAMES.length],
+      programName: MOCK_PROGS[i % MOCK_PROGS.length],
+      semesterName: `Semester ${sem}`,
+      semCode: sem,
+      discountName: i === 17 ? 'Unknown discount' : discount.discountName,
+      source: i % 5 === 0 ? { value: 2, name: 'AdvanceAdjustment' } : { value: 1, name: 'DirectPayment' },
+      payMode: [{ value: 1, name: 'Cash' }, { value: 3, name: 'Bank' }, { value: 5, name: 'Online' }][i % 3],
+      currencyCode: usd ? 'USD' : 'UGX',
+      discountAmount: usd ? 120 + (i % 4) * 35 : 150000 + (i % 7) * 75000,
+      status: { value: 1, name: 'Applied' },
+      assignedCalcType: null,
+      assignedAmtPer: null,
+      assignedDate: null,
+    }
+  }),
+  {
+    payDate: null,
+    receipt: null,
+    studentNumber: '012220160',
+    studentName: 'Godfrey Abasa',
+    programCode: 'MBAS22',
+    programName: 'Master of Business Administration - S22',
+    semesterName: 'Year One - Semester One',
+    semCode: 1,
+    discountName: 'Staff Child 20%',
+    source: null,
+    payMode: null,
+    currencyCode: null,
+    discountAmount: 0,
+    status: { value: 2, name: 'NotApplied' },
+    assignedCalcType: { value: 2, name: 'Percentage' },
+    assignedAmtPer: 20,
+    assignedDate: '2026-10-05T00:00:00',
+  },
+  {
+    payDate: null,
+    receipt: null,
+    studentNumber: '012220161',
+    studentName: 'Martha Nambi',
+    programCode: 'BSCCS',
+    programName: 'BSc Computer Science',
+    semesterName: 'Year One - Semester Two',
+    semCode: 2,
+    discountName: 'Lumpsum',
+    source: null,
+    payMode: null,
+    currencyCode: null,
+    discountAmount: 0,
+    status: { value: 3, name: 'Cancelled' },
+    assignedCalcType: { value: 1, name: 'Amount' },
+    assignedAmtPer: 300,
+    assignedDate: '2026-10-01T00:00:00',
+  },
+]
 
 let mockJobs: ReportJob[] = [
   {
@@ -212,11 +262,18 @@ let mockJobs: ReportJob[] = [
 function mockFilter(f: DiscountReportFilters): DiscountReportRow[] {
   const term = f.search?.toLowerCase()
   const discountName = f.discountGuid ? mockDiscounts.find(d => d.discountGuid === f.discountGuid)?.discountName : undefined
-  return MOCK_ROWS.filter(r =>
-    (!f.fromDate || (r.payDate ?? '').slice(0, 10) >= f.fromDate)
-    && (!f.toDate || (r.payDate ?? '').slice(0, 10) <= f.toDate)
-    && (!discountName || r.discountName === discountName)
-    && (!term || r.studentName.toLowerCase().includes(term) || r.studentNumber.toLowerCase() === term))
+  const hasColumnFilters = Boolean(f.sources?.length || f.payTypes?.length || f.currencyGuids?.length)
+  return MOCK_ROWS.filter(r => {
+    const rowDate = (r.payDate ?? r.assignedDate ?? '').slice(0, 10)
+    const rowStatus = r.status?.value ?? 1
+    if (f.status && rowStatus !== f.status) return false
+    if (hasColumnFilters && rowStatus !== 1) return false
+    if (f.fromDate && rowDate < f.fromDate) return false
+    if (f.toDate && rowDate > f.toDate) return false
+    if (discountName && r.discountName !== discountName) return false
+    if (term && !r.studentName.toLowerCase().includes(term) && r.studentNumber.toLowerCase() !== term) return false
+    return true
+  })
 }
 
 // ── Endpoints ──────────────────────────────────────────────────────────────
@@ -242,12 +299,15 @@ export function getDiscountReportPreview(filters: DiscountReportFilters, pageNum
   if (MOCK_AUTH) {
     const rows = mockFilter(filters)
     const start = (pageNumber - 1) * pageSize
-    const currencies = [...new Set(rows.map(r => r.currencyCode))]
+    const appliedRows = rows.filter(r => (r.status?.value ?? 1) === 1 && r.currencyCode)
+    const currencies = [...new Set(appliedRows.map(r => r.currencyCode as string))]
     const summary: DiscountReportSummary = {
       totalRows: rows.length,
       totalStudents: new Set(rows.map(r => r.studentNumber)).size,
+      notAppliedCount: rows.filter(r => r.status?.value === 2).length,
+      cancelledCount: rows.filter(r => r.status?.value === 3).length,
       byCurrency: currencies.map(code => {
-        const inCur = rows.filter(r => r.currencyCode === code)
+        const inCur = appliedRows.filter(r => r.currencyCode === code)
         return { currencyCode: code, rowCount: inCur.length, studentCount: new Set(inCur.map(r => r.studentNumber)).size, totalDiscount: inCur.reduce((s, r) => s + (r.discountAmount ?? 0), 0) }
       }),
     }

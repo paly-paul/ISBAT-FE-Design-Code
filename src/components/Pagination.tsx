@@ -6,10 +6,11 @@ interface PaginationProps {
   totalPages: number
   totalCount: number
   itemLabel?: string
+  disabled?: boolean
   onPageChange: (page: number) => void
 }
 
-export function Pagination({ page, totalPages, totalCount, itemLabel = 'results', onPageChange }: PaginationProps) {
+export function Pagination({ page, totalPages, totalCount, itemLabel = 'results', disabled = false, onPageChange }: PaginationProps) {
   // Controlled as a string, not a number — +e.target.value coerces '' to 0
   // and blocks clearing the field mid-edit, same convention used for every
   // other numeric input in this app.
@@ -39,7 +40,7 @@ export function Pagination({ page, totalPages, totalCount, itemLabel = 'results'
     <div className="flex flex-wrap items-center justify-between gap-2 mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
       <span>Page {page} of {totalPages} · {totalCount.toLocaleString()} {itemLabel}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))}>
+        <button className="btn btn-neu btn-sm" disabled={disabled || page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))}>
           <i className="lni lni-chevron-left" /> Previous
         </button>
         {totalPages > 1 && (
@@ -51,6 +52,7 @@ export function Pagination({ page, totalPages, totalCount, itemLabel = 'results'
               className="ctrl"
               style={{ width: 52, height: 28, padding: '2px 6px', textAlign: 'center', fontSize: 12.5 }}
               value={jumpTo}
+              disabled={disabled}
               onChange={e => setJumpTo(e.target.value.replace(/[^0-9]/g, ''))}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitJump() } }}
               onBlur={commitJump}
@@ -58,7 +60,7 @@ export function Pagination({ page, totalPages, totalCount, itemLabel = 'results'
             />
           </div>
         )}
-        <button className="btn btn-neu btn-sm" disabled={page >= totalPages} onClick={() => onPageChange(Math.min(totalPages, page + 1))}>
+        <button className="btn btn-neu btn-sm" disabled={disabled || page >= totalPages} onClick={() => onPageChange(Math.min(totalPages, page + 1))}>
           Next <i className="lni lni-chevron-right" />
         </button>
       </div>

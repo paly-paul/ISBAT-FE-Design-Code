@@ -6,8 +6,12 @@ import { pickOptionFor, renderUi } from '../../helpers/ui'
 const getPreviewMock = vi.fn()
 const exportMock = vi.fn()
 
+const blMockState = vi.hoisted(() => ({
+  intakes: [{ intakeGuid: 'in1', intakeCode: 20261, description: 'Spring 2026' }] as Array<{ intakeGuid: string; intakeCode?: number; description: string | null }>,
+}))
+
 vi.mock('@/hooks/academic/useIntakes', () => ({
-  useIntakesDropdown: () => ({ data: [{ intakeGuid: 'in1', description: 'Spring 2026' }], isLoading: false }),
+  useIntakesDropdown: () => ({ data: blMockState.intakes, isLoading: false }),
 }))
 vi.mock('@/lib/api/academic/campus', () => ({
   getCampusDropdown: vi.fn(async () => [{ campusGuid: 'c1', campusName: 'Kampala' }]),
@@ -22,6 +26,7 @@ vi.mock('@/lib/api/academic/batch', () => ({
   getBatchDropdownForSemesters: vi.fn(async () => [{ batchGuid: 'b1', batchCode: 'BIT-26' }]),
 }))
 vi.mock('@/lib/api/student/batchLifecycleReport', () => ({
+  BATCH_LIFECYCLE_MAX_INTAKES: 50,
   getBatchLifecyclePreview: (...args: unknown[]) => getPreviewMock(...args),
   exportBatchLifecycleReport: (...args: unknown[]) => exportMock(...args),
 }))
@@ -35,6 +40,7 @@ import BatchLifecycleReportPage from '@/app/student/reports/batch-lifecycle/page
 
 beforeEach(() => {
   vi.clearAllMocks()
+  blMockState.intakes = [{ intakeGuid: 'in1', intakeCode: 20261, description: 'Spring 2026' }]
   if (!Element.prototype.scrollTo) Element.prototype.scrollTo = vi.fn()
   getPreviewMock.mockResolvedValue({
     summary: { totalPrograms: 1, started: 100, passedOut: 20, stillStudying: 60, droppedOut: 10, transferredOut: 10, completionPercent: 20, dropoutPercent: 10, matching: 50 },
@@ -86,5 +92,25 @@ describe('Batch Lifecycle Report page', () => {
     await waitFor(() => expect(screen.getByText('Report service unavailable')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /Try again/ }))
     await waitFor(() => expect(screen.getByText('BSc IT')).toBeInTheDocument())
+  })
+
+  it('guards null intake descriptions and enforces max 50 intakes (ANL-030, ANL-019)', async () => {
+    blMockState.intakes = Array.from({ length: 51 }, (_, idx) => ({
+      intakeGuid: `in${idx + 1}`,
+      intakeCode: 20260 + idx,
+      description: idx === 0 ? null : `Intake ${idx + 1}`,
+    }))
+
+    const { user } = renderUi(<BatchLifecycleReportPage />)
+    await user.click(screen.getByRole('button', { name: /Select one or more intakes/ }))
+    const searchBox = screen.getByPlaceholderText('Search…')
+    await user.type(searchBox, '20260')
+    expect(screen.getByText('20260')).toBeInTheDocument()
+
+    await user.clear(searchBox)
+    await user.click(screen.getByText('Select All'))
+    await user.click(screen.getByRole('button', { name: 'Process' }))
+    expect(screen.getByText('Select at most 50 intakes (now 51)')).toBeInTheDocument()
+    expect(getPreviewMock).not.toHaveBeenCalled()
   })
 })

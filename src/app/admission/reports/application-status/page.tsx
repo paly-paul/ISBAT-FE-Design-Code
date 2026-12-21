@@ -82,6 +82,7 @@ export default function ApplicationStatusReportPage() {
   const [saved, setSaved] = useState<ApplicationStatusReportFilters | null>(null)
   const [savedForm, setSavedForm] = useState<FormState | null>(null)
   const [runId, setRunId] = useState(0)
+  const [resetKey, setResetKey] = useState(0)
 
   function validate(f: FormState): boolean {
     const e: Partial<Record<keyof FormState, string>> = {}
@@ -117,6 +118,7 @@ export default function ApplicationStatusReportPage() {
   function handleReset() {
     setForm({ ...EMPTY_FORM, intakeGuids: currentIntakeGuid ? [currentIntakeGuid] : [] })
     setErrors({})
+    setResetKey(k => k + 1)
   }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
@@ -135,6 +137,11 @@ export default function ApplicationStatusReportPage() {
   const pages = preview.data?.pages ?? []
   const rows: ApplicationStatusRow[] = useMemo(() => pages.flatMap(p => p.rows.items), [pages])
   const summary = pages[0]?.summary ?? null
+  const stageOptions = useMemo(() => {
+    const unknownChip = summary?.byStage.find(s => s.stage === 0)
+    if (!unknownChip && !form.stages.includes('0')) return STAGE_OPTIONS
+    return [{ value: '0', label: unknownChip?.stageName ?? 'Unknown' }, ...STAGE_OPTIONS]
+  }, [summary, form.stages])
   const totalCount = pages[0]?.rows.totalCount ?? 0
   const hasResult = pages.length > 0
   const isEmpty = hasResult && totalCount === 0
@@ -169,11 +176,11 @@ export default function ApplicationStatusReportPage() {
     const chips: { label: string; value: string }[] = []
     chips.push({ label: 'Intakes', value: many(intakeOptions, f.intakeGuids, 'intakes') })
     if (f.fromDate || f.toDate) chips.push({ label: 'Paid', value: `${f.fromDate ? fmtReportDate(f.fromDate) : 'Start'} – ${f.toDate ? fmtReportDate(f.toDate) : 'Today'}` })
-    if (f.stages.length) chips.push({ label: 'Stage', value: many(STAGE_OPTIONS, f.stages, 'stages') })
+    if (f.stages.length) chips.push({ label: 'Stage', value: many(stageOptions, f.stages, 'stages') })
     if (f.campusGuids.length) chips.push({ label: 'Campus', value: many(campusOptions, f.campusGuids, 'campuses') })
     if (f.programGuids.length) chips.push({ label: 'Programme', value: many(programOptions, f.programGuids, 'programmes') })
     return chips
-  }, [savedForm, intakeOptions, campusOptions, programOptions])
+  }, [savedForm, intakeOptions, stageOptions, campusOptions, programOptions])
 
   const COLS = 10
 
@@ -199,16 +206,16 @@ export default function ApplicationStatusReportPage() {
               </div>
               <div className="fg m-0">
                 <label className="lbl">Payment from</label>
-                <DatePicker value={form.fromDate} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
+                <DatePicker value={form.fromDate} resetKey={resetKey} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
               </div>
               <div className="fg m-0">
                 <label className="lbl">Payment to</label>
-                <DatePicker value={form.toDate} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate || datesInvalid} />
+                <DatePicker value={form.toDate} resetKey={resetKey} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate || datesInvalid} />
                 {(errors.toDate || datesInvalid) && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>To date can’t be before the from date</p>}
               </div>
               <div className="fg m-0 span2">
                 <label className="lbl">Stage</label>
-                <MultiSelect placeholder="All stages" options={STAGE_OPTIONS} value={form.stages} onChange={v => setField('stages', v)} />
+                <MultiSelect placeholder="All stages" options={stageOptions} value={form.stages} onChange={v => setField('stages', v)} />
               </div>
               <div className="fg m-0 span2">
                 <label className="lbl">Campus</label>

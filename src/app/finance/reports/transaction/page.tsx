@@ -19,6 +19,8 @@ import {
   DISCOUNT_LEDGER_CODE, TRANSACTION_REPORT_MAX_LEDGERS, TRANSACTION_REPORT_MAX_OTHER_LEDGERS, TRANSACTION_REPORT_MAX_RECEIPT_BOOKS, TXN_SOURCE,
   TransactionReportFilters, TransactionReportRow, exportTransactionReport, getFinancePaymentTypes, getReceiptBookCategories, getTransactionReportPreview,
 } from '@/lib/api/finance/transactionReport'
+import { parseUtcNoZ } from '@/lib/api/finance/discountReport'
+import { formatDateTime } from '@/lib/date'
 import { getLedgerOthersDropdown } from '@/lib/api/finance/ledgerOthersMaster'
 import {
   REPORT_PAYMODE_LABEL, REPORT_SOURCE_LABEL, fmtReportAmount, fmtReportCount, fmtReportDate, reportChipValue, reportErrorMessage,
@@ -224,6 +226,7 @@ export default function TransactionReportPage() {
   const [savedStudentLabel, setSavedStudentLabel] = useState<string | null>(null)
   // Bumped on every Process so pressing it again still fetches fresh rows.
   const [runId, setRunId] = useState(0)
+  const [resetKey, setResetKey] = useState(0)
 
   // Column filters on the result table: re-run the saved report with them.
   const columns = useReportColumnFilters('transaction-report-sources', f => {
@@ -255,7 +258,7 @@ export default function TransactionReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}); setChosenStudent(null); setStudentSearch('') }
+  function handleReset() { setForm(EMPTY_FORM); setErrors({}); setChosenStudent(null); setStudentSearch(''); setResetKey(k => k + 1) }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({
@@ -279,6 +282,7 @@ export default function TransactionReportPage() {
   const isEmpty = hasResult && totalCount === 0
   // Cancelled payments (showCancelled), from page 1 only. Never in any total.
   const cancelledRows = pages[0]?.cancelledRows ?? null
+  const hasCancelled = (cancelledRows?.totalCount ?? 0) > 0
   const firstPageFailed = preview.isError && !hasResult
   const nextPageFailed = preview.isFetchNextPageError
 
@@ -341,11 +345,11 @@ export default function TransactionReportPage() {
             <div className="rpt-filter-grid">
               <div className="fg m-0">
                 <label className="lbl">From date</label>
-                <DatePicker value={form.fromDate} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
+                <DatePicker value={form.fromDate} resetKey={resetKey} onChange={v => setField('fromDate', v)} maxYmd={form.toDate || undefined} rangeMessage="From date can’t be after the to date" />
               </div>
               <div className="fg m-0">
                 <label className="lbl">To date</label>
-                <DatePicker value={form.toDate} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate} />
+                <DatePicker value={form.toDate} resetKey={resetKey} onChange={v => setField('toDate', v)} minYmd={form.fromDate || undefined} rangeMessage="To date can’t be before the from date" hasError={!!errors.toDate} />
                 {errors.toDate && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.toDate}</p>}
               </div>
               <div className="fg m-0">
@@ -477,14 +481,29 @@ export default function TransactionReportPage() {
             <div className="rpt-empty-title">Building the report…</div>
           </div>
         ) : isEmpty ? (
-          <div className="rpt-empty">
-            <i className="lni lni-search-alt" aria-hidden="true" />
-            <div className="rpt-empty-title">No transactions match these filters</div>
-            <div style={{ fontSize: 13 }}>Try a wider date range or fewer filters.</div>
-            {columns.isActive && (
-              <button type="button" className="btn btn-neu btn-sm mt-3" onClick={columns.clear}><i className="lni lni-close" aria-hidden="true" /> Clear column filters</button>
+          <>
+            {hasCancelled && (
+              <div className="rpt-results-hdr">
+                <div className="rpt-count">
+                  <strong>0</strong> rows · <strong>{fmtReportCount(cancelledRows!.totalCount)}</strong> cancelled
+                </div>
+                <ReportExportControls
+                  resetKey={runId}
+                  mockFileName="Transaction_Report.xlsx"
+                  startExport={() => exportTransactionReport(saved)}
+                  hideWithoutPermission
+                />
+              </div>
             )}
-          </div>
+            <div className="rpt-empty">
+              <i className="lni lni-search-alt" aria-hidden="true" />
+              <div className="rpt-empty-title">No transactions match these filters</div>
+              <div style={{ fontSize: 13 }}>Try a wider date range or fewer filters.</div>
+              {columns.isActive && (
+                <button type="button" className="btn btn-neu btn-sm mt-3" onClick={columns.clear}><i className="lni lni-close" aria-hidden="true" /> Clear column filters</button>
+              )}
+            </div>
+          </>
         ) : (
           <>
             <div className="rpt-results-hdr">
@@ -624,7 +643,8 @@ export default function TransactionReportPage() {
                   <thead>
                     <tr>
                       <th>Date</th><th>Receipt</th><th>Receipt Book</th><th>Student No</th><th>Student Name</th>
-                      <th>Ledger</th><th>Source</th><th className="num">Amount</th>
+                      <th>Programme</th><th>Semester</th><th>Ledger</th><th>Paymode</th><th>Source</th>
+                      <th>Currency</th><th className="num">Amount</th><th className="num">Discount</th><th className="num">Net</th>
                       <th>Cancelled On</th><th>Cancelled By</th><th>Reason</th>
                     </tr>
                   </thead>
@@ -636,12 +656,22 @@ export default function TransactionReportPage() {
                         <td className="rpt-mono">{dash(r.receiptBook)}</td>
                         <td className="rpt-mono">{r.studentNumber}</td>
                         <td>{r.studentName}</td>
+                        <td>{codeName(r.programCode, r.programName) || '—'}</td>
+                        <td>{dash(r.semesterName)}</td>
                         <td>{r.ledgerCode ? `${r.ledgerCode} - ${r.ledgerName}` : r.ledgerName}</td>
+                        <td>{r.payMode ? (REPORT_PAYMODE_LABEL[r.payMode.value] ?? r.payMode.name) : '—'}</td>
                         <td>
                           <span className={`badge ${SOURCE_BADGE[r.source.value] ?? 'badge-grey'}`}>{REPORT_SOURCE_LABEL[r.source.value] ?? r.source.name}</span>
                         </td>
-                        <td className="num"><span className="rpt-amt">{fmtReportAmount(r.amount)}</span><span className="rpt-cur">{r.currencyCode}</span></td>
-                        <td>{r.cancelledDate ? fmtReportDate(r.cancelledDate) : '—'}</td>
+                        <td>{r.currencyCode}</td>
+                        <td className="num"><span className="rpt-amt">{fmtSigned(r.amount)}</span><span className="rpt-cur">{r.currencyCode}</span></td>
+                        <td className="num">
+                          {(r.discount ?? 0) > 0
+                            ? <><span className="rpt-amt">{fmtReportAmount(r.discount)}</span><span className="rpt-cur">{r.currencyCode}</span></>
+                            : <span className="text-g400">0.00</span>}
+                        </td>
+                        <td className="num"><span className="rpt-amt">{fmtSigned(r.net ?? r.amount)}</span><span className="rpt-cur">{r.currencyCode}</span></td>
+                        <td>{r.cancelledDate ? formatDateTime(parseUtcNoZ(r.cancelledDate)) : '—'}</td>
                         <td>{dash(r.cancelledByName)}</td>
                         <td style={{ minWidth: 200, whiteSpace: 'normal' }}>{dash(r.cancelReason)}</td>
                       </tr>

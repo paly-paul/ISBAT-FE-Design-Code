@@ -33,7 +33,13 @@ const openPdf = vi.fn()
 vi.mock('@/lib/openPdf', () => ({ openPdfInNewTab: (...a: unknown[]) => openPdf(...a) }))
 
 const cancelMutation = { isPending: false, mutateAsync: vi.fn(async () => undefined) }
-vi.mock('@/hooks/finance/usePaymentCancel', () => ({ useCancelPayment: () => cancelMutation }))
+vi.mock('@/hooks/finance/usePaymentCancel', () => ({
+  useCancelPayment: () => cancelMutation,
+  useCancelPermissions: () => ({
+    advance: Boolean(perms.cancel),
+    canCancel: () => Boolean(perms.cancel),
+  }),
+}))
 vi.mock('@/components/modals/finance/EditPaymentModal', () => ({
   EditPaymentModal: (p: { isOpen: boolean; target: { label: string; paymentGuid: string } | null }) =>
     p.isOpen ? <div role="dialog" aria-label="Edit payment">edit {p.target?.paymentGuid} {p.target?.label}</div> : null,
@@ -72,6 +78,7 @@ beforeEach(() => {
   for (const k of Object.keys(perms)) delete perms[k]
   perms.print = true
   perms.edit = true
+  perms.cancel = true
   setRows([row()])
   push.mockClear()
   openPdf.mockReset().mockResolvedValue(undefined)
@@ -319,5 +326,13 @@ describe('row actions', () => {
     expect(dialog).toHaveTextContent('NCHE · R-1042 · 20,000 UGX · Alice Tumukunde')
     await user.click(within(dialog).getByText('confirm'))
     expect(cancelMutation.mutateAsync).toHaveBeenCalledWith({ category: 3, guid: 'g1', reason: 'why' })
+  })
+  it('hides Cancel without cancel permission and disables Edit on negative discount lines', async () => {
+    perms.cancel = false
+    setRows([row({ category: 1, feeType: 'Discount', amount: -1300000 })])
+    const { user } = renderUi(<Page />)
+    await openActions(user)
+    expect(screen.queryByRole('button', { name: /Cancel/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Edit/ })).toBeDisabled()
   })
 })

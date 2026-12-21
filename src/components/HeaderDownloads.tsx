@@ -7,7 +7,7 @@ import { formatDateTime } from '@/lib/date'
 import { onHubReconnected, onReportStatus, ReportStatusEvent } from '@/lib/notificationsHub'
 import { getReportJobs, parseUtcNoZ, ReportJob, REPORT_STATUS } from '@/lib/api/finance/discountReport'
 import {
-  REPORT_JOBS_KEY, downloadReportJob, getUnseen, isTrackedInline, markUnseen, setLiveLink, subscribeUnseen, updateReportJob,
+  REPORT_JOBS_KEY, downloadReportJob, getUnseen, isTrackedInline, markUnseen, setLiveLink, shouldAcceptReportStatus, subscribeUnseen, updateReportJob,
 } from '@/lib/reportDownloads'
 
 // The header's Downloads icon, just before the bell: the signed-in user's
@@ -30,7 +30,13 @@ function fmtBytes(n: number | null) {
 export function HeaderDownloads() {
   const queryClient = useQueryClient()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  function showToast(msg: string, type = '') {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    setToast({ msg, type })
+    toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, 3500)
+  }
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
 
   const jobsQuery = useQuery({
     queryKey: REPORT_JOBS_KEY,
@@ -46,6 +52,7 @@ export function HeaderDownloads() {
   useEffect(() => onHubReconnected(() => { refetch() }), [refetch])
 
   useEffect(() => onReportStatus((s: ReportStatusEvent) => {
+    if (!shouldAcceptReportStatus(s.reportJobGuid, s.occurredAtUtc)) return
     updateReportJob(queryClient, s.reportJobGuid, prev => ({
       reportJobGuid: s.reportJobGuid,
       reportType: prev?.reportType ?? '',

@@ -611,7 +611,7 @@ async function requestBlob(
     const envelope = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null
     if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
     const { code, message } = extractErrorInfo(envelope)
-    throw new AuthError(code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+    throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
   }
 
   const contentType = res.headers.get('content-type') ?? ''

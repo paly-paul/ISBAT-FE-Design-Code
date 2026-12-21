@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
@@ -63,6 +63,7 @@ export default function Page() {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [toError, setToError] = useState<string | null>(null)
+  const [dateResetKey, setDateResetKey] = useState(0)
 
   const scopeReady = !!intakeGuid && !!term
   const intakesQ = useQuery({ queryKey: [...REPORT_KEY, 'intakes'], queryFn: getReportIntakes, staleTime: Infinity })
@@ -92,13 +93,17 @@ export default function Page() {
   const [errorMsg, setErrorMsg] = useState('')
   const [paging, setPaging] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const loadSeqRef = useRef(0)
 
-  const canLoad = !!timetableGuid && !toError && phase !== 'loading'
+  const loading = phase === 'loading'
+  const canLoad = !!timetableGuid && !toError && !loading
   const canDownload = phase === 'ready' && !!report && report.totalCount > 0 && !pdfBusy
+  const dropdownError = [intakesQ, termsQ, lecturersQ, timetablesQ].find(q => q.isError)?.error
   // Dates edited after loading: the report on screen no longer matches the form.
   const stale = !!report && phase === 'ready' && ((fromDate || null) !== report.filters.fromDate || (toDate || null) !== report.filters.toDate)
 
   function resetReport() {
+    loadSeqRef.current += 1
     setReport(null)
     setEmptyFilters(null)
     setPhase('idle')
@@ -126,17 +131,18 @@ export default function Page() {
     setFromDate('')
     setToDate('')
     setToError(null)
+    setDateResetKey(k => k + 1)
     resetReport()
   }
 
   function onFromChange(v: string) {
     setFromDate(v)
     if (v && toDate && toDate < v) {
+      // Optional To Date is cleared cleanly when From moves past it, so Load Report stays usable.
       setToDate('')
-      setToError(TO_DATE_ERROR)
-    } else {
-      setToError(null)
+      setDateResetKey(k => k + 1)
     }
+    setToError(null)
   }
 
   function onToChange(v: string) {
@@ -148,11 +154,13 @@ export default function Page() {
     if (!canLoad) return
     const timetable = timetables.find(t => t.timetableGuid === timetableGuid)
     if (!timetable) return
+    const seq = ++loadSeqRef.current
     const filters: AttendanceByDateFilters = { timetableGuid, fromDate: fromDate || null, toDate: toDate || null }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
     try {
       const res = await getAttendanceByDatePreview(filters, 1, pageSize, true)
+      if (seq !== loadSeqRef.current) return
       if (res.totalCount === 0) {
         setReport(null)
         setEmptyFilters(filters)
@@ -162,6 +170,7 @@ export default function Page() {
       setReport({ filters, timetable, summary: res.summary, items: res.items, totalCount: res.totalCount, page: 1, pageSize })
       setPhase('ready')
     } catch (e) {
+      if (seq !== loadSeqRef.current) return
       setReport(null)
       setErrorMsg(reportErrorMessage(e, 'Failed to load report. Please try again.'))
       setPhase('error')
@@ -201,6 +210,7 @@ export default function Page() {
     setFromDate('')
     setToDate('')
     setToError(null)
+    setDateResetKey(k => k + 1)
     resetReport()
   }
 
@@ -226,7 +236,7 @@ export default function Page() {
           <div className="abd-filters abd-filters--bydate">
             <div className="fg abd-filter">
               <label className="lbl">Intake <span className="req">*</span></label>
-              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} isLoading={intakesQ.isLoading} />
+              <SearchSelect placeholder="Select intake…" options={intakesQ.data ?? []} value={intakeGuid} onChange={onIntakeChange} disabled={loading} isLoading={intakesQ.isLoading} />
             </div>
             <div className="fg abd-filter">
               <label className="lbl">Term <span className="req">*</span></label>
@@ -235,7 +245,7 @@ export default function Page() {
                 options={termsQ.data ?? []}
                 value={term}
                 onChange={onTermChange}
-                disabled={!intakeGuid || termsQ.isLoading}
+                disabled={loading || !intakeGuid || termsQ.isLoading}
                 isLoading={termsQ.isLoading}
               />
             </div>
@@ -246,7 +256,7 @@ export default function Page() {
                 options={lecturersQ.data ?? []}
                 value={lecturerGuid}
                 onChange={onLecturerChange}
-                disabled={!scopeReady}
+                disabled={loading || !scopeReady}
                 isLoading={lecturersQ.isLoading}
               />
             </div>
@@ -257,17 +267,17 @@ export default function Page() {
                 options={timetableOptions}
                 value={timetableGuid}
                 onChange={onTimetableChange}
-                disabled={!lecturerGuid}
+                disabled={loading || !lecturerGuid}
                 isLoading={timetablesQ.isLoading}
               />
             </div>
             <div className="fg abd-filter">
               <label className="lbl">From Date</label>
-              <DatePicker value={fromDate} onChange={onFromChange} placeholder="Any date" />
+              <DatePicker value={fromDate} onChange={onFromChange} placeholder="Any date" disabled={loading} />
             </div>
             <div className="fg abd-filter">
               <label className="lbl">To Date</label>
-              <DatePicker value={toDate} onChange={onToChange} placeholder="Any date" hasError={!!toError} />
+              <DatePicker value={toDate} resetKey={dateResetKey} onChange={onToChange} placeholder="Any date" minYmd={fromDate || undefined} rangeMessage={TO_DATE_ERROR} hasError={!!toError} disabled={loading} />
               {toError && (
                 <p className="abd-field-err" role="alert">
                   <i className="lni lni-warning" aria-hidden="true"></i> {toError}
@@ -282,6 +292,11 @@ export default function Page() {
               </button>
             </div>
           </div>
+          {dropdownError && (
+            <p className="abd-field-err" role="alert" style={{ marginTop: 8 }}>
+              <i className="lni lni-warning" aria-hidden="true"></i> {reportErrorMessage(dropdownError, 'Could not load filter options. Please refresh and try again.')}
+            </p>
+          )}
           {!timetableGuid && (
             <p className="abd-filter-hint">
               <i className="lni lni-information" aria-hidden="true"></i>
@@ -387,10 +402,10 @@ export default function Page() {
               <div className="as-footer">
                 <label className="as-page-size">
                   Show
-                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} />
+                  <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} disabled={paging || loading} />
                   per page
                 </label>
-                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="sessions" onPageChange={p => goTo(p)} />
+                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="sessions" disabled={paging || loading} onPageChange={p => goTo(p)} />
               </div>
             </div>
           </div>
@@ -472,12 +487,12 @@ function SessionRow({ row: r, index }: { row: AttendanceByDateRow; index: number
       <td>{fmtTime(r.endTime)}</td>
       <td><StatusBadge status={r.status} /></td>
       <td className="text-center">
-        {r.isSpecialClass && (
+        {r.isSpecialClass ? (
           <span className="abd-special" title="Special class — held outside the scheduled day" tabIndex={0}>
             <i className="lni lni-star-fill" aria-hidden="true"></i>
             <span className="sr-only">Special class, held outside the scheduled day</span>
           </span>
-        )}
+        ) : <Dash />}
       </td>
       <td>{r.isSkipped ? (skipReasonLabel(r.skipReason) ?? 'Other') : <Dash />}</td>
       <td className="num">{r.totalStudents ?? <Dash />}</td>
