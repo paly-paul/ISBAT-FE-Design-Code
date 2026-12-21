@@ -18817,7 +18817,11 @@ body:has(.photo-lb) { overflow: hidden; }
    ACADEMIC STRUCTURE EXPLORER (/academic/structure-explorer)
    Two panes: find-by list on the left, linked detail on the right.
 ═══════════════════════════════════════ */
-.se-layout { display: flex; gap: 20px; align-items: stretch; height: calc(100vh - 210px); min-height: 520px; }
+/* Panels end 10px above the window's bottom edge: --se-top is where they
+   start (measured by the page), and the page's own bottom padding drops to
+   10px so the window doesn't scroll. */
+.main:has(.se-page.active) { padding-bottom: 10px; }
+.se-layout { display: flex; gap: 20px; align-items: stretch; height: calc(100dvh - var(--se-top, 200px) - 10px); min-height: 520px; }
 .se-aside { flex: 0 0 300px; width: 300px; margin-bottom: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .se-main { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--surface); border: 1.5px solid var(--g200); border-radius: var(--radius); }
 .se-main > .card, .se-main .tbl-scroll-host { margin-bottom: 0; flex-shrink: 0; }
@@ -18912,4 +18916,104 @@ body:has(.photo-lb) { overflow: hidden; }
   .se-details > .se-detail:nth-last-child(2) { border-bottom: 1px solid var(--g200); }
   .se-facts { grid-template-columns: 92px minmax(0, 1fr); }
   .se-tbl td { font-size: 13px; }
+}
+
+/* ── Explorer polish: finish only — no size, layout or behaviour changes ──
+   Quiet surfaces, one accent (the app blue), 200ms state changes, themed
+   focus/scrollbars/selection, and a single entrance when a detail opens. */
+.se-page { --se-ease: cubic-bezier(.16, 1, .3, 1); }
+.se-page ::selection { background: var(--b100); color: var(--b800); }
+
+/* Panes: the left list sits on a white card, the right is a soft canvas
+   the detail cards float on. */
+.se-main { background: linear-gradient(180deg, var(--surface), #f3f6fa); border: 1px solid var(--g200); box-shadow: inset 0 1px 2px rgba(15, 23, 42, .04); }
+.se-main > .card { border: 1px solid var(--g200); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -12px rgba(15, 23, 42, .12); }
+/* The opening card of a detail (title + headline stats) gets a faint blue wash. */
+.se-main > .se-card:first-of-type:not(.text-center) { background: linear-gradient(180deg, var(--b50) 0%, var(--white) 120px); border-color: var(--b100); }
+
+/* Themed scrollbars on the two scrolling panes. */
+.se-list, .se-main { scrollbar-width: thin; scrollbar-color: var(--g300) transparent; }
+.se-list::-webkit-scrollbar, .se-main::-webkit-scrollbar { width: 8px; }
+.se-list::-webkit-scrollbar-thumb, .se-main::-webkit-scrollbar-thumb { background: var(--g300); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+.se-list::-webkit-scrollbar-track, .se-main::-webkit-scrollbar-track { background: transparent; }
+
+/* Type: tighter display tracking, balanced headings, aligned numerals. */
+.se-h2 { letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.se-h3 { letter-spacing: -0.01em; }
+.se-lbl { color: var(--g400); letter-spacing: .08em; }
+.se-v, .se-big, .se-dv, .se-tbl td, .se-stat-chip strong { font-variant-numeric: tabular-nums; }
+.se-tag { border: 1px solid var(--b100); letter-spacing: .02em; padding: 2px 9px; }
+
+/* List rows and step buttons: shared, calm interaction states. */
+.se-li, .se-step { transition: background .2s var(--se-ease), border-color .2s var(--se-ease), box-shadow .2s var(--se-ease), transform .2s var(--se-ease); }
+.se-li:hover, .se-step:hover { background: var(--surface); border-color: var(--b200); box-shadow: 0 2px 8px -4px rgba(45, 68, 143, .18); }
+.se-li:active, .se-step:active { transform: translateY(1px); }
+.se-li[aria-pressed="true"], .se-step[aria-pressed="true"] { background: var(--b50); border-color: var(--b600); box-shadow: 0 0 0 3px rgba(78, 122, 219, .12); }
+.se-li[aria-pressed="true"] .font-semibold, .se-step[aria-pressed="true"] .font-semibold { color: var(--b800); }
+
+/* Links: an underline that grows in, not a hard toggle. */
+.se-link { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1.5px; transition: color .2s var(--se-ease), text-decoration-color .2s var(--se-ease); }
+.se-link:hover { color: var(--b800); text-decoration-color: currentColor; }
+.se-pill-btn { transition: background .2s var(--se-ease); }
+.se-pill-btn:hover { filter: none; background: var(--b50); }
+
+/* Focus: one ring style for every control on the page. */
+.se-li:focus-visible, .se-step:focus-visible, .se-link:focus-visible, .se-pill-btn:focus-visible { outline: 2px solid var(--b600); outline-offset: 2px; border-radius: var(--rxs); }
+.se-li:focus-visible, .se-step:focus-visible { border-radius: var(--rsm); }
+
+/* Tables: quiet row hover so the eye can track across. */
+.se-tbl tbody tr { transition: background .2s var(--se-ease); }
+.se-tbl tbody tr:hover td { background: var(--surface); }
+
+/* Empty / error placeholder: the icon sits in a soft disc of its own colour. */
+.se-card.text-center > .lni { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, currentColor 9%, transparent); }
+
+/* Semester timeline: the current step carries a soft halo. */
+.se-tl-dot.is-current { box-shadow: 0 0 0 4px var(--b100); }
+.se-tl-dot.is-completed { box-shadow: 0 0 0 3px var(--green-bg); }
+
+/* Chips */
+.se-stat-chip, .se-skill { border: 1px solid var(--g200); background: var(--surface); }
+.se-campus { box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+
+/* Step groups (semester filter, lecturer term) read as a tab bar: one
+   baseline, plain tabs, and the selected tab lifted onto white with a blue
+   underline. Too many tabs scroll sideways rather than wrapping. */
+.se-page [role="group"]:has(> .se-step) { flex-shrink: 0; flex-wrap: nowrap; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--g200); scrollbar-width: thin; scrollbar-color: var(--g300) transparent; }
+.se-page [role="group"] > .se-step { flex: 0 0 auto; min-width: 112px; min-height: 48px; padding: 9px 16px 11px; background: transparent; border: 0; border-radius: var(--rxs) var(--rxs) 0 0; box-shadow: none; color: var(--g500); transform: none; }
+.se-page [role="group"] > .se-step:hover { background: rgba(255, 255, 255, .7); box-shadow: inset 0 -2px 0 var(--g300); color: var(--g900); }
+.se-page [role="group"] > .se-step[aria-pressed="true"] { background: var(--white); box-shadow: inset 0 -2px 0 var(--b600); color: var(--b700); }
+.se-page [role="group"] > .se-step[aria-pressed="true"] .font-semibold { color: var(--b700); }
+.se-page [role="group"] > .se-step[aria-pressed="true"] .se-k { color: var(--b600); }
+.se-page [role="group"] > .se-step:focus-visible { outline-offset: -2px; border-radius: var(--rxs) var(--rxs) 0 0; }
+
+/* Breadcrumb trail above a detail reached by a link. */
+.se-crumbs { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.se-back { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 6px 14px 6px 10px; font-size: 13px; font-weight: 600; color: var(--white); background: var(--b700); border: 0; border-radius: 999px; cursor: pointer; box-shadow: 0 2px 8px -3px rgba(45, 68, 143, .45); transition: background .2s var(--se-ease), transform .2s var(--se-ease); }
+.se-back:hover { background: var(--b800); }
+.se-back:active { transform: translateY(1px); }
+.se-back:focus-visible { outline: 2px solid var(--b600); outline-offset: 2px; }
+.se-back .lni { font-size: 12px; }
+.se-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin: 0; padding: 0; list-style: none; }
+.se-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.se-crumb { display: inline-flex; align-items: baseline; gap: 6px; max-width: 260px; min-height: 32px; padding: 6px 12px; font-size: 13px; color: var(--g700); background: var(--white); border: 1px solid var(--g200); border-radius: 999px; }
+button.se-crumb { cursor: pointer; transition: border-color .2s var(--se-ease), color .2s var(--se-ease), box-shadow .2s var(--se-ease); }
+button.se-crumb:hover { border-color: var(--b300); color: var(--b700); box-shadow: 0 2px 8px -4px rgba(45, 68, 143, .18); }
+button.se-crumb:focus-visible { outline: 2px solid var(--b600); outline-offset: 2px; }
+.se-crumb.is-current { background: var(--b50); border-color: var(--b200); color: var(--b800); }
+.se-crumb-k { flex: none; font-size: 12px; color: var(--g500); }
+.se-crumb.is-current .se-crumb-k { color: var(--b600); }
+.se-crumb-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.se-crumb-sep { font-size: 10px; color: var(--g400); }
+
+/* The one authored moment: a new detail settles in when it opens. */
+@keyframes se-settle { from { opacity: .35; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.se-main > * { animation: se-settle .32s var(--se-ease) both; }
+.se-main > *:nth-child(2) { animation-delay: 40ms; }
+.se-main > *:nth-child(n+3) { animation-delay: 80ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .se-main > * { animation: none; }
+  .se-li, .se-step, .se-link, .se-pill-btn, .se-tbl tbody tr, button.se-crumb, .se-back { transition: none; }
+  .se-li:active, .se-step:active { transform: none; }
 }

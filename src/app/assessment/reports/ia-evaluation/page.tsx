@@ -6,6 +6,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCourseUnitDropdown } from '@/hooks/academic/useCourseUnits'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
@@ -419,11 +420,30 @@ export default function IaEvaluationReportPage() {
         </div>
       </div>
 
-      {/* Filters — collapse to a recap after Process. */}
-      <div className="card" id="rpt-filters">
-        {filtersOpen ? (
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set filters, then Process</span>
+        )}
+        footer={<>
+              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Left empty, the report covers all submitted work in the chosen intake.</span>
+              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || dropdownsBusy} aria-busy={processing}>
+                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
+              </button>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0">
                 <label className="lbl">Intake</label>
                 <SearchSelect placeholder="Current intake" options={intakeOptions} value={form.intakeGuid} onChange={v => setField('intakeGuid', v)} isLoading={intakesQuery.isLoading} />
@@ -514,26 +534,7 @@ export default function IaEvaluationReportPage() {
                 {errors.search && <p id="iar-search-err" className="field-err iar-field-err">{errors.search}</p>}
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4 flex-wrap">
-              <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional. Left empty, the report covers all submitted work in the chosen intake.</span>
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || dropdownsBusy} aria-busy={processing}>
-                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-            <div className="rpt-recap" style={{ flex: 1 }}>
-              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
-            </div>
-            <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(true)}>
-              <i className="lni lni-pencil" aria-hidden="true" /> Change filters
-            </button>
-          </div>
-        )}
-      </div>
+      </FilterPanel>
 
       {/* Results */}
       <div className="card">

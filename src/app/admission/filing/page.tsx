@@ -1006,12 +1006,26 @@ export default function FilingPage() {
     )
   }
 
+  // A saved qualification is deleted on the server, so it asks first
+  // (popup below); an unsaved row is only on screen and goes at once.
+  const [qualToDelete, setQualToDelete] = useState<QualRow | null>(null)
+
+  // Always leave one row: the tab renders qualRows[0] as the highest qualification.
+  function withoutQualRow(row: QualRow) {
+    return (rows: QualRow[]) => { const rest = rows.filter(r => r.id !== row.id); return rest.length ? rest : [emptyQualRow(Date.now())] }
+  }
+
   function handleDeleteQualRow(row: QualRow) {
-    // Always leave one row: the tab renders qualRows[0] as the highest qualification.
-    const without = (rows: QualRow[]) => { const rest = rows.filter(r => r.id !== row.id); return rest.length ? rest : [emptyQualRow(Date.now())] }
-    if (row.savedId == null) { setQualRows(without); return }
+    if (row.savedId == null) { setQualRows(withoutQualRow(row)); return }
+    setQualToDelete(row)
+  }
+
+  function confirmDeleteQualRow() {
+    const row = qualToDelete
+    if (row?.savedId == null) return
     deleteQualification.mutate(row.savedId, {
-      onSuccess: () => { setQualRows(without); showToast('Qualification removed', 'success') },
+      onSuccess: () => { setQualRows(withoutQualRow(row)); setQualToDelete(null); showToast('Qualification removed', 'success') },
+      // The popup stays open on failure, so Delete can be tried again.
       onError: (error: Error) => showToast(error.message || 'Failed to delete qualification', 'error'),
     })
   }
@@ -1047,42 +1061,62 @@ export default function FilingPage() {
     setQualErrors({})
 
     setIsSavingAllQuals(true)
-    try {
-      const results = await Promise.all(
-        unsavedRows.map(row =>
-          saveQualification.mutateAsync({
-            appRefNo: selectedApplication.appRefNo,
-            institution: row.institution.trim(),
-            university: row.university.trim(),
-            passYear: Number(row.passYear),
-            grade: row.grade.trim(),
-            yearsTaken: Number(row.yearsTaken),
-            proofFile: row.proofFile!,
-          }).then(res => ({ id: row.id, savedId: res.intApplicationQual }))
-            // Remember which row failed so a field-level message can land on it.
-            .catch((err: Error) => { throw Object.assign(err, { qualRowId: row.id }) })
-        )
-      )
-
-      setQualRows(prev =>
-        prev.map(r => {
-          const match = results.find(res => res.id === r.id)
-          return match ? { ...r, savedId: match.savedId } : r
+    // allSettled, not all: when one row fails, the rows that did save must
+    // still get their savedId, or the next Save would post them again and
+    // duplicate them on the server.
+    const outcomes = await Promise.allSettled(
+      unsavedRows.map(row =>
+        saveQualification.mutateAsync({
+          appRefNo: selectedApplication.appRefNo,
+          institution: row.institution.trim(),
+          university: row.university.trim(),
+          passYear: Number(row.passYear),
+          grade: row.grade.trim(),
+          yearsTaken: Number(row.yearsTaken),
+          proofFile: row.proofFile!,
         })
       )
+    )
+    setIsSavingAllQuals(false)
 
-      showToast(`${unsavedRows.length} qualification${unsavedRows.length > 1 ? 's' : ''} saved successfully`, 'success')
-    } catch (error: any) {
-      const fieldErr = qualServerFieldError(error?.message || '')
-      if (fieldErr && error?.qualRowId != null) {
-        const rowId: number = error.qualRowId
-        setQualErrors(prev => ({ ...prev, [rowId]: { ...prev[rowId], ...fieldErr } }))
-        scrollToFirstError(fieldErr)
-      } else {
-        showToast(error?.message || 'Failed to save one or more qualifications', 'error')
-      }
-    } finally {
-      setIsSavingAllQuals(false)
+    const savedIds = new Map<number, number>()
+    const failed: { rowId: number; message: string }[] = []
+    outcomes.forEach((o, i) => {
+      const rowId = unsavedRows[i].id
+      if (o.status === 'fulfilled') savedIds.set(rowId, o.value.intApplicationQual)
+      else failed.push({ rowId, message: (o.reason as Error)?.message || '' })
+    })
+
+    if (savedIds.size) {
+      setQualRows(prev => prev.map(r => savedIds.has(r.id) ? { ...r, savedId: savedIds.get(r.id)! } : r))
+    }
+    if (!failed.length) {
+      showToast(`${savedIds.size} qualification${savedIds.size > 1 ? 's' : ''} saved successfully`, 'success')
+      return
+    }
+
+    // Each failure goes under its own row when it's about a field; anything
+    // else is summed up in one toast, saying how many did save.
+    const fieldErrs: Record<number, Record<string, string>> = {}
+    const otherMessages: string[] = []
+    for (const f of failed) {
+      const fieldErr = qualServerFieldError(f.message)
+      if (fieldErr) fieldErrs[f.rowId] = fieldErr
+      else otherMessages.push(f.message)
+    }
+    if (Object.keys(fieldErrs).length) {
+      setQualErrors(prev => {
+        const next = { ...prev }
+        for (const [id, errs] of Object.entries(fieldErrs)) next[Number(id)] = { ...prev[Number(id)], ...errs }
+        return next
+      })
+      scrollToFirstError(Object.values(fieldErrs)[0])
+    }
+    if (otherMessages.length) {
+      const savedNote = savedIds.size ? `${savedIds.size} saved, ${failed.length} failed. ` : ''
+      showToast(savedNote + (otherMessages[0] || 'Failed to save one or more qualifications'), 'error')
+    } else if (savedIds.size) {
+      showToast(`${savedIds.size} saved, ${failed.length} need${failed.length > 1 ? '' : 's'} fixing`, 'warn')
     }
   }
 
@@ -1920,6 +1954,27 @@ export default function FilingPage() {
       <DocumentPreviewModal isOpen={!!docPreview} onClose={closeDocPreview} url={docPreview?.url ?? null} title={docPreview?.title} />
       {guard.dialog}
       <Toast toast={toast} />
+
+      {/* No onClick on the overlay — only Cancel closes it (app-wide rule). */}
+      {qualToDelete && (
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
+          <div className="perm-delete-card tab-panel-in" role="alertdialog" aria-modal="true" aria-labelledby="qual-delete-title">
+            <div className="perm-delete-icon"><i className="lni lni-trash-can"></i></div>
+            <div className="perm-delete-title" id="qual-delete-title">
+              Delete {qualToDelete.institution.trim() || 'this qualification'}?
+            </div>
+            <div className="perm-delete-sub">
+              This removes the saved qualification and its proof document from the application. It can&apos;t be undone.
+            </div>
+            <div className="perm-delete-actions">
+              <button className="btn btn-neu" disabled={deleteQualification.isPending} onClick={() => setQualToDelete(null)}>Cancel</button>
+              <button className="btn btn-danger" disabled={deleteQualification.isPending} onClick={confirmDeleteQualRow}>
+                <i className="lni lni-trash-can"></i> {deleteQualification.isPending ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* No auto-close (unlike SuccessPopup): the user moves on to Vetting
           when ready. The application payment receipt isn't offered here — it's

@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { FilterPanel } from '@/components/FilterPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
 import { getApprovedProgramsByCampus } from '@/lib/api/academic/programMaster'
@@ -96,6 +97,7 @@ export default function BatchLifecycleReportPage() {
   // Every later page and the export reuse THIS, not the live form.
   const [saved, setSaved] = useState<BatchLifecycleFilters | null>(null)
   const [runId, setRunId] = useState(0)
+  const [recap, setRecap] = useState<{ label: string; value: string }[]>([])
   const tableTopRef = useRef<HTMLDivElement>(null)
 
   function handleProcess() {
@@ -105,6 +107,13 @@ export default function BatchLifecycleReportPage() {
       return
     }
     setIntakeError('')
+    const label = (opts: { value: string; label: string }[], v: string) => opts.find(o => o.value === v)?.label ?? 'Selected'
+    const chips = [{ label: 'Intakes', value: form.intakeGuids.length === 1 ? label(intakeOptions, form.intakeGuids[0]) : `${form.intakeGuids.length} intakes` }]
+    if (form.campusGuid) chips.push({ label: 'Campus', value: label(campusOptions, form.campusGuid) })
+    if (form.programGuid) chips.push({ label: 'Programme', value: label(programOptions, form.programGuid) })
+    if (form.semesterGuid) chips.push({ label: 'Semester', value: label(semesterOptions, form.semesterGuid) })
+    if (form.batchGuid) chips.push({ label: 'Batch', value: label(batchOptions, form.batchGuid) })
+    setRecap(chips)
     setSaved(toFilters(form))
     setRunId(r => r + 1)
     setFiltersOpen(false)
@@ -159,24 +168,45 @@ export default function BatchLifecycleReportPage() {
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="page active">
-      {/* The Show / Hide filters toggle sits in the header (page doc layout),
-          so a collapsed filter section leaves no empty card behind. */}
       <div className="pg-hdr">
         <div>
           <div className="pg-title">Batch Lifecycle Report</div>
         </div>
-        {saved && (
-          <button type="button" className="btn btn-neu btn-sm" onClick={() => setFiltersOpen(o => !o)} aria-expanded={filtersOpen} aria-controls="rpt-filters">
-            <i className={`lni ${filtersOpen ? 'lni-chevron-up' : 'lni-chevron-down'}`} aria-hidden="true" /> {filtersOpen ? 'Hide filters' : 'Show filters'}
-          </button>
-        )}
       </div>
 
-      {/* Filters */}
-      {filtersOpen && (
-      <div className="card" id="rpt-filters">
-          <>
-            <div className="rpt-filter-grid">
+      {/* Filters — toolbar + floating panel, as on Results & Moderation */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={recap.length}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {recap.map(c => <span key={c.label} className="rpt-chip"><span className="rpt-chip-lbl">{c.label}</span>{c.value}</span>)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Choose intakes in Filters, then Process</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Intake is required. Every other filter is optional.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleProcess}
+            disabled={processing || !form.intakeGuids.length}
+            aria-busy={processing}
+            title={!form.intakeGuids.length ? 'Select at least one intake' : undefined}
+            aria-describedby={!form.intakeGuids.length ? 'bl-intake-required' : undefined}
+          >
+            <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
+          </button>
+          <span id="bl-intake-required" className="sr-only">Select at least one intake</span>
+        </>}
+      >
+            <div className="rpt-filter-grid" id="rpt-filters">
               <div className="fg m-0 span2">
                 <label className="lbl">Intake <span className="req">*</span></label>
                 <MultiSelect placeholder="Select one or more intakes" options={intakeOptions} value={form.intakeGuids} onChange={v => { setForm(prev => ({ ...prev, intakeGuids: v })); setIntakeError('') }} isLoading={intakesQuery.isLoading} />
@@ -200,24 +230,7 @@ export default function BatchLifecycleReportPage() {
                 <SearchSelect placeholder={form.semesterGuid ? 'All batches' : 'Choose a semester first'} options={batchOptions} value={form.batchGuid} onChange={pickBatch} disabled={!form.semesterGuid} isLoading={batchesQuery.isFetching} />
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleProcess}
-                disabled={processing || !form.intakeGuids.length}
-                aria-busy={processing}
-                title={!form.intakeGuids.length ? 'Select at least one intake' : undefined}
-                aria-describedby={!form.intakeGuids.length ? 'bl-intake-required' : undefined}
-              >
-                <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
-              </button>
-              <span id="bl-intake-required" className="sr-only">Select at least one intake</span>
-            </div>
-          </>
-      </div>
-      )}
+      </FilterPanel>
 
       {/* Results */}
       {saved && (

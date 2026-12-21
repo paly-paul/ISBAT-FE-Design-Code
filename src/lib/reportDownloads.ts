@@ -5,6 +5,7 @@
 // the short-lived download links pushed with a Completed event, and which
 // finished files haven't been downloaded yet this session (the green dot).
 import type { QueryClient } from '@tanstack/react-query'
+import { allowUnload } from '@/lib/leaveGuard'
 import { fixLocalDownloadUrl, getReportJobDownload, REPORT_STATUS, type ReportJob } from '@/lib/api/finance/discountReport'
 
 export const REPORT_JOBS_KEY = ['finance', 'report-jobs'] as const
@@ -120,6 +121,7 @@ export async function downloadReportJob(guid: string): Promise<boolean> {
   const url = getValidLiveLink(guid) ?? (await getReportJobDownload(guid)).url
   markSeen(guid)
   if (MOCK_AUTH) return false
+  allowUnload() // a download, not leaving the page
   window.location.href = fixLocalDownloadUrl(url)
   return true
 }

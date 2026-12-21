@@ -14,7 +14,7 @@ import { useCurrentAcademicIntake, useCurrentAdmissionIntake } from '@/hooks/aca
 import { useMyProfile } from '@/hooks/users/useMyProfile'
 import { useHomePage } from '@/hooks/users/useMenu'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
-import { guardLeave } from '@/lib/leaveGuard'
+import { allowUnload, guardLeave } from '@/lib/leaveGuard'
 
 interface HeaderProps {
   panelOpen: boolean
@@ -143,6 +143,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
       // Forward after logout can't bring back a saved signed-in screen.
       // Straight to the staff sign-in form, not the portal selector — every
       // screen with this header is staff-facing.
+      allowUnload() // already confirmed through "Discard & sign out"
       window.location.replace('/login/staff')
     }
   }

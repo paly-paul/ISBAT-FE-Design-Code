@@ -1,5 +1,6 @@
 import { sanitizeGatewayErrorText } from '../errorMessages'
 import { loginUrlForCurrentPage } from '../loginNext'
+import { allowUnload } from '../leaveGuard'
 import { clearSessionIdentity } from '../session'
 
 // Skip ngrok's browser warning page for local gateway requests.
@@ -156,6 +157,7 @@ function redirectToLogin(triggeredBy: string, cause: unknown) {
     // /student) is staff-only, so /login/staff is always the right target
     // here, not a guess between portals.
     // ?next= brings the user back to this page once they've signed in again.
+    allowUnload() // the session is gone; the redirect can't wait on a prompt
     window.location.href = loginUrlForCurrentPage()
   }
 }
