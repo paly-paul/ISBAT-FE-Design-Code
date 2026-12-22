@@ -34,12 +34,40 @@ export interface CourseUnitInventoryRow {
   eligibleStudents: number
 }
 
+export interface CourseUnitInventoryProgramOption {
+  programGuid: string
+  programCode: string
+  programName: string
+}
+
+export interface CourseUnitInventorySemesterOption {
+  semesterGuid: string
+  semesterName: string
+  semCode: number
+  programGuid: string
+  programCode: string
+}
+
+export interface CourseUnitInventoryFilterOptions {
+  programs: CourseUnitInventoryProgramOption[]
+  semesters: CourseUnitInventorySemesterOption[]
+  lecturers: CourseUnitInventoryLecturer[]
+}
+
+export interface CourseUnitInventoryFilters {
+  term: number
+  programGuids?: string[]
+  semesterGuids?: string[]
+  lecturerGuids?: string[]
+}
+
 export interface CourseUnitInventoryPreview {
   term: number
   intakeGuid: string
   intakeCode: number
   intakeName: string
   rows: CourseUnitInventoryRow[]
+  filterOptions?: CourseUnitInventoryFilterOptions | null
 }
 
 const MOCK_ROWS: CourseUnitInventoryRow[] = [
@@ -57,23 +85,59 @@ const MOCK_ROWS: CourseUnitInventoryRow[] = [
   eligibleStudents: eligible as number,
 }))
 
-// GET /academic/reports/course-unit-inventory/preview?term=1
-export function getCourseUnitInventoryPreview(term: number): Promise<CourseUnitInventoryPreview> {
+function buildMockFilterOptions(rows: CourseUnitInventoryRow[]): CourseUnitInventoryFilterOptions {
+  const progs = new Map<string, CourseUnitInventoryProgramOption>()
+  const sems = new Map<string, CourseUnitInventorySemesterOption>()
+  const lecs = new Map<string, CourseUnitInventoryLecturer>()
+  for (const r of rows) {
+    if (!progs.has(r.programGuid)) progs.set(r.programGuid, { programGuid: r.programGuid, programCode: r.programCode, programName: r.programName })
+    if (!sems.has(r.semesterGuid)) sems.set(r.semesterGuid, { semesterGuid: r.semesterGuid, semesterName: r.semesterName, semCode: r.semCode, programGuid: r.programGuid, programCode: r.programCode })
+    for (const l of r.lecturers) {
+      if (!lecs.has(l.employeeGuid)) lecs.set(l.employeeGuid, l)
+    }
+  }
+  return {
+    programs: [...progs.values()],
+    semesters: [...sems.values()].sort((a, b) => a.semCode - b.semCode),
+    lecturers: [...lecs.values()],
+  }
+}
+
+// GET /academic/reports/course-unit-inventory/preview?term=1&programGuids=...
+export function getCourseUnitInventoryPreview(filters: CourseUnitInventoryFilters): Promise<CourseUnitInventoryPreview> {
   if (MOCK_AUTH) {
+    const base = filters.term === 1 ? MOCK_ROWS : MOCK_ROWS.slice(1, 3)
+    const filtered = base.filter(r =>
+      (!filters.programGuids?.length || filters.programGuids.includes(r.programGuid)) &&
+      (!filters.semesterGuids?.length || filters.semesterGuids.includes(r.semesterGuid)) &&
+      (!filters.lecturerGuids?.length || r.lecturers.some(l => filters.lecturerGuids!.includes(l.employeeGuid))),
+    )
     return new Promise(resolve => setTimeout(() => resolve({
-      term, intakeGuid: 'mock-intake', intakeCode: 20262, intakeName: 'Fall 2026',
-      rows: term === 1 ? MOCK_ROWS : MOCK_ROWS.slice(1, 3),
+      term: filters.term, intakeGuid: 'mock-intake', intakeCode: 20262, intakeName: 'Fall 2026',
+      rows: filtered,
+      filterOptions: buildMockFilterOptions(base),
     }), 500))
   }
-  return apiGet<CourseUnitInventoryPreview>(`/api/v1/academic/reports/course-unit-inventory/preview?term=${term}`)
+
+  const params = new URLSearchParams({ term: String(filters.term) })
+  filters.programGuids?.forEach(g => params.append('programGuids', g))
+  filters.semesterGuids?.forEach(g => params.append('semesterGuids', g))
+  filters.lecturerGuids?.forEach(g => params.append('lecturerGuids', g))
+  return apiGet<CourseUnitInventoryPreview>(`/api/v1/academic/reports/course-unit-inventory/preview?${params.toString()}`)
 }
 
 // POST /academic/reports/course-unit-inventory/export (202) with the term
-// saved on Process.
-export function exportCourseUnitInventoryReport(term: number): Promise<{ job: ReportJob; message: string | null }> {
+// and optional filters saved on Process.
+export function exportCourseUnitInventoryReport(filters: CourseUnitInventoryFilters): Promise<{ job: ReportJob; message: string | null }> {
   if (MOCK_AUTH) {
     return Promise.resolve({ job: mockQueueReportJob('COURSE_UNIT_INVENTORY', 'Course Unit Inventory Report'), message: 'Export started. You will be notified when it is ready to download.' })
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/academic/reports/course-unit-inventory/export', { term })
+  const body = {
+    term: filters.term,
+    programGuids: filters.programGuids?.length ? filters.programGuids : null,
+    semesterGuids: filters.semesterGuids?.length ? filters.semesterGuids : null,
+    lecturerGuids: filters.lecturerGuids?.length ? filters.lecturerGuids : null,
+  }
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/academic/reports/course-unit-inventory/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
 }
