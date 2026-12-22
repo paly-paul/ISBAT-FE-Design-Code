@@ -11,7 +11,7 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 export interface ApplicationPaymentFilters {
   fromDate: string      // yyyy-MM-dd, inclusive
   toDate: string        // yyyy-MM-dd, inclusive
-  campusGuid?: string   // blank = all campuses
+  campusGuids?: string[] // empty / omitted = all campuses
 }
 
 export const APP_PAYMENT_PAGE_SIZE = 15
@@ -82,7 +82,7 @@ export function getApplicationPaymentPreview(filters: ApplicationPaymentFilters,
   const includeSummary = pageNumber === 1
   if (MOCK_AUTH) {
     const rows = MOCK_ROWS.filter(r => r.paymentDate.slice(0, 10) >= filters.fromDate && r.paymentDate.slice(0, 10) <= filters.toDate
-      && (!filters.campusGuid || r.campusGuid === filters.campusGuid))
+      && (!filters.campusGuids?.length || (r.campusGuid != null && filters.campusGuids.includes(r.campusGuid))))
     const start = (pageNumber - 1) * pageSize
     const paid = rows.filter(r => r.currencyCode)
     const codes = [...new Set(paid.map(r => r.currencyCode as string))].sort()
@@ -99,7 +99,7 @@ export function getApplicationPaymentPreview(filters: ApplicationPaymentFilters,
     }), 500))
   }
   const params = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate, pageNumber: String(pageNumber), pageSize: String(pageSize) })
-  if (filters.campusGuid) params.set('campusGuid', filters.campusGuid)
+  filters.campusGuids?.forEach(g => params.append('campusGuids', g))
   if (!includeSummary) params.set('includeSummary', 'false')
   return apiGet<ApplicationPaymentPreview>(`/api/v1/admissions/reports/application-payment/preview?${params.toString()}`)
 }
@@ -110,7 +110,7 @@ export function exportApplicationPaymentReport(filters: ApplicationPaymentFilter
   if (MOCK_AUTH) {
     return Promise.resolve({ job: mockQueueReportJob('APPLICATION_PAYMENT', 'Application Payment Report'), message: 'Export started. You will be notified when it is ready to download.' })
   }
-  const body = { fromDate: filters.fromDate, toDate: filters.toDate, campusGuid: filters.campusGuid ?? null }
+  const body = { fromDate: filters.fromDate, toDate: filters.toDate, campusGuids: filters.campusGuids?.length ? filters.campusGuids : null }
   return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/admissions/reports/application-payment/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
 }

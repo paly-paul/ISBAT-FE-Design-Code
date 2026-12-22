@@ -29,17 +29,21 @@ const MOCK_PREVIEW: RepetitionMatrixPreview = {
   ],
 }
 
-// GET /academic/reports/course-unit-repetition-matrix/preview (no params)
-export function getRepetitionMatrixPreview(): Promise<RepetitionMatrixPreview> {
+// GET /academic/reports/course-unit-repetition-matrix/preview
+export function getRepetitionMatrixPreview(programLevelGuids?: string[]): Promise<RepetitionMatrixPreview> {
   if (MOCK_AUTH) return new Promise(resolve => setTimeout(() => resolve(MOCK_PREVIEW), 400))
-  return apiGet<RepetitionMatrixPreview>('/api/v1/academic/reports/course-unit-repetition-matrix/preview')
+  const params = new URLSearchParams()
+  programLevelGuids?.forEach(g => params.append('programLevelGuids', g))
+  const qs = params.toString()
+  return apiGet<RepetitionMatrixPreview>(`/api/v1/academic/reports/course-unit-repetition-matrix/preview${qs ? `?${qs}` : ''}`)
 }
 
-// POST /academic/reports/course-unit-repetition-matrix/export (202), no body.
-export function exportRepetitionMatrixReport(): Promise<{ job: ReportJob; message: string | null }> {
+// POST /academic/reports/course-unit-repetition-matrix/export (202)
+export function exportRepetitionMatrixReport(programLevelGuids?: string[]): Promise<{ job: ReportJob; message: string | null }> {
   if (MOCK_AUTH) {
     return Promise.resolve({ job: mockQueueReportJob('COURSE_UNIT_REPETITION_MATRIX', 'Course Unit Repetition Matrix'), message: 'Export started. You will be notified when it is ready to download.' })
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/academic/reports/course-unit-repetition-matrix/export', undefined)
+  const body = programLevelGuids?.length ? { programLevelGuids } : undefined
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/academic/reports/course-unit-repetition-matrix/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
 }

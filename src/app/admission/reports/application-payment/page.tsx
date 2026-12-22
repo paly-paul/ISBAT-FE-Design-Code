@@ -1,28 +1,28 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
-import { SearchSelect } from '@/components/SearchSelect'
+import { MultiSelect } from '@/components/MultiSelect'
 import DatePicker from '@/components/DatePicker'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
-import { getCampusDropdown } from '@/lib/api/academic/campus'
+import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import {
   ApplicationPaymentFilters, ApplicationPaymentRow,
   exportApplicationPaymentReport, getApplicationPaymentPreview,
 } from '@/lib/api/admission/applicationPaymentReport'
-import { fmtReportAmount, fmtReportCount, fmtReportDate, reportErrorMessage } from '@/lib/reportFormat'
+import { fmtReportAmount, fmtReportCount, fmtReportDate, reportChipValue, reportErrorMessage } from '@/lib/reportFormat'
 
 // Application Payment Report — erp-docs/pages/admission/application-payment-report-page.md.
 // From date * / To date * / Campus → Process → page 1 (summary + 15 rows) →
 // infinite scroll (includeSummary=false) → Export to Excel with the saved
 // filters. Totals are shown per currency exactly as returned, never added up.
 
-interface FormState { fromDate: string; toDate: string; campusGuid: string }
-const EMPTY_FORM: FormState = { fromDate: '', toDate: '', campusGuid: '' }
+interface FormState { fromDate: string; toDate: string; campusGuids: string[] }
+const EMPTY_FORM: FormState = { fromDate: '', toDate: '', campusGuids: [] }
 
 export default function ApplicationPaymentReportPage() {
-  const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
+  const campusesQuery = useCampusDropdown()
   const campusOptions = useMemo(() => (campusesQuery.data ?? []).map(c => ({ value: c.campusGuid, label: c.campusName })), [campusesQuery.data])
 
   // ── Form ────────────────────────────────────────────────────────────────
@@ -34,13 +34,17 @@ export default function ApplicationPaymentReportPage() {
 
   // ── Process: the saved copy of the filters ──────────────────────────────
   const [saved, setSaved] = useState<ApplicationPaymentFilters | null>(null)
-  const [savedCampus, setSavedCampus] = useState('')
+  const [savedCampusChip, setSavedCampusChip] = useState('')
   const [runId, setRunId] = useState(0)
 
   function handleProcess() {
     if (!form.fromDate || !form.toDate || datesInvalid) return
-    setSaved({ fromDate: form.fromDate, toDate: form.toDate, campusGuid: form.campusGuid || undefined })
-    setSavedCampus(form.campusGuid ? (campusOptions.find(o => o.value === form.campusGuid)?.label ?? '') : '')
+    setSaved({
+      fromDate: form.fromDate,
+      toDate: form.toDate,
+      campusGuids: form.campusGuids.length ? [...form.campusGuids] : undefined,
+    })
+    setSavedCampusChip(form.campusGuids.length ? reportChipValue(campusOptions, form.campusGuids, 'campuses') : '')
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
@@ -102,13 +106,13 @@ export default function ApplicationPaymentReportPage() {
       <FilterPanel
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
-        activeCount={saved ? (saved.campusGuid ? 2 : 1) : 0}
+        activeCount={saved ? (saved.campusGuids?.length ? 2 : 1) : 0}
         leading={saved ? (
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
             <div className="rpt-recap" style={{ flex: 1 }}>
               <span className="rpt-chip"><span className="rpt-chip-lbl">Paid</span>{fmtReportDate(saved.fromDate)} – {fmtReportDate(saved.toDate)}</span>
-              {saved.campusGuid && <span className="rpt-chip"><span className="rpt-chip-lbl">Campus</span>{savedCampus || '1 selected'}</span>}
+              {saved.campusGuids?.length ? <span className="rpt-chip"><span className="rpt-chip-lbl">Campus</span>{savedCampusChip || 'Selected'}</span> : null}
             </div>
           </div>
         ) : (
@@ -134,7 +138,7 @@ export default function ApplicationPaymentReportPage() {
           </div>
           <div className="fg m-0">
             <label className="lbl">Campus</label>
-            <SearchSelect placeholder="All campuses" options={campusOptions} value={form.campusGuid} onChange={v => setField('campusGuid', v)} isLoading={campusesQuery.isLoading} />
+            <MultiSelect placeholder="All campuses" options={campusOptions} value={form.campusGuids} onChange={v => setField('campusGuids', v)} isLoading={campusesQuery.isLoading} />
           </div>
         </div>
       </FilterPanel>
