@@ -54,10 +54,14 @@ export function getProgramGroupsDropdown(): Promise<HecDropdownItem[]> {
     ])
   }
   return apiGet<any[] | null>('/api/v1/academic/program-groups/dropdown').then(rows =>
-    (rows ?? []).map(r => ({
-      value: r.value ?? r.guid ?? r.programGroupGuid ?? r.id,
-      label: r.label ?? r.name ?? r.programGroupName ?? r.description ?? '',
-    })),
+    (rows ?? []).map(r => {
+      const name = r.label ?? r.name ?? r.programGroupName ?? r.description ?? ''
+      const code = r.code ?? r.groupCode ?? r.programGroupCode ?? r.id ?? ''
+      return {
+        value: r.value ?? r.guid ?? r.programGroupGuid ?? r.id,
+        label: code && name && !name.includes(code) ? `${code} — ${name}` : name,
+      }
+    }),
   )
 }
 
