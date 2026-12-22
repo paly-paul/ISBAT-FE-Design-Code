@@ -22,7 +22,7 @@ export interface SyllabusCoverageFilters {
   intakeGuid?: string
 }
 
-export interface SyllabusCoverageLecturer { employeeGuid: string; empName: string }
+export interface SyllabusCoverageLecturer { employeeGuid: string; empName: string | null }
 
 export interface SyllabusCoverageRow {
   term: number
@@ -59,7 +59,7 @@ const MOCK_ROWS: SyllabusCoverageRow[] = [
 export function getSyllabusCoverageLecturers(term: number, intakeGuid?: string, search?: string): Promise<SyllabusCoverageLecturer[]> {
   if (MOCK_AUTH) {
     const q = (search ?? '').toLowerCase()
-    return new Promise(resolve => setTimeout(() => resolve(MOCK_LECTURERS.filter(l => l.empName.toLowerCase().includes(q))), 300))
+    return new Promise(resolve => setTimeout(() => resolve(MOCK_LECTURERS.filter(l => (l.empName ?? '').toLowerCase().includes(q))), 300))
   }
   const params = new URLSearchParams({ term: String(term) })
   if (intakeGuid) params.set('intakeGuid', intakeGuid)

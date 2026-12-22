@@ -58,7 +58,7 @@ export default function SyllabusCoverageReportPage() {
     enabled: !!term,
   })
   const lecturerOptions = useMemo(() => {
-    const opts = (lecturersQuery.data ?? []).map(l => ({ value: l.employeeGuid, label: l.empName }))
+    const opts = (lecturersQuery.data ?? []).map(l => ({ value: l.employeeGuid, label: l.empName ?? '—' }))
     // Keep the chosen lecturer's name when a later search doesn't list them.
     if (lecturerGuid && !opts.some(o => o.value === lecturerGuid)) opts.unshift({ value: lecturerGuid, label: lecturerLabel })
     return opts
