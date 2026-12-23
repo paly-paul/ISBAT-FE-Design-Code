@@ -29,7 +29,7 @@ const REPORT_KEY = ['attendance', 'reports'] as const
 
 interface Loaded {
   filters: StudentPctFilters
-  labels: { intake: string; term: string; lecturer: string | null; unit: string | null }
+  labels: { intake: string; term: string; lecturer: string | null; unit: string | null; absenteesOnly: boolean }
   summary: StudentPctSummary | null
   items: StudentPctRow[]
   totalCount: number
@@ -50,6 +50,7 @@ export default function Page() {
   const [term, setTerm] = useState('')
   const [lecturerGuid, setLecturerGuid] = useState('')
   const [unitGuid, setUnitGuid] = useState('')
+  const [absenteesOnly, setAbsenteesOnly] = useState(false)
 
   const intakesQ = useQuery({ queryKey: [...REPORT_KEY, 'intakes'], queryFn: getReportIntakes, staleTime: Infinity })
   const termsQ = useQuery({
@@ -134,10 +135,21 @@ export default function Page() {
     resetReport()
   }
 
+  function onAbsenteesOnlyChange(checked: boolean) {
+    setAbsenteesOnly(checked)
+    resetReport()
+  }
+
   async function loadReport() {
     if (!canLoad) return
     const seq = ++loadSeqRef.current
-    const filters: StudentPctFilters = { intakeGuid, term: +term, lecturerEmployeeGuid: lecturerGuid || null, courseUnitGuid: unitGuid || null }
+    const filters: StudentPctFilters = {
+      intakeGuid,
+      term: +term,
+      lecturerEmployeeGuid: lecturerGuid || null,
+      courseUnitGuid: unitGuid || null,
+      absenteesOnly: absenteesOnly ? true : undefined,
+    }
     const pageSize = report?.pageSize ?? 15
     setPhase('loading')
     setFiltersOpen(false)
@@ -151,7 +163,7 @@ export default function Page() {
       }
       setReport({
         filters,
-        labels: { intake: intakeLabel, term: `Term ${term}`, lecturer: lecturerLabel, unit: unitLabel },
+        labels: { intake: intakeLabel, term: `Term ${term}`, lecturer: lecturerLabel, unit: unitLabel, absenteesOnly },
         summary: res.summary, items: res.items, totalCount: res.totalCount, page: 1, pageSize,
       })
       setPhase('ready')
@@ -165,14 +177,18 @@ export default function Page() {
 
   async function goTo(page: number, pageSize = report?.pageSize ?? 15) {
     if (!report) return
+    const seq = loadSeqRef.current
     setPaging(true)
     try {
       const res = await getStudentPctPreview(report.filters, page, pageSize, false)
+      if (seq !== loadSeqRef.current) return
       setReport({ ...report, items: res.items, totalCount: res.totalCount, page, pageSize })
     } catch {
-      setResult({ ok: false, title: "Couldn't Load Page", msg: 'Failed to load that page. Please try again.' })
+      if (seq === loadSeqRef.current) {
+        setResult({ ok: false, title: "Couldn't Load Page", msg: 'Failed to load that page. Please try again.' })
+      }
     } finally {
-      setPaging(false)
+      if (seq === loadSeqRef.current) setPaging(false)
     }
   }
 
@@ -200,6 +216,7 @@ export default function Page() {
     { label: 'Term', value: report.labels.term },
     ...(report.labels.lecturer ? [{ label: 'Lecturer', value: report.labels.lecturer }] : []),
     ...(report.labels.unit ? [{ label: 'Course unit', value: report.labels.unit }] : []),
+    ...(report.labels.absenteesOnly ? [{ label: 'Filter', value: 'Absentees only' }] : []),
   ] : []
 
   return (
@@ -279,6 +296,25 @@ export default function Page() {
                 isLoading={unitsQ.isLoading}
               />
             </div>
+            <div className="fg m-0 span2">
+              <label className="lbl" htmlFor="student-pct-absentees-only">Absentees Only</label>
+              <label
+                htmlFor="student-pct-absentees-only"
+                className="flex items-center gap-2.5 cursor-pointer select-none"
+                style={{ minHeight: 38 }}
+              >
+                <input
+                  id="student-pct-absentees-only"
+                  type="checkbox"
+                  checked={absenteesOnly}
+                  onChange={e => onAbsenteesOnlyChange(e.target.checked)}
+                  disabled={loading}
+                />
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--g700)' }}>
+                  Only show students never marked Present or Late (Absentee Report)
+                </span>
+              </label>
+            </div>
           </div>
           {dropdownError && (
             <p className="abd-field-err" role="alert" style={{ marginTop: 8 }}>
@@ -316,9 +352,11 @@ export default function Page() {
             <span className="att-placeholder-icon att-placeholder-icon--amber"><i className="lni lni-search-alt" aria-hidden="true"></i></span>
             <div className="att-placeholder-title">No records found for the selected filters.</div>
             <div className="att-placeholder-sub">
-              {lecturerGuid || unitGuid
-                ? 'No students match this lecturer and course unit in the term. Remove a filter to widen the report.'
-                : 'No attendance has been recorded for this intake and term yet.'}
+              {absenteesOnly
+                ? 'No absent-only students match these filters. Students whose batch had no conducted sessions are not listed.'
+                : lecturerGuid || unitGuid
+                  ? 'No students match this lecturer and course unit in the term. Remove a filter to widen the report.'
+                  : 'No attendance has been recorded for this intake and term yet.'}
             </div>
           </div>
         )}
@@ -337,6 +375,9 @@ export default function Page() {
                   <dl className="abd-context-meta">
                     <div><dt><i className="lni lni-user" aria-hidden="true"></i> Lecturer</dt><dd>{report.labels.lecturer ?? 'All lecturers'}</dd></div>
                     <div><dt><i className="lni lni-book" aria-hidden="true"></i> Course Unit</dt><dd>{report.labels.unit ?? 'All course units'}</dd></div>
+                    {report.labels.absenteesOnly && (
+                      <div><dt><i className="lni lni-filter" aria-hidden="true"></i> Mode</dt><dd>Absentees only</dd></div>
+                    )}
                   </dl>
                 </div>
                 <span className="abd-count" aria-live="polite"><strong className="tabular-nums">{report.totalCount}</strong> {report.totalCount === 1 ? 'student' : 'students'}</span>

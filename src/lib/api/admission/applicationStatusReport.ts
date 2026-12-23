@@ -33,11 +33,14 @@ export interface ApplicationStatusReportFilters {
   stages?: number[]        // 1–7
   campusGuids?: string[]   // max 50
   programGuids?: string[]  // max 200
+  appRefNo?: string        // max 100 chars
+  studentName?: string     // max 100 chars
 }
 
 export const APP_STATUS_MAX_INTAKES = 50
 export const APP_STATUS_MAX_CAMPUSES = 50
 export const APP_STATUS_MAX_PROGRAMMES = 200
+export const APP_STATUS_MAX_TEXT_LENGTH = 100
 export const APP_STATUS_PAGE_SIZE = 15
 export const NOT_ASSIGNED = 'Not assigned'
 
@@ -119,11 +122,15 @@ const MOCK_ROWS: ApplicationStatusRow[] = Array.from({ length: 40 }, (_, i) => {
 // keys (?stages=4&stages=5).
 export function getApplicationStatusPreview(filters: ApplicationStatusReportFilters, pageNumber: number, pageSize = APP_STATUS_PAGE_SIZE): Promise<ApplicationStatusPreview> {
   const includeSummary = pageNumber === 1
+  const appRefFilter = filters.appRefNo?.trim().toLowerCase() ?? ''
+  const studentTerms = (filters.studentName?.trim().toLowerCase() ?? '').split(/\s+/).filter(Boolean)
   if (MOCK_AUTH) {
     const rows = MOCK_ROWS.filter(r =>
       (!filters.stages?.length || filters.stages.includes(r.stage))
       && (!filters.fromDate || (r.paymentDate != null && r.paymentDate.slice(0, 10) >= filters.fromDate))
-      && (!filters.toDate || (r.paymentDate != null && r.paymentDate.slice(0, 10) <= filters.toDate)))
+      && (!filters.toDate || (r.paymentDate != null && r.paymentDate.slice(0, 10) <= filters.toDate))
+      && (!appRefFilter || r.appRefNo.toLowerCase().includes(appRefFilter))
+      && (!studentTerms.length || studentTerms.every(t => r.studentName.toLowerCase().includes(t))))
     const start = (pageNumber - 1) * pageSize
     const shown = filters.stages?.length ? APPLICATION_STAGES.filter(s => filters.stages!.includes(s.value)) : APPLICATION_STAGES
     return new Promise(resolve => setTimeout(() => resolve({
@@ -141,6 +148,8 @@ export function getApplicationStatusPreview(filters: ApplicationStatusReportFilt
   filters.stages?.forEach(s => params.append('stages', String(s)))
   filters.campusGuids?.forEach(g => params.append('campusGuids', g))
   filters.programGuids?.forEach(g => params.append('programGuids', g))
+  if (filters.appRefNo?.trim()) params.set('appRefNo', filters.appRefNo.trim())
+  if (filters.studentName?.trim()) params.set('studentName', filters.studentName.trim())
   return apiGet<ApplicationStatusPreview>(`/api/v1/admissions/reports/application-status/preview?${params.toString()}`)
 }
 
@@ -158,6 +167,8 @@ export function exportApplicationStatusReport(filters: ApplicationStatusReportFi
     stages: filters.stages?.length ? filters.stages : null,
     campusGuids: filters.campusGuids?.length ? filters.campusGuids : null,
     programGuids: filters.programGuids?.length ? filters.programGuids : null,
+    appRefNo: filters.appRefNo?.trim() || null,
+    studentName: filters.studentName?.trim() || null,
   }
   return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/admissions/reports/application-status/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))

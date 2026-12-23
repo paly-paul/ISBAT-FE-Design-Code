@@ -8,7 +8,7 @@ import { ReactNode, useEffect, useRef } from 'react'
 // Clicking outside closes the panel without clearing anything — the fields
 // keep their values. Clicks inside dropdowns and calendars rendered through
 // a portal (SearchSelect / MultiSelect `.ss-drop`, DatePicker
-// `.date-picker-popover`) or inside a modal don't count as outside.
+// `.date-picker-popover`, TimePicker `.pk-pop`) or inside a modal don't count as outside.
 
 interface FilterPanelProps {
   open: boolean
@@ -23,7 +23,7 @@ interface FilterPanelProps {
   footer?: ReactNode
 }
 
-const PORTAL_SELECTORS = '.ss-drop, .date-picker-popover, .modal-overlay, .modal, .drawer-overlay'
+const PORTAL_SELECTORS = '.ss-drop, .date-picker-popover, .pk-pop, .modal-overlay, .modal, .drawer-overlay'
 
 export function FilterPanel({ open, onOpenChange, activeCount = 0, leading, children, footer }: FilterPanelProps) {
   const ref = useRef<HTMLDivElement>(null)

@@ -1,5 +1,6 @@
-import { apiGet, apiGetBlob } from '../client'
+import { apiGet, apiGetBlob, apiPost, AuthError } from '../client'
 import { downloadBlob } from '../../downloadBlob'
+import { getBatchDropdown } from '../academic/batch'
 import { getIntakesDropdown } from '../academic/intake'
 import { getTimetableByLecturer, getTimetableCourseUnits, getTimetableLecturers } from '../academic/timetable'
 import { getStudentByGuid } from '../student/student'
@@ -345,6 +346,7 @@ export interface StudentPctFilters {
   term: number
   lecturerEmployeeGuid: string | null
   courseUnitGuid: string | null
+  absenteesOnly?: boolean
 }
 
 export interface StudentPctRow {
@@ -426,12 +428,13 @@ function studentPctRows(f: StudentPctFilters): StudentPctRow[] {
     if (!units.length) continue
     for (let i = 0; i < 40; i++) {
       const guid = `st-${b.prefix}-${i + 1}`
-      // About one student in eight is a chronic absentee.
+      // About one student in eight is a chronic absentee; a few have zero presence.
       const chronic = hash(`${seed}|${guid}|c`) % 8 === 0
+      const allAbsent = chronic && i % 19 === 0
       let total = 0
       let present = 0
       for (const u of units) {
-        const absent = chronic ? 4 + (hash(`${seed}|${guid}|${u.guid}`) % 4) : hash(`${seed}|${guid}|${u.guid}`) % 4
+        const absent = allAbsent ? u.sessions : chronic ? 4 + (hash(`${seed}|${guid}|${u.guid}`) % 4) : hash(`${seed}|${guid}|${u.guid}`) % 4
         total += u.sessions
         present += u.sessions - Math.min(absent, u.sessions)
       }
@@ -447,7 +450,8 @@ function studentPctRows(f: StudentPctFilters): StudentPctRow[] {
       })
     }
   }
-  return rows.sort((a, b) => (a.studentNumber ?? '').localeCompare(b.studentNumber ?? ''))
+  const sorted = rows.sort((a, b) => (a.studentNumber ?? '').localeCompare(b.studentNumber ?? ''))
+  return f.absenteesOnly ? sorted.filter(r => r.presentCount === 0) : sorted
 }
 
 function summariseStudents(rows: StudentPctRow[]): StudentPctSummary {
@@ -496,7 +500,16 @@ export async function getStudentPctPreview(
       summary: includeSummary ? summariseStudents(rows) : null,
     })
   }
-  const d = await apiGet<StudentPctDto>(`/api/v1/attendance/reports/student-pct/preview?${query({ ...filters, pageNumber, pageSize })}`)
+  const queryParams = {
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid,
+    courseUnitGuid: filters.courseUnitGuid,
+    absenteesOnly: filters.absenteesOnly ? true : undefined,
+    pageNumber,
+    pageSize,
+  }
+  const d = await apiGet<StudentPctDto>(`/api/v1/attendance/reports/student-pct/preview?${query(queryParams)}`)
   return {
     items: (d.items ?? []).map(r => ({
       studentGuid: r.studentGuid,
@@ -516,7 +529,14 @@ export async function getStudentPctPreview(
 }
 
 export function downloadStudentPctPdf(filters: StudentPctFilters): Promise<{ mock: boolean }> {
-  return downloadPdf(`/api/v1/attendance/reports/student-pct/pdf?${query({ ...filters })}`, 'student-attendance-percentage.pdf')
+  const queryParams = {
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid,
+    courseUnitGuid: filters.courseUnitGuid,
+    absenteesOnly: filters.absenteesOnly ? true : undefined,
+  }
+  return downloadPdf(`/api/v1/attendance/reports/student-pct/pdf?${query(queryParams)}`, 'student-attendance-percentage.pdf')
 }
 
 // ── Faculty Attendance % (Page 3) ───────────────────────────────────────
@@ -662,4 +682,375 @@ export async function getFacultyPctPreview(
 
 export function downloadFacultyPctPdf(filters: FacultyPctFilters): Promise<{ mock: boolean }> {
   return downloadPdf(`/api/v1/attendance/reports/faculty-pct/pdf?${query({ ...filters })}`, 'faculty-attendance-percentage.pdf')
+}
+
+// ── Batch Attendance Report (RPT-013) ───────────────────────────────────
+
+export interface BatchAttendanceFilters {
+  intakeGuid: string
+  term: number
+  batchGuid: string
+  lecturerEmployeeGuid?: string | null
+}
+
+export interface BatchAttendanceRow {
+  lecturerEmployeeGuid: string
+  lecturerName: string | null
+  courseUnitGuid: string
+  courseUnitCode: string | null
+  courseUnitName: string | null
+  plannedAttendance: number
+  attendanceTaken: number
+  averageAttendancePct: number
+}
+
+export interface BatchAttendancePreview {
+  items: BatchAttendanceRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+export interface BatchAttendanceExportJob {
+  jobId: string
+  reportType: string
+}
+
+/**
+ * Fetches batches linked to an intake for the Batch Attendance Report filter.
+ */
+export async function getReportBatches(intakeGuid: string): Promise<ReportOption[]> {
+  if (MOCK_AUTH) {
+    return delay(BATCHES.map(b => ({ value: b.code, label: b.code })), 300)
+  }
+  const batches = await getBatchDropdown(undefined, undefined, intakeGuid)
+  return batches
+    .map(b => ({ value: b.batchGuid, label: b.batchCode }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/**
+ * Fetches paginated Batch Attendance Report preview rows.
+ */
+export async function getBatchAttendancePreview(
+  filters: BatchAttendanceFilters,
+  pageNumber = 1,
+  pageSize = 15,
+): Promise<BatchAttendancePreview> {
+  if (MOCK_AUTH) {
+    const matching = UNITS
+      .filter(u => !filters.lecturerEmployeeGuid || u.lecturer === filters.lecturerEmployeeGuid)
+      .map((u): BatchAttendanceRow => ({
+        lecturerEmployeeGuid: u.lecturer,
+        lecturerName: LECTURERS.find(l => l.value === u.lecturer)?.label ?? 'Unnamed lecturer',
+        courseUnitGuid: u.guid,
+        courseUnitCode: u.code,
+        courseUnitName: u.name,
+        plannedAttendance: u.sessions,
+        attendanceTaken: Math.max(0, u.sessions - 1),
+        averageAttendancePct: 87.5,
+      }))
+    const start = (pageNumber - 1) * pageSize
+    return delay({
+      items: matching.slice(start, start + pageSize),
+      totalCount: matching.length,
+      pageNumber,
+      pageSize,
+    })
+  }
+  const qs = query({
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    batchGuid: filters.batchGuid,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || undefined,
+    pageNumber,
+    pageSize,
+  })
+  const d = await apiGet<BatchAttendancePreview>(`/api/v1/attendance/reports/batch-attendance/preview?${qs}`)
+  return {
+    items: (d.items ?? []).map(r => ({
+      ...r,
+      lecturerName: r.lecturerName?.trim() || null,
+      courseUnitCode: r.courseUnitCode?.trim() || null,
+      courseUnitName: r.courseUnitName?.trim() || null,
+    })),
+    totalCount: d.totalCount ?? 0,
+    pageNumber: d.pageNumber ?? pageNumber,
+    pageSize: d.pageSize ?? pageSize,
+  }
+}
+
+/**
+ * Downloads the synchronous Batch Attendance Report Excel file.
+ */
+export function downloadBatchAttendanceExcel(filters: BatchAttendanceFilters): Promise<{ mock: boolean }> {
+  const qs = query({
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    batchGuid: filters.batchGuid,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || undefined,
+  })
+  return downloadPdf(`/api/v1/attendance/reports/batch-attendance/excel?${qs}`, 'batch-attendance-report.xlsx')
+}
+
+/**
+ * Enqueues a background Batch Attendance Report Excel export job (HTTP 202).
+ */
+export function exportBatchAttendanceReport(filters: BatchAttendanceFilters): Promise<BatchAttendanceExportJob> {
+  if (MOCK_AUTH) {
+    return delay({ jobId: 'mock-batch-att-job', reportType: 'attendance.batch-attendance-report' }, 400)
+  }
+  return apiPost<BatchAttendanceExportJob>('/api/v1/attendance/reports/batch-attendance/export', {
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    batchGuid: filters.batchGuid,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || null,
+  })
+}
+
+// ── Class Sign-In Time Report (RPT-015) ─────────────────────────────────
+
+export interface ClassSignInTimeFilters {
+  intakeGuid: string
+  term: number
+  lecturerEmployeeGuid?: string | null
+}
+
+export interface ClassSignInTimeRow {
+  courseUnitGuid: string
+  courseUnitCode: string | null
+  courseUnitName: string | null
+  roomGuid: string | null
+  roomCode: string | null
+  sessionDate: string
+  startTime: string
+  endTime: string
+  headCount: number
+  presentCount: number
+}
+
+export interface ClassSignInTimePreview {
+  items: ClassSignInTimeRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+export interface ClassSignInTimeExportJob {
+  jobId: string
+  reportType: string
+}
+
+/**
+ * Fetches paginated completed class sessions for the Class Sign-In Time Report.
+ */
+export async function getClassSignInTimePreview(
+  filters: ClassSignInTimeFilters,
+  pageNumber = 1,
+  pageSize = 15,
+): Promise<ClassSignInTimePreview> {
+  if (MOCK_AUTH) {
+    const matching = UNITS
+      .filter(u => !filters.lecturerEmployeeGuid || u.lecturer === filters.lecturerEmployeeGuid)
+      .map((u, i): ClassSignInTimeRow => ({
+        courseUnitGuid: u.guid,
+        courseUnitCode: u.code,
+        courseUnitName: u.name,
+        roomGuid: `mock-room-${i}`,
+        roomCode: `LH-0${(i % 4) + 1}`,
+        sessionDate: shift(todayYmd(), -(i + 1)),
+        startTime: '08:00:00',
+        endTime: '10:00:00',
+        headCount: 45,
+        presentCount: 40 - (i % 6),
+      }))
+    const start = (pageNumber - 1) * pageSize
+    return delay({
+      items: matching.slice(start, start + pageSize),
+      totalCount: matching.length,
+      pageNumber,
+      pageSize,
+    })
+  }
+  const qs = query({
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || undefined,
+    pageNumber,
+    pageSize,
+  })
+  const d = await apiGet<ClassSignInTimePreview>(`/api/v1/attendance/reports/class-signin-time/preview?${qs}`)
+  return {
+    items: (d.items ?? []).map(r => ({
+      ...r,
+      courseUnitCode: r.courseUnitCode?.trim() || null,
+      courseUnitName: r.courseUnitName?.trim() || null,
+      roomCode: r.roomCode?.trim() || null,
+    })),
+    totalCount: d.totalCount ?? 0,
+    pageNumber: d.pageNumber ?? pageNumber,
+    pageSize: d.pageSize ?? pageSize,
+  }
+}
+
+/**
+ * Downloads the synchronous Class Sign-In Time Report Excel file.
+ */
+export function downloadClassSignInTimeExcel(filters: ClassSignInTimeFilters): Promise<{ mock: boolean }> {
+  const qs = query({
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || undefined,
+  })
+  return downloadPdf(`/api/v1/attendance/reports/class-signin-time/excel?${qs}`, 'class-signin-time.xlsx')
+}
+
+/**
+ * Enqueues a background Class Sign-In Time Report Excel export job (HTTP 202).
+ */
+export function exportClassSignInTimeReport(filters: ClassSignInTimeFilters): Promise<ClassSignInTimeExportJob> {
+  if (MOCK_AUTH) {
+    return delay({ jobId: 'mock-signin-time-job', reportType: 'attendance.class-signin-time' }, 400)
+  }
+  return apiPost<ClassSignInTimeExportJob>('/api/v1/attendance/reports/class-signin-time/export', {
+    intakeGuid: filters.intakeGuid,
+    term: filters.term,
+    lecturerEmployeeGuid: filters.lecturerEmployeeGuid || null,
+  })
+}
+
+// ── Time-Slot Snapshot Report (RPT-017) ─────────────────────────────────
+
+export interface TimeSlotSnapshotFilters {
+  date: string       // yyyy-MM-dd
+  startTime: string  // HH:mm or HH:mm:ss (normalized to HH:mm:ss)
+  term?: number | null
+}
+
+export interface TimeSlotSnapshotRow {
+  timetableGuid: string
+  roomGuid?: string | null
+  roomCode?: string | null
+  courseUnitGuid?: string | null
+  courseUnitCode?: string | null
+  courseUnitName?: string | null
+  lecturerEmployeeGuid?: string | null
+  lecturerName?: string | null
+  batchGuid?: string | null
+  batchName?: string | null
+  term: number
+  startTime?: string | null
+  endTime?: string | null
+  totalStudents: number
+  presentCount: number
+  absentCount: number
+}
+
+export interface TimeSlotSnapshotPreview {
+  items: TimeSlotSnapshotRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+export interface TimeSlotSnapshotExportJob {
+  jobId: string
+}
+
+function normalizeHhmmss(time: string): string {
+  const trimmed = time.trim()
+  return /^\d{2}:\d{2}$/.test(trimmed) ? `${trimmed}:00` : trimmed
+}
+
+/**
+ * Fetches paginated timetable sessions scheduled at a specific date and start time.
+ * Treats backend 404 (no sessions) as an empty preview result.
+ */
+export async function getTimeSlotSnapshotPreview(
+  filters: TimeSlotSnapshotFilters,
+  pageNumber = 1,
+  pageSize = 50,
+): Promise<TimeSlotSnapshotPreview> {
+  const startTime = normalizeHhmmss(filters.startTime)
+  if (MOCK_AUTH) {
+    const matching: TimeSlotSnapshotRow[] = UNITS.slice(0, 5).map((u, i) => ({
+      timetableGuid: `mock-tt-${i}`,
+      roomCode: i === 2 ? null : `LH-0${i + 1}`,
+      courseUnitCode: u.code,
+      courseUnitName: u.name,
+      lecturerName: LECTURERS.find(l => l.value === u.lecturer)?.label ?? 'Dr. Smith',
+      batchName: BATCHES[i % BATCHES.length].code,
+      term: filters.term ?? ((i % 2) + 1),
+      startTime,
+      endTime: '10:00:00',
+      totalStudents: 45,
+      presentCount: 38 - i,
+      absentCount: 7 + i,
+    }))
+    const filtered = filters.term ? matching.filter(r => r.term === filters.term) : matching
+    const start = (pageNumber - 1) * pageSize
+    return delay({
+      items: filtered.slice(start, start + pageSize),
+      totalCount: filtered.length,
+      pageNumber,
+      pageSize,
+    })
+  }
+
+  const qs = query({
+    date: filters.date,
+    startTime,
+    term: filters.term ?? undefined,
+    pageNumber,
+    pageSize,
+  })
+  try {
+    const d = await apiGet<TimeSlotSnapshotPreview>(`/api/v1/attendance/reports/time-slot-snapshot/preview?${qs}`)
+    return {
+      items: (d.items ?? []).map(r => ({
+        ...r,
+        roomCode: r.roomCode?.trim() || null,
+        courseUnitCode: r.courseUnitCode?.trim() || null,
+        courseUnitName: r.courseUnitName?.trim() || null,
+        lecturerName: r.lecturerName?.trim() || null,
+        batchName: r.batchName?.trim() || null,
+      })),
+      totalCount: d.totalCount ?? 0,
+      pageNumber: d.pageNumber ?? pageNumber,
+      pageSize: d.pageSize ?? pageSize,
+    }
+  } catch (err) {
+    if (err instanceof AuthError && err.status === 404) {
+      return { items: [], totalCount: 0, pageNumber, pageSize }
+    }
+    throw err
+  }
+}
+
+/**
+ * Downloads the synchronous Time-Slot Snapshot Excel file.
+ * Note: documented endpoint path is /time-slot-snapshot/pdf returning .xlsx.
+ */
+export function downloadTimeSlotSnapshotExcel(filters: TimeSlotSnapshotFilters): Promise<{ mock: boolean }> {
+  const qs = query({
+    date: filters.date,
+    startTime: normalizeHhmmss(filters.startTime),
+    term: filters.term ?? undefined,
+  })
+  return downloadPdf(`/api/v1/attendance/reports/time-slot-snapshot/pdf?${qs}`, 'time-slot-snapshot.xlsx')
+}
+
+/**
+ * Enqueues a background Time-Slot Snapshot Excel export job (HTTP 202).
+ */
+export function exportTimeSlotSnapshotReport(filters: TimeSlotSnapshotFilters): Promise<TimeSlotSnapshotExportJob> {
+  const startTime = normalizeHhmmss(filters.startTime)
+  if (MOCK_AUTH) {
+    return delay({ jobId: 'mock-timeslot-snapshot-job' }, 400)
+  }
+  return apiPost<TimeSlotSnapshotExportJob>('/api/v1/attendance/reports/time-slot-snapshot/export', {
+    date: filters.date,
+    startTime,
+    term: filters.term ?? null,
+  })
 }
