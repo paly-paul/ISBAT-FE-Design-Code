@@ -11,7 +11,7 @@ import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import {
-  APPLICATION_STAGES, APP_STATUS_MAX_CAMPUSES, APP_STATUS_MAX_INTAKES, APP_STATUS_MAX_PROGRAMMES, APP_STATUS_MAX_SEARCH, NOT_ASSIGNED, STAGE_IN_PROGRESS,
+  APPLICATION_STAGES, APP_STATUS_MAX_CAMPUSES, APP_STATUS_MAX_INTAKES, APP_STATUS_MAX_PROGRAMMES, APP_STATUS_MAX_TEXT_LENGTH, NOT_ASSIGNED, STAGE_IN_PROGRESS,
   ApplicationStatusReportFilters, ApplicationStatusRow,
   exportApplicationStatusReport, getApplicationStatusPreview,
 } from '@/lib/api/admission/applicationStatusReport'
@@ -44,7 +44,6 @@ function toFilters(f: FormState): ApplicationStatusReportFilters {
     stages: f.stages.length ? f.stages.map(Number).sort((a, b) => a - b) : undefined,
     campusGuids: f.campusGuids.length ? f.campusGuids : undefined,
     programGuids: f.programGuids.length ? f.programGuids : undefined,
-    // Blank values are ignored.
     appRefNo: f.appRefNo.trim() || undefined,
     studentName: f.studentName.trim() || undefined,
   }
@@ -97,6 +96,8 @@ export default function ApplicationStatusReportPage() {
     if (f.fromDate && f.toDate && f.fromDate > f.toDate) e.toDate = 'To date can’t be before the from date'
     if (f.campusGuids.length > APP_STATUS_MAX_CAMPUSES) e.campusGuids = `Select at most ${APP_STATUS_MAX_CAMPUSES} campuses`
     if (f.programGuids.length > APP_STATUS_MAX_PROGRAMMES) e.programGuids = `Select at most ${APP_STATUS_MAX_PROGRAMMES} programmes (now ${f.programGuids.length})`
+    if (f.appRefNo.trim().length > APP_STATUS_MAX_TEXT_LENGTH) e.appRefNo = `Application reference number must be at most ${APP_STATUS_MAX_TEXT_LENGTH} characters.`
+    if (f.studentName.trim().length > APP_STATUS_MAX_TEXT_LENGTH) e.studentName = `Student name must be at most ${APP_STATUS_MAX_TEXT_LENGTH} characters.`
     setErrors(e)
     if (Object.keys(e).length) { scrollToFirstError(e); return false }
     return true
@@ -255,12 +256,30 @@ export default function ApplicationStatusReportPage() {
                 {errors.programGuids && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.programGuids}</p>}
               </div>
               <div className="fg m-0">
-                <label className="lbl" htmlFor="rpt-app-ref">App Ref No</label>
-                <input id="rpt-app-ref" className="ctrl" type="text" maxLength={APP_STATUS_MAX_SEARCH} value={form.appRefNo} onChange={e => setField('appRefNo', e.target.value)} placeholder="Any part of the number" />
+                <label className="lbl" htmlFor="app-status-ref-no">App Ref No</label>
+                <input
+                  id="app-status-ref-no"
+                  type="text"
+                  className="ctrl"
+                  maxLength={APP_STATUS_MAX_TEXT_LENGTH}
+                  placeholder="Any part of ref no."
+                  value={form.appRefNo}
+                  onChange={e => setField('appRefNo', e.target.value)}
+                />
+                {errors.appRefNo && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.appRefNo}</p>}
               </div>
               <div className="fg m-0">
-                <label className="lbl" htmlFor="rpt-student-name">Student name</label>
-                <input id="rpt-student-name" className="ctrl" type="text" maxLength={APP_STATUS_MAX_SEARCH} value={form.studentName} onChange={e => setField('studentName', e.target.value)} placeholder="Part of a name" />
+                <label className="lbl" htmlFor="app-status-student-name">Student name</label>
+                <input
+                  id="app-status-student-name"
+                  type="text"
+                  className="ctrl"
+                  maxLength={APP_STATUS_MAX_TEXT_LENGTH}
+                  placeholder="Part of student name"
+                  value={form.studentName}
+                  onChange={e => setField('studentName', e.target.value)}
+                />
+                {errors.studentName && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.studentName}</p>}
               </div>
             </div>
       </FilterPanel>

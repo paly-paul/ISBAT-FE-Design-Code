@@ -104,11 +104,30 @@ export interface ReportJob {
 // read one shape; an object, if a response still sends one, passes through.
 type RawReportJob = Partial<Omit<ReportJob, 'status'>> & {
   reportJobGuid: string
-  status: number | { value: number; name: string }
+  status?: number | string | { value: number; name: string } | null
   statusName?: string
 }
+
+const STRING_STATUS_MAP: Record<string, number> = {
+  pending: 1,
+  queued: 1,
+  processing: 2,
+  completed: 3,
+  failed: 4,
+}
+
 export function normalizeReportJob(raw: RawReportJob): ReportJob {
-  const status = typeof raw.status === 'number' ? { value: raw.status, name: raw.statusName ?? '' } : raw.status
+  let status: { value: number; name: string }
+  if (typeof raw.status === 'number') {
+    status = { value: raw.status, name: raw.statusName ?? '' }
+  } else if (typeof raw.status === 'string') {
+    const val = STRING_STATUS_MAP[raw.status.trim().toLowerCase()] ?? 1
+    status = { value: val, name: raw.statusName ?? raw.status }
+  } else if (raw.status && typeof raw.status === 'object') {
+    status = raw.status
+  } else {
+    status = { value: 1, name: raw.statusName ?? 'Queued' }
+  }
   return {
     reportJobGuid: raw.reportJobGuid,
     reportType: raw.reportType ?? '',

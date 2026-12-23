@@ -3,57 +3,52 @@ import { mockQueueReportJob, normalizeReportJob, type ReportJob } from '../finan
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
-// Follow Up Report (erp-docs/pages/admission/follow-up-report-page.md). Docs:
-// academic-service/admission/reports/get-follow-up-report-preview.md and
-// post-follow-up-report-export.md. Report jobs / Downloads are shared with the
-// other report pages (reportType FOLLOW_UP).
+// Follow Up Report (erp-docs/pages/admission/follow-up-report-page.md).
+// Docs: academic-service/admission/reports/get-follow-up-report-preview.md
+// and post-follow-up-report-export.md.
 
 export type FollowUpReportType = 'Detailed' | 'Summary'
 
-// From/To and Type are required; every multi-select is optional (empty = all).
-// Saved on Process and reused for every later page and the export.
+export const FOLLOW_UP_MAX_CAMPUSES = 50
+export const FOLLOW_UP_MAX_ADVISORS = 200
+export const FOLLOW_UP_MAX_INTAKES = 50
+export const FOLLOW_UP_MAX_PROGRAMMES = 200
+export const FOLLOW_UP_MAX_LIST_FILTER = 50
+export const FOLLOW_UP_PAGE_SIZE = 15
+
 export interface FollowUpReportFilters {
-  fromDate: string                 // yyyy-mm-dd, follow-up date
-  toDate: string                   // yyyy-mm-dd, whole day included
-  type: FollowUpReportType
-  campusGuids: string[]            // max 50
-  advisorGuids: string[]           // employeeGuid, max 200
-  intakeGuids: string[]            // max 50
-  programGuids: string[]           // max 200
-  followUpStatusGuids: string[]    // max 50
-  followUpModeGuids: string[]      // max 50
-  interestLevelGuids: string[]     // max 50
-  enquiryStatusGuids: string[]     // the enquiry's status now, max 50
+  fromDate: string               // yyyy-mm-dd, required
+  toDate: string                 // yyyy-mm-dd, required
+  type: FollowUpReportType       // Detailed | Summary, required
+  campusGuids?: string[]         // max 50
+  advisorGuids?: string[]        // max 200
+  intakeGuids?: string[]         // max 50
+  programGuids?: string[]        // max 200
+  followUpStatusGuids?: string[] // max 50
+  followUpModeGuids?: string[]   // max 50
+  interestLevelGuids?: string[]  // max 50
+  enquiryStatusGuids?: string[]  // max 50
 }
 
-export const FOLLOW_UP_REPORT_PAGE_SIZE = 15
-export const FOLLOW_UP_REPORT_MAX: Record<'campusGuids' | 'advisorGuids' | 'intakeGuids' | 'programGuids' | 'followUpStatusGuids' | 'followUpModeGuids' | 'interestLevelGuids' | 'enquiryStatusGuids', number> = {
-  campusGuids: 50,
-  advisorGuids: 200,
-  intakeGuids: 50,
-  programGuids: 200,
-  followUpStatusGuids: 50,
-  followUpModeGuids: 50,
-  interestLevelGuids: 50,
-  enquiryStatusGuids: 50,
+export interface FollowUpReportTotals {
+  followUps: number
+  students: number
 }
-
-// ── Preview ────────────────────────────────────────────────────────────────
 
 export interface FollowUpDetailedRow {
   followUpGuid: string
   followUpDate: string
   advisorGuid: string
-  advisorName: string              // "Unknown employee" when not found
+  advisorName: string
   enquiryGuid: string
   enquiryCode: string
   studentName: string
   campusGuid: string | null
   campusName: string | null
   programGuid: string | null
-  programCode: string | null
+  programCode?: string | null
   programName: string | null
-  mobileCountryCode: string | null // null for older migrated enquiries
+  mobileCountryCode: string | null
   mobile: string | null
   email: string | null
   followUpModeName: string | null
@@ -61,7 +56,7 @@ export interface FollowUpDetailedRow {
   interestLevelName: string | null
   nextFollowDate: string | null
   remarks: string | null
-  enquiryStatusName: string | null // status now, not on the follow-up day
+  enquiryStatusName: string | null
 }
 
 export interface FollowUpSummaryRow {
@@ -73,81 +68,116 @@ export interface FollowUpSummaryRow {
   students: number
 }
 
-interface PageOf<T> { items: T[]; totalCount: number; pageNumber: number; pageSize: number }
-
 export interface FollowUpReportPreview {
-  totals: { followUps: number; students: number } | null   // null when includeTotals=false
-  detailed: PageOf<FollowUpDetailedRow> | null
-  summary: PageOf<FollowUpSummaryRow> | null
+  totals: FollowUpReportTotals | null // null when includeTotals=false
+  detailed: {
+    items: FollowUpDetailedRow[]
+    totalCount: number
+    pageNumber: number
+    pageSize: number
+  } | null
+  summary: {
+    items: FollowUpSummaryRow[]
+    totalCount: number
+    pageNumber: number
+    pageSize: number
+  } | null
+  nextCursor: string | null
 }
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
+// ── Mocks (prototype mode only) ─────────────────────────────────────────────
 
-const MOCK_ADVISORS = [['mock-emp-1', 'A JOAN'], ['mock-emp-2', 'B MUKASA']] as const
-const MOCK_CAMPUSES = [['mock-campus-1', 'ISBAT University - Main Campus'], ['mock-campus-2', 'ISBAT University - City Campus']] as const
-const MOCK_NAMES = ['JOHN OKELLO', 'SARAH NALULE', 'AMINA NAKATO', 'BRIAN KAMYA', 'GRACE NAMPIJJA', 'PETER SSEMWOGERERE']
-const MOCK_DETAILED: FollowUpDetailedRow[] = Array.from({ length: 40 }, (_, i) => {
-  const day = new Date(Date.UTC(2026, 11, 20 - Math.floor(i / 3))).toISOString().slice(0, 10)
-  const [advisorGuid, advisorName] = MOCK_ADVISORS[i % 2]
-  const [campusGuid, campusName] = MOCK_CAMPUSES[Math.floor(i / 2) % 2]
+const MOCK_DETAILED_ROWS: FollowUpDetailedRow[] = Array.from({ length: 24 }, (_, i) => {
+  const day = new Date(Date.UTC(2026, 11, 20 - Math.floor(i / 2)))
   return {
     followUpGuid: `mock-fu-${i}`,
-    followUpDate: `${day}T00:00:00`,
-    advisorGuid, advisorName,
-    enquiryGuid: `mock-enq-${i % 25}`,
-    enquiryCode: `EQ20252/${11113 - (i % 25)}`,
-    studentName: MOCK_NAMES[i % MOCK_NAMES.length],
-    campusGuid, campusName,
-    programGuid: 'mock-prog-1', programCode: 'BMIT-F22', programName: 'Bachelor of Medical Imaging Technology - F22',
-    mobileCountryCode: i % 5 ? '256' : null,
+    followUpDate: `${day.toISOString().slice(0, 10)}T00:00:00`,
+    advisorGuid: i % 2 === 0 ? 'mock-emp-1' : 'mock-emp-2',
+    advisorName: i % 2 === 0 ? 'A JOAN' : 'B ROBERT',
+    enquiryGuid: `mock-enq-${i % 12}`,
+    enquiryCode: `EQ20262/${11120 - i}`,
+    studentName: ['JOHN OKELLO', 'SARAH NALULE', 'AMINA NAKATO', 'BRIAN KAMYA'][i % 4],
+    campusGuid: i % 2 === 0 ? 'mock-camp-1' : 'mock-camp-2',
+    campusName: i % 2 === 0 ? 'ISBAT University - Main Campus' : 'ISBAT University - City Campus',
+    programGuid: 'mock-prog-1',
+    programCode: 'BMIT-F22',
+    programName: 'Bachelor of Medical Imaging Technology - F22',
+    mobileCountryCode: i % 5 === 0 ? null : '256',
     mobile: `7000000${String(i).padStart(2, '0')}`,
     email: `student${i}@example.com`,
-    followUpModeName: i % 2 ? 'Phone' : 'WhatsApp',
-    followUpStatusName: i % 3 ? 'Call Back' : 'Not Answering',
-    interestLevelName: i % 4 ? 'Prospective' : null,
-    nextFollowDate: i % 3 ? `${day}T00:00:00` : null,
-    remarks: i % 2 ? 'Will visit next week' : null,
-    enquiryStatusName: 'Required Next Follow Up (RNF)',
+    followUpModeName: i % 2 === 0 ? 'Phone' : 'WhatsApp',
+    followUpStatusName: ['Call Back', 'Enrolled', 'Not Answering'][i % 3],
+    interestLevelName: i % 4 === 0 ? null : 'Prospective',
+    nextFollowDate: i % 3 === 0 ? null : '2026-12-28T00:00:00',
+    remarks: i % 3 === 0 ? null : 'Will visit next week',
+    enquiryStatusName: i % 2 === 0 ? 'Required Next Follow Up (RNF)' : 'Registered',
   }
 })
 
-function mockPreview(filters: FollowUpReportFilters, pageNumber: number, pageSize: number, includeTotals: boolean): FollowUpReportPreview {
-  const rows = MOCK_DETAILED.filter(r =>
-    r.followUpDate.slice(0, 10) >= filters.fromDate && r.followUpDate.slice(0, 10) <= filters.toDate
-    && (!filters.advisorGuids.length || filters.advisorGuids.includes(r.advisorGuid)))
-  const totals = includeTotals ? { followUps: rows.length, students: new Set(rows.map(r => r.enquiryGuid)).size } : null
-  const start = (pageNumber - 1) * pageSize
-  if (filters.type === 'Detailed') {
-    return { totals, summary: null, detailed: { items: rows.slice(start, start + pageSize), totalCount: includeTotals ? rows.length : 0, pageNumber, pageSize } }
-  }
-  const groups = new Map<string, FollowUpSummaryRow & { enquiries: Set<string> }>()
-  for (const r of rows) {
-    const key = `${r.advisorGuid}|${r.campusGuid}`
-    const g = groups.get(key) ?? { advisorGuid: r.advisorGuid, advisorName: r.advisorName, campusGuid: r.campusGuid, campusName: r.campusName, followUps: 0, students: 0, enquiries: new Set<string>() }
-    g.followUps += 1
-    g.enquiries.add(r.enquiryGuid)
-    g.students = g.enquiries.size
-    groups.set(key, g)
-  }
-  const items = [...groups.values()]
-    .map(({ enquiries: _e, ...g }) => g)
-    .sort((a, b) => a.advisorName.localeCompare(b.advisorName) || (a.campusName ?? '').localeCompare(b.campusName ?? ''))
-  return { totals, detailed: null, summary: { items: items.slice(start, start + pageSize), totalCount: items.length, pageNumber, pageSize } }
-}
+const MOCK_SUMMARY_ROWS: FollowUpSummaryRow[] = [
+  {
+    advisorGuid: 'mock-emp-1',
+    advisorName: 'A JOAN',
+    campusGuid: 'mock-camp-1',
+    campusName: 'ISBAT University - Main Campus',
+    followUps: 12,
+    students: 9,
+  },
+  {
+    advisorGuid: 'mock-emp-2',
+    advisorName: 'B ROBERT',
+    campusGuid: 'mock-camp-2',
+    campusName: 'ISBAT University - City Campus',
+    followUps: 12,
+    students: 8,
+  },
+]
 
-// ── Endpoints ──────────────────────────────────────────────────────────────
+// ── Endpoints ───────────────────────────────────────────────────────────────
 
-function appendAll(params: URLSearchParams, key: string, values: string[]) {
-  values.forEach(v => params.append(key, v))
-}
-
-// GET /admissions/reports/follow-up/preview. Page 1 with the totals; every
-// later page passes includeTotals=false. Arrays are repeated keys.
-export function getFollowUpReportPreview(filters: FollowUpReportFilters, pageNumber: number, pageSize = FOLLOW_UP_REPORT_PAGE_SIZE): Promise<FollowUpReportPreview> {
+/**
+ * Fetches one page of the Follow Up Report preview.
+ * Page 1 requests totals; pages 2+ pass includeTotals=false (page-1 totalCount
+ * and totals must be preserved by the caller).
+ */
+export function getFollowUpReportPreview(
+  filters: FollowUpReportFilters,
+  pageNumber: number,
+  pageSize = FOLLOW_UP_PAGE_SIZE,
+): Promise<FollowUpReportPreview> {
   const includeTotals = pageNumber === 1
+
   if (MOCK_AUTH) {
-    return new Promise(resolve => setTimeout(() => resolve(mockPreview(filters, pageNumber, pageSize, includeTotals)), 600))
+    if (filters.type === 'Summary') {
+      const start = (pageNumber - 1) * pageSize
+      return Promise.resolve({
+        totals: includeTotals ? { followUps: 24, students: 12 } : null,
+        detailed: null,
+        summary: {
+          items: MOCK_SUMMARY_ROWS.slice(start, start + pageSize),
+          totalCount: MOCK_SUMMARY_ROWS.length,
+          pageNumber,
+          pageSize,
+        },
+        nextCursor: null,
+      })
+    }
+    const matching = MOCK_DETAILED_ROWS.filter(r =>
+      r.followUpDate.slice(0, 10) >= filters.fromDate && r.followUpDate.slice(0, 10) <= filters.toDate)
+    const start = (pageNumber - 1) * pageSize
+    return Promise.resolve({
+      totals: includeTotals ? { followUps: matching.length, students: Math.min(matching.length, 12) } : null,
+      detailed: {
+        items: matching.slice(start, start + pageSize),
+        totalCount: includeTotals ? matching.length : 0,
+        pageNumber,
+        pageSize,
+      },
+      summary: null,
+      nextCursor: null,
+    })
   }
+
   const params = new URLSearchParams({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
@@ -156,37 +186,46 @@ export function getFollowUpReportPreview(filters: FollowUpReportFilters, pageNum
     pageSize: String(pageSize),
   })
   if (!includeTotals) params.set('includeTotals', 'false')
-  appendAll(params, 'campusGuids', filters.campusGuids)
-  appendAll(params, 'advisorGuids', filters.advisorGuids)
-  appendAll(params, 'intakeGuids', filters.intakeGuids)
-  appendAll(params, 'programGuids', filters.programGuids)
-  appendAll(params, 'followUpStatusGuids', filters.followUpStatusGuids)
-  appendAll(params, 'followUpModeGuids', filters.followUpModeGuids)
-  appendAll(params, 'interestLevelGuids', filters.interestLevelGuids)
-  appendAll(params, 'enquiryStatusGuids', filters.enquiryStatusGuids)
+
+  filters.campusGuids?.forEach(g => params.append('campusGuids', g))
+  filters.advisorGuids?.forEach(g => params.append('advisorGuids', g))
+  filters.intakeGuids?.forEach(g => params.append('intakeGuids', g))
+  filters.programGuids?.forEach(g => params.append('programGuids', g))
+  filters.followUpStatusGuids?.forEach(g => params.append('followUpStatusGuids', g))
+  filters.followUpModeGuids?.forEach(g => params.append('followUpModeGuids', g))
+  filters.interestLevelGuids?.forEach(g => params.append('interestLevelGuids', g))
+  filters.enquiryStatusGuids?.forEach(g => params.append('enquiryStatusGuids', g))
+
   return apiGet<FollowUpReportPreview>(`/api/v1/admissions/reports/follow-up/preview?${params.toString()}`)
 }
 
-// POST /admissions/reports/follow-up/export (202). Same filters as the
-// preview, as JSON with each multi-select as an array (null when empty).
-export function exportFollowUpReport(filters: FollowUpReportFilters): Promise<{ job: ReportJob; message: string | null }> {
+/**
+ * Starts background Excel export for the Follow Up Report using the saved Process filters.
+ */
+export function exportFollowUpReport(
+  filters: FollowUpReportFilters,
+): Promise<{ job: ReportJob; message: string | null }> {
   if (MOCK_AUTH) {
-    return Promise.resolve({ job: mockQueueReportJob('FOLLOW_UP', 'Follow Up Report'), message: 'Export started. You will be notified when it is ready to download.' })
+    return Promise.resolve({
+      job: mockQueueReportJob('FOLLOW_UP', 'Follow Up Report'),
+      message: 'Export started. You will be notified when it is ready to download.',
+    })
   }
-  const arr = (v: string[]) => (v.length ? v : null)
+
   const body = {
     fromDate: filters.fromDate,
     toDate: filters.toDate,
-    campusGuids: arr(filters.campusGuids),
-    advisorGuids: arr(filters.advisorGuids),
-    intakeGuids: arr(filters.intakeGuids),
-    programGuids: arr(filters.programGuids),
-    followUpStatusGuids: arr(filters.followUpStatusGuids),
-    followUpModeGuids: arr(filters.followUpModeGuids),
-    interestLevelGuids: arr(filters.interestLevelGuids),
-    enquiryStatusGuids: arr(filters.enquiryStatusGuids),
+    campusGuids: filters.campusGuids?.length ? filters.campusGuids : null,
+    advisorGuids: filters.advisorGuids?.length ? filters.advisorGuids : null,
+    intakeGuids: filters.intakeGuids?.length ? filters.intakeGuids : null,
+    programGuids: filters.programGuids?.length ? filters.programGuids : null,
+    followUpStatusGuids: filters.followUpStatusGuids?.length ? filters.followUpStatusGuids : null,
+    followUpModeGuids: filters.followUpModeGuids?.length ? filters.followUpModeGuids : null,
+    interestLevelGuids: filters.interestLevelGuids?.length ? filters.interestLevelGuids : null,
+    enquiryStatusGuids: filters.enquiryStatusGuids?.length ? filters.enquiryStatusGuids : null,
     type: filters.type,
   }
+
   return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/admissions/reports/follow-up/export', body)
     .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
 }

@@ -32,15 +32,17 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // `permissionPath`: read the export permission of this menu route instead of
 // the current one — for a page that isn't in the menu itself (e.g. the
 // Advance Utilization statement uses the list page's permission).
-export function ReportExportControls({ startExport, resetKey, mockFileName, hideWithoutPermission = false, permissionPath, className }: {
+export function ReportExportControls({ startExport, resetKey, mockFileName, hideWithoutPermission = false, canExportOverride, permissionPath, className }: {
   startExport: () => Promise<{ job: ReportJob; message: string | null }>
   resetKey: number
   mockFileName: string
   hideWithoutPermission?: boolean
+  canExportOverride?: boolean
   permissionPath?: string
   className?: string
 }) {
   const permissions = usePagePermissions(permissionPath)
+  const hasExportPerm = canExportOverride !== undefined ? canExportOverride : Boolean(permissions.export)
   const queryClient = useQueryClient()
   const jobsQuery = useQuery({ queryKey: REPORT_JOBS_KEY, queryFn: () => getReportJobs(1, 15) })
   const [jobGuid, setJobGuid] = useState<string | null>(null)
@@ -126,7 +128,7 @@ export function ReportExportControls({ startExport, resetKey, mockFileName, hide
     }
   }
 
-  if (hideWithoutPermission && !permissions.export) return null
+  if (hideWithoutPermission && !hasExportPerm) return null
 
   return (
     <div className={`rpt-export ${className ?? ''}`.trim()}>
@@ -146,7 +148,18 @@ export function ReportExportControls({ startExport, resetKey, mockFileName, hide
           <i className={`lni ${downloading ? 'lni-spinner-arrow spin' : 'lni-download'}`} aria-hidden="true" /> Download Excel
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => guard('export', runExport, 'this report')}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => {
+            if (canExportOverride !== undefined) {
+              if (canExportOverride) void runExport()
+              else showError('You do not have permission to export this report.')
+            } else {
+              guard('export', runExport, 'this report')
+            }
+          }}
+        >
           <i className={`lni ${phase === 'failed' ? 'lni-reload' : 'lni-download'}`} aria-hidden="true" /> {phase === 'failed' ? 'Try again' : 'Export to Excel'}
         </button>
       )}
