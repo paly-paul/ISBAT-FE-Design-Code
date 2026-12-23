@@ -198,7 +198,7 @@ function LearningModeContent() {
                 <FieldError msg={errors.document} />
               </div>
               <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}>Cancel</button>
                 {permissions.submit && (
                   <button className="btn btn-primary" disabled={isPending || applyChange.isPending} onClick={handleSubmit}>
                     <i className="lni lni-telegram-original"></i> {applyChange.isPending ? 'Submitting…' : 'Submit for Approval'}

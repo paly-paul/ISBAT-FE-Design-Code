@@ -130,6 +130,9 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
   const paginatedDropouts = dropoutPage?.items ?? []
   const totalCount = dropoutPage?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage))
+  // A rejoin takes the student off this list: when that empties the last
+  // page, step back to the new last one instead of showing an empty page.
+  useEffect(() => { if (dropoutPage && !listRefetching && page > totalPages) setPage(totalPages) }, [dropoutPage, listRefetching, page, totalPages])
   // Dropdown matches come from the same server search as the table. Until the
   // debounce settles and the request lands, the rows on screen belong to the
   // previous term, so the dropdown shows "Searching…" instead.

@@ -70,11 +70,14 @@ interface FormState {
   sponsorCategoryGuid: string
   payTypes: string[]         // MultiSelect values; sent as numbers
   showCancelled: boolean
+  otherPaymentsOnly: boolean
+  reportType: 1 | 2          // 1 Detailed, 2 Summary
 }
 const EMPTY_FORM: FormState = {
   fromDate: '', toDate: '', intakeGuid: '', applicationGuid: '', receiptBookCategory: '', receiptBookGuids: [], ledgerGuids: [], otherLedgerGuids: [],
   // Show cancelled starts ticked; the cashier can untick it.
   campusGuid: '', programGuid: '', semesterGuids: [], batchGuids: [], sponsorCategoryGuid: '', payTypes: [], showCancelled: true,
+  otherPaymentsOnly: false, reportType: 1,
 }
 
 // The student picker's search runs from 2 characters (vetted-registered-search
@@ -103,6 +106,9 @@ function toFilters(f: FormState): TransactionReportFilters {
     // Sent on the step 2 preview and the export when ticked; the API layer
     // leaves it off the infinite-scroll page calls.
     showCancelled: f.showCancelled || undefined,
+    otherPaymentsOnly: f.otherPaymentsOnly || undefined,
+    // Export only; the preview doesn't take it.
+    reportType: f.reportType,
   }
 }
 
@@ -156,10 +162,16 @@ export default function TransactionReportPage() {
     .map(l => ({ value: l.ledgerOthersGuid, label: l.ledgerCode ? `${l.ledgerCode} - ${l.ledgerName}` : l.ledgerName })), [otherLedgersQuery.data])
   // One Ledgers field with two groups; values carry a prefix so the pick can
   // be split back into ledgerGuids and otherLedgerGuids.
+  // Other payments only: the fee ledgers group is left out (the API refuses
+  // fee ledgers with it).
   const groupedLedgerOptions = useMemo(() => [
-    ...ledgerOptions.map(o => ({ value: FEE_PREFIX + o.value, label: o.label, group: 'Fee ledgers' })),
+    ...(form.otherPaymentsOnly ? [] : ledgerOptions.map(o => ({ value: FEE_PREFIX + o.value, label: o.label, group: 'Fee ledgers' }))),
     ...otherLedgerOptions.map(o => ({ value: OTHER_PREFIX + o.value, label: o.label, group: 'Other ledgers' })),
-  ], [ledgerOptions, otherLedgerOptions])
+  ], [ledgerOptions, otherLedgerOptions, form.otherPaymentsOnly])
+  function pickOtherPaymentsOnly(on: boolean) {
+    setForm(prev => ({ ...prev, otherPaymentsOnly: on, ledgerGuids: on ? [] : prev.ledgerGuids }))
+    setErrors(prev => ({ ...prev, ledgerGuids: '' }))
+  }
   const groupedLedgerValue = [...form.ledgerGuids.map(g => FEE_PREFIX + g), ...form.otherLedgerGuids.map(g => OTHER_PREFIX + g)]
   function pickLedgers(vals: string[]) {
     setForm(prev => ({
@@ -267,6 +279,8 @@ export default function TransactionReportPage() {
     queryFn: ({ pageParam }) => getTransactionReportPreview(saved as TransactionReportFilters, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last, all) => {
+      // Summary shows summary.byLedger from page 1: no further page calls.
+      if (saved?.reportType === 2) return undefined
       const loaded = all.reduce((n, p) => n + p.rows.items.length, 0)
       return loaded < last.rows.totalCount && last.rows.items.length > 0 ? all.length + 1 : undefined
     },
@@ -275,6 +289,7 @@ export default function TransactionReportPage() {
   })
 
   const pages = preview.data?.pages ?? []
+  const isSummaryType = saved?.reportType === 2
   const rows: TransactionReportRow[] = useMemo(() => pages.flatMap(p => p.rows.items), [pages])
   // Summary comes from the page-1 response only and stays while scrolling.
   const summary = pages[0]?.summary ?? null
@@ -458,6 +473,20 @@ export default function TransactionReportPage() {
                   </p>
                 )}
               </div>
+              <div className="fg m-0" style={{ alignSelf: 'end' }}>
+                <label className="flex items-center gap-[7px] cursor-pointer" style={{ fontSize: 13 }}>
+                  <input type="checkbox" checked={form.otherPaymentsOnly} onChange={e => pickOtherPaymentsOnly(e.target.checked)} />
+                  <span>Other payments only</span>
+                </label>
+              </div>
+              <div className="fg m-0">
+                <label className="lbl">Report type</label>
+                <div className="tgl-group" role="radiogroup" aria-label="Report type">
+                  {([[1, 'Detailed'], [2, 'Summary']] as const).map(([v, l]) => (
+                    <button key={v} type="button" role="radio" aria-checked={form.reportType === v} className={`tgl-btn${form.reportType === v ? ' tgl-active' : ''}`} onClick={() => setField('reportType', v)}>{l}</button>
+                  ))}
+                </div>
+              </div>
             </div>
       </FilterPanel>
 
@@ -519,6 +548,34 @@ export default function TransactionReportPage() {
               />
             </div>
 
+            {isSummaryType ? (
+              // Summary report type: totals by ledger and currency from page 1,
+              // shown as returned (currencies never added together).
+              <ScrollTable className="rpt-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ledger</th><th>Currency</th><th className="num">Rows</th><th className="num">Gross</th><th className="num">Discount</th>
+                      <th className="num">Refunded</th><th className="num">Net</th><th className="num">Settled from advance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(summary?.byLedger ?? []).map((l, i) => (
+                      <tr key={`${l.ledgerGuid ?? ''}-${l.ledgerCode ?? ''}-${l.ledgerName ?? ''}-${l.currencyCode}-${i}`}>
+                        <td>{l.ledgerCode ? `${l.ledgerCode} - ${l.ledgerName ?? ''}` : dash(l.ledgerName)}</td>
+                        <td>{l.currencyCode}</td>
+                        <td className="num">{fmtReportCount(l.rowCount)}</td>
+                        <td className="num">{fmtReportAmount(l.gross)}</td>
+                        <td className="num">{fmtReportAmount(l.discount)}</td>
+                        <td className="num">{fmtSigned(l.refunded)}</td>
+                        <td className="num">{fmtSigned(l.net)}</td>
+                        <td className="num">{fmtReportAmount(l.settledFromAdvance)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+            ) : (
             <ScrollTable className="rpt-scroll">
               <table>
                 <thead>
@@ -589,6 +646,7 @@ export default function TransactionReportPage() {
                 </tbody>
               </table>
             </ScrollTable>
+            )}
 
             {/* Pinned summary from page 1. One line per currency, never added
                 across currencies; receipt/student counts aren't summed either. */}

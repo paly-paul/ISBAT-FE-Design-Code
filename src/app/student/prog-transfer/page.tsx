@@ -6,7 +6,7 @@ import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { StudentDto, StudentDetailDto, normalizeStudentDetail } from '@/lib/api/student/student'
@@ -96,7 +96,7 @@ function ProgTransferContent() {
     if (!student && studentGuidParam && detail) setStudent(normalizeStudentDetail(detail, studentGuidParam))
   }, [student, studentGuidParam, detail])
   const { data: transferDetail } = useProgramTransferDetail(student?.studentGuid ?? null)
-  const { data: history = [] } = useProgramTransferHistory(student?.studentGuid ?? null)
+  const { data: history = [], isLoading: historyLoading, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useProgramTransferHistory(student?.studentGuid ?? null)
   const postProgramTransfer = usePostProgramTransfer()
 
   const { data: programmes = [] } = useProgramDropdown(undefined, !!student)
@@ -221,7 +221,7 @@ function ProgTransferContent() {
                 <div className="fg"><label className="lbl">Discount</label><input className="ctrl" readOnly value={formatDiscount(transferDetail, detail)} /></div>
                 <div className="fg"><label className="lbl">Remarks</label><textarea className="ctrl" rows={3} maxLength={100} placeholder="Reason for programme transfer… (max 100 chars)" value={remarks} onChange={e => setRemarks(e.target.value)} /></div>
                 <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-                  <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                  <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}>Cancel</button>
                   <button className="btn btn-primary" disabled={!targetProg || !targetSemester || !targetBatch || !targetFeeStructure || !permissions.execute} onClick={() => setConfirmOpen(true)}><i className="lni lni-checkmark"></i> Execute Transfer</button>
                 </div>
               </div>
@@ -237,7 +237,11 @@ function ProgTransferContent() {
                       </tr>
                     </thead>
                     <tbody>
-                      {history.length === 0
+                      {historyLoading
+                        ? <tr><td colSpan={6} style={{ textAlign: 'center', padding: 16, color: 'var(--g400)', fontSize: 12.5 }}>Loading transfer history…</td></tr>
+                        : historyError
+                        ? <TableErrorState colSpan={6} title="Couldn't load transfer history" error={historyErrorObj} onRetry={() => refetchHistory()} />
+                        : history.length === 0
                         ? <EmptyState colSpan={6} title="No transfers on record" subtitle="This student hasn't been moved between programmes yet." />
                         : history.map(r => (
                           <tr key={r.programTransferId}>

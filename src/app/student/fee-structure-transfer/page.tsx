@@ -6,9 +6,8 @@ import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { Pagination } from '@/components/Pagination'
-import { ActionMenu } from '@/components/ActionMenu'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { StudentDto, normalizeStudentDetail } from '@/lib/api/student/student'
@@ -56,13 +55,16 @@ function FeeStructureTransferContent() {
   const [applyPrevious, setApplyPrevious] = useState(false)
   const [remarks, setRemarks] = useState('')
   const [showSuccess, setShowSuccess] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   
   const [page, setPage] = useState(1)
   const itemsPerPage = 10
   
   // Queries
   const { data: ctx, isFetching: loadingCtx } = useFeeTransferContext(student?.studentGuid || null, !!student)
-  const { data: history = [], isFetching: loadingHistory } = useFeeTransferHistory(student?.studentGuid || null, !!student)
+  const { data: history = [], isFetching: loadingHistory, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useFeeTransferHistory(student?.studentGuid || null, !!student)
+  // Back to page 1 whenever another student is loaded.
+  useEffect(() => { setPage(1) }, [student?.studentGuid])
   const executeTransfer = useExecuteFeeTransfer()
 
   // Target fee structures from API
@@ -109,12 +111,14 @@ function FeeStructureTransferContent() {
       }
     }, {
       onSuccess: () => {
+        setConfirmOpen(false)
         setShowSuccess(true)
         setTargetFeeStructure('')
         setApplyPrevious(false)
         setRemarks('')
       },
       onError: (err: any) => {
+        setConfirmOpen(false)
         setResult({ ok: false, title: "Couldn't Transfer Fee Structure", msg: err.message || 'Transfer failed' })
       }
     })
@@ -148,7 +152,7 @@ function FeeStructureTransferContent() {
                 { label: 'Name', value: ctx?.studentName || student.studentName },
                 { label: 'Student Number', value: ctx?.studentRegNo || student.studentNum || student.studentRegNo || '—' },
                 { label: 'Programme', value: ctx?.programName || student.programName || '—' },
-                { label: 'Campus', value: ctx?.campusName || 'ISBAT University - Main Campus' },
+                { label: 'Campus', value: ctx?.campusName || '—' },
                 { label: 'Semester', value: ctx?.semesterName || student.semesterName || '—' },
                 { label: 'Batch', value: ctx?.batchName || student.batchCode || '—', accent: true },
                 { label: 'Intake', value: ctx?.intakeName || '—' },
@@ -188,11 +192,11 @@ function FeeStructureTransferContent() {
               </div>
               <div className="flex gap-2" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
                 {permissions.execute && (
-                  <button className="btn btn-primary" disabled={!canExecute} onClick={handleSubmit}>
+                  <button className="btn btn-primary" disabled={!canExecute} onClick={() => setConfirmOpen(true)}>
                     {executeTransfer.isPending ? <i className="lni lni-spinner lni-spin"></i> : <i className="lni lni-checkmark"></i>} Submit
                   </button>
                 )}
-                <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}>Cancel</button>
               </div>
             </div>
 
@@ -207,7 +211,6 @@ function FeeStructureTransferContent() {
                 <table>
                   <thead>
                     <tr>
-                      <th style={{ width: 40 }}></th>
                       <th>Transfer Code</th>
                       <th>Transfer Date</th>
                       <th>Old Fee</th>
@@ -215,16 +218,13 @@ function FeeStructureTransferContent() {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginatedHistory.length === 0 ? (
-                      <EmptyState colSpan={5} title="No transfers found" subtitle="This student has no fee structure transfer history." />
+                    {historyError ? (
+                      <TableErrorState colSpan={4} title="Couldn't load transfer history" error={historyErrorObj} onRetry={() => refetchHistory()} />
+                    ) : paginatedHistory.length === 0 ? (
+                      <EmptyState colSpan={4} title="No transfers found" subtitle="This student has no fee structure transfer history." />
                     ) : (
                       paginatedHistory.map(r => (
                         <tr key={r.feeTransferGuid}>
-                          <td>
-                            <ActionMenu>
-                              <button className="btn btn-neu btn-sm" onClick={() => alert('View action triggered')}><i className="lni lni-eye"></i> View</button>
-                            </ActionMenu>
-                          </td>
                           <td className="font-mono text-blue">{r.transferCode}</td>
                           <td>{new Date(r.transferDate).toLocaleDateString('en-GB')}</td>
                           <td>{r.oldFeeDesc || r.oldFeeCode || '—'}</td>
@@ -235,7 +235,7 @@ function FeeStructureTransferContent() {
                   </tbody>
                 </table>
               </ScrollTable>
-              {history.length > 0 && (
+              {!historyError && history.length > 0 && (
                 <div style={{ padding: '0 16px 16px' }}>
                   <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel="entries" onPageChange={setPage} />
                 </div>
@@ -244,6 +244,30 @@ function FeeStructureTransferContent() {
           </>
         )}
       </div>
+      {confirmOpen && student && (
+        <div className="modal-overlay open">
+          <div className="modal modal-md">
+            <div className="modal-hdr"><div className="modal-title"><i className="lni lni-warning" style={{ color: 'var(--amber)' }}></i> Confirm Fee Structure Transfer</div><button className="modal-close" onClick={() => setConfirmOpen(false)} disabled={executeTransfer.isPending}>✕</button></div>
+            <div>
+              {applyPrevious && (
+                <div className="warn-box" style={{ marginBottom: 16 }}><i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 16, flexShrink: 0 }}></i><div><strong>Previous semesters will change too.</strong> The new fee structure will also be applied to this student&apos;s earlier semesters.</div></div>
+              )}
+              <div style={{ fontSize: 13, color: 'var(--g700)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 12 }}><span style={{ fontWeight: 600, width: 160, color: 'var(--g500)' }}>Student</span><span>{ctx?.studentName || student.studentName}</span></div>
+                <div style={{ display: 'flex', gap: 12 }}><span style={{ fontWeight: 600, width: 160, color: 'var(--g500)' }}>From fee structure</span><span>{ctx?.currentFeeDesc || '—'}</span></div>
+                <div style={{ display: 'flex', gap: 12 }}><span style={{ fontWeight: 600, width: 160, color: 'var(--g500)' }}>To fee structure</span><span style={{ color: 'var(--b700)', fontWeight: 700 }}>{feeStructures.find(f => f.value === targetFeeStructure)?.label ?? '—'}</span></div>
+                <div style={{ display: 'flex', gap: 12 }}><span style={{ fontWeight: 600, width: 160, color: 'var(--g500)' }}>Previous semesters</span><span>{applyPrevious ? 'Also changed' : 'Not changed'}</span></div>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-neu" onClick={() => setConfirmOpen(false)} disabled={executeTransfer.isPending}>Cancel</button>
+              <button className="btn btn-primary" onClick={handleSubmit} disabled={!canExecute || !permissions.execute}>
+                <i className="lni lni-checkmark"></i> {executeTransfer.isPending ? 'Executing…' : 'Confirm & Execute'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showSuccess && (
         <div className="modal-overlay open" style={{ zIndex: 9999 }}>
           <div className="modal" style={{ maxWidth: 400 }}>

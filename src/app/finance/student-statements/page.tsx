@@ -10,7 +10,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ViewPaymentReceiptModal } from '@/components/modals/finance/ViewPaymentReceiptModal'
-import { useStudentStatementSearch, useStudentStatement, useStudentFeeSummary } from '@/hooks/student/useStudentStatement'
+import { useStudentStatementSearch, useStudentStatement } from '@/hooks/student/useStudentStatement'
 import { getStudentStatementPdfUrl, type StudentStatementPaymentDto } from '@/lib/api/student/studentStatement'
 import { PAYMENT_CATEGORY_LABELS, type PaymentHistoryListEntry } from '@/lib/api/finance/paymentConsole'
 import { useExchangeRatesByDate, useExchangeRatesByDates, type ExchangeRate } from '@/hooks/finance/useExchangeRates'
@@ -76,7 +76,7 @@ function roundMoney(amount?: number | null) {
   return Math.round((amount ?? 0) * 100) / 100
 }
 
-// The fee clearance figures, kept apart per currency as fee-summary sends them.
+// The fee clearance figures, kept apart per currency.
 const SUMMARY_CURRENCIES = ['UGX', 'USD'] as const
 type CurrencyPair = Record<(typeof SUMMARY_CURRENCIES)[number], number>
 function currencyPair(totals: { currency: string; total: number }[]): CurrencyPair {
@@ -259,16 +259,12 @@ export default function StudentStatementPage() {
     paymentHistory.length > 0,
   )
 
-  // Summary totals, each a UGX + USD pair with no conversion. Paid comes from
-  // fee-summary (the statement rows stand in until it loads). Pending and
-  // future come from the statement rows: fee-summary's toBePaid* counts future
-  // payments and leaves out NCHE / Guild dues (seen 2026-11-25), so it would
-  // report fees not yet due as pending.
-  const { data: feeSummary } = useStudentFeeSummary(selectedGuid)
-
-  const paidBy: CurrencyPair = feeSummary
-    ? { UGX: feeSummary.totalAmountPaidUgx, USD: feeSummary.totalAmountPaidUsd }
-    : currencyPair(sumByCurrency(paymentHistory, 'amount'))
+  // Summary totals, each a UGX + USD pair with no conversion, all summed from
+  // the statement rows so they match the tables and the "N recorded payments"
+  // count. Not fee-summary: its totalAmountPaid* leaves out the Application Fee
+  // (seen 2026-12-23), and its toBePaid* counts future payments and leaves out
+  // NCHE / Guild dues (seen 2026-11-25).
+  const paidBy = currencyPair(sumByCurrency(paymentHistory, 'amount'))
   const outstandingTotals = sumByCurrency(outstandingItems, 'outstanding')
   const rawPending = currencyPair(outstandingTotals)
   const pendingBy: CurrencyPair = { UGX: roundMoney(rawPending.UGX), USD: roundMoney(rawPending.USD) }
@@ -932,7 +928,7 @@ export default function StudentStatementPage() {
                 <>
                   <div className="ss-overview">
                     {/* Fee clearance: donut of paid vs pending, beside the two
-                        figures. No total — fee-summary sends no billed amount, and
+                        figures. No total — the statement has no billed amount, and
                         payments don't land in the currency they were billed in
                         (UGX paid against USD tuition), so paid + pending per
                         currency isn't anything a student was billed. */}
@@ -940,7 +936,7 @@ export default function StudentStatementPage() {
                       const R = 40
                       const C = 2 * Math.PI * R
                       const segs = [
-                        // Paid is fee-summary's totalAmountPaid*; pending and future are the statement rows.
+                        // Paid, pending and future are all summed from the statement rows.
                         // `value` is the UGX-weighed share for the arcs; `by` is what's shown.
                         { key: 'paid', label: 'Amount Paid', short: 'Paid', sub: `${paymentHistory.length} recorded ${paymentHistory.length === 1 ? 'payment' : 'payments'}`, value: totalPaid, by: paidBy, color: 'var(--green)' },
                         { key: 'outstanding', label: 'Pending Fee', short: 'Pending', sub: !balanceCleared ? `${outstandingItems.length} pending ${outstandingItems.length === 1 ? 'due' : 'dues'}` : 'Nothing overdue', value: currentOutstanding, by: pendingBy, color: 'var(--red)' },

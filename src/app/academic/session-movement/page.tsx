@@ -28,6 +28,7 @@ import {
   BulkMovementStatusDto,
 } from '@/hooks/academic/useSessionManagement'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Redesigned per the legacy ISMS "Session Management" screen (2026-09-05),
 // then wired to the real session-management/*.md endpoints (repo root,
@@ -366,7 +367,9 @@ export default function SessionMovementPage() {
           <div>
             <div className="pg-title">Session Movement</div>
             <div className="pg-sub">Move eligible students to the next semester, one session at a time or in bulk for the whole intake</div>
-          </div>        </div>
+          </div>
+          <PageHelpButton />
+        </div>
 
         <div className="card mb-[18px]">
           <div className="card-hdr">

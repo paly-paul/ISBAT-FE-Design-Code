@@ -28,14 +28,19 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 //
 // `hideWithoutPermission`: for pages whose doc says to hide the button
 // rather than explain on click (e.g. the Transaction Report).
-export function ReportExportControls({ startExport, resetKey, mockFileName, hideWithoutPermission = false, className }: {
+//
+// `permissionPath`: read the export permission of this menu route instead of
+// the current one — for a page that isn't in the menu itself (e.g. the
+// Advance Utilization statement uses the list page's permission).
+export function ReportExportControls({ startExport, resetKey, mockFileName, hideWithoutPermission = false, permissionPath, className }: {
   startExport: () => Promise<{ job: ReportJob; message: string | null }>
   resetKey: number
   mockFileName: string
   hideWithoutPermission?: boolean
+  permissionPath?: string
   className?: string
 }) {
-  const permissions = usePagePermissions()
+  const permissions = usePagePermissions(permissionPath)
   const queryClient = useQueryClient()
   const jobsQuery = useQuery({ queryKey: REPORT_JOBS_KEY, queryFn: () => getReportJobs(1, 15) })
   const [jobGuid, setJobGuid] = useState<string | null>(null)

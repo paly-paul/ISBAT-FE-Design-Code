@@ -6,7 +6,7 @@ import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { StudentDto, normalizeStudentDetail } from '@/lib/api/student/student'
@@ -75,7 +75,7 @@ function BatchTransferContent() {
   // just has no eligible batches" — a real backend failure misreported as a
   // normal empty state — so it's shown to the cashier instead.
   const { data: eligibleBatches = [], isLoading: eligibleLoading, isError: eligibleError, error: eligibleErrorObj } = useEligibleBatches(student?.studentGuid ?? null, !!student)
-  const { data: history = [], isLoading: historyLoading } = useBatchTransferHistory(student?.studentGuid ?? null, !!student)
+  const { data: history = [], isLoading: historyLoading, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useBatchTransferHistory(student?.studentGuid ?? null, !!student)
   const executeBatchTransfer = useExecuteBatchTransfer()
 
   // Seed the Target Batch dropdown once eligible batches arrive.
@@ -266,7 +266,7 @@ function BatchTransferContent() {
                   </div>
                   */}
                   <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-                    <button className="btn btn-neu" onClick={handleClear}>Cancel</button>
+                    <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}>Cancel</button>
                     <button className="btn btn-primary" disabled={!canExecute || !permissions.execute} onClick={openConfirm}>
                       <i className="lni lni-checkmark"></i> Execute Transfer
                     </button>
@@ -282,6 +282,8 @@ function BatchTransferContent() {
                       <tbody>
                         {historyLoading ? (
                           <tr><td colSpan={4} style={{ textAlign: 'center', padding: 16, color: 'var(--g400)', fontSize: 12.5 }}>Loading transfer history…</td></tr>
+                        ) : historyError ? (
+                          <TableErrorState colSpan={4} title="Couldn't load transfer history" error={historyErrorObj} onRetry={() => refetchHistory()} />
                         ) : history.length === 0 ? (
                           <EmptyState colSpan={4} title="No transfers on record" subtitle="This student hasn't been moved between batches yet." />
                         ) : (

@@ -1,0 +1,58 @@
+{
+  "url": "/academic/session-movement",
+  "purpose": [
+    "Session Movement advances student cohorts from one semester to the next. Each session represents a specific programme at a specific semester in a specific academic intake.",
+    "Staff can move sessions one at a time or run a bulk move for all eligible sessions in the current intake at once."
+  ],
+  "features": [
+    {
+      "title": "Session list",
+      "description": "Shows all sessions for the selected intake, filterable by campus. Each row shows the programme, semester, intake, scheduling status (CW1, MID, MOK, CW2, UE) and whether the session has already been moved.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Check movement status",
+      "description": "Before moving a session, staff can check whether it is eligible and see the reason if it is not.",
+      "steps": [
+        "Click Check Status on a session row.",
+        "Review the status result."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Move single session",
+      "description": "Advance one session to the next semester.",
+      "steps": [
+        "Click Move on the session row.",
+        "Confirm the action."
+      ],
+      "validations": [
+        "The session must not have already been moved: \"Session movement has already been completed for this session.\"",
+        "The session must belong to the current academic intake: \"Session movement is not possible — session belongs to a different intake.\"",
+        "The session must not be at the final semester of the programme: \"Session movement is not possible — this is the final semester of the programme.\"",
+        "At least one student must be linked to the session's batches: \"Session movement is not possible — no students are linked to this session.\"",
+        "Assessment results must be published for this semester: \"Session movement is not possible — results have not been published for this semester.\""
+      ]
+    },
+    {
+      "title": "Bulk move all sessions",
+      "description": "Move all eligible sessions in the selected intake in a single operation. A summary shows how many sessions were moved, skipped or failed.",
+      "steps": [
+        "Select the intake.",
+        "Click Move All and confirm.",
+        "Review the summary of moved, skipped and failed sessions."
+      ],
+      "validations": [
+        "The intake must exist.",
+        "A bulk movement cannot be started if one is already in progress for the same intake: \"A bulk session movement is already in progress for this intake. Please wait for it to complete before starting another.\""
+      ]
+    }
+  ],
+  "constraints": [
+    "Only sessions belonging to the current academic intake can be moved. Sessions from past intakes are visible in the list but the move action is blocked.",
+    "A session can only be moved once. The Move button is disabled for sessions already marked as moved.",
+    "Bulk move skips sessions at their final semester rather than failing them — these appear in the skipped count.",
+    "Assessment results must be published in the Assessment module before any session in that intake can be moved."
+  ]
+}

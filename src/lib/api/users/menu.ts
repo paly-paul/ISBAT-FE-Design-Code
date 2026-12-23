@@ -199,6 +199,7 @@ const mockMenu: MenuNode[] = [
     section('Records', [
       leaf('All Applicants', 'users', '/admission/applicants'),
       leaf('Paid Students', 'wallet', '/admission/paid-students'),
+      leaf('Application Status', 'search-alt', '/admission/application-status'),
     ]),
   ]),
   module_('Employee', 'briefcase', [
@@ -287,9 +288,17 @@ const mockMenu: MenuNode[] = [
       leaf('Discount Report', 'tag', '/finance/reports/discount'),
       leaf('Transaction Report', 'list', '/finance/reports/transaction'),
       leaf('Outstanding Report', 'alarm-clock', '/finance/reports/outstanding'),
+      leaf('Student Payment Percentage', 'bar-chart', '/finance/reports/payment-percentage'),
+      leaf('Advance Utilization Report', 'bar-chart', '/finance/reports/advance-utilization'),
+      leaf('Exchange Rate History', 'bar-chart', '/finance/reports/exchange-rate-history'),
+      leaf('Guild Payment Report', 'bar-chart', '/finance/reports/guild-payments'),
+      leaf('NCHE Payment Report', 'bar-chart', '/finance/reports/nche-payments'),
+      leaf('Outstanding Fee Summary', 'bar-chart', '/finance/reports/outstanding-summary'),
+      leaf('Resit Payment Report', 'bar-chart', '/finance/reports/resit-payment'),
     ]),
     section('Admission', [
       leaf('Enquiry Report', 'bar-chart', '/admission/reports/enquiry'),
+      leaf('Follow Up Report', 'bar-chart', '/admission/reports/follow-up'),
       leaf('Application Status Report', 'bar-chart', '/admission/reports/application-status'),
       leaf('Application Payment Report', 'bar-chart', '/admission/reports/application-payment'),
     ]),

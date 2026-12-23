@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
-import { useStudentFeeSummary, useStudentStatement } from '@/hooks/student/useStudentStatement'
+import { useStudentStatement } from '@/hooks/student/useStudentStatement'
 import { getStudentStatementPdfUrl } from '@/lib/api/student/studentStatement'
 import { PAYMENT_CATEGORY_LABELS } from '@/lib/api/finance/paymentConsole'
 
@@ -43,7 +43,6 @@ type Section = 'payments' | 'outstanding' | 'future'
 export function StudentFinancialRecord({ studentGuid }: { studentGuid: string }) {
   const [section, setSection] = useState<Section>('payments')
   const { data: statement, isLoading, isError, error } = useStudentStatement(studentGuid, 'dropout-rejoin')
-  const { data: feeSummary } = useStudentFeeSummary(studentGuid, 'dropout-rejoin')
 
   if (isLoading) return <div className="text-g400 text-center" style={{ padding: 24, fontSize: 12.5 }}>Loading financial statement…</div>
   if (isError || !statement) {
@@ -59,12 +58,11 @@ export function StudentFinancialRecord({ studentGuid }: { studentGuid: string })
   const payments = statement.paymentHistory ?? []
   const outstanding = statement.outstandingItems ?? []
   const future = statement.futurePayments ?? []
-  // Paid is fee-summary's (the rows stand in until it loads). Outstanding stays
-  // with the rows: fee-summary's toBePaid* counts future payments and leaves
-  // out NCHE / Guild dues (seen 2026-11-25), as on Finance > Student Statement.
-  const totalPaid: CurrencyTotals = feeSummary
-    ? { UGX: feeSummary.totalAmountPaidUgx, USD: feeSummary.totalAmountPaidUsd }
-    : totalsOf(payments, p => p.amount)
+  // All three totals come from the statement rows, as on Finance > Student
+  // Statement. Not fee-summary: its totalAmountPaid* leaves out the Application
+  // Fee (seen 2026-12-23), and its toBePaid* counts future payments and leaves
+  // out NCHE / Guild dues (seen 2026-11-25).
+  const totalPaid: CurrencyTotals = totalsOf(payments, p => p.amount)
   const currentOutstanding = totalsOf(outstanding, o => o.outstanding)
   const totalFuture = totalsOf(future, f => f.amountDue)
   const isCleared = Object.values(currentOutstanding).every(v => Math.round(v * 100) <= 0)
