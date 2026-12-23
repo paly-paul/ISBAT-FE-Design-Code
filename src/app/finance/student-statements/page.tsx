@@ -228,6 +228,8 @@ export default function StudentStatementPage() {
   const {
     data: searchPages,
     isLoading: isSearching,
+    isError: isSearchError,
+    error: searchError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -778,7 +780,10 @@ export default function StudentStatementPage() {
             }}
             placeholder="Search student by Name, Reg No (e.g. 027240104), Email or Phone…"
             loading={isSearching}
-            emptyLabel="No students found matching your search"
+            // A failed search says so, rather than reading as zero matches.
+            emptyLabel={isSearchError
+              ? `Couldn't search students${searchError instanceof Error && searchError.message ? `: ${searchError.message}` : '. Please try again.'}`
+              : 'No students found matching your search'}
             minChars={0}
             results={matches.map(m => ({
               id: m.studentGuid,

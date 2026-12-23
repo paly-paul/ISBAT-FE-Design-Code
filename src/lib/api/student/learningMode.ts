@@ -1,4 +1,5 @@
-import { apiGet, apiPost, apiPostForm } from '../client'
+import { apiGet, apiPost, apiPostForm, apiPostWithMessage } from '../client'
+import { REPORT_STATUS, mockQueueReportJob, normalizeReportJob, type ReportJob } from '../finance/discountReport'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -55,8 +56,12 @@ export interface ApplyLearningModeChangeInput {
 
 export interface LearningModeReportRow {
   studentGuid: string
+  // Reg No, campus guid and name added 2026-12-21.
+  studentRegNo?: string | null
   studentNum: string | null
   studentName: string | null
+  campusGuid?: string | null
+  campusName?: string | null
   programGuid: string | null
   // Programme code (added 2026-12-07); null when it can't be resolved.
   programCode?: string | null
@@ -103,7 +108,8 @@ export interface PagedResult<T> {
 }
 
 export interface LearningModeReportFilters {
-  campusGuid: string
+  // Optional since 2026-12-21: left out = all campuses.
+  campusGuid?: string | null
   learningMode?: number | null
   intakeGuid?: string | null
   // 1 = only students awaiting approval (the approval queue), 2 = approved.
@@ -205,17 +211,49 @@ export function getLearningModeReport(filters: LearningModeReportFilters, pageNu
     const items: LearningModeReportRow[] = Object.values(mockDetails)
       .filter(d => !filters.learningModeChangeStatus || d.learningModeChangeStatus === filters.learningModeChangeStatus)
       .map(d => ({
-        studentGuid: d.studentGuid, studentNum: d.studentNum, studentName: d.studentName, programGuid: d.programGuid, programName: d.programName,
+        studentGuid: d.studentGuid, studentRegNo: d.studentRegNo, studentNum: d.studentNum, studentName: d.studentName, campusGuid: null, campusName: null, programGuid: d.programGuid, programName: d.programName,
         semesterGuid: d.semesterGuid, semesterName: d.semesterName, batchGuid: null, batchCode: null,
         learningMode: d.learningMode ?? 0, learningModeLabel: d.learningModeLabel ?? '—',
       }))
     return Promise.resolve({ items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), totalCount: items.length, pageNumber, pageSize })
   }
-  const params = new URLSearchParams({ campusGuid: filters.campusGuid, pageNumber: String(pageNumber), pageSize: String(pageSize) })
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) })
+  if (filters.campusGuid) params.set('campusGuid', filters.campusGuid)
   if (filters.learningMode) params.set('learningMode', String(filters.learningMode))
   if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   if (filters.learningModeChangeStatus) params.set('learningModeChangeStatus', String(filters.learningModeChangeStatus))
   if (filters.search?.trim()) params.set('search', filters.search.trim().slice(0, 50))
   return apiGet<PagedResult<LearningModeReportRow> | null>(`/api/v1/students/learning-mode/report?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber, pageSize })
+}
+
+// POST /students/learning-mode/report/export (202,
+// post-learning-mode-report-export.md): the same filters as the report, as
+// JSON. The 202 sends only reportJobGuid and status as a string ("Pending"),
+// so the job is added as Queued under this report's name; reportStatus events
+// and GET /notifications/reports fill in the rest. An identical export
+// already Queued or Processing returns the same reportJobGuid.
+type ExportAccepted = { reportJobGuid: string; status?: number | string | { value: number; name: string }; statusName?: string; reportType?: string; reportName?: string }
+export function exportLearningModeReport(filters: LearningModeReportFilters): Promise<{ job: ReportJob; message: string | null }> {
+  if (MOCK_AUTH) {
+    return Promise.resolve({ job: mockQueueReportJob('LEARNING_MODE', 'Learning Mode Report'), message: 'Export started. You will be notified when it is ready to download.' })
+  }
+  const body = {
+    campusGuid: filters.campusGuid || null,
+    learningMode: filters.learningMode ?? null,
+    intakeGuid: filters.intakeGuid || null,
+    learningModeChangeStatus: filters.learningModeChangeStatus ?? null,
+    search: filters.search?.trim() ? filters.search.trim().slice(0, 50) : null,
+  }
+  return apiPostWithMessage<ExportAccepted>('/api/v1/students/learning-mode/report/export', body)
+    .then(({ data, message }) => ({
+      job: normalizeReportJob({
+        ...data,
+        status: typeof data.status === 'number' || typeof data.status === 'object' ? data.status : REPORT_STATUS.Queued,
+        statusName: typeof data.status === 'number' ? data.statusName : 'Queued',
+        reportType: data.reportType ?? 'LEARNING_MODE',
+        reportName: data.reportName ?? 'Learning Mode Report',
+      }),
+      message,
+    }))
 }

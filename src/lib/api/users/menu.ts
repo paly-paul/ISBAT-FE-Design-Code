@@ -278,6 +278,9 @@ const mockMenu: MenuNode[] = [
     section('Student', [
       leaf('Students in Programme Report', 'bar-chart', '/student/reports/students-in-programme'),
       leaf('Batch Lifecycle Report', 'bar-chart', '/student/reports/batch-lifecycle'),
+      leaf('Service Ticket Report', 'bar-chart', '/student/reports/service-ticket'),
+      leaf('Learning Mode Report', 'bar-chart', '/student/learning-mode-report'),
+      leaf('Student List Report', 'bar-chart', '/student/reports/student-list'),
     ]),
     section('Finance', [
       leaf('Payment History', 'bar-chart', '/finance/payment-history'),

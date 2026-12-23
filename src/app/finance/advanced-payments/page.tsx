@@ -5,7 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { NewAdvanceDepositModal } from '@/components/modals/finance/NewAdvanceDepositModal'
 import { usePaymentAdvances, PaymentAdvance } from '@/hooks/finance/usePayments'
@@ -109,7 +109,7 @@ export default function Page() {
 
   function clearFilters() { setSearch(''); setAppliedSearch(''); setColumnFilters(NO_COLUMN_FILTERS); setPage(1) }
 
-  const { data, isLoading } = usePaymentAdvances(page, PAGE_SIZE, true, null, {
+  const { data, isLoading, isError, error, refetch } = usePaymentAdvances(page, PAGE_SIZE, true, null, {
     currencyGuids: columnFilters.currencyGuids,
     payTypes: columnFilters.payTypes.map(Number),
     drawStatuses: columnFilters.drawStatuses.map(Number),
@@ -190,10 +190,12 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
+                  : isError
+                    ? <TableErrorState colSpan={999} title="Couldn't load deposits" error={error} onRetry={() => refetch()} />
                   : rows.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!appliedSearch || hasColumnFilter} onClearFilters={clearFilters} />
                     : null}
-                {!isLoading && rows.map(r => {
+                {!isLoading && !isError && rows.map(r => {
                   const s = studentLabel(r)
                   const status = depositStatus(r.balance, r.amount)
                   return (

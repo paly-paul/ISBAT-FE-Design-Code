@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   applyLearningModeChange,
   approveLearningModeChange,
@@ -93,12 +93,15 @@ export function usePendingLearningModeApprovals(search: string, pageNumber: numb
   })
 }
 
+// null = not loaded yet. Campus is optional since 2026-12-21 (none = all
+// campuses), so any filters object runs the report.
 export function useLearningModeReport(filters: LearningModeReportFilters | null, pageNumber: number, pageSize: number) {
   return useQuery({
     queryKey: [...LEARNING_MODE_KEY, 'report', filters, pageNumber, pageSize],
     queryFn: () => getLearningModeReport(filters as LearningModeReportFilters, pageNumber, pageSize),
-    enabled: !!filters?.campusGuid,
+    enabled: !!filters,
     staleTime: 60 * 1000,
+    placeholderData: keepPreviousData,
   })
 }
 
