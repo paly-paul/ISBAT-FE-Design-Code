@@ -11,7 +11,7 @@ import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import {
-  APPLICATION_STAGES, APP_STATUS_MAX_CAMPUSES, APP_STATUS_MAX_INTAKES, APP_STATUS_MAX_PROGRAMMES, NOT_ASSIGNED, STAGE_IN_PROGRESS,
+  APPLICATION_STAGES, APP_STATUS_MAX_CAMPUSES, APP_STATUS_MAX_INTAKES, APP_STATUS_MAX_PROGRAMMES, APP_STATUS_MAX_TEXT_LENGTH, NOT_ASSIGNED, STAGE_IN_PROGRESS,
   ApplicationStatusReportFilters, ApplicationStatusRow,
   exportApplicationStatusReport, getApplicationStatusPreview,
 } from '@/lib/api/admission/applicationStatusReport'
@@ -30,8 +30,10 @@ interface FormState {
   stages: string[]          // MultiSelect values; sent as numbers
   campusGuids: string[]
   programGuids: string[]
+  appRefNo: string
+  studentName: string
 }
-const EMPTY_FORM: FormState = { intakeGuids: [], fromDate: '', toDate: '', stages: [], campusGuids: [], programGuids: [] }
+const EMPTY_FORM: FormState = { intakeGuids: [], fromDate: '', toDate: '', stages: [], campusGuids: [], programGuids: [], appRefNo: '', studentName: '' }
 const STAGE_OPTIONS = APPLICATION_STAGES.map(s => ({ value: String(s.value), label: s.label }))
 
 function toFilters(f: FormState): ApplicationStatusReportFilters {
@@ -42,6 +44,8 @@ function toFilters(f: FormState): ApplicationStatusReportFilters {
     stages: f.stages.length ? f.stages.map(Number).sort((a, b) => a - b) : undefined,
     campusGuids: f.campusGuids.length ? f.campusGuids : undefined,
     programGuids: f.programGuids.length ? f.programGuids : undefined,
+    appRefNo: f.appRefNo.trim() || undefined,
+    studentName: f.studentName.trim() || undefined,
   }
 }
 
@@ -92,6 +96,8 @@ export default function ApplicationStatusReportPage() {
     if (f.fromDate && f.toDate && f.fromDate > f.toDate) e.toDate = 'To date can’t be before the from date'
     if (f.campusGuids.length > APP_STATUS_MAX_CAMPUSES) e.campusGuids = `Select at most ${APP_STATUS_MAX_CAMPUSES} campuses`
     if (f.programGuids.length > APP_STATUS_MAX_PROGRAMMES) e.programGuids = `Select at most ${APP_STATUS_MAX_PROGRAMMES} programmes (now ${f.programGuids.length})`
+    if (f.appRefNo.trim().length > APP_STATUS_MAX_TEXT_LENGTH) e.appRefNo = `Application reference number must be at most ${APP_STATUS_MAX_TEXT_LENGTH} characters.`
+    if (f.studentName.trim().length > APP_STATUS_MAX_TEXT_LENGTH) e.studentName = `Student name must be at most ${APP_STATUS_MAX_TEXT_LENGTH} characters.`
     setErrors(e)
     if (Object.keys(e).length) { scrollToFirstError(e); return false }
     return true
@@ -180,6 +186,8 @@ export default function ApplicationStatusReportPage() {
     if (f.stages.length) chips.push({ label: 'Stage', value: many(stageOptions, f.stages, 'stages') })
     if (f.campusGuids.length) chips.push({ label: 'Campus', value: many(campusOptions, f.campusGuids, 'campuses') })
     if (f.programGuids.length) chips.push({ label: 'Programme', value: many(programOptions, f.programGuids, 'programmes') })
+    if (f.appRefNo.trim()) chips.push({ label: 'App Ref No', value: f.appRefNo.trim() })
+    if (f.studentName.trim()) chips.push({ label: 'Student name', value: f.studentName.trim() })
     return chips
   }, [savedForm, intakeOptions, stageOptions, campusOptions, programOptions])
 
@@ -246,6 +254,32 @@ export default function ApplicationStatusReportPage() {
                 <label className="lbl">Programme</label>
                 <MultiSelect placeholder="All programmes" options={programOptions} value={form.programGuids} onChange={v => setField('programGuids', v)} isLoading={programsQuery.isLoading} />
                 {errors.programGuids && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.programGuids}</p>}
+              </div>
+              <div className="fg m-0">
+                <label className="lbl" htmlFor="app-status-ref-no">App Ref No</label>
+                <input
+                  id="app-status-ref-no"
+                  type="text"
+                  className="ctrl"
+                  maxLength={APP_STATUS_MAX_TEXT_LENGTH}
+                  placeholder="Any part of ref no."
+                  value={form.appRefNo}
+                  onChange={e => setField('appRefNo', e.target.value)}
+                />
+                {errors.appRefNo && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.appRefNo}</p>}
+              </div>
+              <div className="fg m-0">
+                <label className="lbl" htmlFor="app-status-student-name">Student name</label>
+                <input
+                  id="app-status-student-name"
+                  type="text"
+                  className="ctrl"
+                  maxLength={APP_STATUS_MAX_TEXT_LENGTH}
+                  placeholder="Part of student name"
+                  value={form.studentName}
+                  onChange={e => setField('studentName', e.target.value)}
+                />
+                {errors.studentName && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.studentName}</p>}
               </div>
             </div>
       </FilterPanel>
