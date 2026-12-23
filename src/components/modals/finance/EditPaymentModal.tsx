@@ -19,6 +19,7 @@ import { FieldError } from '@/components/FieldError'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { SuccessPopupModal } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 // Deliberately narrower than either PaymentHistoryEntry (Payment Console's
 // own Tuition history table) or PaymentHistoryListEntry (the standalone
@@ -111,10 +112,20 @@ export function EditPaymentModal({ isOpen, onClose, target, applicationGuid }: E
 
   const updatePayment = useUpdatePayment()
 
+  const isDirty = isOpen && !!target && !saved && (
+    amount !== String(target.amount) ||
+    payDate !== isoToYmd(target.payDate) ||
+    remarks !== '' ||
+    changeAllSemesters ||
+    changeCurrency ||
+    changeMethod
+  )
+  const { requestClose, dialog: discardDialog } = useUnsavedChangesGuard({ isOpen, changed: isDirty, saved, onDiscard: onClose })
+
   if (!isOpen || !target) return null
 
   function handleClose() {
-    onClose()
+    requestClose()
   }
 
   function clearError(field: string) {
@@ -292,6 +303,7 @@ export function EditPaymentModal({ isOpen, onClose, target, applicationGuid }: E
           </button>
         </div>
       </div>
+      {discardDialog}
     </div>
   )
 }

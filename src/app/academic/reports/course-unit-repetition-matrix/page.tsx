@@ -1,20 +1,36 @@
 'use client'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
+import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
+import { getProgramLevelsDropdown } from '@/lib/api/academic/programLevel'
 import { exportRepetitionMatrixReport, getRepetitionMatrixPreview } from '@/lib/api/academic/courseUnitRepetitionMatrixReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
 // Course Unit Repetition Matrix — erp-docs/pages/academic/course-unit-repetition-matrix-page.md.
-// No filters: the matrix loads when the page opens, Refresh loads it again.
+// Optional multi-select Programme Level filter; loads on open and re-fetches
+// when Programme Level changes or Refresh is clicked.
 // Unit columns come from data.maxUnitCount, never a fixed number.
 
 export default function CourseUnitRepetitionMatrixPage() {
   const [runId, setRunId] = useState(0)
+  const [programLevelGuids, setProgramLevelGuids] = useState<string[]>([])
+
+  const levelsQuery = useQuery({
+    queryKey: ['academic', 'program-levels', 'dropdown'],
+    queryFn: () => getProgramLevelsDropdown(),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+  const levelOptions = useMemo(
+    () => (levelsQuery.data ?? []).map(l => ({ value: l.guid, label: l.name })),
+    [levelsQuery.data],
+  )
+
   const preview = useQuery({
-    queryKey: ['academic', 'course-unit-repetition-matrix-report', runId],
-    queryFn: getRepetitionMatrixPreview,
+    queryKey: ['academic', 'course-unit-repetition-matrix-report', runId, programLevelGuids],
+    queryFn: () => getRepetitionMatrixPreview(programLevelGuids),
     gcTime: 0,
   })
   const data = preview.data
@@ -33,6 +49,21 @@ export default function CourseUnitRepetitionMatrixPage() {
           <button type="button" className="btn btn-neu btn-sm" onClick={() => setRunId(r => r + 1)} disabled={loading} aria-busy={loading}>
             <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" /> Refresh
           </button>
+        </div>
+      </div>
+
+      <div className="card mb-3 p-4 sm:p-5">
+        <div className="rpt-filter-grid">
+          <div className="fg m-0">
+            <label className="lbl">Programme Level</label>
+            <MultiSelect
+              placeholder="All programme levels"
+              options={levelOptions}
+              value={programLevelGuids}
+              onChange={setProgramLevelGuids}
+              isLoading={levelsQuery.isLoading}
+            />
+          </div>
         </div>
       </div>
 
@@ -59,7 +90,7 @@ export default function CourseUnitRepetitionMatrixPage() {
                   resetKey={runId}
                   mockFileName="Course_Unit_Repetition_Matrix.xlsx"
                   hideWithoutPermission
-                  startExport={exportRepetitionMatrixReport}
+                  startExport={() => exportRepetitionMatrixReport(programLevelGuids)}
                 />
               )}
             </div>

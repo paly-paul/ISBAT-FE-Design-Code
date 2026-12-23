@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopupModal } from '../shared/SuccessPopup'
 import { CANCEL_REASON_MAX, isRetryableVerifyError } from '@/lib/api/finance/paymentCancel'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
 export interface CancelPaymentTarget {
   // Shown in the title line, e.g. "Receipt R-1042 · 450,000 UGX".
@@ -27,6 +28,18 @@ export function CancelPaymentModal({ target, onClose, isPending, onConfirm }: Ca
   // Label of the cancelled payment, kept for the success popup.
   const [cancelled, setCancelled] = useState<string | null>(null)
 
+  const isDirty = !!target && !cancelled && reason.trim().length > 0
+  const { requestClose, dialog: discardDialog } = useUnsavedChangesGuard({
+    isOpen: !!target,
+    changed: isDirty,
+    saved: !!cancelled,
+    onDiscard: () => {
+      setReason('')
+      setError(null)
+      onClose()
+    },
+  })
+
   if (!target) return null
 
   if (cancelled) {
@@ -45,9 +58,7 @@ export function CancelPaymentModal({ target, onClose, isPending, onConfirm }: Ca
 
   function handleClose() {
     if (isPending) return
-    setReason('')
-    setError(null)
-    onClose()
+    requestClose()
   }
 
   async function handleConfirm() {
@@ -101,6 +112,7 @@ export function CancelPaymentModal({ target, onClose, isPending, onConfirm }: Ca
           </button>
         </div>
       </div>
+      {discardDialog}
     </div>
   )
 }
