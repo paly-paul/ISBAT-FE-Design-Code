@@ -1,0 +1,81 @@
+{
+  "url": "/admission/enquiry-followup-master",
+  "purpose": [
+    "Enquiry Followup Master is the register of every enquiry still in follow-up, across all advisors.",
+    "Admissions managers use it to see where each enquiry stands, log a follow-up on any enquiry, hand enquiries between advisors, and convert an enquiry into an application."
+  ],
+  "features": [
+    {
+      "title": "Enquiries in follow-up",
+      "description": "The card at the top counts the enquiries still in follow-up. It goes down when a follow-up closes an enquiry or the enquiry is converted.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Follow-up register",
+      "description": "Every enquiry with the enquiry status Required Next Follow Up, whichever advisor it belongs to, newest first, with its reference, name, programme of interest, enquiry status, follow-up status, source and next follow-up date.",
+      "steps": [
+        "Type at least a few characters in the search box to find an enquiry by name, reference, mobile or email.",
+        "Use the arrows below the list to move between pages.",
+        "Click Back to return to Enquiry List."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Log a follow-up",
+      "description": "Record a contact with the candidate on any enquiry in the register.",
+      "steps": [
+        "Click Create Follow-up Status on the row. The enquiry is filled in and cannot be changed.",
+        "Choose the follow-up mode, the follow-up status and the enquiry status.",
+        "Optionally choose the interest level and the next follow-up date.",
+        "Enter remarks about the contact.",
+        "Click Save Follow-up. A message confirms the follow-up was logged."
+      ],
+      "validations": [
+        "Only users with the add permission can log follow-ups here.",
+        "Follow-up mode, follow-up status, enquiry status and remarks are required. Remarks can be up to 300 characters.",
+        "The follow-up date is always today and cannot be changed.",
+        "The next follow-up date, if given, must be today or later."
+      ]
+    },
+    {
+      "title": "What logging a follow-up changes",
+      "description": "The enquiry takes on the follow-up status, enquiry status and next follow-up date from the follow-up just logged, and the person who logged it becomes the enquiry’s advisor.",
+      "steps": [
+        "Keep the enquiry status as Required Next Follow Up to keep the enquiry in the register.",
+        "Choose any other enquiry status, such as Close, to take it out of the register.",
+        "The enquiry moves to your own Enquiry Followup list, because you are now its advisor."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View or reassign enquiry",
+      "description": "Open an enquiry to see its details, and hand it to another advisor.",
+      "steps": [
+        "Click View on the row.",
+        "To reassign, choose another advisor and click Assign. The enquiry moves to that advisor’s Enquiry Followup list."
+      ],
+      "validations": [
+        "Only users with the assign permission can change the advisor, campus or programme. Others see the details read-only.",
+        "The campus is required."
+      ]
+    },
+    {
+      "title": "Convert to application",
+      "description": "Turn an enquiry into an application when the candidate is ready to apply.",
+      "steps": [
+        "Click Convert on the row. Application Payment opens with the enquiry already selected.",
+        "Take the application payment there. The enquiry is marked as Registered and leaves the register."
+      ],
+      "validations": [
+        "An enquiry from an earlier intake cannot be converted.",
+        "An enquiry that has already been converted cannot be converted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only enquiries with the enquiry status Required Next Follow Up appear in the register. Closed and converted enquiries are found in Enquiry List.",
+    "Logging a follow-up here makes you the enquiry’s advisor. To log a follow-up without taking the enquiry over, reassign it back afterwards.",
+    "Follow-ups are kept as a history on the enquiry. Logging a new one never changes the earlier ones."
+  ]
+}

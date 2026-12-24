@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -407,9 +408,12 @@ export default function CourseAllocationPage() {
           <div className="pg-title">Course Allocation</div>
           <div className="pg-sub">Assign a lecturer to course units for a session, school &amp; term</div>
         </div>
-        {permissions.add && (
-          <button className="btn btn-primary" onClick={openAllocate}><i className="lni lni-plus"></i> Allocate Lecturer</button>
-        )}
+        <div className="flex items-center gap-[10px] flex-wrap">
+          <PageHelpButton />
+          {permissions.add && (
+            <button className="btn btn-primary" onClick={openAllocate}><i className="lni lni-plus"></i> Allocate Lecturer</button>
+          )}
+        </div>
       </div>
 
       {/* Allocate / Edit form — same modal shell as View Allocation below.

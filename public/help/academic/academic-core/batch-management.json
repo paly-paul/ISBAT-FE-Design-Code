@@ -1,0 +1,100 @@
+{
+  "url": "/academic/batch-management",
+  "purpose": [
+    "Batch Management is where the academic office creates batches, the cohorts of students who study a programme together in the same shift, and keeps them up to date. For each batch it records the programme, semester, specialization, batch time, the batch in-charge, the programme head and the start and end dates.",
+    "Timetables, attendance, assessment and student placement all work by batch, so a batch must exist here before its students can be placed or its classes scheduled."
+  ],
+  "features": [
+    {
+      "title": "Batch list, filters and summary",
+      "description": "All batches for a campus and intake, with headline figures and search.",
+      "steps": [
+        "Under Showing batches for, choose a campus and an intake. The page opens on All Campuses and the current intake.",
+        "Total Batches, Total Students and Avg Batch Size at the top sum up the batches shown.",
+        "Type in the search box to find a batch by batch code or programme.",
+        "Use the filter icon on the Batch Code, Programme, Semester, Specialization, Batch Time or Batch In-Charge column to narrow the list.",
+        "The list shows the batch code, programme, semester, specialization, batch time, batch in-charge, programme head, head count, start and end dates and status. The total number of batches and the page are shown at the bottom, with Previous, Next and Go to to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Create batch",
+      "description": "Add a new batch for an intake.",
+      "steps": [
+        "Click Create Batch.",
+        "Choose the intake, the programme and the semester. The semester list opens once a programme is chosen.",
+        "Choose the specialization, the batch time and the batch in-charge.",
+        "Optionally choose a programme head and enter the start and end dates.",
+        "Click Create Batch."
+      ],
+      "validations": [
+        "Intake, programme, semester, specialization, batch time and batch in-charge are required.",
+        "Batches can be created only for the current intake, the next intake or the admission intake.",
+        "The start date cannot be earlier than the earliest date allowed for the intake.",
+        "The end date must be after the start date.",
+        "If no current intake or admission intake is set up, batches cannot be created."
+      ]
+    },
+    {
+      "title": "Batch code",
+      "description": "The code of a new batch is generated, not typed.",
+      "steps": [
+        "The code is built from the programme group, the first letter of the intake month, the last two digits of the financial year and the batch time code, followed by a letter.",
+        "The first batch with those details gets A, the next B, and so on. For example, BBAIBF24DA is the first Day batch of the Fall 2024 intake of the BBAIB programme group."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Session link",
+      "description": "A new batch is linked to the session for its programme, semester and intake.",
+      "steps": [
+        "When a batch is created, ISMIS links it to the session of that programme, semester and intake, and creates the session if it does not exist yet."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View batch",
+      "description": "See the details of one batch without changing it.",
+      "steps": [
+        "Click the three dots on the row and choose View.",
+        "The window shows the batch code, status, intake, programme, semester, specialization, batch time, start and end dates, batch in-charge and programme head.",
+        "Click Edit to change it, or Close to leave."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit batch",
+      "description": "Change the specialization, batch in-charge, programme head, dates or status of a batch.",
+      "steps": [
+        "Click the three dots on the row and choose Edit, or click Edit while viewing the batch.",
+        "Change the details. Set the status to Active or Inactive.",
+        "Click Update Batch."
+      ],
+      "validations": [
+        "The end date must be after the start date.",
+        "A new start date cannot be earlier than the earliest date allowed for the intake.",
+        "Once a batch has ended, nothing else can be changed. To reactivate it, set a new end date after today and change nothing else.",
+        "The edit window says when the batch ended and shows the other details greyed out."
+      ]
+    },
+    {
+      "title": "Delete batch",
+      "description": "Remove a batch that was created by mistake and is not used anywhere.",
+      "steps": [
+        "Click the three dots on the row and choose Delete.",
+        "Read the warning that the batch will be deleted and this cannot be undone, then click Delete to confirm or Cancel to keep it."
+      ],
+      "validations": [
+        "A batch with enrolled students cannot be deleted. The message says how many students are enrolled.",
+        "A batch that is in use cannot be deleted, for example in academic records, admissions, assessment or attendance. The message names where it is used.",
+        "If ISMIS cannot check whether the batch is in use, the delete is refused and can be tried again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Batch codes are unique and cannot be changed.",
+    "The programme, semester, intake and batch time of a batch cannot be changed after it is created. Only the specialization, in-charge, head, dates and status can.",
+    "Viewing, adding, editing and deleting batches are separate permissions, so a user may be able to see the page but not change it.",
+    "Changes to a batch are recorded in the audit trail."
+  ]
+}

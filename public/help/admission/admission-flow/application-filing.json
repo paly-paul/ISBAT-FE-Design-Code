@@ -1,0 +1,74 @@
+{
+  "url": "/admission/filing",
+  "purpose": [
+    "Application Filing is stage 2 of admission: the full application form is filled in for an applicant who has paid the application fee.",
+    "The form has three tabs: Personal Info, Qualifications and Documents. Each tab is saved as you go, and the application is submitted for vetting at the end."
+  ],
+  "features": [
+    {
+      "title": "Choose the applicant",
+      "description": "Pick the paid application to fill in.",
+      "steps": [
+        "Coming from Application Payment with Proceed to Filing opens the form on that applicant straight away.",
+        "Otherwise, type a name, application reference number, phone or email in Applicant and pick the application. Paid applications of the current intake are offered."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Personal Info",
+      "description": "The applicant’s personal details, programme, travel documents and sponsor.",
+      "steps": [
+        "Check or fill in the first name, last name, gender, date of birth, nationality, email and phone. Add the national ID and a copy of it if available.",
+        "The campus, programme, fee structure and semester come from the application payment and cannot be changed here. Choose the batch time and batch.",
+        "For an applicant whose nationality is not the home country, enter the passport number and passport copy, and the visa start date, visa expiry and visa copy. The passport expiry, country of issue, visa number and visa type can be added too.",
+        "A foreign applicant without a passport or visa who is a refugee can be marked as a refugee instead, with the refugee ID and refugee certificate.",
+        "Optionally enter the sponsor’s name, phone, email and country.",
+        "Click Save & Next: Qualifications."
+      ],
+      "validations": [
+        "First name, last name, gender, date of birth, nationality, email and phone are required. The names cannot contain numbers.",
+        "For a foreign applicant who is not a refugee, the passport number, passport copy, visa start date, visa expiry and visa copy are required.",
+        "The visa expiry cannot be before the visa start date or before today.",
+        "A refugee must have a refugee ID.",
+        "An applicant cannot be marked as a refugee once a passport or visa has been entered."
+      ]
+    },
+    {
+      "title": "Qualifications",
+      "description": "The applicant’s highest qualification and any additional ones, each with its proof document.",
+      "steps": [
+        "Fill in the highest qualification: institution, university or awarding board, year, grade, duration and the proof document.",
+        "Add more rows for additional qualifications if needed.",
+        "Click Save Qualification. If several rows are unsaved, they are all saved together.",
+        "A saved qualification can be changed and saved again, or removed."
+      ],
+      "validations": [
+        "Institution, university or awarding board, year, grade, duration and proof document are required.",
+        "The institution and the university or awarding board must contain letters, and can be up to 200 characters each.",
+        "The year must be between 1950 and the current year.",
+        "The grade can be up to 50 characters.",
+        "The duration must be between 1 and 10 years.",
+        "Removing a qualification needs the delete permission."
+      ]
+    },
+    {
+      "title": "Documents and submit",
+      "description": "Upload the applicant’s photo, check the documents and submit the application for vetting.",
+      "steps": [
+        "Choose or drop a passport-size photo. It is saved straight away, and large photos are shrunk automatically.",
+        "Uploaded Documents lists every document attached so far. Click one to preview it.",
+        "Application Status shows which of Personal & Programme Details, Qualifications and Student Photo are complete.",
+        "When all three are complete, click Submit Application for Vetting. A message confirms the application was submitted, with a button to go to the Vetting Desk."
+      ],
+      "validations": [
+        "The photo must be a JPG, PNG or BMP image.",
+        "The application cannot be submitted until the personal details are saved, at least one qualification is saved and the photo is uploaded.",
+        "Saving and submitting need the add permission."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only applicants who have paid the application fee, or been given an exemption, can be filed.",
+    "Leaving the page with unsaved changes asks for confirmation first."
+  ]
+}

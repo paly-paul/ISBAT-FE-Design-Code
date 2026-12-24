@@ -1,0 +1,92 @@
+{
+  "url": "/admission/vetting",
+  "purpose": [
+    "The Vetting Desk is stage 3 of admission: submitted applications are checked and then approved, put on hold or rejected.",
+    "Approved applicants move on to the Registrar’s Desk. Applications on hold wait in the Waiting List until the missing documents arrive. Rejected applications are kept in Rejections, where a rejection can be undone."
+  ],
+  "features": [
+    {
+      "title": "Vetting Queue",
+      "description": "Every submitted application waiting to be vetted, with its reference, applicant, programme, type, how complete its documents are, when it was submitted and its intake.",
+      "steps": [
+        "Search by student name, or type an application reference number starting with APP.",
+        "Narrow the list by intake, campus or programme.",
+        "Applications that are not from the current admission intake are flagged, because they cannot be approved.",
+        "Click Review, or the applicant’s name, to open the application."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Review an application",
+      "description": "Everything needed to decide, in one place.",
+      "steps": [
+        "The top of the review sums up the qualification proofs, whether the fee was paid, and whether the application is from the current intake.",
+        "The left side shows the applicant’s details. The right side lists the documents and qualification proofs. Click one to preview or download it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Approve",
+      "description": "Accept the application and move the applicant on to registration.",
+      "steps": [
+        "In the review, click Approve & Issue Provisional Letter.",
+        "A message confirms the application was approved. If the applicant has an email, ISMIS emails them the outcome."
+      ],
+      "validations": [
+        "Approving needs the approve permission.",
+        "Only applications of the current admission intake can be approved. The button says why when it is turned off.",
+        "Only submitted applications, or applications on hold, can be vetted."
+      ]
+    },
+    {
+      "title": "Put on hold",
+      "description": "Hold an application while waiting for original documents from the applicant.",
+      "steps": [
+        "In the review, enter a note about what is missing, such as an original transcript.",
+        "Click Wait for Original Documents. The application moves to the Waiting List."
+      ],
+      "validations": [
+        "Putting on hold needs the hold permission.",
+        "The note can be up to 500 characters."
+      ]
+    },
+    {
+      "title": "Reject",
+      "description": "Turn down an application, giving the reason.",
+      "steps": [
+        "In the review, click Reject.",
+        "Choose the rejection reason, such as incomplete documentation or not meeting entry standards, and enter detailed remarks.",
+        "Confirm. The application moves to Rejections, and if the applicant has an email, ISMIS emails them the outcome with the reason."
+      ],
+      "validations": [
+        "Rejecting needs the reject permission.",
+        "The rejection reason and detailed remarks are required. Together they can be up to 500 characters."
+      ]
+    },
+    {
+      "title": "Waiting List",
+      "description": "Applications put on hold, with the applicant, contact, how long they have been waiting and the hold note.",
+      "steps": [
+        "Search by reference number, phone, email or name, and narrow by intake or campus.",
+        "When the documents arrive, open the application and approve or reject it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Rejections",
+      "description": "Rejected applications with the reason they were rejected.",
+      "steps": [
+        "Search by reference number, phone, email or name, and narrow by intake or campus.",
+        "To undo a rejection made by mistake, click Revert on the row and confirm. The application goes back to the Vetting Queue and its rejection reason is cleared."
+      ],
+      "validations": [
+        "Viewing Rejections and reverting a rejection need the reject permission.",
+        "Only rejected applications can be reverted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Applications reach the Vetting Desk when they are submitted in Application Filing.",
+    "An approved application can no longer be vetted again here. It is taken forward at the Registrar’s Desk."
+  ]
+}

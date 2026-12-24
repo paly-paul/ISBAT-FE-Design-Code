@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { usePaidStudents, PaidStudent, PaymentKindFilter } from '@/hooks/admission/usePaidStudents'
@@ -132,6 +133,7 @@ export default function PaidStudentsPage() {
           <div className="pg-title">Paid Students</div>
           <div className="pg-sub">Applicants who paid the application fee for an intake, where their application stands, and their receipts</div>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-4">

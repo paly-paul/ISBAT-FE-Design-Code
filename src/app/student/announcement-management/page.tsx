@@ -4,6 +4,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -137,7 +138,8 @@ export default function Page() {
             <div className="pg-title">Announcement Management</div>
             <div className="pg-sub">Campus-wide and programme-specific announcements for students</div>
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {permissions.add && <button className="btn btn-primary" onClick={() => openModal('add-announcement-modal')}><i className="lni lni-plus"></i> Add Announcement</button>}
           </div>
         </div>

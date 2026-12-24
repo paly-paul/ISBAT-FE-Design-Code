@@ -1,0 +1,65 @@
+{
+  "url": "/academic/fee-structure",
+  "purpose": [
+    "Fee Structure is a dedicated view for managing the fee structures attached to academic programmes.",
+    "Staff can create new fee headers with per-semester fee lines, edit existing ones, copy a structure from one programme to another, and control whether a structure is active or inactive."
+  ],
+  "features": [
+    {
+      "title": "View fee structures",
+      "description": "Lists all fee structures for a selected programme, showing fee code, description, status and intake assignment.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Create fee structure",
+      "description": "Add a new fee header and its per-semester fee lines for a programme. Fee code and at least one fee line are required.",
+      "steps": [
+        "Select the programme.",
+        "Enter the fee code and optional description.",
+        "Set the status (active or inactive).",
+        "Optionally assign an intake.",
+        "Add fee lines: for each semester, select the ledger, currency and amount.",
+        "Save."
+      ],
+      "validations": [
+        "Fee code is required and must be 50 characters or fewer.",
+        "Fee code must be unique: \"Fee code already exists.\"",
+        "Fee description must be 100 characters or fewer if provided.",
+        "Each fee line semester code must be within the programme's semester range.",
+        "Ledger is required for each fee line.",
+        "Currency is required for each fee line.",
+        "Fee line amount must be zero or greater.",
+        "Intake must exist if assigned."
+      ]
+    },
+    {
+      "title": "Edit fee structure",
+      "description": "Update an existing fee header or its fee lines.",
+      "steps": [],
+      "validations": [
+        "Fee code must be 50 characters or fewer.",
+        "Fee description must be 100 characters or fewer if provided.",
+        "Each fee line semester code must be within the programme's semester range.",
+        "Ledger is required for each fee line.",
+        "Currency is required for each fee line.",
+        "Fee line amount must be zero or greater."
+      ]
+    },
+    {
+      "title": "Copy fee structure",
+      "description": "Copy an existing fee structure to a different programme, creating a new fee header and lines under the target programme.",
+      "steps": [
+        "Select the source fee structure.",
+        "Select the target programme.",
+        "Click Copy."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Fee structures that are in use by enrolled students cannot be deleted. Use the inactive status to prevent new students from being assigned to them.",
+    "Ledger and currency values reference the finance service. If a ledger or currency is removed from finance, the fee line names will not resolve on the full-details view.",
+    "A fee structure must be active for it to be selectable during student registration and transfers."
+  ]
+}

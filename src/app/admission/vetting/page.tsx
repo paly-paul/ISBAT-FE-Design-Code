@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
 import { InfiniteSearchSelect } from '@/components/InfiniteSearchSelect'
@@ -311,6 +312,7 @@ export default function VettingPage() {
           <h1 className="text-[1.35rem] font-semibold text-g800">Stage 3 &middot; Application Vetting Desk</h1>
           <p className="text-sm text-g500 mt-1">Assistant Registrar reviews documents &amp; minimum standards</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="pipeline">

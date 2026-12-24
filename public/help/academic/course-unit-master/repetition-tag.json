@@ -1,0 +1,71 @@
+{
+  "url": "/academic/repetition-tag",
+  "purpose": [
+    "Course Units Repetition Tag is where the academic office keeps the list of repetition tags. A tag has a code, a description and the programme level it belongs to, and it is attached to course units.",
+    "Course units that share a tag are treated as the same subject taught under different codes. When a lecturer is scheduled for one of them in the timetable, the batches of the other units with the same tag that the lecturer is allocated are offered as well."
+  ],
+  "features": [
+    {
+      "title": "Tag list, search and filter",
+      "description": "All repetition tags in one list, in alphabetical order of description, with search and a programme level filter.",
+      "steps": [
+        "Type in the search box to find a tag by its code or description.",
+        "Use the filter icon on the Programme Level column, tick one or more levels (or Select All) and click OK to show only their tags. Reset clears the filter.",
+        "The list shows the repetition tag code, the description and the programme level. The total number of tags and the page are shown at the bottom, with Previous, Next and Go to to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add repetition tag",
+      "description": "Create a new tag for a programme level.",
+      "steps": [
+        "Click Add Repetition Tag.",
+        "Enter the repetition tag code, choose the programme level and enter the description.",
+        "Click Add Repetition Tag to save."
+      ],
+      "validations": [
+        "Repetition tag code, programme level and description are all required.",
+        "The code can be up to 50 characters and the description up to 100.",
+        "The code must be unique. A code already used by another tag is refused, whatever the capital letters."
+      ]
+    },
+    {
+      "title": "View repetition tag",
+      "description": "See the code, programme level and description of a tag.",
+      "steps": [
+        "Click the three dots on the row and choose View.",
+        "Click Edit to change the tag, or Close to leave."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit repetition tag",
+      "description": "Change the code, programme level or description of a tag.",
+      "steps": [
+        "Click the three dots on the row and choose Edit, or click Edit while viewing the tag.",
+        "Change the code, programme level or description.",
+        "Click Update Repetition Tag."
+      ],
+      "validations": [
+        "The rules for adding a tag apply again. The code cannot be changed to one already used by another tag."
+      ]
+    },
+    {
+      "title": "Delete repetition tag",
+      "description": "Remove a tag that was created by mistake or is no longer needed.",
+      "steps": [
+        "Click the three dots on the row and choose Delete.",
+        "Read the warning that the tag will be deleted and this cannot be undone, then click Delete to confirm or Cancel to keep it."
+      ],
+      "validations": [
+        "A tag that is attached to a course unit cannot be deleted. Remove the tag from those course units first."
+      ]
+    }
+  ],
+  "constraints": [
+    "Tag codes are stored in capital letters and are unique across all tags.",
+    "A tag is attached to a course unit from the Course Units page, where it is chosen as the repetition tag of the unit.",
+    "Viewing, adding, editing and deleting tags are separate permissions, so a user may be able to see the page but not change it.",
+    "Changes to a tag are recorded in the audit trail."
+  ]
+}

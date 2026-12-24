@@ -1,0 +1,61 @@
+{
+  "url": "/student/announcement-management",
+  "purpose": [
+    "Announcement Management is where staff create and manage announcements displayed in the Student Portal.",
+    "Announcements can be global (visible to all students) or scoped to a specific programme. An optional file attachment can be included."
+  ],
+  "features": [
+    {
+      "title": "Announcement list",
+      "description": "Shows all announcements. Staff can filter by global or programme-scoped, and search by subject.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Create announcement",
+      "description": "Add a new announcement with a subject, body, announcement date and optional attachment.",
+      "steps": [
+        "Click New Announcement.",
+        "Enter the subject.",
+        "Enter the body.",
+        "Set the announcement date.",
+        "If the announcement is for a specific programme, select the programme.",
+        "Optionally upload an attachment.",
+        "Save."
+      ],
+      "validations": [
+        "Subject is required and must be 150 characters or fewer.",
+        "Body is required.",
+        "Announcement date is required.",
+        "Programme is required when the announcement is not global.",
+        "Attachment must be a valid file if provided."
+      ]
+    },
+    {
+      "title": "Edit announcement",
+      "description": "Update an existing announcement's body, date, programme scope or attachment. Subject cannot be changed after creation.",
+      "steps": [
+        "Find the announcement and open it for editing.",
+        "Update the body, date, programme scope or attachment as needed.",
+        "Save."
+      ],
+      "validations": [
+        "Body is required.",
+        "Announcement date is required.",
+        "Programme is required when the announcement is not global.",
+        "Attachment must be a valid file if provided."
+      ]
+    },
+    {
+      "title": "Delete announcement",
+      "description": "Soft-delete an announcement. Deleted announcements are removed from the list and no longer shown in the Student Portal.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The subject cannot be changed after an announcement is created.",
+    "Announcements with an announcement date in the past are not visible to students in the Student Portal even though they remain in the admin list.",
+    "Global announcements are visible to all students; programme-scoped announcements are visible only to students enrolled in that programme."
+  ]
+}

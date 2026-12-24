@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
@@ -163,7 +164,8 @@ export default function ApplicantsPage() {
           <h1 className="text-xl font-semibold text-g900">All Applicants</h1>
           <p className="text-sm text-g500 mt-0.5">Complete list of all applications on file</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <PageHelpButton />
           <TableSearch
             className="w-56"
             placeholder="Ref no., name, phone, email or reg no."

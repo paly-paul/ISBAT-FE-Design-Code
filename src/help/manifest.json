@@ -1,4 +1,28 @@
-[
-  "/academic/intake-master",
-  "/academic/session-movement"
-]
+{
+  "/student/announcement-management": "academic/events-and-announcements/announcement-management.json",
+  "/admission/applicants": "admission/records/all-applicants.json",
+  "/admission/filing": "admission/admission-flow/application-filing.json",
+  "/admission/payment": "admission/admission-flow/application-payment.json",
+  "/academic/batch-management": "academic/academic-core/batch-management.json",
+  "/academic/bulk-intake-edit": "academic/academic-core/bulk-intake-edit.json",
+  "/academic/course-allocation": "academic/course-unit-master/course-allocation.json",
+  "/academic/course-units": "academic/course-unit-master/course-units.json",
+  "/admission/enquiry-followup-master": "admission/enquiry/enquiry-followup-master.json",
+  "/admission/enquiry-followup": "admission/enquiry/enquiry-followup.json",
+  "/admission/enquiry-list": "admission/enquiry/enquiry-list.json",
+  "/student/event-management": "academic/events-and-announcements/event-management.json",
+  "/academic/fee-structure": "academic/programme-master/fee-structure.json",
+  "/academic/intake-master": "academic/academic-core/intake-master.json",
+  "/admission/ondesk-enquiry": "admission/enquiry/on-desk-enquiry.json",
+  "/admission/paid-students": "admission/records/application-payment-status.json",
+  "/academic/programme-approval": "academic/programme-master/programme-approval.json",
+  "/academic/programme-master": "academic/programme-master/programme-master.json",
+  "/admission/registration": "admission/admission-flow/registrars-desk.json",
+  "/academic/repetition-tag": "academic/course-unit-master/repetition-tag.json",
+  "/academic/session-movement": "academic/academic-core/session-movement.json",
+  "/academic/timetable-batch": "academic/timetable/batch-view.json",
+  "/academic/timetable-lecturer": "academic/timetable/lecturer-view.json",
+  "/academic/timetable-slot-audit": "academic/timetable/time-slot-audit.json",
+  "/academic/timetable": "academic/timetable/schedule-timetable.json",
+  "/admission/vetting": "admission/admission-flow/vetting-desk.json"
+}

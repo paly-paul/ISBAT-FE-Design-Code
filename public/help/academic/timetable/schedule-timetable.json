@@ -1,0 +1,122 @@
+{
+  "url": "/academic/timetable",
+  "purpose": [
+    "Schedule Timetable is where the academic office builds the teaching timetable. For a session, term and shift, it places a lecturer, a course unit and one or more batches into a weekday and time slot, in a room.",
+    "ISMIS checks every booking for clashes as it is saved, so a lecturer, a room or a batch is never double-booked. The saved timetable is what the lecturer, batch and time slot views, attendance and the student portal show."
+  ],
+  "features": [
+    {
+      "title": "Summary figures",
+      "description": "Four figures at the top of the page for the chosen session and term.",
+      "steps": [
+        "Sessions Scheduled is the number of timetable sessions saved for the session and term.",
+        "Rooms is the number of classrooms and labs on record.",
+        "Over Capacity relates to the selected lecturer’s sessions and shows a dash until a lecturer is picked.",
+        "Total Load Hours is the teaching load scheduled across all lecturers for the term."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Allocation context",
+      "description": "The left panel where you say what is being scheduled before choosing a slot.",
+      "steps": [
+        "Choose the session, the term and the batch time (the shift): Day, Evening, Distance or Weekend. The current session is chosen for you.",
+        "Choose the lecturer. The course unit list then shows only the units allocated to that lecturer in Course Allocation.",
+        "Choose the course unit.",
+        "Under Target Batches, tick the batches that attend this class together. Each batch shows its course unit, year, semester and number of students, and the total students ticked is shown above the list.",
+        "Click Reset to clear the panel and start again."
+      ],
+      "validations": [
+        "Session, term, batch time, lecturer, course unit and at least one batch are required before a slot can be booked.",
+        "Timetables can be managed only for the current intake and the next intake. Any other session is refused.",
+        "Only batches that are eligible for the chosen course unit, lecturer and batch time are listed. A selected batch that is not eligible is refused on save.",
+        "If no batch is eligible, the panel says so and no slot can be booked."
+      ]
+    },
+    {
+      "title": "Weekly calendar by shift",
+      "description": "The week for the chosen lecturer, with each open slot ready to book.",
+      "steps": [
+        "Pick a lecturer to see their week. Switch between Day, Evening, Distance and Weekend to see that shift.",
+        "Day runs Monday to Friday in four slots: 9:00–10:55, 11:05–1:00, 2:00–3:55 and 4:05–6:00.",
+        "Evening runs Monday to Friday in one slot, 5:45–8:00.",
+        "Weekend runs on Saturday only, in eight slots from 7:00 to 6:00.",
+        "Distance can be scheduled on any weekday.",
+        "Days that do not belong to the shift are greyed out with a note that the day is not available for it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Schedule a slot",
+      "description": "Book the chosen lecturer, course unit and batches into one slot.",
+      "steps": [
+        "With the allocation context complete, click Add on an open slot.",
+        "Check the summary at the top of the window: lecturer, course, batches, shift, number of students and load.",
+        "Confirm the weekday and time slot, or change them.",
+        "Choose the room. You can narrow the room list by room type first. A capacity check shows whether the room holds the students.",
+        "Optionally enter an online link for the class.",
+        "Click Confirm Schedule."
+      ],
+      "validations": [
+        "Weekday, time slot and room are required.",
+        "The lecturer cannot already be scheduled in the same slot on the same day.",
+        "The room cannot already be booked for the same batch time, slot and day.",
+        "A batch cannot already be scheduled in the same slot on the same day. Specialization units are the exception, because a batch splits into several groups.",
+        "The room must have a capacity set, and it must hold all the students in the selected batches. Each batch is counted once, even if it appears with more than one unit.",
+        "The online link, if entered, must be a valid http or https address of up to 1,000 characters.",
+        "The load is worked out when the slot is saved, as the highest credit among the units in the slot."
+      ]
+    },
+    {
+      "title": "Room view",
+      "description": "See the same calendar by room instead of by lecturer, to find free rooms.",
+      "steps": [
+        "Switch from Lecturer to Room above the calendar."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Committed schedule records",
+      "description": "A list of every session already saved for the chosen lecturer, session and term.",
+      "steps": [
+        "Pick a lecturer. The list shows each session with its shift, day and slot, course and batch, room and load.",
+        "Type in the search box to find a record by unit, batch or room, and choose how many records to show per page."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Download timetables",
+      "description": "Buttons above the calendar that save a timetable as a file for printing or sharing.",
+      "steps": [
+        "Room timetable: with a room chosen, download its bookings as a PDF or an Excel sheet. Choose a day to get only that day, or leave the day empty for the whole week.",
+        "School timetable: a dean downloads the timetable of their school as a PDF. A dean of more than one school can choose one of their schools, or leave it on all their schools to get them in one file, with the school names in the heading.",
+        "Timetable list: download every session of the chosen session and term as one Excel sheet, with the programme, semester, batch, course unit, day, time, room, capacity, lecturer and number of students on each row.",
+        "PDF files carry the ISBAT logo, the title and the session, term and date. Files are named after what they contain, with the date they were downloaded."
+      ],
+      "validations": [
+        "Only term 1 or term 2 can be downloaded.",
+        "The school timetable is only for deans. Anyone else is told that only a dean can download it.",
+        "A dean can only choose a school they are the dean of.",
+        "If there are no sessions for the choice made, no file is made and a message says so."
+      ]
+    },
+    {
+      "title": "Edit and delete a session",
+      "description": "Change or remove a session that has already been saved.",
+      "steps": [],
+      "validations": [
+        "Changing a session checks all the booking rules again, but ignores the session itself, so keeping the same slot does not clash with itself.",
+        "The batches of a session are replaced by the ones you now select.",
+        "Deleting a session removes it and its batches from the timetable."
+      ]
+    }
+  ],
+  "constraints": [
+    "The timetable follows the current intake and the next intake only, and the Day, Evening, Distance and Weekend shifts have their own slots and allowed days.",
+    "Lecturers, rooms and batches are checked for clashes every time a session is saved, never afterwards, so a clash can only be created by saving.",
+    "Only course units allocated to the lecturer in Course Allocation can be scheduled for that lecturer.",
+    "Viewing, adding, editing and deleting timetable sessions are separate permissions, so a user may be able to see the page but not change it.",
+    "Changes to a session are recorded in the audit trail.",
+    "Downloads follow the timetable as saved, and need the same permission as viewing the timetable."
+  ]
+}

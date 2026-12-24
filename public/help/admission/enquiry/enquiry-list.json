@@ -1,0 +1,63 @@
+{
+  "url": "/admission/enquiry-list",
+  "purpose": [
+    "Enquiry List shows every admission enquiry, newest first, with totals at the top for how many have been converted, are waiting for a follow-up or were closed.",
+    "From here an enquiry can be opened to see its details, assigned to an advisor, or converted into an application."
+  ],
+  "features": [
+    {
+      "title": "Enquiry totals",
+      "description": "Cards for Total Enquiries, Converted, Pending Follow-up and Closed.",
+      "steps": [
+        "Converted counts enquiries that have become applications.",
+        "Pending Follow-up counts enquiries with the Required Next Follow Up status, the same enquiries the list shows when you pick that status.",
+        "Closed counts enquiries with the Closed enquiry status.",
+        "The cards follow the search and the Campus, Intake and Channel filters, so choosing an intake shows the totals for that intake.",
+        "The cards do not change when you pick a Status, because each card is itself a status."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Enquiry list",
+      "description": "One row per enquiry with its reference, name, phone, email, programme of interest, channel, date and status. A tick beside the email shows it was verified.",
+      "steps": [
+        "Use the arrows below the list to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Assign enquiry",
+      "description": "Give an enquiry to an advisor for follow-up, and correct its campus or programme.",
+      "steps": [
+        "Click View on the row.",
+        "Choose the advisor. Type to search the staff list.",
+        "Change the campus or programme if needed.",
+        "Click Assign."
+      ],
+      "validations": [
+        "Only users with the assign permission can change anything. Others see the details read-only.",
+        "The campus is required.",
+        "The advisor must be a member of staff in ISMIS.",
+        "The candidate’s personal details, intake and sources cannot be changed here."
+      ]
+    },
+    {
+      "title": "Convert to application",
+      "description": "Turn an enquiry into an application when the candidate is ready to apply.",
+      "steps": [
+        "Click Convert on the row. Application Payment opens with the enquiry already selected.",
+        "Take the application payment there. The enquiry is then marked as converted."
+      ],
+      "validations": [
+        "An enquiry from an earlier intake cannot be converted.",
+        "An enquiry that has already been converted cannot be converted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "New enquiries are added in On-Desk Enquiry, not here.",
+    "The Status filter and the search look through all enquiries. The Channel and Intake filters only narrow the enquiries on the page you are looking at, so move through the pages to see every match.",
+    "Assigning an advisor does not add a follow-up. Follow-ups are recorded in Enquiry Followup.",
+    "Once an advisor is set, it can be changed to another advisor but not cleared."
+  ]
+}

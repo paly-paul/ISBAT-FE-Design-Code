@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
@@ -248,19 +249,22 @@ export default function EnquiryFollowupMasterPage() {
           <h1 className="text-xl font-semibold text-g900">Enquiry Followup Master</h1>
           <p className="text-sm text-g500 mt-0.5">Follow-up status &amp; next contact date across all enquiries</p>
         </div>
-        {permissions.add && (
-          <div className="flex gap-2">
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setSelectedFollowUp(null)
-                openModal('new-followup-log-modal')
-              }}
-            >
-              <i className="lni lni-plus" /> Add Follow-up
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-[10px] flex-wrap">
+          <PageHelpButton />
+          {permissions.add && (
+            <div className="flex gap-2">
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setSelectedFollowUp(null)
+                  openModal('new-followup-log-modal')
+                }}
+              >
+                <i className="lni lni-plus" /> Add Follow-up
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Only Total Enquiries is wired to real data (totalCount) — the old

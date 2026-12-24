@@ -4,11 +4,13 @@ import { usePathname } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { closePageHelp, pageHelpOpener, togglePageHelp, usePageHelpOpen } from '@/lib/pageHelp'
 import { useMenu, type MenuNode } from '@/hooks/users/useMenu'
-import helpRoutes from '@/help/manifest.json'
+import { canonicalPath } from '@/lib/menuRoutes'
+import helpFiles from '@/help/manifest.json'
 
 // Page help from the ISMIS docs (erp-docs/ismis-docs), copied into
-// public/help/<route>.json by scripts/sync-help.mjs. PageHelpButton shows
-// only on routes listed in src/help/manifest.json.
+// public/help/<module>/<section>/<page>.json (the menu's hierarchy) by
+// scripts/sync-help.mjs. src/help/manifest.json lists each page's route and
+// its file; PageHelpButton shows only on those routes.
 
 export interface PageHelp {
   url: string
@@ -17,12 +19,14 @@ export interface PageHelp {
   constraints: string[]
 }
 
-const HELP_ROUTES = new Set<string>(helpRoutes)
+// Keyed by the page's menu-module address (src/lib/menuRoutes.ts), so help
+// opens at both of a moved page's addresses (/student/event-management and
+// /academic/event-management).
+const HELP_FILES = new Map(Object.entries(helpFiles).map(([route, file]) => [canonicalPath(route), file]))
 
-// next.config has trailingSlash: true, so the built site's paths end in "/".
 export function helpRouteFor(pathname: string | null): string | null {
-  const route = (pathname ?? '').replace(/\/+$/, '')
-  return HELP_ROUTES.has(route) ? route : null
+  const route = canonicalPath(pathname ?? '')
+  return HELP_FILES.has(route) ? route : null
 }
 
 function findPageName(nodes: MenuNode[] | undefined, route: string): string | null {
@@ -35,7 +39,7 @@ function findPageName(nodes: MenuNode[] | undefined, route: string): string | nu
 }
 
 async function getPageHelp(route: string): Promise<PageHelp> {
-  const res = await fetch(`/help${route}.json`)
+  const res = await fetch(`/help/${HELP_FILES.get(route)}`)
   if (!res.ok) throw new Error(`Help for this page couldn't be loaded (${res.status}).`)
   return res.json()
 }

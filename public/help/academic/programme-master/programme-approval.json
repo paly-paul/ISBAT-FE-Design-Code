@@ -1,0 +1,51 @@
+{
+  "url": "/academic/programme-approval",
+  "purpose": [
+    "Programme Approval is where an authorized admin reviews programmes that are pending approval and either approves or rejects them.",
+    "Only approved programmes appear in the main Programme Master list and are available for student enrolment."
+  ],
+  "features": [
+    {
+      "title": "Pending programmes list",
+      "description": "Shows all programmes that are currently pending approval. Staff can search by programme code or name.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Review full details",
+      "description": "Before approving or rejecting, the admin can view the complete programme record — including all course units grouped by semester and all fee structures with per-semester fee lines.",
+      "steps": [
+        "Click a programme row to open the full details panel.",
+        "Review the programme metadata, course units and fee structures."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Approve programme",
+      "description": "Approve a pending programme to make it live and available for student enrolment.",
+      "steps": [
+        "Open the programme from the pending list.",
+        "Click Approve."
+      ],
+      "validations": [
+        "The programme must exist."
+      ]
+    },
+    {
+      "title": "Reject programme",
+      "description": "Reject a pending programme to send it back for correction. The programme remains in the pending state and can be resubmitted for approval.",
+      "steps": [
+        "Open the programme from the pending list.",
+        "Click Reject."
+      ],
+      "validations": [
+        "The programme must exist."
+      ]
+    }
+  ],
+  "constraints": [
+    "Rejecting a programme does not create a separate \"rejected\" status — it sets the programme back to not approved, so it reappears in the pending list and can be edited and resubmitted.",
+    "Once approved a programme moves out of the pending list and appears in the Programme Master list. It will not reappear here unless it is manually set back to pending.",
+    "Full programme details including fee line ledger and currency names are resolved from the finance service on the detail view."
+  ]
+}

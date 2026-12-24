@@ -1,0 +1,118 @@
+{
+  "url": "/academic/programme-master",
+  "purpose": [
+    "Programme Master is where academic programmes are created and managed. A programme defines a qualification offered by the institution — its level, faculty, duration, semester structure, course units per semester and fee structures.",
+    "Programmes created here start in a pending state and must be approved on the Programme Approval page before they become live and available for student enrolment."
+  ],
+  "features": [
+    {
+      "title": "Programme list",
+      "description": "Shows all approved programmes. Staff can search by programme code or name.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Create programme",
+      "description": "Define a new programme with its core details. Programme code, name and programme level are required.",
+      "steps": [
+        "Click New Programme.",
+        "Enter the programme code and name.",
+        "Select the programme level. The number of years, number of semesters, minimum credits, currency and fees of that level are filled in.",
+        "Optionally select programme group, faculty and specializations. Choosing a faculty shows its campus.",
+        "Enter or adjust the application fee and late fee if applicable.",
+        "Save."
+      ],
+      "validations": [
+        "Programme code is required and must be 25 characters or fewer.",
+        "Programme name is required and must be 150 characters or fewer.",
+        "Programme level is required.",
+        "Programme code must be unique: \"Program code already exists.\"",
+        "Programme group must exist if selected.",
+        "Faculty must exist if selected.",
+        "Unit count must be greater than 0 if provided.",
+        "Application fee must be zero or greater if provided.",
+        "Late fee must be zero or greater if provided."
+      ]
+    },
+    {
+      "title": "Edit programme",
+      "description": "Update an existing programme's details.",
+      "steps": [],
+      "validations": [
+        "Programme code must be 25 characters or fewer.",
+        "Programme name must be 150 characters or fewer.",
+        "Unit count must be greater than 0 if provided.",
+        "Application fee must be zero or greater if provided."
+      ]
+    },
+    {
+      "title": "Delete programme",
+      "description": "Delete a programme and all its associated course units and fee structures.",
+      "steps": [],
+      "validations": [
+        "The programme must not be in use (enrolled students, batches or other references): blocked by usage guard."
+      ]
+    },
+    {
+      "title": "Programme course unit allocation",
+      "description": "Assign course units to the programme, grouped by semester. Each entry links a course unit to a specific semester code within the programme.",
+      "steps": [
+        "Open the programme.",
+        "Go to the Course Units tab.",
+        "For each semester, select the course unit and optionally set the specialization, unit type and unit category.",
+        "Save."
+      ],
+      "validations": [
+        "Each course unit must be assigned to a semester code within the programme's semester range.",
+        "Duplicate course unit assignments for the same semester are not allowed.",
+        "If a unit count is set on the programme, the total number of units added must match it.",
+        "Each course unit must exist.",
+        "Specialization, unit type and unit category must exist if provided."
+      ]
+    },
+    {
+      "title": "Programme fee structure allocation",
+      "description": "Create fee structures for the programme. Each fee structure has a header (fee code and description) and per-semester fee lines (ledger, currency, amount). Multiple fee structures can exist for one programme (e.g. local and foreign rates).",
+      "steps": [
+        "Open the programme.",
+        "Go to the Fee Structures tab.",
+        "Click Add Fee Structure.",
+        "Enter the fee code and optional description.",
+        "Add fee lines: for each semester, select the ledger and currency and enter the amount.",
+        "Save."
+      ],
+      "validations": [
+        "Fee code is required and must be 50 characters or fewer.",
+        "Fee code must be unique across all programmes.",
+        "Fee description must be 100 characters or fewer if provided.",
+        "Each fee line must have a semester code within the programme's semester range.",
+        "Ledger is required for each fee line.",
+        "Currency is required for each fee line.",
+        "Fee line amount must be zero or greater."
+      ]
+    },
+    {
+      "title": "Copy fee structure",
+      "description": "Copy an existing fee structure from one programme to another to avoid re-entering all fee lines.",
+      "steps": [
+        "Open the source programme.",
+        "Select the fee structure to copy.",
+        "Choose the target programme.",
+        "Click Copy."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View full details",
+      "description": "See the complete programme record including all course units grouped by semester and all fee structures with ledger and currency names resolved.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "A newly created programme is set to pending (not approved) and does not appear in the main list or in student enrolment flows until it is approved via the Programme Approval page.",
+    "Year count and semester count are derived from the selected programme level and cannot be set manually.",
+    "A programme cannot be deleted if it has enrolled students, active batches or other references in the system.",
+    "Fee line ledger and currency values reference the finance service and are resolved to names only on the full-details view."
+  ]
+}

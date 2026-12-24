@@ -1,0 +1,73 @@
+{
+  "url": "/admission/enquiry-followup",
+  "purpose": [
+    "Enquiry Followup is each advisor’s own worklist: the enquiries assigned to them that still need a follow-up.",
+    "From here the advisor records each call, message or meeting with the candidate, sets the next follow-up date, and converts the enquiry into an application when the candidate is ready."
+  ],
+  "features": [
+    {
+      "title": "Allocated follow-ups",
+      "description": "The enquiries assigned to you that are still waiting for a follow-up, newest first, with their reference, name, programme of interest, enquiry status, follow-up status, source and next follow-up date.",
+      "steps": [
+        "Type at least a few characters in the search box to find an enquiry by name, reference, mobile or email.",
+        "Use the arrows below the list to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Log a follow-up",
+      "description": "Record a contact with the candidate and decide what happens next.",
+      "steps": [
+        "Click Create Follow-up Status on the row. The enquiry is filled in and cannot be changed.",
+        "Choose the follow-up mode, the follow-up status and the enquiry status.",
+        "Optionally choose the interest level and the next follow-up date.",
+        "Enter remarks about the contact.",
+        "Click Save Follow-up. A message confirms the follow-up was logged."
+      ],
+      "validations": [
+        "Only users with the edit permission can log follow-ups.",
+        "Follow-up mode, follow-up status, enquiry status and remarks are required. Remarks can be up to 300 characters.",
+        "The follow-up date is always today and cannot be changed.",
+        "The next follow-up date, if given, must be today or later."
+      ]
+    },
+    {
+      "title": "What logging a follow-up changes",
+      "description": "The enquiry takes on the follow-up status, enquiry status and next follow-up date from the follow-up just logged.",
+      "steps": [
+        "Keep the enquiry status as Required Next Follow Up to keep the enquiry on your list.",
+        "Choose any other enquiry status, such as Close, to take it off your list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View or reassign enquiry",
+      "description": "Open an enquiry to see its details, and hand it to another advisor if needed.",
+      "steps": [
+        "Click View on the row.",
+        "To reassign, choose another advisor and click Assign. The enquiry moves to that advisor’s list."
+      ],
+      "validations": [
+        "Only users with the assign permission can change the advisor, campus or programme. Others see the details read-only.",
+        "The campus is required."
+      ]
+    },
+    {
+      "title": "Convert to application",
+      "description": "Turn the enquiry into an application when the candidate is ready to apply.",
+      "steps": [
+        "Click Convert on the row. Application Payment opens with the enquiry already selected.",
+        "Take the application payment there. The enquiry is marked as Registered and leaves this list."
+      ],
+      "validations": [
+        "An enquiry from an earlier intake cannot be converted.",
+        "An enquiry that has already been converted cannot be converted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "Each user only sees the enquiries assigned to them. Enquiries are first assigned to an advisor from Enquiry List.",
+    "Only enquiries with the enquiry status Required Next Follow Up appear here.",
+    "Follow-ups are kept as a history on the enquiry. Logging a new one never changes the earlier ones."
+  ]
+}

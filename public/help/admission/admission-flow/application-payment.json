@@ -1,0 +1,111 @@
+{
+  "url": "/admission/payment",
+  "purpose": [
+    "Application Payment is stage 1 of admission: the application fee is collected, a receipt is issued, and the applicant gets an application reference number.",
+    "The payment can be for a candidate who made an enquiry or for a new walk-in candidate. It can also be recorded as an exemption, where the fee is waived. Once saved, the applicant moves on to Application Filing."
+  ],
+  "features": [
+    {
+      "title": "Exchange rates for today",
+      "description": "The bar at the top shows today’s exchange rates for the currencies used for application fees.",
+      "steps": [
+        "If a rate is missing, click Set rate beside it, or Set Exchange Rate, and enter today’s rate."
+      ],
+      "validations": [
+        "A payment in a foreign currency cannot be saved without an exchange rate for that currency on the payment date.",
+        "A payment in the default currency needs no exchange rate."
+      ]
+    },
+    {
+      "title": "Application type and candidate info",
+      "description": "Choose the intake and fill in who the candidate is.",
+      "steps": [
+        "Choose the intake. Only the current intake and the current admission intake are offered.",
+        "To take the payment for an enquiry, choose it in Enquiry. Only enquiries of the chosen intake that are not yet converted are offered, and the name, phone, email, country and programme are filled in from the enquiry. They can still be changed.",
+        "For a walk-in candidate, leave Enquiry empty and enter the first name, last name, phone, email and country."
+      ],
+      "validations": [
+        "Intake, first name, last name, phone and country are required.",
+        "The first and last name together can be up to 50 characters.",
+        "The phone number must contain digits only and must not start with 0. The country code is chosen separately.",
+        "An email, if given, must be a valid address.",
+        "If no intake is open for admission, no payment can be taken. Set the current admission intake in Intake Master."
+      ]
+    },
+    {
+      "title": "Programme and batch",
+      "description": "Choose what the candidate is applying for.",
+      "steps": [
+        "Choose the campus, then the programme. Only approved programmes of the chosen campus are offered.",
+        "Choose the fee structure and the semester of the programme.",
+        "Choose the batch time, then the batch. Only active batches of the current admission intake for that programme, semester and batch time are offered.",
+        "Changing the campus, programme, semester or batch time clears the choices that depend on it."
+      ],
+      "validations": [
+        "Campus, programme, fee structure, semester, batch time and batch are required."
+      ]
+    },
+    {
+      "title": "Payment details",
+      "description": "Record how the application fee was paid.",
+      "steps": [
+        "Leave Exemption Type as None to take the full fee.",
+        "Choose the payment method, such as Cash, Cheque or Bank.",
+        "Choose the receipt book. Only receipt books that match the payment method are offered.",
+        "Enter the application fee amount and choose its currency.",
+        "Choose the payment date.",
+        "For a payment other than cash, choose the bank account the money was paid into.",
+        "Optionally upload a copy of the payment proof, and add remarks."
+      ],
+      "validations": [
+        "Payment method, receipt book, amount, currency and payment date are required.",
+        "The amount must be greater than 0.",
+        "The payment date must be within the last 3 months and cannot be in the future.",
+        "A bank account is required for every payment method except cash.",
+        "If the receipt book has no receipts left or has been turned off, choose another receipt book."
+      ]
+    },
+    {
+      "title": "Fee exemption",
+      "description": "Record an application whose fee is waived, such as under HEC, a sponsorship or for an existing student.",
+      "steps": [
+        "Choose the exemption type. A note shows that the exemption is active.",
+        "The payment method, receipt book, amount, currency and bank are then not needed.",
+        "Choose the payment date and save as usual."
+      ],
+      "validations": [
+        "An exemption has no receipt, so there is nothing to print."
+      ]
+    },
+    {
+      "title": "Save the payment",
+      "description": "Record the payment, issue the receipt and the application reference number.",
+      "steps": [
+        "Watch the progress bar and the live preview on the right as the form is filled in.",
+        "Click Save Payment & Generate Receipt. A message confirms the payment and shows the application reference number.",
+        "The generated receipt is shown with its receipt number. Click Print Receipt to open it for printing.",
+        "Click Proceed to Filing to open Application Filing on this applicant."
+      ],
+      "validations": [
+        "Printing the receipt needs the print permission.",
+        "An enquiry that belongs to an earlier intake cannot be converted. Leave Enquiry empty and enter the candidate as a walk-in, or record a new enquiry in the current intake.",
+        "An enquiry that has already been converted cannot be converted again."
+      ]
+    },
+    {
+      "title": "Confirmation email",
+      "description": "If an email was entered, ISMIS emails the applicant after the payment is saved.",
+      "steps": [
+        "The email carries the application reference number, and the receipt when there is one.",
+        "It can take a couple of minutes to arrive."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Every new payment uses the next receipt number of the chosen receipt book. A receipt book that issues its last receipt is turned off automatically.",
+    "When a payment is taken for an enquiry, the enquiry is marked as Registered and leaves the follow-up lists.",
+    "Exchange rates are taken from Exchange Rates for the payment date. They cannot be typed in on this page.",
+    "Payments are only taken for the current intake or the current admission intake."
+  ]
+}
