@@ -1,0 +1,58 @@
+{
+  "url": "/config/designation-master",
+  "purpose": [
+    "Designation Master holds the job titles used for staff, such as Lecturer, Senior Lecturer or Accountant. HR picks one of these for each employee on the employee form.",
+    "Each designation has a short code and a name, and can also carry a job description, a minimum qualification and a skill set."
+  ],
+  "features": [
+    {
+      "title": "Designation list and search",
+      "description": "All designations with their code, name and minimum qualification.",
+      "steps": [
+        "Type in the search box to find a designation.",
+        "Click a designation to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add designation",
+      "description": "Add a new job title.",
+      "steps": [
+        "Click Add Designation.",
+        "Enter the short code and designation name.",
+        "Optionally choose the minimum qualification, and enter the job description and skill set.",
+        "Save."
+      ],
+      "validations": [
+        "The short code and name are required. The code can be up to 10 characters and the name up to 100.",
+        "The job description and the skill set can each be up to 1000 characters.",
+        "The minimum qualification, if chosen, must be one of the course levels in Course Level Master.",
+        "The same name cannot be used twice, and the same short code cannot be used by two designations."
+      ]
+    },
+    {
+      "title": "Edit designation",
+      "description": "Change any detail of a designation.",
+      "steps": [
+        "Click Edit on the designation, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a designation apply."
+      ]
+    },
+    {
+      "title": "Delete designation",
+      "description": "Remove a designation that is no longer used.",
+      "steps": [
+        "Click Delete on the designation and confirm."
+      ],
+      "validations": [
+        "A designation that any employee has cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "A designation does not belong to a department. The department is chosen separately on each employee, so one designation can be used in any department.",
+    "Deleted designations are hidden, not erased."
+  ]
+}

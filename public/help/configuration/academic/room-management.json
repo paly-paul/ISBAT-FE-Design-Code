@@ -1,0 +1,56 @@
+{
+  "url": "/academic/room-management",
+  "purpose": [
+    "Room Management holds the rooms and venues used for teaching, with their location, capacity and type. Rooms are chosen when timetables are set up."
+  ],
+  "features": [
+    {
+      "title": "Room list and search",
+      "description": "All rooms with their code, location, capacity and type.",
+      "steps": [
+        "Type in the search box to find a room by code or location.",
+        "Choose a room type to show only classrooms or labs.",
+        "Click a room to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add room",
+      "description": "Add a new room.",
+      "steps": [
+        "Click Add.",
+        "Enter the room code, and optionally its location and capacity.",
+        "Choose the room type, Class or Lab, or leave it not set.",
+        "Save."
+      ],
+      "validations": [
+        "The room code is required and can be up to 10 characters.",
+        "The same room code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit room",
+      "description": "Change any detail of a room.",
+      "steps": [
+        "Click Edit on the room, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a room apply."
+      ]
+    },
+    {
+      "title": "Delete room",
+      "description": "Remove a room that is no longer used.",
+      "steps": [
+        "Click Delete on the room and confirm."
+      ],
+      "validations": [
+        "A room that is used in a timetable or in attendance records cannot be deleted.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted rooms are hidden, not erased."
+  ]
+}

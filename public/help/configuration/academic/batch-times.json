@@ -1,0 +1,54 @@
+{
+  "url": "/config/batch-times",
+  "purpose": [
+    "Batch Times holds the study sessions or shifts that batches and timetables are organised by."
+  ],
+  "features": [
+    {
+      "title": "Batch time list and search",
+      "description": "All batch times with their code and name.",
+      "steps": [
+        "Type in the search box to find a batch time by code or name.",
+        "Click a batch time to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add batch time",
+      "description": "Add a new study session.",
+      "steps": [
+        "Click Add.",
+        "Enter the batch time code and name.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 10 characters. The name is required and can be up to 50 characters.",
+        "The same batch time code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit batch time",
+      "description": "Correct the code or name of a batch time.",
+      "steps": [
+        "Click Edit on the batch time, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a batch time apply."
+      ]
+    },
+    {
+      "title": "Delete batch time",
+      "description": "Remove a batch time that is not used.",
+      "steps": [
+        "Click Delete on the batch time and confirm."
+      ],
+      "validations": [
+        "A batch time that is in use cannot be deleted, for example by batches, timetables, time slots, applications or students. The message names where it is used.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted batch times are hidden, not erased."
+  ]
+}

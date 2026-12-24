@@ -1,0 +1,57 @@
+{
+  "url": "/config/campus-master",
+  "purpose": [
+    "Campus Master holds the university’s campuses with their location and contact details. Faculties, staff, applicants and students are linked to a campus."
+  ],
+  "features": [
+    {
+      "title": "Campus list and search",
+      "description": "All campuses with their code, address and contact.",
+      "steps": [
+        "Type in the search box to find a campus by code or name.",
+        "Click a campus to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add campus",
+      "description": "Add a new campus.",
+      "steps": [
+        "Click Add.",
+        "Enter the campus code, name and location, and optionally the address and contact.",
+        "Save."
+      ],
+      "validations": [
+        "Code, name and location are required. The code can be up to 10 characters, the name up to 50 and the location up to 300.",
+        "The campus name, location and address must contain at least one letter. A value made only of numbers, such as 12345, is not accepted.",
+        "The address can be up to 300 characters.",
+        "The contact is optional. When entered, it must be digits only, between 7 and 15 digits. Do not use a plus sign, spaces or text.",
+        "The same campus code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit campus",
+      "description": "Change any detail of a campus.",
+      "steps": [
+        "Click Edit on the campus, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a campus apply."
+      ]
+    },
+    {
+      "title": "Delete campus",
+      "description": "Remove a campus that was created by mistake and is not used.",
+      "steps": [
+        "Click Delete on the campus and confirm."
+      ],
+      "validations": [
+        "A campus that is in use cannot be deleted, for example by faculties, staff, applications or students. The message names where it is used.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted campuses are hidden, not erased."
+  ]
+}

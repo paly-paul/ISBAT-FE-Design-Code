@@ -1,0 +1,53 @@
+{
+  "url": "/config/skill",
+  "purpose": [
+    "Skill Master holds the list of skills and subject areas, such as Python or SQL, that can be given to faculty members in Skill Management."
+  ],
+  "features": [
+    {
+      "title": "Skill list and search",
+      "description": "All skills by name.",
+      "steps": [
+        "Type in the search box to find a skill.",
+        "Click a skill to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add skill",
+      "description": "Add a new skill to the list.",
+      "steps": [
+        "Click Add.",
+        "Enter the skill name.",
+        "Save."
+      ],
+      "validations": [
+        "The skill name is required and can be up to 100 characters.",
+        "The same skill cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit skill",
+      "description": "Correct the name of a skill.",
+      "steps": [
+        "Click Edit on the skill, change the name and save."
+      ],
+      "validations": [
+        "The name cannot be changed to one that another skill already uses."
+      ]
+    },
+    {
+      "title": "Delete skill",
+      "description": "Remove a skill that should no longer be offered.",
+      "steps": [
+        "Click Delete on the skill and confirm."
+      ],
+      "validations": [
+        "A skill that has been given to any faculty member cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted skills are hidden, not erased."
+  ]
+}

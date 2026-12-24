@@ -996,6 +996,10 @@ export default function GenerateResultPage() {
                     setSearchQuery(v)
                     setPage(1)
                   }}
+                  onClear={() => {
+                    setSearchQuery('')
+                    setPage(1)
+                  }}
                   results={[]}
                   minChars={999}
                 />

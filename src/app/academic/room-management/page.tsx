@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { SearchSelect } from '@/components/SearchSelect'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useRoomsPaged, useRoomSearch, useRoomTypes, useCreateRoom, useUpdateRoom, useDeleteRoom, Room } from '@/hooks/academic/useRooms'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -119,9 +120,12 @@ export default function Page() {
             <div className="pg-title">Room Management</div>
             <div className="pg-sub">Manage rooms and venues for academic scheduling</div>
           </div>
-          {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-room-modal')}>
-            <i className="lni lni-plus"></i> Add Room
-          </button>}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-room-modal')}>
+              <i className="lni lni-plus"></i> Add Room
+            </button>}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

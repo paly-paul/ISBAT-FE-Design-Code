@@ -1,0 +1,52 @@
+{
+  "url": "/config/enquiry-source",
+  "purpose": [
+    "Isbat Enquiry Source holds a second, separate list of ISBAT-specific enquiry sources.",
+    "It is offered as the optional ISBAT source on an enquiry, alongside the main enquiry source from Enquiry Source."
+  ],
+  "features": [
+    {
+      "title": "Source list and search",
+      "description": "All sources by name.",
+      "steps": [
+        "Type in the search box to find a source by name.",
+        "Click a row to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add source",
+      "description": "Add a new source.",
+      "steps": [
+        "Click Add.",
+        "Enter the name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required."
+      ]
+    },
+    {
+      "title": "Edit source",
+      "description": "Correct the name of a source.",
+      "steps": [
+        "Click Edit on the row, change the name and save."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Delete source",
+      "description": "Remove a source that should no longer be offered.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": [
+        "A source that is used on any enquiry cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Names are not checked for duplicates, so check the list before adding one.",
+    "Deleted sources are hidden, not erased."
+  ]
+}

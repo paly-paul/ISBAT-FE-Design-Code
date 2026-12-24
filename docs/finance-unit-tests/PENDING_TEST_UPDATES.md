@@ -200,3 +200,21 @@ Source: Finance bug review, 2026-12-22.
 - **Tests to add:** Cancel hidden without the permission (console); the remove confirm and its Cancel;
   the refugee load error; the deposit list error; the statement search error.
 
+## 2026-12-24: Clear icon (✕) on every table search box
+
+Source: user request, 2026-12-24.
+
+- **What changed:**
+  - `TableSearch` shows its ✕ on every page once the box has text. It empties the box through
+    `onChange`, unless the page passes `onClear`.
+  - Resit Apply and Project Proposals pass `onClear`, so the ✕ also clears the applied search.
+  - Moderation's separate ✕ button beside the box is removed.
+- **Files:** `src/components/TableSearch.tsx`, and the `page.tsx` of `generate-result`,
+  `resit-apply`, `project-proposals` and `moderation` in `src/app/assessment/`
+- **Tests to fix:** both look for a button named `/Clear/`, which now also matches the ✕
+  ("Clear search text"). Use `/^Clear$/` for the lookup's own button.
+  - `tests/finance/components/collectionModals.test.tsx`: "Clear empties the box and clears the student"
+  - `tests/student/components/StudentLookupAndShared.test.tsx`: "shows Clear only when loaded=true
+    and resets the input and caller state on Clear"
+- **Tests to add:** the ✕ is hidden while the box is empty or disabled; it calls `onClear` when
+  passed, otherwise `onChange('')`.

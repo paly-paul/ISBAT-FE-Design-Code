@@ -1,0 +1,53 @@
+{
+  "url": "/config/unit-category",
+  "purpose": [
+    "Unit Category Master holds the unit categories used when course units are allocated to a programme."
+  ],
+  "features": [
+    {
+      "title": "Unit category list and search",
+      "description": "All unit categories by name.",
+      "steps": [
+        "Type in the search box to find a unit category.",
+        "Click a unit category to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add unit category",
+      "description": "Add a new unit category.",
+      "steps": [
+        "Click Add.",
+        "Enter the unit category name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required and can be up to 50 characters.",
+        "The same unit category cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit unit category",
+      "description": "Correct the name of a unit category.",
+      "steps": [
+        "Click Edit on the unit category, change the name and save."
+      ],
+      "validations": [
+        "The name cannot be changed to one that another unit category already uses."
+      ]
+    },
+    {
+      "title": "Delete unit category",
+      "description": "Remove a unit category that is not used.",
+      "steps": [
+        "Click Delete on the unit category and confirm."
+      ],
+      "validations": [
+        "A unit category that any programme’s course units use cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted unit categories are hidden, not erased."
+  ]
+}

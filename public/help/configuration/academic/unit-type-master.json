@@ -1,0 +1,53 @@
+{
+  "url": "/config/unit-type",
+  "purpose": [
+    "Unit Type Master holds the unit types used when course units are allocated to a programme."
+  ],
+  "features": [
+    {
+      "title": "Unit type list and search",
+      "description": "All unit types by name.",
+      "steps": [
+        "Type in the search box to find a unit type.",
+        "Click a unit type to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add unit type",
+      "description": "Add a new unit type.",
+      "steps": [
+        "Click Add.",
+        "Enter the unit type name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required and can be up to 50 characters.",
+        "The same unit type cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit unit type",
+      "description": "Correct the name of a unit type.",
+      "steps": [
+        "Click Edit on the unit type, change the name and save."
+      ],
+      "validations": [
+        "The name cannot be changed to one that another unit type already uses."
+      ]
+    },
+    {
+      "title": "Delete unit type",
+      "description": "Remove a unit type that is not used.",
+      "steps": [
+        "Click Delete on the unit type and confirm."
+      ],
+      "validations": [
+        "A unit type that any programme’s course units use cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted unit types are hidden, not erased."
+  ]
+}

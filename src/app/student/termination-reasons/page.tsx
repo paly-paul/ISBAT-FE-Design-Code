@@ -6,6 +6,7 @@ import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   useTerminationReasons,
@@ -99,11 +100,14 @@ export default function Page() {
             <div className="pg-title">Termination Reason Master</div>
             <div className="pg-sub">Reasons used when terminating a student (e.g. Fake Certificate)</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={openAdd}>
-              <i className="lni lni-plus"></i> Add Termination Reason
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={openAdd}>
+                <i className="lni lni-plus"></i> Add Termination Reason
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="card">

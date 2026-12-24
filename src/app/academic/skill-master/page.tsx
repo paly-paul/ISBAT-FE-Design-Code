@@ -11,6 +11,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { LecturerSkillFormModal } from '@/components/modals/academic/LecturerSkillFormModal'
 import { ViewLecturerSkillModal } from '@/components/modals/academic/ViewLecturerSkillModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useLecturerSkills, useCreateLecturerSkill, useUpdateLecturerSkill, useDeleteLecturerSkill, LecturerSkill } from '@/hooks/academic/useLecturerSkills'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -192,7 +193,8 @@ export default function Page() {
             <div className="pg-title">Lecturer Skill Management</div>
             <div className="pg-sub">Employee skill profiles · Proficiency levels · Dean approval status</div>
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             <button className="btn btn-neu btn-sm" onClick={() => nav('course-allocation')}>→ Proceed to Allocation</button>
             {permissions.add && <button className="btn btn-primary" onClick={() => openModal('add-skill-modal')}><i className="lni lni-plus"></i> Add Skill</button>}
           </div>

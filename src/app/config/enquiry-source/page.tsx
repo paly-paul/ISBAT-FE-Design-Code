@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getEnquirySourcesPaged } from '@/lib/api/admission/enquirySource'
 import { EnquirySourceFormModal } from '@/components/modals/config/EnquirySourceFormModal'
 import { ViewEnquirySourceModal } from '@/components/modals/config/ViewEnquirySourceModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ENQUIRY_SOURCES_KEY, useCreateEnquirySource, useUpdateEnquirySource, useDeleteEnquirySource, EnquirySource } from '@/hooks/admission/useEnquirySources'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Isbat Enquiry Source Master</div>
             <div className="pg-sub">Manage the channels through which admission enquiries originate</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-enquiry-source-modal')}>
-              <i className="lni lni-plus"></i> Add Isbat Enquiry Source
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-enquiry-source-modal')}>
+                <i className="lni lni-plus"></i> Add Isbat Enquiry Source
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { BankBranchFormModal } from '@/components/modals/finance/BankBranchFormModal'
 import { ViewBankBranchModal } from '@/components/modals/finance/ViewBankBranchModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { BANK_BRANCHES_KEY, useCreateBankBranch, useUpdateBankBranch, useDeleteBankBranch, BankBranch } from '@/hooks/finance/useBankBranches'
 import { getBankBranchesPaged } from '@/lib/api/finance/bankBranch'
 import { useBanksDropdown } from '@/hooks/finance/useBanks'
@@ -82,11 +83,14 @@ export default function Page() {
             <div className="pg-title">Bank Branch Master</div>
             <div className="pg-sub">Manage branches under each bank</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-bank-branch-modal')}>
-              <i className="lni lni-plus"></i> Add Bank Branch
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-bank-branch-modal')}>
+                <i className="lni lni-plus"></i> Add Bank Branch
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

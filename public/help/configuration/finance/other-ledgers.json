@@ -1,0 +1,58 @@
+{
+  "url": "/finance/ledger-others",
+  "purpose": [
+    "Other Ledgers holds the one-off fees that are not part of a fee structure, such as ID card replacement, transcripts or the lateral entry fee.",
+    "These are the fees offered when taking an Other Payment."
+  ],
+  "features": [
+    {
+      "title": "Other ledger list and search",
+      "description": "All other ledgers with their code, name and linked GL account.",
+      "steps": [
+        "The newest records are shown first, so a record you have just added appears at the top of the first page.",
+        "Type in the search box to find one by code or name.",
+        "Click a row to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add other ledger",
+      "description": "Add a new one-off fee.",
+      "steps": [
+        "Click Add.",
+        "Enter the ledger code and name.",
+        "Optionally choose the GL account it posts to.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 20 characters. The name is required and can be up to 100 characters.",
+        "The same code cannot be used twice.",
+        "The GL account, if chosen, must be one set up in Proc GL Accounts."
+      ]
+    },
+    {
+      "title": "Edit other ledger",
+      "description": "Change the code, name or GL account.",
+      "steps": [
+        "Click Edit on the row, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding an other ledger apply."
+      ]
+    },
+    {
+      "title": "Delete other ledger",
+      "description": "Remove a fee that is no longer charged.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": [
+        "An other ledger that is used by other payments, refunds or General Settings cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Other ledgers are kept separate from the fee-structure ledgers in Ledgers.",
+    "Deleted other ledgers are hidden, not erased."
+  ]
+}

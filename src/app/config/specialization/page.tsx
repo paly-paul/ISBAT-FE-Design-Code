@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getStreamsPaged } from '@/lib/api/academic/stream'
 import { StreamFormModal } from '@/components/modals/config/StreamFormModal'
 import { ViewStreamModal } from '@/components/modals/config/ViewStreamModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { STREAMS_KEY, useCreateStream, useUpdateStream, useDeleteStream, Stream } from '@/hooks/config/useStreams'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Specialization Master</div>
             <div className="pg-sub">Manage academic specialization streams</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-stream-modal')}>
-              <i className="lni lni-plus"></i> Add Stream
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-stream-modal')}>
+                <i className="lni lni-plus"></i> Add Stream
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

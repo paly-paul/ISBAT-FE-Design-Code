@@ -12,6 +12,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { GenSetFormModal } from '@/components/modals/finance/GenSetFormModal'
 import { ViewGenSetModal } from '@/components/modals/finance/ViewGenSetModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { GEN_SETS_KEY, useGenSetTypes, useCreateGenSet, useUpdateGenSet, useDeleteGenSet, GenSet } from '@/hooks/finance/useGenSets'
 import { getGenSetsPaged } from '@/lib/api/finance/genSet'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -78,11 +79,14 @@ export default function Page() {
             <div className="pg-title">General Settings (GenSets)</div>
             <div className="pg-sub">Configurable type/condition lookups used as reference data across Finance</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-genset-modal')}>
-              <i className="lni lni-plus"></i> Add General Setting
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-genset-modal')}>
+                <i className="lni lni-plus"></i> Add General Setting
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getBatchTimesPaged } from '@/lib/api/academic/batchTime'
 import { BatchTimeFormModal } from '@/components/modals/config/BatchTimeFormModal'
 import { ViewBatchTimeModal } from '@/components/modals/config/ViewBatchTimeModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { BATCH_TIMES_KEY, useCreateBatchTime, useUpdateBatchTime, useDeleteBatchTime, BatchTime } from '@/hooks/config/useBatchTimes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Batch Time Master</div>
             <div className="pg-sub">Manage the named study sessions/shifts used across scheduling and timetables</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-batch-time-modal')}>
-              <i className="lni lni-plus"></i> Add Batch Time
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-batch-time-modal')}>
+                <i className="lni lni-plus"></i> Add Batch Time
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

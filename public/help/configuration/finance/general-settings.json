@@ -1,0 +1,56 @@
+{
+  "url": "/finance/gen-sets",
+  "purpose": [
+    "General Settings holds the finance settings that ISMIS looks up by type, for example which ledger is used for the NCHE fee.",
+    "Each setting is a type, a short key, with a condition, the value ISMIS reads for it."
+  ],
+  "features": [
+    {
+      "title": "Settings list and search",
+      "description": "All settings with their type and condition.",
+      "steps": [
+        "The newest records are shown first, so a record you have just added appears at the top of the first page.",
+        "Type in the search box to find a setting by type or condition.",
+        "Click a setting to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add setting",
+      "description": "Add a new setting.",
+      "steps": [
+        "Click Add.",
+        "Enter the type and the condition.",
+        "Save."
+      ],
+      "validations": [
+        "The type is required and can be up to 10 characters. The condition is required and can be up to 100 characters.",
+        "Each type can be set up only once."
+      ]
+    },
+    {
+      "title": "Edit setting",
+      "description": "Change the condition of a setting, for example to point a fee at a different ledger.",
+      "steps": [
+        "Click Edit on the setting, make the change and save."
+      ],
+      "validations": [
+        "The type cannot be changed to one that another setting already uses."
+      ]
+    },
+    {
+      "title": "Delete setting",
+      "description": "Remove a setting that is no longer needed.",
+      "steps": [
+        "Click Delete on the setting and confirm."
+      ],
+      "validations": [
+        "Settings that ISMIS reads cannot be deleted, such as the resit, NCHE and guild settings. Settings added later for other purposes can be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Changing a setting takes effect the next time ISMIS reads it, for example on the next payment taken.",
+    "Deleted settings are hidden, not erased."
+  ]
+}

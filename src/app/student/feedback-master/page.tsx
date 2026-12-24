@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { AuthError } from '@/lib/api/client'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
@@ -268,7 +269,8 @@ export default function FeedbackMasterPage() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Feedback Master</div><div className="pg-sub">Feedback forms and questions shown to students for course feedback</div></div>
-          <div className="flex gap-2" style={{ alignItems: 'center' }}>
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             <SearchSelect
               className="w-64"
               placeholder="— Select Intake —"

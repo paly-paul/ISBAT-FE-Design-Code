@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { DepartmentFormModal } from '@/components/modals/config/DepartmentFormModal'
 import { ViewDepartmentModal } from '@/components/modals/config/ViewDepartmentModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { DEPARTMENTS_KEY, useCreateDepartment, useUpdateDepartment, useDeleteDepartment, Department } from '@/hooks/config/useDepartments'
 import { getDepartmentsPaged } from '@/lib/api/academic/department'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -80,11 +81,14 @@ export default function Page() {
             <div className="pg-title">Department Master</div>
             <div className="pg-sub">Manage academic departments and their faculty assignments</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-dept-modal')}>
-              <i className="lni lni-plus"></i> Add Department
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-dept-modal')}>
+                <i className="lni lni-plus"></i> Add Department
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

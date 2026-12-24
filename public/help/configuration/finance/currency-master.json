@@ -1,0 +1,61 @@
+{
+  "url": "/finance/currency-master",
+  "purpose": [
+    "Currency Master holds the currencies the university works in, such as UGX and USD, and marks which one is the default.",
+    "The default currency is the one fees are kept in and the one every exchange rate is measured against."
+  ],
+  "features": [
+    {
+      "title": "Currency list and search",
+      "description": "All currencies with their code, name and whether they are the default.",
+      "steps": [
+        "Type in the search box to find a currency by code or name.",
+        "Click a currency to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add currency",
+      "description": "Add a new currency.",
+      "steps": [
+        "Click Add.",
+        "Enter the currency code, such as USD, and its name.",
+        "Leave the default setting off unless this is the first currency. Another currency is already the default.",
+        "Save."
+      ],
+      "validations": [
+        "The code and name are both required. The code can be up to 4 characters on this screen and the name up to 50.",
+        "The same currency code cannot be used twice.",
+        "A currency cannot be marked as the default while another currency is already the default."
+      ]
+    },
+    {
+      "title": "Edit currency",
+      "description": "Change the code, name or default setting of a currency.",
+      "steps": [
+        "Click Edit on the currency, make the change and save."
+      ],
+      "validations": [
+        "The code cannot be changed to one that another currency already uses.",
+        "A currency cannot be marked as the default while another currency is already the default.",
+        "The current default currency cannot be changed to non-default. There must always be one default."
+      ]
+    },
+    {
+      "title": "Delete currency",
+      "description": "Remove a currency that is no longer used.",
+      "steps": [
+        "Click Delete on the currency and confirm."
+      ],
+      "validations": [
+        "The default currency cannot be deleted.",
+        "A currency that is used by payments, exchange rates, fee structures or admissions cannot be deleted.",
+        "If ISMIS cannot check whether the currency is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Exactly one currency is the default. ISMIS does not allow a second default and does not allow the only default to be removed. Changing the default currency is a controlled change that is not done from this page.",
+    "Deleted currencies are hidden, not erased."
+  ]
+}

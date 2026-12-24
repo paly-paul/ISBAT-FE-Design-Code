@@ -6,6 +6,7 @@ import { Toast } from '@/components/Toast'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SPONSOR_CATEGORIES_KEY, useCreateSponsorCategory, useUpdateSponsorCategory, useDeleteSponsorCategory, isMandatoryFeeCheck } from '@/hooks/student/useSponsor'
 import { SponsorCategoryDto, getSponsorCategories } from '@/lib/api/student/sponsor'
 import { useServerTable } from '@/hooks/useServerTable'
@@ -77,7 +78,7 @@ export default function Page() {
   return (
     <>
       <div className="page active">
-        <div className="pg-hdr"><div><div className="pg-title">Student Category Master</div><div className="pg-sub">Sponsor/student category configuration</div></div></div>
+        <div className="pg-hdr"><div><div className="pg-title">Student Category Master</div><div className="pg-sub">Sponsor/student category configuration</div></div><PageHelpButton /></div>
         <div className="card">
           <div className="card-hdr"><div className="card-title"><i className="lni lni-users"></i> Student Category Master</div>{permissions.add && <button className="btn btn-primary btn-sm" onClick={openAddStudentCat}><i className="lni lni-plus"></i> Add</button>}</div>
           <ScrollTable>

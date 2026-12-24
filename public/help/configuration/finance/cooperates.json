@@ -1,0 +1,55 @@
+{
+  "url": "/finance/cooperates",
+  "purpose": [
+    "Cooperates holds the corporate sponsors that can be linked to a student’s fee account."
+  ],
+  "features": [
+    {
+      "title": "Cooperate list and search",
+      "description": "All cooperates with their code and name.",
+      "steps": [
+        "The newest records are shown first, so a record you have just added appears at the top of the first page.",
+        "Type in the search box to find a cooperate by code or name.",
+        "Click a cooperate to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add cooperate",
+      "description": "Add a new corporate partner.",
+      "steps": [
+        "Click Add.",
+        "Enter the cooperate code and name.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 10 characters. The name is required and can be up to 100 characters.",
+        "The same code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit cooperate",
+      "description": "Correct the code or name of a cooperate.",
+      "steps": [
+        "Click Edit on the cooperate, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a cooperate apply."
+      ]
+    },
+    {
+      "title": "Delete cooperate",
+      "description": "Remove a cooperate that is no longer used.",
+      "steps": [
+        "Click Delete on the cooperate and confirm."
+      ],
+      "validations": [
+        "A cooperate that students are assigned to cannot be deleted.",
+        "If ISMIS cannot check whether the cooperate is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted cooperates are hidden, not erased."
+  ]
+}

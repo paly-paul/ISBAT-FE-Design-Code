@@ -1,0 +1,88 @@
+{
+  "url": "/student/feedback-master",
+  "purpose": [
+    "Feedback Master is where the feedback forms that students fill in on the student portal are set up, together with their questions.",
+    "Forms are set up for each intake. Each form belongs to one assessment type, such as coursework or a test, and holds the questions students answer about their course."
+  ],
+  "features": [
+    {
+      "title": "Feedback forms for an intake",
+      "description": "Choose an intake to see its feedback forms, with their code, description and feedback type.",
+      "steps": [
+        "Select the intake.",
+        "Type in the search box to narrow the list.",
+        "Click a form to open its details and questions."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Create feedback form",
+      "description": "Add a new form for the selected intake.",
+      "steps": [
+        "Select the intake.",
+        "Click New and enter the code, description and feedback type.",
+        "Save. Questions can be added once the form is saved."
+      ],
+      "validations": [
+        "Code, description and feedback type are required. The code can be up to 50 characters and the description up to 200.",
+        "Each intake can have only one form of each feedback type. Types already used for the intake are not offered.",
+        "The same code cannot be used twice in one intake."
+      ]
+    },
+    {
+      "title": "Edit feedback form",
+      "description": "Change the description or feedback type of a form.",
+      "steps": [
+        "Open the form.",
+        "Change the description or feedback type.",
+        "Save."
+      ],
+      "validations": [
+        "The code and intake cannot be changed after the form is created.",
+        "The feedback type cannot be changed once students have started answering the form.",
+        "The intake cannot end up with two forms of the same type."
+      ]
+    },
+    {
+      "title": "Questions",
+      "description": "Add, edit and order the questions on a form. Each question is a rating, a descriptive answer or a yes/no.",
+      "steps": [
+        "Open the form.",
+        "Enter the question, choose its type and, if needed, a sort order. If no sort order is given, the question goes to the end of the list.",
+        "Click Add. To change a question, click Edit on it, make the change and save."
+      ],
+      "validations": [
+        "The question text is required and can be up to 400 characters.",
+        "The sort order must be a whole number, 0 or more.",
+        "The same question with the same type cannot be added twice to one form.",
+        "Once students have answered a question, it is locked: its text and type cannot be changed, only its sort order."
+      ]
+    },
+    {
+      "title": "Delete question",
+      "description": "Remove a question from a form.",
+      "steps": [
+        "Click Delete on the question and confirm."
+      ],
+      "validations": [
+        "A question that students have already answered cannot be deleted."
+      ]
+    },
+    {
+      "title": "Delete feedback form",
+      "description": "Remove a form that is no longer needed.",
+      "steps": [
+        "Delete all of the form’s questions first.",
+        "Click Delete on the form and confirm."
+      ],
+      "validations": [
+        "A form that still has questions cannot be deleted.",
+        "A form that students have already answered cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Feedback types come from the assessment types set up in the system.",
+    "Answers that students have already given are never changed by edits here, which is why answered questions and forms are locked."
+  ]
+}

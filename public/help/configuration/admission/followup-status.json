@@ -1,0 +1,55 @@
+{
+  "url": "/config/followup-status",
+  "purpose": [
+    "Followup Status holds the statuses used to track where an admission enquiry’s follow-up has got to.",
+    "Each status has a short code and a flag that says whether applying it closes the follow-up."
+  ],
+  "features": [
+    {
+      "title": "Status list and search",
+      "description": "All follow-up statuses with their code, name and whether they close the follow-up.",
+      "steps": [
+        "Type in the search box to find a status by code or name.",
+        "Click a status to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add status",
+      "description": "Add a new follow-up status.",
+      "steps": [
+        "Click Add.",
+        "Enter the status code and name.",
+        "Tick Closes followup when applied if this status ends the follow-up.",
+        "Save."
+      ],
+      "validations": [
+        "The status code and name are required. The code can be up to 8 characters.",
+        "The same status code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit status",
+      "description": "Change the code, name or close flag of a status.",
+      "steps": [
+        "Click Edit on the status, make the change and save."
+      ],
+      "validations": [
+        "The code cannot be changed to one that another status already uses."
+      ]
+    },
+    {
+      "title": "Delete status",
+      "description": "Remove a status that should no longer be offered.",
+      "steps": [
+        "Click Delete on the status and confirm."
+      ],
+      "validations": [
+        "A status that is used on any enquiry or follow-up cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted statuses are hidden, not erased."
+  ]
+}

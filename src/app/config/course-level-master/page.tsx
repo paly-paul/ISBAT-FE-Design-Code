@@ -10,6 +10,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { CourseLevelFormModal } from '@/components/modals/config/CourseLevelFormModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { COURSE_LEVELS_KEY, removeCourseLevelRow, useDeleteCourseLevel, CourseLevel } from '@/hooks/config/useCourseLevels'
 import { getCourseLevelsPaged } from '@/lib/api/academic/courseLevel'
 import { AuthError } from '@/lib/api/client'
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Course Level Master</div>
             <div className="pg-sub">Qualifications a designation can set as its minimum, such as Bachelors or Masters</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-course-level-modal')}>
-              <i className="lni lni-plus"></i> Add Course Level
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-course-level-modal')}>
+                <i className="lni lni-plus"></i> Add Course Level
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

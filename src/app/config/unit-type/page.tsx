@@ -11,6 +11,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getUnitTypesPaged } from '@/lib/api/academic/unitType'
 import { UnitTypeFormModal } from '@/components/modals/config/UnitTypeFormModal'
 import { ViewUnitTypeModal } from '@/components/modals/config/ViewUnitTypeModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { UNIT_TYPES_KEY, useCreateUnitType, useUpdateUnitType, useDeleteUnitType, UnitType } from '@/hooks/config/useUnitTypes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -72,11 +73,14 @@ export default function Page() {
             <div className="pg-title">Unit Type Master</div>
             <div className="pg-sub">Manage the unit types used when allocating course units to a programme</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-unit-type-modal')}>
-              <i className="lni lni-plus"></i> Add Unit Type
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-unit-type-modal')}>
+                <i className="lni lni-plus"></i> Add Unit Type
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

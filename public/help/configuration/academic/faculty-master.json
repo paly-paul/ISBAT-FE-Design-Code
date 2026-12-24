@@ -1,0 +1,57 @@
+{
+  "url": "/config/faculty-master",
+  "purpose": [
+    "Faculty Master holds the university’s faculties, each with its campus and its dean.",
+    "Programmes and course units are grouped under these faculties, and deans are the people who can approve lecturers’ skills in Skill Management."
+  ],
+  "features": [
+    {
+      "title": "Faculty list and search",
+      "description": "All faculties with their code, campus, dean, and the number of programmes and course units under each.",
+      "steps": [
+        "Type in the search box to find a faculty by code or name.",
+        "Click a faculty to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add faculty",
+      "description": "Add a new faculty.",
+      "steps": [
+        "Click Add.",
+        "Enter the faculty code and name.",
+        "Choose the campus and the dean.",
+        "Save."
+      ],
+      "validations": [
+        "Code, name, campus and dean are all required. The code can be up to 20 characters and the name up to 100.",
+        "The faculty name must contain at least one letter. A name made only of numbers, such as 12345, is not accepted.",
+        "The same faculty code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit faculty",
+      "description": "Change any detail of a faculty, including its campus or dean.",
+      "steps": [
+        "Click Edit on the faculty, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a faculty apply."
+      ]
+    },
+    {
+      "title": "Delete faculty",
+      "description": "Remove a faculty that was created by mistake and is not used.",
+      "steps": [
+        "Click Delete on the faculty and confirm."
+      ],
+      "validations": [
+        "A faculty that is in use cannot be deleted, for example by programmes, programme planning, students or assessments. The message names where it is used.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted faculties are hidden, not erased."
+  ]
+}
