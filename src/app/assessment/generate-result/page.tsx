@@ -750,7 +750,12 @@ export default function GenerateResultPage() {
                 </td>
                 <td className="gr-stu gr-num">{s.studentCount}</td>
                 <td style={{ minWidth: 200 }}>{renderStatusCell(s.status, s.batches, totalSemesterBatches)}</td>
-                {!readOnly && <td className="text-right">{renderRowActions(s.status, 'semester', `${p.programCode} ${s.semesterName}`, { program: p, semester: s })}</td>}
+                {!readOnly && (
+                  <td className="text-right">
+                    {!(sOpen && totalSemesterBatches <= 1) &&
+                      renderRowActions(s.status, 'semester', `${p.programCode} ${s.semesterName}`, { program: p, semester: s })}
+                  </td>
+                )}
               </tr>
 
               {/* Level 2: Batches */}
@@ -1186,8 +1191,8 @@ export default function GenerateResultPage() {
               </p>
             )}
             <p>
-              <b>{actionOutcomeModal.changed}</b> {plural(actionOutcomeModal.changed, 'batch', 'batches')} changed,{' '}
-              <b>{actionOutcomeModal.skippedCount}</b> {plural(actionOutcomeModal.skippedCount, 'batch', 'batches')} skipped.
+              {plural(actionOutcomeModal.changed, 'batch', 'batches')} changed,{' '}
+              {plural(actionOutcomeModal.skippedCount, 'batch', 'batches')} skipped.
             </p>
 
             {actionOutcomeModal.skipped.length > 0 && (
