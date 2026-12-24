@@ -1,0 +1,34 @@
+{
+  "url": "/student/prog-transfer",
+  "purpose": [
+    "Programme Transfer moves a student to a completely different programme, selecting a new batch, semester and fee structure at the same time.",
+    "If the target programme is on a different campus the student's registration number is regenerated, and the finance ledger is rebuilt to reflect the new fee structure."
+  ],
+  "features": [
+    {
+      "title": "Execute programme transfer",
+      "description": "Select the destination programme, batch, semester and fee structure — all four are required — then save to move the student.",
+      "steps": [
+        "Search for and select the student.",
+        "Choose the new programme.",
+        "Select the new batch, semester and fee structure for the target programme.",
+        "Enter optional remarks (up to 100 characters).",
+        "Click Transfer."
+      ],
+      "validations": [
+        "The student must not be terminated.",
+        "The student must have an active registration history row.",
+        "Programme transfer is blocked if the current date and time is on or after the Term 1 exam start date for the student's enrolled semester: \"Program transfer is not allowed after Term 1 exams have started for the student's enrolled semester.\"",
+        "The selected fee structure must be active for the target programme.",
+        "Remarks must be 100 characters or fewer."
+      ]
+    }
+  ],
+  "constraints": [
+    "If the target programme is on a different campus, the registration number is regenerated using the format: CampusCode + IntakeMonth + YY + 4-digit sequence.",
+    "After a successful transfer the finance ledger is rebuilt for the new fee structure. If the rebuild fails, the transfer still succeeds and the system flags it for reconciliation: \"Program transferred, but fee ledger rebuild failed and needs reconciliation.\"",
+    "The term 1 exam start date is taken from the academic calendar of the student's currently enrolled semester, not the destination semester.",
+    "A transfer reference code is generated and displayed after a successful transfer.",
+    "Course units are not automatically re-enrolled into the new programme. This is a separate step handled through academic management."
+  ]
+}

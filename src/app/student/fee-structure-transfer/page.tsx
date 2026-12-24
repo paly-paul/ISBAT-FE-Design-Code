@@ -3,6 +3,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -132,6 +133,7 @@ function FeeStructureTransferContent() {
             <div className="pg-title">Fee Structure Transfer</div>
             <div className="pg-sub">Transfer student to a new fee structure</div>
           </div>
+          <PageHelpButton />
         </div>
 
         <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
@@ -166,7 +168,7 @@ function FeeStructureTransferContent() {
             </div>
             */}
 
-            <div className="card" style={{ marginBottom: 16 }}>
+            <div className="card">
               <div className="card-hdr"><div className="card-title"><i className="lni lni-shuffle"></i> Transfer Parameters</div></div>
               <div className="g2">
                 <div className="fg">

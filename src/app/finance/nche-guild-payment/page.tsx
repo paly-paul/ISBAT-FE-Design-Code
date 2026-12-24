@@ -2,6 +2,7 @@
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -431,7 +432,8 @@ export default function NcheGuildPaymentPage() {
             <div className="pg-title">NCHE &amp; Guild Payment</div>
             <div className="pg-sub">Search student → view outstanding balance → record payment</div>
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {profile && (
               <button className="btn btn-neu btn-sm" onClick={() => setShowHistory(true)}>
                 <i className="lni lni-folder"></i> Payment History

@@ -1,0 +1,49 @@
+{
+  "url": "/student/intake-transfer",
+  "purpose": [
+    "Dropout Rejoin allows admin staff to view all dropout students, review their academic record and financial statement, and re-enrol them into a new semester and batch.",
+    "The page shows each dropout student's full curriculum with marks and pass status per unit, their credit accumulation, and their complete financial statement before the rejoin is processed."
+  ],
+  "features": [
+    {
+      "title": "Dropout student list",
+      "description": "Shows a paged list of all students with DropOut registration status. Each row shows the student's name, registration number, programme, semester, batch and whether they are eligible to rejoin (fees paid). Eligible students appear first.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Curriculum and credit accumulation",
+      "description": "When a student is selected, the curriculum accordion shows IA and UE marks and pass status for every unit across all semesters. The credit accumulation section shows total credits, earned credits and the percentage completed.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Financial statement",
+      "description": "The statement tab shows the student's full payment history, outstanding items, future payments and a currency-split fee summary (UGX and USD paid and outstanding). A PDF download of the statement is also available.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Execute dropout rejoin",
+      "description": "Select a new semester and batch for the student and save to re-enrol them.",
+      "steps": [
+        "Select the student from the dropout list.",
+        "Review the curriculum, credit accumulation and financial statement.",
+        "Select the new semester and batch.",
+        "Click Rejoin."
+      ],
+      "validations": [
+        "The student must not be terminated.",
+        "The student must have an active registration history row.",
+        "The student's current registration status must be DropOut: \"Student is not a dropout.\"",
+        "The student's semester fee for the dropout semester must be fully paid before rejoining: \"Student must pay their outstanding semester fee before rejoining.\"",
+        "The selected fee structure must resolve to a valid internal fee record: \"Fee structure not found.\""
+      ]
+    }
+  ],
+  "constraints": [
+    "Students with outstanding semester fees are marked as ineligible and the Rejoin button is disabled for them until fees are cleared.",
+    "After rejoin the new registration status (Registered or YetToRegister) is determined automatically based on the sponsor category's MandatoryFeeCheck setting and the registration fee payment status for the new semester.",
+    "The old history row is deactivated and a new one is created in the same transaction — the operation cannot partially succeed."
+  ]
+}

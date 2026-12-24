@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -1875,7 +1876,8 @@ export default function PaymentConsolePage() {
             <div className="pg-title">Payment Collection Console</div>
             <div className="pg-sub">Search student → view outstanding balance → record payment → server-computed allocation</div>
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {/* Student-level actions sit in the page header once a student
                 is loaded (Main.dc.html) — Payment History was a button on
                 the old blue student card. Change Student jumps back to the

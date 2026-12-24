@@ -11,6 +11,7 @@ import { StudentRefugeeModal } from '@/components/modals/student/StudentRefugeeM
 import { StudentLearningModeModal } from '@/components/modals/student/StudentLearningModeModal'
 import { StudentSponsorModal } from '@/components/modals/student/StudentSponsorModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -315,6 +316,7 @@ function StudentMasterContent() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Student Master</div><div className="pg-sub">Master list of enrolled students · Programme, semester &amp; batch</div></div>
+          <PageHelpButton />
         </div>
         <div className="card">
           <div className="card-hdr">

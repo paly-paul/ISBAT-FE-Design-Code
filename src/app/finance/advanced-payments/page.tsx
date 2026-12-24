@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableSearch } from '@/components/TableSearch'
@@ -139,11 +140,14 @@ export default function Page() {
             <div className="pg-title">Advanced Payments &amp; Deposits</div>
             <div className="pg-sub">Pre-payment deposits · Lock favorable exchange rates · Offset against future ledgers</div>
           </div>
-          {permissions.create && (
-            <button className="btn btn-primary" onClick={() => setShowNewDeposit(true)}>
-              <i className="lni lni-plus"></i> New Deposit
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.create && (
+              <button className="btn btn-primary" onClick={() => setShowNewDeposit(true)}>
+                <i className="lni lni-plus"></i> New Deposit
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="card">

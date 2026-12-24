@@ -3,6 +3,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -129,9 +130,12 @@ function PassoutConfirmationContent() {
             <div className="pg-title">Passout Confirmation</div>
             <div className="pg-sub">PCSE / PCIM students — manually confirm programme completion</div>
           </div>
-          {selectedGuid && (
-            <button className="btn btn-neu btn-sm" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Candidates</button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {selectedGuid && (
+              <button className="btn btn-neu btn-sm" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Candidates</button>
+            )}
+          </div>
         </div>
 
         {!selectedGuid ? (

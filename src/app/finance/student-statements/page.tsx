@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { ViewPaymentReceiptModal } from '@/components/modals/finance/ViewPaymentReceiptModal'
 import { useStudentStatementSearch, useStudentStatement } from '@/hooks/student/useStudentStatement'
@@ -704,7 +705,8 @@ export default function StudentStatementPage() {
             <div className="pg-sub">Official student financial ledger, payment history, and fee breakdown</div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {/* View Mode Switcher */}
             <div className="ss-seg" role="group" aria-label="Statement view">
               {([

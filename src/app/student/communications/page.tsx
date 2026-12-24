@@ -2,6 +2,7 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { BulkEmailJobStatus, JOB_STATUSES } from '@/hooks/student/useBulkEmail'
@@ -73,9 +74,12 @@ function CommunicationsContent() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Communications</div><div className="pg-sub">Email a filtered group of students and track delivery</div></div>
-          {!composing && !jobGuid && canCompose && (
-            <button className="cm-compose-btn cm-compose-btn-hdr" onClick={openCompose}><i className="lni lni-pencil"></i> Compose</button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {!composing && !jobGuid && canCompose && (
+              <button className="cm-compose-btn cm-compose-btn-hdr" onClick={openCompose}><i className="lni lni-pencil"></i> Compose</button>
+            )}
+          </div>
         </div>
 
         {composing && canCompose ? (

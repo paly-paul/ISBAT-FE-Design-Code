@@ -3,6 +3,7 @@
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -111,6 +112,7 @@ export default function ServiceTicketsPage() {
             <div className="pg-title">Service Tickets</div>
             <div className="pg-sub">Student service requests — triage, respond and close</div>
           </div>
+          <PageHelpButton />
         </div>
 
         <div className="card" style={{ padding: 20 }}>

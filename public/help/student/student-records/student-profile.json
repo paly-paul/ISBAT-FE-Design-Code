@@ -1,0 +1,47 @@
+{
+  "url": "/student/profile",
+  "purpose": [
+    "Student Profile is the full consolidated view of one student. It brings together personal details, contact information, programme enrolment, academic history and uploaded documents on a single screen.",
+    "Staff use it to review a student's record in depth. Administrative changes such as programme, batch or fee transfers are made through the dedicated transfer pages, not from this screen."
+  ],
+  "features": [
+    {
+      "title": "Profile overview",
+      "description": "Displays the student's photo, name, student number, programme, batch, intake, learning mode, refugee status and current enrolment status at a glance.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Academic history",
+      "description": "Shows the full history of the student's registration rows — each semester, batch, fee structure, registration status and any remarks recorded at the time of each change.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Transfer history",
+      "description": "Lists every batch transfer, programme transfer, fee transfer, rejoin and resume event for the student, together with dates and remarks.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Update student photo",
+      "description": "Upload or replace the student's profile photo.",
+      "steps": [
+        "Open the student profile.",
+        "Click the photo area.",
+        "Upload the new image file."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Documents",
+      "description": "Shows documents uploaded against the student record such as the refugee supporting document.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The profile is a read-only view. All changes are made through the dedicated action pages (transfers, learning mode, refugee status, termination, etc.).",
+    "Academic history rows reflect the internal registration history table and are updated automatically whenever a transfer or rejoin is processed."
+  ]
+}

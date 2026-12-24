@@ -196,7 +196,7 @@ export default function Page() {
             {canCreate && <button className="btn btn-primary" onClick={() => openModal('new-intake-modal')}><i className="lni lni-plus"></i> New Intake</button>}
           </div>
         </div>
-        <div className="g2 mb-[18px]">
+        <div className="g2 mb-[15px]">
           {/* Previous hard-coded hero cards (before GET /api/v1/academic/intakes
               was wired up) — kept for reference. The cards below now pull from
               whichever intake the API marks as currentIntake / currentAdmissionIntake.

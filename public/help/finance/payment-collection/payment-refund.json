@@ -1,0 +1,113 @@
+{
+  "url": "/finance/payment-refund",
+  "purpose": [
+    "Payment Refund is where finance returns money that was paid for a fee and should go back to the payer. Refunds are offered in three situations, each on its own tab: students who have passed out and are owed their library deposit, applicants whose application was rejected by the registrar, and students terminated for submitting a fake certificate.",
+    "The finance officer finds the person, picks the fee that was paid, and records the refund with its amount, date and remarks. A refund is a record of money returned: the payment itself is not reversed."
+  ],
+  "features": [
+    {
+      "title": "Passout and library deposit, single student",
+      "description": "Refund the library deposit of one student who has passed out.",
+      "steps": [
+        "Open the Passout / Library Deposit tab and stay on Single Student.",
+        "Type the student’s name, registration number or student number and pick the student.",
+        "Pick the library deposit payment to refund. It may have been paid as a main fee or as an other payment; both are shown.",
+        "Enter the amount, choose the currency, set the refund date and add remarks.",
+        "Save the refund."
+      ],
+      "validations": [
+        "Only students whose registration status is Passout can be found on this tab.",
+        "The student must be linked to an application, otherwise no refund can be recorded.",
+        "Payments that have already been refunded are not offered."
+      ]
+    },
+    {
+      "title": "Passout and library deposit, bulk",
+      "description": "Refund the library deposits of many passout students in one go.",
+      "steps": [
+        "Open the Passout / Library Deposit tab and switch to Bulk.",
+        "Narrow the list by intake, campus, programme and batch. The programme list waits for a campus, and the batch list waits for a programme.",
+        "Select the library deposit lines to refund, or select all the lines shown.",
+        "Set the refund date and add remarks.",
+        "Click Refund.",
+        "Check the result for each line: lines that were refunded and lines that failed, with the reason."
+      ],
+      "validations": [
+        "The refund date is required and starts as today.",
+        "Each line is saved on its own. A line that fails does not stop the others, and its reason is shown beside it.",
+        "Only the lines you selected are refunded. A line that is no longer in the list is never refunded by accident."
+      ]
+    },
+    {
+      "title": "Rejected by registrar",
+      "description": "Refund what an applicant paid before the registrar rejected the application.",
+      "steps": [
+        "Open the Rejected by Registrar tab.",
+        "Search by applicant name, application reference, email or phone and pick the applicant.",
+        "Pick the fee that was paid, for example the admission fee.",
+        "Enter the amount, choose the currency, set the refund date and add remarks.",
+        "Save the refund."
+      ],
+      "validations": [
+        "Only applications rejected by the registrar can be found on this tab.",
+        "Fees that have already been refunded are not offered."
+      ]
+    },
+    {
+      "title": "Fake-certificate termination",
+      "description": "Refund what a student paid after being terminated for a fake certificate.",
+      "steps": [
+        "Open the Fake-Certificate Termination tab.",
+        "Search by student name, registration number or student number and pick the student.",
+        "Pick the fee that was paid.",
+        "Enter the amount, choose the currency, set the refund date and add remarks.",
+        "Save the refund."
+      ],
+      "validations": [
+        "Only students terminated with the reason Fake Certificate can be found on this tab.",
+        "Students terminated for this reason before the termination reason was recorded are not found here."
+      ]
+    },
+    {
+      "title": "Refund rules",
+      "description": "The rules that apply whenever a refund is recorded.",
+      "steps": [],
+      "validations": [
+        "Each fee of an application can be refunded only once. A second refund for the same fee is refused, whatever the first amount was.",
+        "The refund date and the currency are required, and exactly one fee must be chosen.",
+        "The amount must be more than zero.",
+        "Nothing can be refunded for a fee that has not been paid.",
+        "The amount paid for a fee does not include payments that were cancelled.",
+        "When the refund is in the same currency as the payment, the amount cannot be more than what was paid for that fee.",
+        "When the refund is in a different currency, USD and UGX are compared using the exchange rate of the refund date.",
+        "The fee and the currency must exist."
+      ]
+    },
+    {
+      "title": "Refund notification",
+      "description": "The person refunded is told automatically.",
+      "steps": [
+        "A student sees a “Refund processed” notice in the student portal, with the amount and the fee.",
+        "An applicant who has no student record receives an email with the same message, if an email address is on the application."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Access",
+      "description": "Searching and refunding are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view refunds to search and see the lists.",
+        "Staff need the permission to add refunds to record a refund, single or bulk."
+      ]
+    }
+  ],
+  "constraints": [
+    "A refund does not reverse the payment. The amount paid for the fee stays as it was.",
+    "Once a fee has been refunded, the payments for that fee can no longer be edited in the Payment Console.",
+    "Passout status is set by hand today. A student appears on the passout tab only after their status has been set to Passout.",
+    "Most rejected applicants never became students, so they are notified by email and not in the student portal.",
+    "The library deposit can have been paid either as a main fee or as an other payment. Both are shown so that the right one is refunded.",
+    "Amounts are shown and refunded in the currency they were paid in. The converted value shown beside a line uses the exchange rate of the pay date and is for information only."
+  ]
+}

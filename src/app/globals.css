@@ -285,6 +285,7 @@ layer(base);
   /* Sidebar tokens */
   --rail-w: 66px;
   --panel-w: 228px;
+  --main-gap: 15px;  /* space around the page content (.main) and between its boxes */
   --sb-bg: #ffffff;
   --sb-rail-bg: #f8fafc;
   --sb-border: #e2e8f0;
@@ -1806,13 +1807,43 @@ body {
 .main {
   flex: 1;
   margin-left: var(--rail-w);
-  padding: 24px 28px;
+  padding: var(--main-gap);
   min-width: 0;
   transition: margin-left .25s cubic-bezier(.4, 0, .2, 1);
 }
 
 .main.panel-open {
   margin-left: calc(var(--rail-w) + var(--panel-w))
+}
+
+/* The page's last card adds no space of its own below it, so the gap at the
+   bottom is --main-gap. Pop-ups and toasts rendered after it don't count. */
+.main > * > .card:not(:has(~ :not(.modal-overlay, .drawer-overlay, .perm-delete-overlay, .confirm-modal-overlay, .toast))) {
+  margin-bottom: 0;
+}
+/* Same when the page ends in a row of boxes: pull back their bottom margin. */
+.main > * > :is(.g2, .g3, .g4):has(> .card, > * > .card:last-child):not(:has(> .flex-col)):not(:has(~ :not(.modal-overlay, .drawer-overlay, .perm-delete-overlay, .confirm-modal-overlay, .toast))) {
+  margin-bottom: calc(-1 * var(--main-gap));
+}
+
+/* Boxes inside a container that already spaces them: --main-gap between them,
+   without each box's own margin added on top. Rows of boxes (.g2 …) keep the
+   boxes' margins and drop the row gap instead, so stacked boxes match. */
+.main :is(.grid, .flex-col):is(.gap-3, .gap-4, .gap-5):has(> .card),
+.main .pc-tuition-split {
+  gap: var(--main-gap);
+}
+.main :is(.grid, .flex-col):is(.gap-3, .gap-4, .gap-5) > .card,
+.main .pc-tuition-split > .card {
+  margin-bottom: 0;
+}
+.main :is(.g2, .g3, .g4):has(> .card, > * > .card) {
+  row-gap: 0;
+}
+@media(max-width:900px) {
+  .main .g2 > .flex-col:has(> .card) {
+    margin-bottom: var(--main-gap);
+  }
 }
 
 .page {
@@ -1827,7 +1858,7 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 22px;
+  margin-bottom: var(--main-gap);
   flex-wrap: wrap;
   gap: 12px
 }
@@ -1855,7 +1886,7 @@ body {
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--neu-out);
-  margin-bottom: 18px;
+  margin-bottom: var(--main-gap);
   min-width: 0
 }
 
@@ -1889,19 +1920,19 @@ body {
 .g2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px
+  gap: var(--main-gap)
 }
 
 .g3 {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 16px
+  gap: var(--main-gap)
 }
 
 .g4 {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 14px
+  gap: var(--main-gap)
 }
 
 /* Responsive date-grid: 1 → 2 → 3 → 4 columns */
@@ -1932,8 +1963,8 @@ body {
 .stats-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 24px
+  gap: var(--main-gap);
+  margin-bottom: var(--main-gap)
 }
 
 /* Enquiry List's 4-card summary row (Total/Converted/Pending/Closed) —
@@ -2241,7 +2272,7 @@ body {
 .stat-grid-fluid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px
+  gap: var(--main-gap)
 }
 
 .stat-grid-fluid .stat-card {
@@ -3033,8 +3064,8 @@ input[type="number"] {
   position: sticky;
   top: 0;
   z-index: 20;
-  margin: -24px -28px 18px;
-  padding: 18px 28px 10px;
+  margin: calc(-1 * var(--main-gap)) calc(-1 * var(--main-gap)) var(--main-gap);
+  padding: var(--main-gap) var(--main-gap) 10px;
   background: var(--bg);
   backdrop-filter: saturate(1.1);
 }
@@ -3191,7 +3222,7 @@ input[type="number"] {
 #page-nche-guild-payment > .pc-body {
   display: grid;
   grid-template-columns: minmax(380px, 520px) minmax(0, 1fr);
-  gap: 16px
+  gap: var(--main-gap)
 }
 
 @media(max-width:1280px) {
@@ -3212,7 +3243,7 @@ input[type="number"] {
 #page-discount-allocation > .pc-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px
+  gap: var(--main-gap)
 }
 
 @media(max-width:1200px) {
@@ -3229,7 +3260,7 @@ input[type="number"] {
 #page-payment-refund > .pc-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px
+  gap: var(--main-gap)
 }
 
 @media(max-width:1200px) {
@@ -8312,10 +8343,6 @@ html:hover::-webkit-scrollbar-thumb {
 }
 
 @media(max-width:900px) {
-  .main {
-    padding: 18px 20px
-  }
-
   .g2,
   .g3 {
     grid-template-columns: 1fr
@@ -8389,16 +8416,8 @@ html:hover::-webkit-scrollbar-thumb {
     --fs-stat: 22px;
   }
 
-  .main {
-    padding: 14px 16px
-  }
-
   .card {
     padding: 14px
-  }
-
-  .pg-hdr {
-    margin-bottom: 14px
   }
 
   .g4,
@@ -11831,7 +11850,7 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: calc(100vh - var(--hdr-h) - 150px);
+  height: calc(100vh - var(--hdr-h) - 125px);
   min-height: 560px;
   overflow: hidden;
   background: var(--white);
@@ -14888,7 +14907,6 @@ body:has(.drawer-overlay) {
      normal-vision ≥ 19.6). c3–c5 are under 3:1 on white → always labelled. */
   --fd-c1: #2a78d6; --fd-c2: #eb6834; --fd-c3: #1baf7a; --fd-c4: #eda100; --fd-c5: #e87ba4;
 }
-#page-finance-dashboard .card { margin-bottom: 16px; }
 .fd-cur { font-size: .56em; font-weight: 700; letter-spacing: .03em; opacity: .62; vertical-align: .2em; margin-right: 1px; }
 .fd-tag {
   display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px;
@@ -14934,7 +14952,7 @@ body:has(.drawer-overlay) {
 /* Missing-rates banner: one quiet line, not a block. */
 .fd-banner {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin-bottom: 16px; padding: 9px 14px; border-radius: var(--rsm);
+  margin-bottom: var(--main-gap); padding: 9px 14px; border-radius: var(--rsm);
   background: var(--amber-bg); border: 1px solid var(--amber-bd);
   font-size: var(--fs-base); color: #78350f;
 }
@@ -14945,7 +14963,7 @@ body:has(.drawer-overlay) {
 /* Top row: the four headline figures as one 2×2 panel (left) beside Needs
    attention (right). Both cards stretch to the taller one; the panel's two
    rows share the extra height and its cells stay vertically centred. */
-.fd-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.fd-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--main-gap); margin-bottom: var(--main-gap); }
 .fd-top > .card { margin-bottom: 0; }
 
 /* KPI panel: one card, cells split by hairlines (no per-cell boxes). Each
@@ -15347,8 +15365,8 @@ body:has(.drawer-overlay) {
 .moderation-page {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--hdr-h) - 52px);
-  max-height: calc(100vh - var(--hdr-h) - 52px);
+  height: calc(100vh - var(--hdr-h) - 34px);
+  max-height: calc(100vh - var(--hdr-h) - 34px);
   min-height: 480px;
 }
 .moderation-table-card {
@@ -16104,13 +16122,12 @@ button.mp-avatar { padding: 0; font-family: inherit; }
 
 /* Compact rhythm for My Profile only, so the Profile Info tab fits a
    typical laptop window without scrolling. Same content, tighter spacing. */
-.mp-page .pg-hdr { margin-bottom: 14px; }
 .mp-page .pg-sub { margin-top: 2px; }
-.mp-page .ptabs { margin-bottom: 14px; }
+.mp-page .ptabs { margin-bottom: var(--main-gap); }
 .mp-page .ptab { padding-top: 8px; padding-bottom: 8px; }
-.mp-page .card { padding: 16px 18px; margin-bottom: 14px; }
+.mp-page .card { padding: 16px 18px; }
 .mp-page .card-hdr { margin-bottom: 12px; }
-.mp-hero { margin-bottom: 14px; }
+.mp-hero { margin-bottom: var(--main-gap); }
 .mp-hero::before { height: 64px; }
 .mp-hero-top { padding: 22px 24px 14px; gap: 20px; }
 .mp-avatar { width: 88px; height: 88px; font-size: 28px; }
@@ -16672,10 +16689,9 @@ button.sp-link:hover .sp-link-go { color: var(--b700); transform: translateX(3px
    session header, the roster scrolling in its own panel, a sticky side
    column for Skip Class + Outline Topics, and a slim save bar.
 ═══════════════════════════════════════ */
-.att-pg-hdr { margin-bottom: 14px }
 
 /* Session header */
-.att-head { padding: 16px 20px; margin-bottom: 16px }
+.att-head { padding: 16px 20px }
 
 .att-pickers {
   display: grid;
@@ -16816,13 +16832,13 @@ button.sp-link:hover .sp-link-go { color: var(--b700); transform: translateX(3px
 .att-work {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 16px;
+  gap: var(--main-gap);
   align-items: start
 }
 
 .att-work .card { margin-bottom: 0 }
 .att-roster { padding: 16px 18px }
-.att-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px }
+.att-side { display: flex; flex-direction: column; gap: var(--main-gap); position: sticky; top: 84px }
 
 .att-panel-hdr {
   display: flex;
@@ -17371,7 +17387,7 @@ body:has(.photo-lb) { overflow: hidden; }
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 16px
+  margin-bottom: var(--main-gap)
 }
 
 .as-chip {
@@ -17443,7 +17459,7 @@ body:has(.photo-lb) { overflow: hidden; }
    not the viewport's — the sidebar takes ~300px, so a viewport breakpoint
    left the row overflowing and the Load button squeezed between ~900px and
    ~1250px windows. */
-.abd-filters-card { padding: 18px 20px; margin-bottom: 16px; container-type: inline-size }
+.abd-filters-card { padding: 18px 20px; container-type: inline-size }
 
 .abd-filters {
   display: grid;
@@ -17504,7 +17520,7 @@ body:has(.photo-lb) { overflow: hidden; }
 
 /* Summary: the Finance dashboard's KPI panel (.fd-kpi*), laid out four
    across instead of 2×2, so its 2×2 dividers are reset and redrawn here. */
-.abd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px }
+.abd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 .abd-kpis .fd-kpi { justify-content: flex-start; border-right: 0; border-bottom: 0 }
 .abd-kpis .fd-kpi + .fd-kpi { border-left: 1px solid var(--g100) }
 
@@ -18415,7 +18431,7 @@ body:has(.photo-lb) { overflow: hidden; }
 ═══════════════════════════════════════ */
 /* Same 18px gap as .card's own margin — the wrapper's space-y utility is
    layered, so it loses to the unlayered .card margins and can't be relied on. */
-#page-student-statement .pcx-student { margin-bottom: 18px }
+#page-student-statement .pcx-student { margin-bottom: var(--main-gap) }
 
 /* View switcher (page header) — one segmented control, not three buttons. */
 .ss-seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--g100); border: 1px solid var(--g200); border-radius: var(--rsm) }
@@ -18520,7 +18536,7 @@ body:has(.photo-lb) { overflow: hidden; }
    donut card's height. Stacks below 900px. */
 /* One Fee clearance card, full width — it carries the paid / pending /
    future figures itself, so there are no KPI tiles beside it. */
-.ss-overview { margin-bottom: 18px }
+.ss-overview { margin-bottom: var(--main-gap) }
 .ss-overview > .ss-chart { margin-bottom: 0 }
 .fd-kpi-cyan { --tone: var(--cyan); --tone-bg: var(--cyan-bg) }
 /* Statement amounts carry two decimals — a touch smaller than the
@@ -18769,7 +18785,7 @@ body:has(.photo-lb) { overflow: hidden; }
    face with tabular numerals so rates line up; status by icon + word,
    never colour alone.
 ═══════════════════════════════════════ */
-.er-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start }
+.er-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--main-gap); align-items: start }
 @media (max-width: 1180px) { .er-layout { grid-template-columns: minmax(0, 1fr) } }
 
 .er-card { display: flex; flex-direction: column; gap: 16px; margin-bottom: 0 }
@@ -19266,11 +19282,9 @@ body:has(.photo-lb) { overflow: hidden; }
    ACADEMIC STRUCTURE EXPLORER (/academic/structure-explorer)
    Two panes: find-by list on the left, linked detail on the right.
 ═══════════════════════════════════════ */
-/* Panels end 10px above the window's bottom edge: --se-top is where they
-   start (measured by the page), and the page's own bottom padding drops to
-   10px so the window doesn't scroll. */
-.main:has(.se-page.active) { padding-bottom: 10px; }
-.se-layout { display: flex; gap: 20px; align-items: stretch; height: calc(100dvh - var(--se-top, 200px) - 10px); min-height: 520px; }
+/* Panels end --main-gap above the window's bottom edge, so the window doesn't
+   scroll: --se-top is where they start (measured by the page). */
+.se-layout { display: flex; gap: var(--main-gap); align-items: stretch; height: calc(100dvh - var(--se-top, 200px) - var(--main-gap)); min-height: 520px; }
 .se-aside { flex: 0 0 300px; width: 300px; margin-bottom: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .se-main { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--surface); border: 1.5px solid var(--g200); border-radius: var(--radius); }
 .se-main > .card, .se-main .tbl-scroll-host { margin-bottom: 0; flex-shrink: 0; }

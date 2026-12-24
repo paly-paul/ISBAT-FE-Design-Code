@@ -1,0 +1,215 @@
+{
+  "url": "/finance/payment-console",
+  "purpose": [
+    "The Payment Console is the cashier’s desk for collecting tuition fees. The cashier finds the student, sees what is still owed, records the payment and issues a receipt, all on one screen.",
+    "The system works out which fees the money settles, including any discount and rounding, so the cashier never calculates allocations by hand."
+  ],
+  "features": [
+    {
+      "title": "Student search",
+      "description": "Find an applicant or student by name, application reference, phone number or email.",
+      "steps": [
+        "Type at least 3 characters of the name, reference, phone number or email.",
+        "Pick the student from the results."
+      ],
+      "validations": [
+        "The search needs at least 3 characters. Until then the screen says \"Type at least 3 characters to search.\""
+      ]
+    },
+    {
+      "title": "Top buttons",
+      "description": "Three buttons sit at the top right of the page: Payment History (opens the student’s payments), Change Student (goes back to the search) and Exchange Rates (opens the list of exchange rates).",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Student summary",
+      "description": "Shows the student’s name, a Registered badge, programme, intake and application reference, then the total outstanding, the percentage of the semester paid (with the amount left) and the percentage of the whole programme paid. Below that, a details row shows the registration number, semester, intake, batch and year, fee structure, phone, email, refugee status and category.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Semester Payment and Other Payment",
+      "description": "Two tabs choose what is being paid. Semester Payment takes tuition for a semester. Other Payment takes any other fee, such as an ID replacement or a transcript.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Next semester payment",
+      "description": "When the current semester is fully paid but later semesters still owe money, the screen says \"Current semester fully paid\" and offers a button to pay the next semester, for example \"Pay Year One - Semester Two\". The Back button returns to the current semester.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Fee breakdown",
+      "description": "Lists each fee for the semester with the scheduled amount, the amount billed, paid and still outstanding, in the currency being received. It ends with the Total Payable and a bar showing how much of the semester this payment would cover.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Discount guidance",
+      "description": "Under the fee list, a green line names the discount the student is entitled to and the amount that must be paid to receive it, for example \"50% discount (275.00 USD), given only when a payment of at least 275.00 USD is made\". The Discount row shows the amount, and next to the amount field a button shows the amount due after the discount.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Record a payment",
+      "description": "Take a cash, cheque, bank, demand draft or online payment and issue the receipt in one step.",
+      "steps": [
+        "Select the student.",
+        "Choose the currency received. It starts as the currency of the student’s fee structure.",
+        "Enter the amount received, or click Full semester balance to fill in what is left for the semester.",
+        "Choose the payment method, payment date and receipt book. For any method other than cash, also choose the bank name and, if there is one, enter the bank transaction reference.",
+        "Add remarks if needed, such as a reference number, payer name or sponsor details.",
+        "Check the preview of which fees the amount will clear.",
+        "Click Save & Generate Receipt and print the receipt."
+      ],
+      "validations": [
+        "Cash can only be recorded with today’s date.",
+        "Other payment methods can use a past date, such as the date on the bank slip, but never a future date or a date before 20 October 2016.",
+        "A bank account must be selected for every payment that is not cash.",
+        "A cash payment needs a cash receipt book, and every other method needs a bank receipt book.",
+        "If the receipt book is inactive or has run out of numbers, the cashier must choose another book.",
+        "The amount cannot be more than the student owes for the whole programme. The screen shows the maximum that can be accepted.",
+        "If another cashier clears the same fees while this payment is being entered, the payment is not saved and the cashier is asked to reload the student."
+      ]
+    },
+    {
+      "title": "Payment preview",
+      "description": "Before saving, shows exactly which fees the amount will clear, including discount and rounding adjustments.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Payments in other currencies",
+      "description": "Accept payment in any configured currency. It is converted using the exchange rate of the payment date.",
+      "steps": [
+        "Select the student and choose the currency received, for example USD.",
+        "If no exchange rate exists for the payment date, the screen says so.",
+        "Add the exchange rate for that date from the same screen.",
+        "Enter the amount, check the preview and save."
+      ],
+      "validations": [
+        "If no exchange rate has been entered for the payment date, the payment cannot be saved until the rate is added."
+      ]
+    },
+    {
+      "title": "Exchange rates",
+      "description": "Rates are entered once per day and shared with everyone. When no rate exists for today, a box opens asking for it as soon as the page is opened.",
+      "steps": [
+        "Choose the currency.",
+        "Type the rate as \"1 USD = ... UGX\", or click Fetch market rate to fill in the current market rate.",
+        "Click Save Rate, or Cancel to leave without saving.",
+        "The Exchange Rates button at the top of the page shows the saved rates."
+      ],
+      "validations": [
+        "A rate can only be corrected on the day it was entered, and not once a payment has used it."
+      ]
+    },
+    {
+      "title": "Other Payment",
+      "description": "Take payment for fees other than tuition. One receipt can cover several fees.",
+      "steps": [
+        "Select the student and open the Other Payment tab.",
+        "Choose the fee in the Ledger list and enter its amount.",
+        "Click Add Row to include another fee in the same receipt.",
+        "Choose the currency, payment method, payment date, receipt book and, for non-cash methods, the bank.",
+        "Click Save Payment."
+      ],
+      "validations": [
+        "The resit fee amount is worked out by the system and cannot be typed.",
+        "Grievance and late-submission penalty amounts must be a whole number of the fee shown, for example multiples of the per-unit fee.",
+        "Cash can only be recorded with today’s date, unless the payment is taken from an advance deposit."
+      ]
+    },
+    {
+      "title": "Advance deposit",
+      "description": "Any amount above the fees currently due is kept as an advance deposit for the student.",
+      "steps": [
+        "Enter an amount above the current semester fees.",
+        "The preview shows the extra amount that will be kept as an advance.",
+        "Save the payment."
+      ],
+      "validations": [
+        "The amount cannot be more than the student owes for the whole programme."
+      ]
+    },
+    {
+      "title": "Re-registration check",
+      "description": "Warns the cashier when the student is behind on results and needs to re-register.",
+      "steps": [
+        "Save a payment for a student who is behind on results.",
+        "The system explains why and asks for confirmation.",
+        "Confirm to accept the payment anyway. The warning is kept on the confirmation as a record."
+      ],
+      "validations": [
+        "From semester 3 onwards, if the student passed fewer than half of their units, the cashier must confirm before the payment is accepted. PhD students are not checked."
+      ]
+    },
+    {
+      "title": "Payment history",
+      "description": "The Payment History button opens a pop-up with two tabs, Semester Payments and Other Payments, each showing how many payments it holds. Every row shows the payment code, receipt number and book, date, category, amount, currency and method. Totals are shown at the bottom for each currency, and long lists are split into pages. Cancelled payments are clearly marked and never count in the totals.",
+      "steps": [
+        "Select the student and click Payment History.",
+        "Choose the Semester Payments or Other Payments tab.",
+        "Click the three dots at the start of a row to open its menu: View, Edit, Print / Reprint and Cancel."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit a payment",
+      "description": "Correct a tuition payment that was entered wrongly.",
+      "steps": [
+        "In the Payment History row menu, click Edit.",
+        "Change the amount, payment date or remarks. Clearing the remarks removes them.",
+        "Tick Also change currency, or Also change payment type / bank / receipt book, only if those need correcting.",
+        "Tick Change All Semesters only when the payment belongs to an earlier semester than the student’s current one.",
+        "Click Save Changes, or Cancel to leave without changing anything."
+      ],
+      "validations": [
+        "Without Change All Semesters, a payment that covers an earlier semester than the student’s current one cannot be edited.",
+        "A payment taken from an advance deposit cannot be edited here; the deposit is edited instead.",
+        "A payment that has a refund cannot be edited.",
+        "The payment date follows the same rules as a new payment: not in the future, not before 20 October 2016, and a cash payment cannot be moved to a past date.",
+        "The receipt number stays the same, and a corrected amount is re-allocated to the fees."
+      ]
+    },
+    {
+      "title": "Cancel a payment",
+      "description": "Cancel a tuition payment and its receipt. Only users with permission to cancel payments can do this.",
+      "steps": [
+        "In the Payment History row menu, click Cancel.",
+        "Type the reason. It is required and can be up to 200 characters.",
+        "Click Cancel Payment to confirm, or Keep Payment to leave it as it is."
+      ],
+      "validations": [
+        "The screen warns that cancelling recalculates the student’s later payments.",
+        "A payment cannot be cancelled once the student has moved past a semester it covers.",
+        "A payment taken from an advance deposit cannot be cancelled here; the advance adjustment is cancelled instead.",
+        "A payment that has a refund cannot be cancelled.",
+        "A payment that was already cancelled cannot be cancelled again.",
+        "If any advance left over from the payment has been used, the payment cannot be cancelled until the payments funded from it are cancelled first."
+      ]
+    },
+    {
+      "title": "Receipt reprint",
+      "description": "Print or reprint the receipt of a payment from the Payment History row menu. A cancelled payment prints with a red CANCELLED stamp showing the date, the user and the reason.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Receipt numbering",
+      "description": "The receipt number is taken automatically from the selected receipt book when the payment is saved.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The discount is all or nothing: it is given only when a single payment covers the full amount needed for it. Part payments receive no discount.",
+    "When paying in UGX, the last fee of a semester is cleared by any amount within the thousand below or above what is due, so small differences are rounded off.",
+    "A student whose current semester is fully paid sees \"Current semester fully paid\" instead of the payment form, with a button to pay the next semester when later semesters still owe money.",
+    "Each receipt number is used only once and is never reused, even if the payment is later cancelled.",
+    "Cancelled payments are shown in the history but never count as paid. A cancelled receipt prints with a CANCELLED stamp.",
+    "The student must have a fee structure and an intake assigned, and a current academic intake must be set, before payments can be taken."
+  ]
+}

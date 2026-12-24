@@ -1,0 +1,72 @@
+{
+  "url": "/student/student-master",
+  "purpose": [
+    "Student Master is the central registry of every enrolled student. Staff search for a student here and open their record to view core details, perform administrative actions such as assigning a learning mode, applying refugee status, or initiating transfers.",
+    "Each record links a student to their programme, batch, intake and fee structure. Specialised actions such as transfers and terminations are launched from here and handled by their own pages."
+  ],
+  "features": [
+    {
+      "title": "Student search and list",
+      "description": "Find any enrolled student by name, student number, phone number or registration number.",
+      "steps": [
+        "Type in the search box.",
+        "Use programme, batch or status filters to narrow results.",
+        "Click a student to open their record."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View student record",
+      "description": "See the full profile of a student: personal details, programme, batch, intake, fee structure, learning mode, refugee status and sponsor.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Batch transfer",
+      "description": "Move the student to a different batch within the same programme. Opens the Batch Transfer page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Programme transfer",
+      "description": "Move the student to a different programme, batch, semester and fee structure. Opens the Programme Transfer page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Fee structure transfer",
+      "description": "Switch the student to a different fee structure. Opens the Fee Structure Transfer page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Learning mode change",
+      "description": "Submit or directly apply a learning mode change (Campus, Blended or Online). Opens the Learning Mode page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Refugee status",
+      "description": "Assign or manage refugee status for the student. Opens the Refugee Approval page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Terminate student",
+      "description": "Terminate a student's enrolment. Opens the Terminate Student page.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Dropout rejoin / Student resume",
+      "description": "Re-enrol a dropout student or resume a deferring student into a new semester, batch and fee structure.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Only enrolled students appear in Student Master. Applicants not yet registered are managed in the Admission module.",
+    "Student Master is primarily a navigation hub; each administrative action has its own page with its own validations.",
+    "A student can have only one active learning mode, one refugee status assignment and one active history row at a time."
+  ]
+}

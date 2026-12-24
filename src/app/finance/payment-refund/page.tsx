@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { PaymentSuccessModal } from '@/components/modals/finance/PaymentSuccessModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { RejectedTab } from './_components/RejectedTab'
@@ -54,6 +55,7 @@ export default function PaymentRefundPage() {
             <div className="pg-title">Payment Console - Refund</div>
             <div className="pg-sub">Search a refund-eligible category → pick a payment → record the refund</div>
           </div>
+          <PageHelpButton />
         </div>
 
         {/* .pc-tabs/.pc-tab-btn — same pill switcher Payment Console uses

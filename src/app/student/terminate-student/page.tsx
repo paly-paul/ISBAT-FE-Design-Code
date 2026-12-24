@@ -2,6 +2,7 @@
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { useEffect, useRef, useState } from 'react'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
 import { StudentAvatar } from '@/components/StudentAvatar'
@@ -201,9 +202,12 @@ export default function TerminateStudentPage() {
             <div className="pg-title">Terminate Student</div>
             <div className="pg-sub">Search student → pick a reason → terminate</div>
           </div>
-          {selectedApplicationGuid && (
-            <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}><i className="lni lni-reload"></i> New Search</button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {selectedApplicationGuid && (
+              <button className="btn btn-neu" onClick={() => guard.confirmThen(handleClear, 'clear')}><i className="lni lni-reload"></i> New Search</button>
+            )}
+          </div>
         </div>
 
         <div className="card">

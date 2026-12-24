@@ -1,0 +1,165 @@
+{
+  "url": "/finance/dashboard",
+  "purpose": [
+    "The Finance Dashboard is the landing page for finance staff. For the selected intake it shows, at a glance, how much was collected on a chosen day, how many students still owe and how much, how many are fully cleared, and how many are blocked for paying less than half of their fee.",
+    "Below the four headline cards it shows how each kind of fee is collecting, the latest payments, collection trends, a detailed breakdown of what is owed, and a panel of things that need attention. The page is read-only: nothing is entered here, and the Collect Payment and Exchange Rates buttons open their own pages."
+  ],
+  "features": [
+    {
+      "title": "Intake selection",
+      "description": "Everything on the page is for one intake, the one chosen in the header.",
+      "steps": [
+        "Choose the intake in the header. If none is chosen, the newest intake is used.",
+        "Changing the intake reloads the whole page and closes any open student list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Collected card",
+      "description": "The money received on one day, shown separately for each currency.",
+      "steps": [
+        "Open the page. The card shows what was collected today, with the change compared with yesterday.",
+        "To look at an earlier day, pick a date on the card. The title changes from Collected Today to the chosen date."
+      ],
+      "validations": [
+        "Only today or an earlier date can be chosen, and only a single date, not a range.",
+        "A day with no payments shows zero and no currency lines.",
+        "The change against the previous day is shown as a dash when there is nothing to compare with."
+      ]
+    },
+    {
+      "title": "Students Fully Cleared card",
+      "description": "The number of students who owe nothing at all, out of all students in the intake.",
+      "steps": [
+        "Click the card to open the list of cleared students.",
+        "Narrow the list by campus, programme, batch, semester or registration status, or search by name, registration number or student number."
+      ],
+      "validations": [
+        "Without any filter, the number of students in the list equals the number on the card."
+      ]
+    },
+    {
+      "title": "Outstanding Balances card",
+      "description": "How many students still owe, and how much is owed in each currency.",
+      "steps": [
+        "Read the number of owing students and one owed line per currency.",
+        "Click the card, or the arrow beside a currency, to see the same amount split by ledger."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Access Blocked card",
+      "description": "The number of students who have paid less than half of the current semester’s fee.",
+      "steps": [
+        "Click the card to open the list of blocked students, lowest clearance first.",
+        "For each student the list shows the clearance percentage, the fee, the amount collected, what is outstanding for this semester, what is outstanding from earlier semesters and the total outstanding.",
+        "Use the same filters and search as the cleared list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Collection by fee type",
+      "description": "For each fee type, a bar showing how much has been collected out of what is expected.",
+      "steps": [
+        "Read the bar for each fee type: the percentage collected, the amount collected out of the amount expected, and the amount still outstanding.",
+        "A fee type that exists in two currencies has one bar per currency.",
+        "Registration also shows how many students have registered out of the total.",
+        "NCHE and Guild amounts are shown underneath as plain collected figures."
+      ],
+      "validations": [
+        "Collected is never shown above 100% of what is owed. Any extra paid is flagged with an “Overpaid” warning so finance can check the payments.",
+        "NCHE and Guild have no expected amount, so they show only what has been collected."
+      ]
+    },
+    {
+      "title": "Recent payments",
+      "description": "The latest payments, following the day chosen on the Collected card.",
+      "steps": [
+        "Read the receipt number, student, programme, fee type, amount, payment method and time of each payment, newest first.",
+        "Click View all to open the Transaction Report for the same day."
+      ],
+      "validations": [
+        "When today is chosen and there are no payments yet, the table shows the latest earlier day that has payments, and its title names that day.",
+        "When another date is chosen, the table shows exactly that day and is empty if there were no payments.",
+        "Payments entered on a later day than their payment date, and imported payments, show a dash for the time.",
+        "NCHE and Guild payments show a dash for the receipt and Unclassified for the method.",
+        "Advance deposits are listed as well, with the fee type Advance Deposit."
+      ]
+    },
+    {
+      "title": "Trends",
+      "description": "Collections and discounts over a period you choose.",
+      "steps": [
+        "Choose a start date, an end date and how to group the figures, for example by day.",
+        "Read the collected-over-time chart, with one line per currency.",
+        "Switch between the tabs for category, payment method, fee type, ledger and cashier.",
+        "Read the Discounts panel: the total discount given in each currency, what share of tuition collected it is, and the discount types ranked from largest."
+      ],
+      "validations": [
+        "The period starts as the current month so far.",
+        "Lists such as top ledgers are shown one currency at a time. Use the currency switch to change it."
+      ]
+    },
+    {
+      "title": "Outstanding detail",
+      "description": "A detailed breakdown of what is owed, one currency at a time.",
+      "steps": [
+        "Choose a currency with the switch above the section.",
+        "Read the total owed, split into the current semester and earlier semesters.",
+        "Read what is owed by ledger, by programme and by sponsor category.",
+        "Read the top defaulters, the students who owe the most in that currency.",
+        "Read the student clearance bar: fully cleared, owing but not blocked, and blocked.",
+        "Read the fee, collected and outstanding table, which covers all students."
+      ],
+      "validations": [
+        "The sponsor panel is hidden when no sponsor categories have been set up.",
+        "A student who owes in two currencies appears in the defaulters list of each currency."
+      ]
+    },
+    {
+      "title": "Needs attention",
+      "description": "A panel of things finance should look at.",
+      "steps": [
+        "Read the lists that have items, each with a count: receipt books running low, exchange rates not set for today, blocked banks, and payments edited or deleted in the last 7 days.",
+        "Click an item to go to the receipt books, the exchange rates or the activity log."
+      ],
+      "validations": [
+        "Lists with nothing in them are hidden. When all are empty, the panel says Nothing needs attention.",
+        "This panel is not tied to the selected intake."
+      ]
+    },
+    {
+      "title": "Live updates",
+      "description": "The page refreshes itself, so figures stay current without reloading.",
+      "steps": [
+        "Collected and Recent Payments refresh every minute while the page is open and the chosen day is today.",
+        "Outstanding figures and the fee-type bars refresh at most every 5 minutes. The time of the last update is shown."
+      ],
+      "validations": [
+        "Earlier days do not refresh, because their figures no longer change.",
+        "Student lists are loaded when opened and do not refresh on their own."
+      ]
+    },
+    {
+      "title": "Access",
+      "description": "Only staff with permission to view the Finance Dashboard can see the page.",
+      "steps": [],
+      "validations": [
+        "Staff without the permission see one message saying they cannot view the Finance Dashboard, not an error in every section."
+      ]
+    }
+  ],
+  "constraints": [
+    "Every amount is shown in its own currency. Money received is shown in the currency it was paid in, and amounts owed in the currency of the fee. Amounts in different currencies are never added together or converted.",
+    "The page works out nothing itself. Every figure, percentage and ranking comes from the system as is.",
+    "Money received is counted for the intake it was received in. NCHE and Guild payments are counted for the student’s own intake. Amounts owed and the student lists cover the students currently in that intake’s classes. Collected and Outstanding therefore may not describe exactly the same people.",
+    "Payments entered before 25 November 2026 carry the student’s own intake, so older payments of continuing students can appear under an earlier intake.",
+    "Cleared means the student owes nothing at all, including earlier semesters. Owing means the student owes anything, including earlier semesters. Blocked means the student has paid less than 50% of the current semester’s fee, the same rule used for hall tickets and re-registration.",
+    "A student can owe money without being blocked, and a student with old debt can still be fully paid for the current semester.",
+    "Students who have dropped out or passed out are never counted.",
+    "The Collected figure is the money received after discount, so it can differ by a fraction of a percent from the chart totals in Trends.",
+    "The by-currency and by-ledger fee and collected totals include fully cleared students, so they are larger than the same figures in the Outstanding Report, which lists only students who owe. The amounts still owed are the same in both.",
+    "Ledgers can share a name, for example all three instalments are called Tuition, so the ledger code is always shown beside the name.",
+    "There is no date-cleared trend, no pending-collections list and no expected amount for NCHE and Guild, because the system does not record them."
+  ]
+}

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { Pagination } from '@/components/Pagination'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
@@ -126,6 +127,7 @@ function RefugeeApprovalContent() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Refugee Status Approval</div><div className="pg-sub">Review and approve requested refugee status assignments</div></div>
+          <PageHelpButton />
         </div>
 
         {!selectedGuid ? (
@@ -214,7 +216,7 @@ function RefugeeApprovalContent() {
                   ]}
                 />
 
-                <div className="card" style={{ marginBottom: 16 }}>
+                <div className="card">
                   <div className="card-hdr"><div className="card-title"><i className="lni lni-comments"></i> Remarks &amp; Document</div></div>
                   <div className="fg">
                     <label className="lbl">Remarks</label>
