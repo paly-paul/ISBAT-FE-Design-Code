@@ -62,6 +62,9 @@ function PassoutConfirmationContent() {
   const candidates = candidatesPage?.items ?? []
   const totalCount = candidatesPage?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  // A confirmed student leaves this list: when that empties the last page,
+  // step back to the new last one instead of showing an empty page.
+  useEffect(() => { if (candidatesPage && page > totalPages) setPage(totalPages) }, [candidatesPage, page, totalPages])
 
   const { data: candidate, isLoading: candidateLoading, isError: candidateError } = usePassoutCandidateDetail(selectedGuid, !!selectedGuid)
 

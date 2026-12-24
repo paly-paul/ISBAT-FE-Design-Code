@@ -183,6 +183,9 @@ export function useStudentsFilterMulti(combos: StudentColumnFilters[], page: num
     options: mergeStudentFilterOptions(results.map(r => r.data)),
     isLoading: !isError && !ready,
     isError,
+    error: results.find(r => r.isError)?.error ?? null,
+    // Re-sends only the combos that failed; for the user's Retry click.
+    refetch: () => { results.forEach(r => { if (r.isError) r.refetch() }) },
   }
 }
 

@@ -350,7 +350,7 @@ export default function TerminateStudentPage() {
 
                 {errors.general && <div className="mb-3"><FieldError msg={errors.general} /></div>}
                 <div className="flex gap-[10px] justify-end flex-wrap">
-                  <button className="btn btn-neu" onClick={resetForm}><i className="lni lni-close"></i> Cancel</button>
+                  <button className="btn btn-neu" onClick={() => guard.confirmThen(resetForm, 'clear')}><i className="lni lni-close"></i> Cancel</button>
                   {permissions.execute && <button className="btn btn-danger" disabled={!terminationReasonGuid} onClick={handleTerminateClick}>
                     <i className="lni lni-shield"></i> Terminate Student
                   </button>}

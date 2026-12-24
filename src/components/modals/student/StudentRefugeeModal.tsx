@@ -29,7 +29,9 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
   const canCreate = Boolean(refugeePermissions.add || refugeePermissions.create)
   const canEdit = Boolean(refugeePermissions.edit || refugeePermissions.update)
   const canDelete = Boolean(refugeePermissions.delete)
-  const { data: refugeeDetail, isLoading } = useStudentRefugeeDetails(studentGuid, isOpen)
+  // No status on record comes back as null (a 404); any other failure is an
+  // error and must not read as "no status" (that would offer the Grant form).
+  const { data: refugeeDetail, isLoading, isError: isDetailError, error: detailError, refetch: refetchDetail, isFetching: isDetailFetching } = useStudentRefugeeDetails(studentGuid, isOpen)
   const assignRefugeeStatus = useAssignRefugeeStatus()
   const updateRefugeeStatus = useUpdateRefugeeStatus()
   const removeRefugeeStatus = useRemoveRefugeeStatus()
@@ -173,6 +175,14 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
 
           {isLoading ? (
             <div className="text-g400 text-center" style={{ padding: 16, fontSize: 12.5 }}>Loading refugee status…</div>
+          ) : isDetailError ? (
+            <div className="text-center" style={{ padding: 16, fontSize: 12.5 }}>
+              <div style={{ color: 'var(--red)', fontWeight: 600, marginBottom: 4 }}><i className="lni lni-warning"></i> Couldn&apos;t load this student&apos;s refugee status</div>
+              <div className="text-g500" style={{ marginBottom: 12 }}>{detailError instanceof Error && detailError.message ? detailError.message : 'Something went wrong. Please try again.'}</div>
+              <button className="btn btn-neu btn-sm" onClick={() => refetchDetail()} disabled={isDetailFetching}>
+                <i className={`lni ${isDetailFetching ? 'lni-spinner-arrow spin' : 'lni-reload'}`}></i> Retry
+              </button>
+            </div>
           ) : refugeeDetail && !editing ? (
             <>
               <div className="info-box mb-3"><i className="lni lni-information" style={{ color: 'var(--b700)', fontSize: 15, flexShrink: 0 }}></i><div style={{ fontSize: 12.5 }}>
@@ -226,7 +236,7 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
           {editing
             ? <button className="btn btn-neu" onClick={() => guard.confirmThen(() => { setEditing(false); setErrors({}) }, 'close')} disabled={saving}>Cancel</button>
             : <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>}
-          {!isLoading && (
+          {!isLoading && !isDetailError && (
             refugeeDetail && !editing ? (
               <>
                 {canEdit && (

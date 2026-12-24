@@ -154,3 +154,49 @@ Source: backend handover.
   `src/app/admission/enquiry-followup-master/page.tsx`
 - **Test to fix:** `tests/admission/pages/EnquiryFollowupMasterPage.test.tsx` uses the old placeholder.
 - **Tests to add:** the enquiry search, picking a result, and saving it.
+
+## 2026-12-22: Learning Mode Report (RPT-078)
+
+Source: erp-docs `student-learning-mode-page.md`, `get-learning-mode-report.md` and
+`post-learning-mode-report-export.md` (Abhinav, 2026-12-21, backend MR 551).
+
+- **What changed:** Campus is optional (none = all campuses). Nothing loads until **Load** is
+  clicked, using the filters saved at that moment. New Change Request Status filter (Pending
+  approval / Approved). Reg No, Campus and Programme Code columns added, with Programme Code and
+  Programme now in separate columns. New Excel export (`POST /students/learning-mode/report/export`,
+  202, Downloads). `useLearningModeReport` runs for any non-null filters and keeps the previous page
+  while the next one loads.
+- **Files:** `src/app/student/learning-mode-report/page.tsx`, `src/lib/api/student/learningMode.ts`,
+  `src/hooks/student/useLearningMode.ts`
+- **Tests to fix:**
+  - `tests/student/pages/LearningModeReportPage.test.tsx` still expects the "Select a campus to
+    load the roster." prompt and auto-loading as filters change.
+  - `tests/student/hooks/requestsAndMastersHooks.test.tsx` expects `useLearningModeReport({ campusGuid: '' })`
+    not to call the API.
+- **Tests to add:** Load with no campus, the change-status filter, the new columns, and the export
+  (including the 202 that sends `status: "Pending"` as a string).
+
+## 2026-12-22: Finance bug fixes (review of the 7 Finance menu pages)
+
+Source: Finance bug review, 2026-12-22.
+
+- **What changed:**
+  - Payment Console: the Cancel buttons follow `useCancelPermissions` again (tuition and other
+    payments: Payment Console `cancel`; advance adjustments: Advanced Payments `cancel`).
+  - Refugee Status: Remove Status opens a confirm popup first; the popup closes when the removal
+    fails so the failure popup shows. A non-404 error loading the refugee detail shows an error with
+    Retry instead of the Grant form.
+  - Advanced Payments: a failed deposit list shows `TableErrorState` ("Couldn't load deposits", Retry)
+    and hides the rows.
+  - Student Statement: a failed student search says "Couldn't search students…" instead of
+    "No students found matching your search".
+- **Files:** `src/app/finance/payment-console/page.tsx`, `src/app/finance/refugee-status/page.tsx`,
+  `src/app/finance/advanced-payments/page.tsx`, `src/app/finance/student-statements/page.tsx`
+- **Tests to fix:**
+  - `tests/finance/pages/PaymentConsolePage.test.tsx`: the `@/hooks/finance/usePaymentCancel` mock has
+    no `useCancelPermissions`, so almost every test in the file fails. Add it to the mock.
+  - `tests/finance/pages/RefugeeStatusPage.test.tsx`: "removes straight away and goes to Fee Structure
+    Transfer", "remove fails" and "while removing" expect Remove to act without a confirm.
+- **Tests to add:** Cancel hidden without the permission (console); the remove confirm and its Cancel;
+  the refugee load error; the deposit list error; the statement search error.
+

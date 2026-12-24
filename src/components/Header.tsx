@@ -10,6 +10,8 @@ import { notificationHref, NotificationItem } from '@/lib/api/notifications'
 import { endNotificationsSession } from '@/lib/notificationsHub'
 import { timeAgo } from '@/lib/date'
 import { HeaderDownloads } from '@/components/HeaderDownloads'
+import { HelpPanel, helpRouteFor } from '@/components/HelpPanel'
+import { closePageHelp, usePageHelpOpen } from '@/lib/pageHelp'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
 import { useMyProfile } from '@/hooks/users/useMyProfile'
 import { useHomePage } from '@/hooks/users/useMenu'
@@ -103,6 +105,13 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
   // showed up as an unwanted poll in the network tab).
   const [bellOpen, setBellOpen] = useState(false)
 
+  // Page help: the panel is rendered here (once, for every page) and opened
+  // from the page's own "How this page works" button (PageHelpButton). It
+  // follows navigation, and closes on a page without help.
+  const helpRoute = helpRouteFor(pathname)
+  const helpOpen = usePageHelpOpen()
+  useEffect(() => { if (!helpRoute) closePageHelp() }, [helpRoute])
+
   function openNotification(n: NotificationItem) {
     if (!n.isRead) markRead.mutate(n.notificationGuid)
     setBellOpen(false)
@@ -149,6 +158,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
   }
 
   return (
+    <>
     <header className="hdr">
       <div className="hdr-brand bg-bg">
         <button className="hdr-menu-btn" onClick={() => setPanelOpen(p => !p)} aria-label="Toggle menu">
@@ -246,5 +256,7 @@ export function Header({ panelOpen, setPanelOpen, profileOpen, setProfileOpen, p
         </div>
       </div>
     </header>
+    {helpOpen && helpRoute && <HelpPanel key={helpRoute} route={helpRoute} />}
+    </>
   )
 }

@@ -29,7 +29,9 @@ export default function FinanceRefugeeStatusPage() {
 
   const [student, setStudent] = useState<StudentDto | null>(null)
   const studentGuid = student?.studentGuid ?? null
-  const { data: refugeeDetail, isLoading } = useStudentRefugeeDetails(studentGuid, !!studentGuid)
+  // "Not found" comes back as null (no status). Any other failure is an
+  // error: the page must not offer Grant as if the student had no status.
+  const { data: refugeeDetail, isLoading, isError: isDetailError, error: detailError, refetch: refetchDetail, isFetching: isDetailFetching } = useStudentRefugeeDetails(studentGuid, !!studentGuid)
   const assignRefugeeStatus = useAssignRefugeeStatus()
   const updateRefugeeStatus = useUpdateRefugeeStatus()
   const removeRefugeeStatus = useRemoveRefugeeStatus()
@@ -117,12 +119,18 @@ export default function FinanceRefugeeStatusPage() {
     }
   }
 
+  // Remove Status asks first; the confirm popup closes on failure so the
+  // failure popup shows.
+  const [confirmRemove, setConfirmRemove] = useState(false)
   function handleRemove() {
     if (!studentGuid) return
     const guid = studentGuid
     removeRefugeeStatus.mutate(guid, {
       onSuccess: () => goToFeeTransfer(guid),
-      onError: (error: Error) => setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' }),
+      onError: (error: Error) => {
+        setConfirmRemove(false)
+        setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' })
+      },
     })
   }
 
@@ -156,17 +164,25 @@ export default function FinanceRefugeeStatusPage() {
                 // fall back to the refugee-details response, which carries them.
                 { label: 'Programme', value: student.programName || refugeeDetail?.programName || '—' },
                 { label: 'Semester', value: student.semesterName || refugeeDetail?.semesterName || '—' },
-                { label: 'Refugee Status', value: isLoading ? '…' : isPendingApproval ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>Pending approval</span> : hasStatus ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>Refugee</span> : <span className="text-g500">Not a refugee</span> },
+                { label: 'Refugee Status', value: isLoading ? '…' : isDetailError ? <span className="text-g500">Couldn&apos;t load</span> : isPendingApproval ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>Pending approval</span> : hasStatus ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>Refugee</span> : <span className="text-g500">Not a refugee</span> },
               ]}
             />
 
             <div className="card">
               <div className="card-hdr">
-                <div className="card-title"><i className="lni lni-shield"></i> {hasStatus && !editing ? 'Refugee Status on Record' : editing ? 'Edit Refugee Status' : 'Grant Refugee Status'}</div>
+                <div className="card-title"><i className="lni lni-shield"></i> {isDetailError ? 'Refugee Status' : hasStatus && !editing ? 'Refugee Status on Record' : editing ? 'Edit Refugee Status' : 'Grant Refugee Status'}</div>
               </div>
 
               {isLoading ? (
                 <div className="text-g400 text-center" style={{ padding: 16, fontSize: 12.5 }}>Loading refugee status…</div>
+              ) : isDetailError ? (
+                <div className="text-center" style={{ padding: 16, fontSize: 12.5 }}>
+                  <div style={{ color: 'var(--red)', fontWeight: 600, marginBottom: 4 }}><i className="lni lni-warning"></i> Couldn&apos;t load this student&apos;s refugee status</div>
+                  <div className="text-g500" style={{ marginBottom: 12 }}>{detailError instanceof Error && detailError.message ? detailError.message : 'Something went wrong. Please try again.'}</div>
+                  <button className="btn btn-neu btn-sm" onClick={() => refetchDetail()} disabled={isDetailFetching}>
+                    <i className={`lni ${isDetailFetching ? 'lni-spinner-arrow spin' : 'lni-reload'}`}></i> Retry
+                  </button>
+                </div>
               ) : hasStatus && !editing ? (
                 <>
                   <div className="info-box mb-3"><i className="lni lni-information" style={{ color: 'var(--b700)', fontSize: 15, flexShrink: 0 }}></i><div style={{ fontSize: 12.5 }}>
@@ -211,7 +227,7 @@ export default function FinanceRefugeeStatusPage() {
                 </>
               )}
 
-              {!isLoading && (
+              {!isLoading && !isDetailError && (
                 <div className="flex gap-2" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
                   {hasStatus && !editing ? (
                     <>
@@ -221,8 +237,8 @@ export default function FinanceRefugeeStatusPage() {
                         </button>
                       )}
                       {permissions.delete && (
-                        <button className="btn btn-primary" style={{ background: 'var(--red)' }} onClick={handleRemove} disabled={removeRefugeeStatus.isPending}>
-                          <i className="lni lni-close"></i> {removeRefugeeStatus.isPending ? 'Removing…' : 'Remove Status'}
+                        <button className="btn btn-primary" style={{ background: 'var(--red)' }} onClick={() => setConfirmRemove(true)} disabled={removeRefugeeStatus.isPending}>
+                          <i className="lni lni-close"></i> Remove Status
                         </button>
                       )}
                     </>
@@ -256,6 +272,26 @@ export default function FinanceRefugeeStatusPage() {
             <div className="modal-footer">
               <a className="btn btn-neu" href={refugeeDocUrl} target="_blank" rel="noopener noreferrer"><i className="lni lni-exit-up"></i> Open in New Tab</a>
               <button className="btn btn-primary" onClick={() => setDocPreviewOpen(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* No onClick on the overlay — only Cancel closes it (app-wide rule). */}
+      {confirmRemove && student && (
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
+          <div className="perm-delete-card tab-panel-in" role="alertdialog" aria-modal="true" aria-labelledby="refugee-remove-title">
+            <div className="perm-delete-icon"><i className="lni lni-close"></i></div>
+            <div className="perm-delete-title" id="refugee-remove-title">
+              Remove refugee status for {student.studentName || 'this student'}?
+            </div>
+            <div className="perm-delete-sub">
+              The student will no longer be treated as a refugee, and you&apos;ll be taken to Fee Structure Transfer to update their fees.
+            </div>
+            <div className="perm-delete-actions">
+              <button className="btn btn-neu" disabled={removeRefugeeStatus.isPending} onClick={() => setConfirmRemove(false)}>Cancel</button>
+              <button className="btn btn-danger" disabled={removeRefugeeStatus.isPending} onClick={handleRemove}>
+                <i className="lni lni-close"></i> {removeRefugeeStatus.isPending ? 'Removing…' : 'Remove Status'}
+              </button>
             </div>
           </div>
         </div>

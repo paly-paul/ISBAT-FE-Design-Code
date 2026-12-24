@@ -11,7 +11,7 @@ import { StudentRefugeeModal } from '@/components/modals/student/StudentRefugeeM
 import { StudentLearningModeModal } from '@/components/modals/student/StudentLearningModeModal'
 import { StudentSponsorModal } from '@/components/modals/student/StudentSponsorModal'
 import { Toast } from '@/components/Toast'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useStudentsFilter, useStudentsFilterMulti, getStudentsFilterCombinations, mergeStudentFilterOptions, useStudentsInfinite } from '@/hooks/student/useStudents'
@@ -256,6 +256,9 @@ function StudentMasterContent() {
   const totalCount = noCombos ? 0 : isMultiCombo ? multi.totalCount : (singleQuery.data?.students.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const isLoading = awaitingDefault || awaitingSemesters || (!noCombos && (isMultiCombo ? multi.isLoading : singleQuery.isLoading))
+  // A failed list load is shown as an error, not as "no records".
+  const listQuery = isMultiCombo ? multi : singleQuery
+  const isListError = !noCombos && !awaitingDefault && !awaitingSemesters && listQuery.isError
 
   // Filter options. The list response carries cascade options — Programmes
   // for the picked Academic Intake, Semesters for the picked Programme,
@@ -418,7 +421,9 @@ function StudentMasterContent() {
                 </tr>
               </thead>
               <tbody>
-                {isLoading
+                {isListError
+                  ? <TableErrorState colSpan={9} title="Couldn't load students" error={listQuery.error} onRetry={() => listQuery.refetch()} />
+                  : isLoading
                   ? <TableLoadingState colSpan={9} />
                   : items.length === 0
                     ? <EmptyState colSpan={9} hasFilters={!!normalizedSearch || hasColFilters} onClearFilters={() => { setSearch(''); clearColFilters() }} />
@@ -427,7 +432,7 @@ function StudentMasterContent() {
                     (e.g. a Semester pick fanning out per programme) would
                     otherwise show partial, still-reshuffling results under
                     the loader. */}
-                {!isLoading && items.map(r => (
+                {!isLoading && !isListError && items.map(r => (
                   <tr key={r.studentGuid}>
                     <td>
                       {hasAnyAction && <ActionMenu>

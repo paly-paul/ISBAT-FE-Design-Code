@@ -44,6 +44,11 @@ export interface TransactionReportFilters {
   // (cancelledRows / a "Cancelled Transactions" Excel sheet). Never counted in
   // any total. Sent on page 1 and the export only.
   showCancelled?: boolean
+  // Only other payments (paid directly or settled from an advance) and
+  // refunds on other ledgers. Can't be sent with ledgerGuids.
+  otherPaymentsOnly?: boolean
+  // 1 Detailed (default), 2 Summary. Export only — the preview doesn't take it.
+  reportType?: 1 | 2
 }
 
 // GET /finance/enums/payment-types. `name` is the raw enum member.
@@ -111,12 +116,28 @@ export interface TransactionReportCurrencyTotal {
   net: number              // gross − discount − unallocatedDiscount + refunded
 }
 
+// One entry per ledger and currency (summary.byLedger). ledgerGuid and
+// ledgerCode can be null (e.g. advance deposits).
+export interface TransactionReportLedgerTotal {
+  ledgerGuid: string | null
+  ledgerCode: string | null
+  ledgerName: string | null
+  currencyCode: string
+  rowCount: number
+  gross: number
+  discount: number
+  net: number
+  refunded: number
+  settledFromAdvance: number
+}
+
 export interface TransactionReportSummary {
   totalRows: number
   // Distinct across all rows; never add up byCurrency's counts.
   totalReceipts: number
   totalStudents: number
   byCurrency: TransactionReportCurrencyTotal[]
+  byLedger?: TransactionReportLedgerTotal[]
 }
 
 export type TransactionReportCancelledRow = TransactionReportRow & CancelledFields
@@ -207,6 +228,20 @@ function mockSummary(rows: TransactionReportRow[]): TransactionReportSummary {
         gross, discount, unallocatedDiscount: 0, refunded, settledFromAdvance, net: gross - discount + refunded,
       }
     }),
+    // Mock only: one entry per ledger and currency, same rules as above.
+    byLedger: [...new Set(rows.map(r => `${r.ledgerCode ?? ''}|${r.ledgerName}|${r.currencyCode}`))].map(key => {
+      const [ledgerCode, ledgerName, currencyCode] = key.split('|')
+      const inLedger = rows.filter(r => `${r.ledgerCode ?? ''}|${r.ledgerName}|${r.currencyCode}` === key)
+      const counted = inLedger.filter(r => !isAdj(r) && !isRefund(r))
+      const gross = counted.reduce((s, r) => s + r.amount, 0)
+      const discount = counted.reduce((s, r) => s + r.discount, 0)
+      const refunded = inLedger.filter(isRefund).reduce((s, r) => s + r.amount, 0)
+      return {
+        ledgerGuid: null, ledgerCode: ledgerCode || null, ledgerName, currencyCode,
+        rowCount: inLedger.length, gross, discount, net: gross - discount + refunded, refunded,
+        settledFromAdvance: inLedger.filter(isAdj).reduce((s, r) => s + r.amount, 0),
+      }
+    }),
   }
 }
 
@@ -232,6 +267,7 @@ export function getTransactionReportPreview(filters: TransactionReportFilters, p
   if (includeSummary && filters.showCancelled) params.set('showCancelled', 'true')
   if (filters.fromDate) params.set('fromDate', filters.fromDate)
   if (filters.toDate) params.set('toDate', filters.toDate)
+  if (filters.otherPaymentsOnly) params.set('otherPaymentsOnly', 'true')
   if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   if (filters.applicationGuid) params.set('applicationGuid', filters.applicationGuid)
   if (filters.receiptBookCategory) params.set('receiptBookCategory', String(filters.receiptBookCategory))
@@ -273,6 +309,8 @@ export function exportTransactionReport(filters: TransactionReportFilters): Prom
     batchGuids: filters.batchGuids ?? [],
     sponsorCategoryGuid: filters.sponsorCategoryGuid ?? null,
     showCancelled: !!filters.showCancelled,
+    otherPaymentsOnly: !!filters.otherPaymentsOnly,
+    reportType: filters.reportType ?? 1,
     // Left out entirely when no category is selected.
     ...(filters.receiptBookCategory ? { receiptBookCategory: filters.receiptBookCategory } : {}),
   }
