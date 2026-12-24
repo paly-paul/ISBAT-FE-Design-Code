@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getEnquiryStatusesPaged } from '@/lib/api/academic/enquiryStatus'
 import { EnquiryStatusFormModal } from '@/components/modals/config/EnquiryStatusFormModal'
 import { ViewEnquiryStatusModal } from '@/components/modals/config/ViewEnquiryStatusModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ENQUIRY_STATUSES_KEY, useCreateEnquiryStatus, useUpdateEnquiryStatus, useDeleteEnquiryStatus, EnquiryStatus } from '@/hooks/config/useEnquiryStatuses'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Enquiry Status Master</div>
             <div className="pg-sub">Manage the statuses used to track admission enquiry follow-ups</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-enquiry-status-modal')}>
-              <i className="lni lni-plus"></i> Add Enquiry Status
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-enquiry-status-modal')}>
+                <i className="lni lni-plus"></i> Add Enquiry Status
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

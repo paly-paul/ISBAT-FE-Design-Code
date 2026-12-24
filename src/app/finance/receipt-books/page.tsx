@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { ReceiptBookFormModal } from '@/components/modals/finance/ReceiptBookFormModal'
 import { ViewReceiptBookModal } from '@/components/modals/finance/ViewReceiptBookModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { RECEIPT_BOOKS_KEY, useCreateReceiptBook, useUpdateReceiptBook, useDeleteReceiptBook, ReceiptBook } from '@/hooks/finance/useReceiptBooks'
 import { getReceiptBooksPaged } from '@/lib/api/finance/receiptBook'
 import { STATUS_LABELS, CATEGORY_LABELS, BOOK_CATEGORY_LABELS } from '@/lib/api/finance/receiptBook'
@@ -76,11 +77,14 @@ export default function Page() {
             <div className="pg-title">Receipt Book Master</div>
             <div className="pg-sub">Manage numbered receipt books used for cash, bank, and online payments</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-receipt-book-modal')}>
-              <i className="lni lni-plus"></i> Add Receipt Book
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-receipt-book-modal')}>
+                <i className="lni lni-plus"></i> Add Receipt Book
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

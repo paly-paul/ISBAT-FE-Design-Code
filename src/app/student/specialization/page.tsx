@@ -5,6 +5,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
 import { Pagination } from '@/components/Pagination'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { usePagination } from '@/hooks/usePagination'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -81,6 +82,7 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Specialization Management</div><div className="pg-sub">Assign specialization streams by batch</div></div>
+          <PageHelpButton />
         </div>
         <div className="card">
           <div className="card-hdr"><div className="card-title"><i className="lni lni-graduation"></i> Assign Specialization</div></div>

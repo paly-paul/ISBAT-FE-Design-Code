@@ -1,0 +1,59 @@
+{
+  "url": "/finance/proc-banks",
+  "purpose": [
+    "Proc Banks holds the university’s own bank accounts that payments are received into and reconciled against."
+  ],
+  "features": [
+    {
+      "title": "Account list and search",
+      "description": "All accounts with their short code, bank name, company code, branch code, account code, status and whether they are blocked.",
+      "steps": [
+        "Type in the search box to find an account by code or name.",
+        "Click an account to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add account",
+      "description": "Add a new collection account.",
+      "steps": [
+        "Click Add.",
+        "Enter the short code, bank name, company code, branch code and account code.",
+        "Choose the currency the account is held in.",
+        "Set the status and, if needed, mark it as blocked.",
+        "Save."
+      ],
+      "validations": [
+        "The short code, bank name, company code, branch code and account code are required.",
+        "The short code and account code can be up to 50 characters, and the bank name up to 200. The bank name must contain at least one letter, so a name made only of numbers is not accepted."
+      ]
+    },
+    {
+      "title": "Edit account",
+      "description": "Change any detail of an account, including setting it inactive.",
+      "steps": [
+        "Click Edit on the account, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding an account apply."
+      ]
+    },
+    {
+      "title": "Delete account",
+      "description": "Remove an account that was added by mistake.",
+      "steps": [
+        "Click Delete on the account and confirm."
+      ],
+      "validations": [
+        "An account that payments have been received into cannot be deleted. Set it inactive instead.",
+        "If ISMIS cannot check whether the account is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only active accounts are offered when payments are taken.",
+    "A blocked account is not offered when payments are taken and cannot be chosen on a new payment. Payments already recorded against it are not changed, and an existing payment can keep it when edited.",
+    "Short codes and account codes are not checked for duplicates, so check the list before adding an account.",
+    "Deleted accounts are hidden, not erased."
+  ]
+}

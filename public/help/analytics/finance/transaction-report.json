@@ -1,0 +1,113 @@
+{
+  "url": "/finance/reports/transaction",
+  "purpose": [
+    "The Transaction Report lists the money that came in and went out: fee payments, advance deposits, other payments such as hostel or lateral entry, and refunds. Finance staff use it to reconcile collections: what was paid, on which receipt and receipt book, for which student, programme, semester and ledger, and what was kept after discounts and refunds, shown separately for each currency.",
+    "Fees that were paid by using up an advance deposit are listed too, but they are not counted in the totals, because the money was counted when it was deposited. NCHE and Guild payments are not part of this report."
+  ],
+  "features": [
+    {
+      "title": "Filters",
+      "description": "Narrow the report to the transactions you need. Every filter is optional, and leaving all of them empty reports on everything.",
+      "steps": [
+        "Open Show filters if they are hidden.",
+        "Choose any of: From date and To date, Intake, Campus, Programme, Semesters, Batches, Sponsor, one Student, Receipt book category, Receipt books, Ledgers, Pay mode, Source and Currency.",
+        "Tick Other payments only to see just the other payments, including those settled from an advance.",
+        "Choose Detailed to see every row, or Summary to see totals by ledger.",
+        "Ledgers has two groups: fee ledgers and other ledgers. Source lets you pick Direct payment, Advance adjustment, Advance deposit, Other payment or Refund.",
+        "Click Process to run the report, or Reset to clear the filters."
+      ],
+      "validations": [
+        "From date cannot be after To date.",
+        "You can choose at most 50 receipt books, 20 fee ledgers, 20 other ledgers, 20 semesters and 50 batches.",
+        "Receipt books that have run out of numbers are still listed, marked as used, because most past receipts come from them.",
+        "Choosing a receipt book category narrows the receipt book list and clears the books already chosen.",
+        "Receipt book, receipt book category and pay mode filters leave refunds out, because refunds have none of these.",
+        "An advance deposit has no ledger, so choosing any ledger hides advance deposits.",
+        "Fee ledgers cannot be chosen while Other payments only is ticked."
+      ]
+    },
+    {
+      "title": "Results",
+      "description": "The rows that match the filters, newest first.",
+      "steps": [
+        "After Process, the filters collapse and the header shows the number of rows, receipts and students.",
+        "Each row shows the date, receipt, receipt book, student number and name, programme, semester, ledger, pay mode, source, currency, amount, discount and net.",
+        "Scroll down to load more rows. \"End of report\" shows when there are no more.",
+        "Refunds show as negative amounts. Advance adjustments show a muted Net, because they were already counted when the deposit was made.",
+        "If nothing matches, the page says \"No transactions match these filters\"."
+      ],
+      "validations": [
+        "Press Process again for a fresh result if payments were posted while you were scrolling."
+      ]
+    },
+    {
+      "title": "Programme and Semester on each row",
+      "description": "Every row shows the programme, and the semester wherever it can be worked out.",
+      "steps": [
+        "A fee payment shows the semester it was paid for.",
+        "An advance deposit that was used on fees shows the semester of those fees.",
+        "An advance deposit that has not been used yet shows the semester of the student’s batch in the intake the deposit was paid in, as set up in the session plan.",
+        "Other payments and refunds show the semester of the student’s latest earlier fee payment.",
+        "When no semester can be worked out, for example the student has no batch, or the batch has no session in that intake, the Semester is empty but the Programme still shows the programme on the student’s application."
+      ],
+      "validations": [
+        "The semester shown for an unused deposit is for display only. When you filter by Semester or Programme, an unused deposit is not listed.",
+        "A student whose application has no programme shows an empty Programme."
+      ]
+    },
+    {
+      "title": "Summary",
+      "description": "Totals for each currency, pinned below the table while the rows scroll.",
+      "steps": [
+        "For each currency the summary shows the number of rows, the gross amount, the discount, the refunded amount and the net.",
+        "Money paid from an advance deposit is shown on its own line as \"Settled from advance\" and is not included in the totals."
+      ],
+      "validations": [
+        "Totals are never added across currencies.",
+        "Gross is fee payments plus other payments plus advance deposits. Net is gross, less discount, less refunds."
+      ]
+    },
+    {
+      "title": "Discount and currency",
+      "description": "How discounts and currencies appear on the rows.",
+      "steps": [
+        "A discount is shown in the Discount column of the fee it reduced, and Net is Amount less Discount.",
+        "Fee payments are shown in the currency the student paid in, converted with the exchange rate of the payment date."
+      ],
+      "validations": [
+        "If a fee has no exchange rate on or before the payment date, that line is shown in its own currency and counted under that currency.",
+        "Filtering out a ledger also hides the discount that belongs to it."
+      ]
+    },
+    {
+      "title": "Export to Excel",
+      "description": "Download the full result, not just the rows loaded on screen.",
+      "steps": [
+        "Run the report, then click Export to Excel. The export uses the filters you last processed, not the current form values.",
+        "The request is queued and shows in the Downloads list. Keep working while it is prepared.",
+        "When it is ready, open Downloads and click the file. A Detailed file has Report Info, Summary and Transaction Details sheets. A Summary file has only Report Info and Summary."
+      ],
+      "validations": [
+        "Clicking Export again with the same filters returns the export that is already running.",
+        "Files are kept for 30 days and are private to the person who exported them. An expired file must be exported again.",
+        "The Export button is shown only to staff with permission to export."
+      ]
+    },
+    {
+      "title": "Access",
+      "description": "Viewing and exporting are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view the Transaction Report to open the page.",
+        "Staff need the permission to export to see the Export to Excel button."
+      ]
+    }
+  ],
+  "constraints": [
+    "Amounts are shown per currency and are never added across currencies.",
+    "Advance adjustments are listed but not counted, because the money was counted when it was deposited.",
+    "The intake filter uses the intake that was current when the payment was received.",
+    "Campus, batch and sponsor filters use the student’s current campus, batch and sponsor. Someone who is only an applicant is matched by the campus on their application, but not by batch or sponsor.",
+    "The semester on an unused advance deposit comes from the session plan and can be empty when the plan has no session for the student’s batch in that intake."
+  ]
+}

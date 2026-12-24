@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { CooperateFormModal } from '@/components/modals/finance/CooperateFormModal'
 import { ViewCooperateModal } from '@/components/modals/finance/ViewCooperateModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { COOPERATES_KEY, useCreateCooperate, useUpdateCooperate, useDeleteCooperate, Cooperate } from '@/hooks/finance/useCooperates'
 import { getCooperatesPaged } from '@/lib/api/finance/cooperate'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Cooperate Master</div>
             <div className="pg-sub">Manage corporate partners linked to student fee accounts</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-cooperate-modal')}>
-              <i className="lni lni-plus"></i> Add Cooperate
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-cooperate-modal')}>
+                <i className="lni lni-plus"></i> Add Cooperate
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

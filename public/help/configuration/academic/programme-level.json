@@ -1,0 +1,60 @@
+{
+  "url": "/academic/programme-level",
+  "purpose": [
+    "Programme Level holds the levels of study, such as Diploma, Bachelor’s, Master’s and PhD.",
+    "Each level sets how many years its programmes run, the minimum credit load, and the application and late fees applicants pay."
+  ],
+  "features": [
+    {
+      "title": "Level list and search",
+      "description": "All levels with their code, name, year count, semester count, minimum credit load and the number of programmes linked to each.",
+      "steps": [
+        "Type in the search box to find a level by code or name.",
+        "Click a level to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add level",
+      "description": "Add a new programme level.",
+      "steps": [
+        "Click Add.",
+        "Enter the level code and name, for example DIP and Diploma.",
+        "Enter the year count and minimum credit load.",
+        "Choose the currency and enter the application fee and late fee.",
+        "Save. The semester count is worked out as two semesters per year."
+      ],
+      "validations": [
+        "The code is required and can be up to 10 characters. The name is required, can be up to 50 characters and must contain at least one letter.",
+        "The year count and minimum credit load must be greater than zero.",
+        "The currency is required. The application fee and late fee cannot be negative; zero is allowed.",
+        "The same level code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit level",
+      "description": "Change any detail of a level, including its fees.",
+      "steps": [
+        "Click Edit on the level, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a level apply."
+      ]
+    },
+    {
+      "title": "Delete level",
+      "description": "Remove a level that is not used.",
+      "steps": [
+        "Click Delete on the level and confirm."
+      ],
+      "validations": [
+        "A level that is still in use, for example by programmes, programme groups, course unit repetitions or assessments, cannot be deleted.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Changing the year count also changes the semester count.",
+    "Deleted levels are hidden, not erased."
+  ]
+}

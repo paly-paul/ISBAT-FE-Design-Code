@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { ProcBankFormModal } from '@/components/modals/finance/ProcBankFormModal'
 import { ViewProcBankModal } from '@/components/modals/finance/ViewProcBankModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { PROC_BANKS_KEY, useCreateProcBank, useUpdateProcBank, useDeleteProcBank, ProcBank } from '@/hooks/finance/useProcBanks'
 import { getProcBanksPaged } from '@/lib/api/finance/procBank'
 import { STATUS_LABELS } from '@/lib/api/finance/procBank'
@@ -76,11 +77,14 @@ export default function Page() {
             <div className="pg-title">Proc Bank Master</div>
             <div className="pg-sub">Manage the banks used for procurement payments and reconciliation</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-proc-bank-modal')}>
-              <i className="lni lni-plus"></i> Add Bank
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-proc-bank-modal')}>
+                <i className="lni lni-plus"></i> Add Bank
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

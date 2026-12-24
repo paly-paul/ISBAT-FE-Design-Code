@@ -7,6 +7,7 @@ import { MultiSelect } from '@/components/MultiSelect'
 import DatePicker from '@/components/DatePicker'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { FilterPanel } from '@/components/FilterPanel'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useReportColumnFilters } from '@/components/finance/useReportColumnFilters'
 import { ReportCurrencySummary } from '@/components/finance/ReportCurrencySummary'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
@@ -352,6 +353,7 @@ export default function TransactionReportPage() {
           <div className="pg-title">Transaction Report</div>
           <div className="pg-sub">Fee payments, advance deposits, other payments and refunds · with discounts, net amounts and totals per currency</div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* Filters — toolbar + floating panel, as on Results & Moderation */}

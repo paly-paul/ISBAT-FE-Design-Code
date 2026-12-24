@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { BankFormModal } from '@/components/modals/finance/BankFormModal'
 import { ViewBankModal } from '@/components/modals/finance/ViewBankModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { BANKS_KEY, useCreateBank, useUpdateBank, useDeleteBank, Bank } from '@/hooks/finance/useBanks'
 import { getBanksPaged } from '@/lib/api/finance/bank'
 import { STATUS_LABELS } from '@/lib/api/finance/procBank'
@@ -76,11 +77,14 @@ export default function Page() {
             <div className="pg-title">Bank Master</div>
             <div className="pg-sub">Manage the banks available for reference across Finance</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-bank-modal')}>
-              <i className="lni lni-plus"></i> Add Bank
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-bank-modal')}>
+                <i className="lni lni-plus"></i> Add Bank
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

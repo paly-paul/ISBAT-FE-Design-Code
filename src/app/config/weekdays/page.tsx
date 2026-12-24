@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getWeekdaysPaged } from '@/lib/api/academic/weekday'
 import { WeekdayFormModal } from '@/components/modals/config/WeekdayFormModal'
 import { ViewWeekdayModal } from '@/components/modals/config/ViewWeekdayModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { WEEKDAYS_KEY, useCreateWeekday, useUpdateWeekday, useDeleteWeekday, Weekday } from '@/hooks/config/useWeekdays'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Weekday Master</div>
             <div className="pg-sub">Manage the days of the week used across scheduling and timetables</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-weekday-modal')}>
-              <i className="lni lni-plus"></i> Add Weekday
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-weekday-modal')}>
+                <i className="lni lni-plus"></i> Add Weekday
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

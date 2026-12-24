@@ -1,0 +1,54 @@
+{
+  "url": "/finance/banks",
+  "purpose": [
+    "Banks holds the list of banks used for reference across Finance. Their branches are set up in Bank Branches."
+  ],
+  "features": [
+    {
+      "title": "Bank list and search",
+      "description": "All banks with their short code, name, company code, branch code and status.",
+      "steps": [
+        "Type in the search box to find a bank by code or name.",
+        "Click a bank to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add bank",
+      "description": "Add a new bank.",
+      "steps": [
+        "Click Add.",
+        "Enter the short code and bank name, and optionally the company code and branch code.",
+        "Choose the status, Active or Inactive.",
+        "Save."
+      ],
+      "validations": [
+        "The short code is required and can be up to 10 characters. The bank name is required, can be up to 100 characters and must contain at least one letter, so a name made only of numbers is not accepted."
+      ]
+    },
+    {
+      "title": "Edit bank",
+      "description": "Change any detail of a bank, including setting it inactive.",
+      "steps": [
+        "Click Edit on the bank, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a bank apply."
+      ]
+    },
+    {
+      "title": "Delete bank",
+      "description": "Remove a bank that is no longer used.",
+      "steps": [
+        "Click Delete on the bank and confirm."
+      ],
+      "validations": [
+        "A bank that still has branches cannot be deleted. Delete its branches in Bank Branches first."
+      ]
+    }
+  ],
+  "constraints": [
+    "Short codes are not checked for duplicates, so check the list before adding a bank.",
+    "Deleted banks are hidden, not erased."
+  ]
+}

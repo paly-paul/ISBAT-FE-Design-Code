@@ -22,6 +22,9 @@ interface TableSearchProps {
   ariaLabel?: string
   className?: string
   inputClassName?: string
+  // The ✕ shows on every search box once it has text. By default it just
+  // empties the box through onChange; pass onClear when the page has more to
+  // reset (e.g. a search that is only applied on Enter).
   onClear?: () => void
   emptyLabel?: string
   // Set while the caller's own `results` source is still being fetched (e.g.
@@ -108,7 +111,7 @@ export function TableSearch({
   }
 
   const safeValue = value ?? ''
-  const showClearBtn = Boolean(onClear && safeValue && !disabled)
+  const showClearBtn = Boolean(safeValue && !disabled)
 
   return (
     <div ref={wrapRef} className={`inp-wrap${className ? ` ${className}` : ''}`}>
@@ -134,7 +137,8 @@ export function TableSearch({
           aria-label="Clear search text"
           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-g400 hover:text-g700 text-xs p-0.5 cursor-pointer"
           onClick={() => {
-            onClear?.()
+            if (onClear) onClear()
+            else onChange('')
             setOpen(false)
           }}
         >

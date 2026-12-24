@@ -1,0 +1,65 @@
+{
+  "url": "/academic/skill-master",
+  "purpose": [
+    "Skill Management records which skills each faculty member has, and how strong they are in each one: Familiar, Proficient or Expert.",
+    "Skills are picked from the list kept in Skill Master. Each skill shows whether it has been approved by the dean."
+  ],
+  "features": [
+    {
+      "title": "Skill list and search",
+      "description": "Every faculty member’s skills with proficiency, approval status, who approved it and when, plus totals for approved and pending skills.",
+      "steps": [
+        "Type at least a few characters in the search box to find a skill or an employee ID.",
+        "Use the column filters to narrow the list further.",
+        "Click a row to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add skills",
+      "description": "Give a faculty member one or more skills in one go.",
+      "steps": [
+        "Click Add Skill.",
+        "Choose the faculty member.",
+        "Choose the skills and the proficiency.",
+        "Save."
+      ],
+      "validations": [
+        "A faculty member and at least one skill are required.",
+        "A skill the faculty member already has cannot be added again. The message names the skills that are already there.",
+        "The same skill cannot be picked twice."
+      ]
+    },
+    {
+      "title": "Edit skills",
+      "description": "Change a faculty member’s skills and proficiency levels together.",
+      "steps": [
+        "Click Edit on one of the faculty member’s skills.",
+        "Add skills, change proficiency, or remove skills from the list.",
+        "Save. A message says how many skills were removed, if any."
+      ],
+      "validations": [
+        "The same skill cannot appear twice.",
+        "Skills removed from the list are removed from the faculty member."
+      ]
+    },
+    {
+      "title": "Delete skill",
+      "description": "Remove one skill from a faculty member.",
+      "steps": [
+        "Click Delete on the skill and confirm."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Dean approval",
+      "description": "Skills that are waiting for the dean show as Pending. Only a dean can approve or reject them.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Skills added or edited on this page are approved straight away, and the person who saved them is recorded as the approver.",
+    "Only skills from Skill Master can be given. To offer a new skill, add it there first."
+  ]
+}

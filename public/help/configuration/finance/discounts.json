@@ -1,0 +1,80 @@
+{
+  "url": "/finance/discounts",
+  "purpose": [
+    "Discounts holds the discount types that can be given to students on their fees.",
+    "Each discount is either a fixed amount or a percentage, and either lasts for one semester or carries on into later semesters. A discount can also be marked as a corporate discount, which means a company must be chosen when it is given to a student. Discounts are given to individual students from the student’s discount screen."
+  ],
+  "features": [
+    {
+      "title": "Discount list and search",
+      "description": "All discounts with their code, name, calculation type, amount or percentage, whether they carry forward, and whether they are corporate.",
+      "steps": [
+        "The newest records are shown first, so a record you have just added appears at the top of the first page.",
+        "Type in the search box to find a discount by code or name.",
+        "Use Previous, Next or the Go to box at the bottom to move between pages.",
+        "Click the three dots at the start of a row and choose View to see the details of a discount."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add discount",
+      "description": "Add a new discount type.",
+      "steps": [
+        "Click Add Discount.",
+        "Enter the discount code and name.",
+        "Choose the calculation type, Amount or Percentage. The value box is available once a type is chosen. Enter the amount or percentage.",
+        "Tick Carry forward to later semesters if the discount should keep applying until it is cancelled. Leave it unticked for a one-semester discount.",
+        "Tick the COP box if this is a corporate discount. Leave it unticked for any other discount.",
+        "Click Add Discount to save."
+      ],
+      "validations": [
+        "The code is required and can be up to 20 characters. The name is required and can be up to 50 characters.",
+        "The calculation type is required.",
+        "The amount or percentage is required and must be greater than zero.",
+        "A percentage cannot be more than 100.",
+        "The same code cannot be used twice. Spaces before or after the code are ignored."
+      ]
+    },
+    {
+      "title": "Corporate discount",
+      "description": "Mark a discount as a corporate discount, for students whose fees are supported by a company.",
+      "steps": [
+        "Tick the COP box when adding or editing the discount.",
+        "When the discount is given to a student, ISMIS then asks for the company. The discount cannot be given without one."
+      ],
+      "validations": [
+        "A discount that is already given to students or used in payments cannot be changed to or from a corporate discount."
+      ]
+    },
+    {
+      "title": "Edit discount",
+      "description": "Change the details of a discount.",
+      "steps": [
+        "Click the three dots at the start of the row and choose Edit.",
+        "Make the change and click Update Discount."
+      ],
+      "validations": [
+        "The code and name rules are the same as when adding a discount.",
+        "The calculation type and the amount must be given together. A discount that already has a type cannot have it removed. A discount saved without a type or amount, such as a lumpsum discount, can still be edited without them.",
+        "Once a discount is given to students or used in a payment, its calculation type, amount, carry forward setting and corporate setting are locked, because every student with the discount pays on its current rate. Only the code and name can still be changed. To change the terms, add a new discount.",
+        "If ISMIS cannot check whether the discount is in use, nothing is changed and you can try again later."
+      ]
+    },
+    {
+      "title": "Delete discount",
+      "description": "Remove a discount that is no longer offered.",
+      "steps": [
+        "Click the three dots at the start of the row and choose Delete, then confirm."
+      ],
+      "validations": [
+        "A discount that has been given to students or used in payments cannot be deleted.",
+        "If ISMIS cannot check whether the discount is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "A fixed amount is read in the currency of the student’s programme: the default currency for a local fee structure, USD for a foreign one.",
+    "Deleted discounts are hidden, not erased.",
+    "Some older discounts, such as the lumpsum discount, have no calculation type or amount. They keep working as before."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "url": "/admission/reports/application-status",
+  "purpose": [
+    "The Application Status Report shows where every applicant of the chosen intakes is in the admission process, from payment to registration.",
+    "Admissions staff use it to see how many applicants are at each stage and who needs a follow up. The report can be downloaded as Excel."
+  ],
+  "features": [
+    {
+      "title": "Run the report",
+      "description": "Choose the intake, narrow the list if needed, and run it.",
+      "steps": [
+        "Open Analytics > Admission > Application Status Report.",
+        "Choose one or more intakes. The current intake is already selected.",
+        "If needed, choose Payment from, Payment to, Stage, Campus or Programme.",
+        "Click Process."
+      ],
+      "validations": [
+        "Intake is required. Every other filter is optional.",
+        "Payment from cannot be later than Payment to.",
+        "The dates are payment dates, and both days are included. Applicants with no payment record are left out when a date is chosen.",
+        "Users need permission to view the report."
+      ]
+    },
+    {
+      "title": "Stages and applicant list",
+      "description": "The number of applicants at each stage is shown above the list, newest application first.",
+      "steps": [],
+      "validations": [
+        "The stages are Payment received, Application in progress, Waiting, Vetting, Registrar desk, Rejected and Registered.",
+        "The list shows the reference number, payment date, student name, phone, intake, campus, programme, stage, assigned staff and registrar action date.",
+        "More rows load as you scroll down."
+      ]
+    },
+    {
+      "title": "Export to Excel",
+      "description": "Downloads the full report as an Excel file.",
+      "steps": [
+        "Run the report, then click Export to Excel.",
+        "Keep working. The file is built in the background and appears in the Downloads list when it is ready.",
+        "Open the Downloads list and download the file."
+      ],
+      "validations": [
+        "The Excel file has a Report Info sheet, a Summary sheet by programme and an Applications sheet.",
+        "Files are kept for 30 days and can only be downloaded by the user who exported them.",
+        "There is no PDF download.",
+        "Users need a separate permission to export."
+      ]
+    }
+  ],
+  "constraints": []
+}

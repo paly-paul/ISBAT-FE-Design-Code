@@ -1,0 +1,52 @@
+{
+  "url": "/config/interest-level",
+  "purpose": [
+    "Interest Level holds the levels used to rate how interested an enquirer is in joining.",
+    "One is chosen each time a follow-up is recorded."
+  ],
+  "features": [
+    {
+      "title": "Interest level list and search",
+      "description": "All interest levels by name.",
+      "steps": [
+        "Type in the search box to find a interest level by name.",
+        "Click a row to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add interest level",
+      "description": "Add a new interest level.",
+      "steps": [
+        "Click Add.",
+        "Enter the name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required."
+      ]
+    },
+    {
+      "title": "Edit interest level",
+      "description": "Correct the name of a interest level.",
+      "steps": [
+        "Click Edit on the row, change the name and save."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Delete interest level",
+      "description": "Remove a interest level that should no longer be offered.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": [
+        "A interest level that is used on any follow-up cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Names are not checked for duplicates, so check the list before adding one.",
+    "Deleted interest levels are hidden, not erased."
+  ]
+}

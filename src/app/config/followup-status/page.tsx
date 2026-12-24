@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getFollowUpStatusesPaged } from '@/lib/api/academic/followUpStatus'
 import { FollowUpStatusFormModal } from '@/components/modals/config/FollowUpStatusFormModal'
 import { ViewFollowUpStatusModal } from '@/components/modals/config/ViewFollowUpStatusModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { FOLLOWUP_STATUSES_KEY, useCreateFollowUpStatus, useUpdateFollowUpStatus, useDeleteFollowUpStatus, FollowUpStatus } from '@/hooks/config/useFollowUpStatuses'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Followup Status Master</div>
             <div className="pg-sub">Manage the statuses used to track admission enquiry followups</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-followup-status-modal')}>
-              <i className="lni lni-plus"></i> Add Followup Status
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-followup-status-modal')}>
+                <i className="lni lni-plus"></i> Add Followup Status
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

@@ -11,6 +11,7 @@ import { LazyFilterTh } from '@/components/LazyFilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useServerTable } from '@/hooks/useServerTable'
 import { FACULTIES_KEY, useCreateFaculty, useUpdateFaculty, useDeleteFaculty, Faculty } from '@/hooks/config/useFaculties'
 import { getFacultiesPaged } from '@/lib/api/academic/faculty'
@@ -114,7 +115,10 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Faculty Master</div><div className="pg-sub">Define university faculties · Associate programmes and course units</div></div>
-          {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-faculty-modal')}><i className="lni lni-plus"></i> Add Faculty</button>}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-faculty-modal')}><i className="lni lni-plus"></i> Add Faculty</button>}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

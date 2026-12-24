@@ -1,0 +1,54 @@
+{
+  "url": "/finance/bank-branches",
+  "purpose": [
+    "Bank Branches holds the branches of each bank set up in Banks."
+  ],
+  "features": [
+    {
+      "title": "Branch list and search",
+      "description": "All branches with their short code, name, bank, sort code and status.",
+      "steps": [
+        "Type in the search box to find a branch by code or name.",
+        "Click a branch to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add branch",
+      "description": "Add a new branch under a bank.",
+      "steps": [
+        "Click Add.",
+        "Choose the bank.",
+        "Enter the short code, branch name and sort code, and optionally the company code and branch code.",
+        "Choose the status, Active or Inactive.",
+        "Save."
+      ],
+      "validations": [
+        "The bank is required.",
+        "The short code and sort code are required and can be up to 10 characters each. The branch name is required, can be up to 100 characters and must contain at least one letter, so a name made only of numbers is not accepted."
+      ]
+    },
+    {
+      "title": "Edit branch",
+      "description": "Change any detail of a branch, including moving it to another bank or setting it inactive.",
+      "steps": [
+        "Click Edit on the branch, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a branch apply."
+      ]
+    },
+    {
+      "title": "Delete branch",
+      "description": "Remove a branch that is no longer used.",
+      "steps": [
+        "Click Delete on the branch and confirm."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Short codes and sort codes are not checked for duplicates, so check the list before adding a branch.",
+    "Deleted branches are hidden, not erased."
+  ]
+}

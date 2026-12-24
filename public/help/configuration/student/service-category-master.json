@@ -1,0 +1,51 @@
+{
+  "url": "/config/service-category-master",
+  "purpose": [
+    "Service Category Master holds the categories used for student service tickets, raised through Student Services.",
+    "Students pick one of these categories when they raise a ticket."
+  ],
+  "features": [
+    {
+      "title": "Category list",
+      "description": "All service ticket categories.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Add category",
+      "description": "Add a new ticket category.",
+      "steps": [
+        "Click Add.",
+        "Enter the category name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required and can be up to 100 characters.",
+        "The same category cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit category",
+      "description": "Correct the name of a category.",
+      "steps": [
+        "Click Edit on the category.",
+        "Change the name and save."
+      ],
+      "validations": [
+        "The name cannot be changed to one that another category already uses."
+      ]
+    },
+    {
+      "title": "Delete category",
+      "description": "Remove a category that should no longer be offered.",
+      "steps": [
+        "Click Delete on the category."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Tickets that were already raised keep their category.",
+    "Deleted categories are hidden, not erased."
+  ]
+}

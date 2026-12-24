@@ -780,18 +780,6 @@ export default function ResultModerationPage() {
                 setSearchQuery(r.primary)
               }}
             />
-            {searchQuery && (
-              <button
-                type="button"
-                className="btn btn-neu btn-sm"
-                title="Clear search"
-                onClick={() => {
-                  setSearchQuery('')
-                }}
-              >
-                <i className="lni lni-close"></i>
-              </button>
-            )}
           </div>
 
           <div className="flex-1 hidden sm:block"></div>

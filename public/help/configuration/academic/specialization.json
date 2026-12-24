@@ -1,0 +1,55 @@
+{
+  "url": "/config/specialization",
+  "purpose": [
+    "Specialization holds the specialization streams students can follow, such as Software Engineering or General.",
+    "Streams are linked to programmes in Programme Master, and students are put on a stream in Specialization Management."
+  ],
+  "features": [
+    {
+      "title": "Stream list and search",
+      "description": "All streams with their code and name.",
+      "steps": [
+        "Type in the search box to find a stream by code or name.",
+        "Click a stream to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add stream",
+      "description": "Add a new specialization stream.",
+      "steps": [
+        "Click Add.",
+        "Enter the stream code and name.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 20 characters. The name is required and can be up to 100 characters.",
+        "The same stream code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit stream",
+      "description": "Change the code or name of a stream.",
+      "steps": [
+        "Click Edit on the stream, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a stream apply."
+      ]
+    },
+    {
+      "title": "Delete stream",
+      "description": "Remove a stream that is not used.",
+      "steps": [
+        "Click Delete on the stream and confirm."
+      ],
+      "validations": [
+        "A stream that is in use cannot be deleted, for example when it is linked to a programme, a programme’s course units or a batch, or students are on it.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted streams are hidden, not erased."
+  ]
+}

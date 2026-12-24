@@ -1,0 +1,59 @@
+{
+  "url": "/finance/ledgers",
+  "purpose": [
+    "Ledgers holds the fee lines, such as tuition or registration, that make up fee structures and appear on student payments and statements.",
+    "Each ledger can be linked to a GL account so that its payments post to the right account."
+  ],
+  "features": [
+    {
+      "title": "Ledger list and search",
+      "description": "All ledgers with their code, name and linked GL account.",
+      "steps": [
+        "The newest records are shown first, so a record you have just added appears at the top of the first page.",
+        "Type in the search box to find a ledger by code or name.",
+        "Click a ledger to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add ledger",
+      "description": "Add a new fee line.",
+      "steps": [
+        "Click Add.",
+        "Enter the ledger code and name.",
+        "Optionally choose the GL account it posts to.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 20 characters. The name is required and can be up to 100 characters.",
+        "The same code cannot be used twice.",
+        "The GL account, if chosen, must be one set up in Proc GL Accounts."
+      ]
+    },
+    {
+      "title": "Edit ledger",
+      "description": "Change the code, name or GL account of a ledger.",
+      "steps": [
+        "Click Edit on the ledger, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a ledger apply."
+      ]
+    },
+    {
+      "title": "Delete ledger",
+      "description": "Remove a ledger that is no longer used.",
+      "steps": [
+        "Click Delete on the ledger and confirm."
+      ],
+      "validations": [
+        "A ledger that is used by payments, refunds, fee structures or General Settings cannot be deleted.",
+        "If ISMIS cannot check whether the ledger is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Fees that are not part of a fee structure, such as an ID card replacement, are set up in Other Ledgers instead.",
+    "Deleted ledgers are hidden, not erased."
+  ]
+}

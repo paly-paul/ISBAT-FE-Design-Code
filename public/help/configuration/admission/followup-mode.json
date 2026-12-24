@@ -1,0 +1,52 @@
+{
+  "url": "/config/followup-mode",
+  "purpose": [
+    "Followup Mode holds the ways staff follow up with people who have made an admission enquiry.",
+    "One is chosen each time a follow-up is recorded."
+  ],
+  "features": [
+    {
+      "title": "Followup mode list and search",
+      "description": "All followup modes by name.",
+      "steps": [
+        "Type in the search box to find a followup mode by name.",
+        "Click a row to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add followup mode",
+      "description": "Add a new followup mode.",
+      "steps": [
+        "Click Add.",
+        "Enter the name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required."
+      ]
+    },
+    {
+      "title": "Edit followup mode",
+      "description": "Correct the name of a followup mode.",
+      "steps": [
+        "Click Edit on the row, change the name and save."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Delete followup mode",
+      "description": "Remove a followup mode that should no longer be offered.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": [
+        "A followup mode that is used on any follow-up cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Names are not checked for duplicates, so check the list before adding one.",
+    "Deleted followup modes are hidden, not erased."
+  ]
+}

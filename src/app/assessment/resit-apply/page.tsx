@@ -259,6 +259,7 @@ export default function ResitApplyPage() {
                 value={searchInput}
                 onChange={setSearchInput}
                 onEnter={doSearch}
+                onClear={doClear}
                 results={[]}
                 minChars={999}
               />

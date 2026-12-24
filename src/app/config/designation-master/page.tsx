@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { DesignationFormModal } from '@/components/modals/config/DesignationFormModal'
 import { ViewDesignationModal } from '@/components/modals/config/ViewDesignationModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { DESIGNATIONS_KEY, removeDesignationRow, useDeleteDesignation, Designation } from '@/hooks/config/useDesignations'
 import { getDesignationsPaged } from '@/lib/api/academic/designation'
 import { AuthError } from '@/lib/api/client'
@@ -96,11 +97,14 @@ export default function Page() {
             <div className="pg-title">Designation Master</div>
             <div className="pg-sub">Job titles, their minimum qualification and skills · Department is chosen on each employee</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-designation-modal')}>
-              <i className="lni lni-plus"></i> Add Designation
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-designation-modal')}>
+                <i className="lni lni-plus"></i> Add Designation
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

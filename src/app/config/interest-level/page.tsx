@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getInterestLevelsPaged } from '@/lib/api/admission/interestLevel'
 import { InterestLevelFormModal } from '@/components/modals/config/InterestLevelFormModal'
 import { ViewInterestLevelModal } from '@/components/modals/config/ViewInterestLevelModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { INTEREST_LEVELS_KEY, useCreateInterestLevel, useUpdateInterestLevel, useDeleteInterestLevel, InterestLevel } from '@/hooks/admission/useInterestLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Interest Level Master</div>
             <div className="pg-sub">Manage the levels used to rate an applicant&apos;s interest during admissions</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-interest-level-modal')}>
-              <i className="lni lni-plus"></i> Add Interest Level
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-interest-level-modal')}>
+                <i className="lni lni-plus"></i> Add Interest Level
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">
