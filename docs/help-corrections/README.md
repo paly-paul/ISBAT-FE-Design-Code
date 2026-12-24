@@ -1,6 +1,6 @@
 # Page help corrections
 
-The ISMIS docs are now shown inside the ERP, in the "How this page works" panel on each page. On 28 pages the text doesn't match what the user sees on screen. These files list what to change.
+The ISMIS docs are now shown inside the ERP, in the "How this page works" panel on each page. On 64 pages the text doesn't match what the user sees on screen. These files list what to change.
 
 | Module | Pages to correct | File |
 |---|---|---|
@@ -8,6 +8,7 @@ The ISMIS docs are now shown inside the ERP, in the "How this page works" panel 
 | Admission | 3 | [admission.md](admission.md) |
 | Finance | 2 | [finance.md](finance.md) |
 | Student | 11 | [student.md](student.md) |
+| Assessment | 36 | [assessment.md](assessment.md) |
 | Analytics | 4 | [analytics.md](analytics.md) |
 
 Another 22 pages have no doc at all. They are listed in [missing-docs.md](missing-docs.md).
@@ -25,4 +26,6 @@ Another 22 pages have no doc at all. They are listed in [missing-docs.md](missin
 
 ## What was checked
 
-51 pages that have the help panel were checked: Academic, Admission, Finance, Student and Analytics. Button names were compared on every page, and the main fields and steps on the pages that looked doubtful. Rules enforced only by the backend were not checked, so smaller differences may remain. Assessment and Configuration have not been checked yet.
+89 pages that have the help panel were checked: Academic, Admission, Finance, Student, Assessment and Analytics. Button names were compared on every page, and the main fields and steps on the pages that looked doubtful. Rules enforced only by the backend were not checked, so smaller differences may remain.
+
+assessment.md also covers three Configuration pages: Exam Rules Master, Fee Clearance Master and Question FAQs. The other 39 Configuration pages have not been fully checked yet.
