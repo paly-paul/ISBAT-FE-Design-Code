@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { ProjectReviewFormModal } from '@/components/modals/assessment/ProjectReviewFormModal'
@@ -137,6 +138,7 @@ export default function ProjectReviewsPage() {
             Manage reviews and track progress of student project proposals
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* Top Filters */}

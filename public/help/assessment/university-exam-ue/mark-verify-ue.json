@@ -1,0 +1,75 @@
+{
+  "url": "/assessment/mark-ue-verify",
+  "purpose": [
+    "Mark Verify — UE is where a reviewer checks the marks entered for a university exam and verifies the exam. Verifying locks the exam. It cannot be undone, and from then on no screen can change its marks.",
+    "The reviewer sees the same anonymous mark sheet as on Mark Entry — UE, together with whether the exam is Verified or Not Verified."
+  ],
+  "features": [
+    {
+      "title": "Choose the exam",
+      "description": "Pick the programme, intake, semester and course unit. The maximum marks and the verification status are then shown.",
+      "steps": [
+        "Choose the Programme. The Intake starts on the current intake.",
+        "Choose the Semester.",
+        "Choose the Course Unit.",
+        "For a Combined unit, choose Theory or Practical. Theory is selected by default.",
+        "Check the Maximum Marks and whether the exam shows Verified or Not Verified."
+      ],
+      "validations": [
+        "Every reviewer sees every course unit of the programme and semester. The list is not limited to a lecturer’s own units.",
+        "The Theory or Practical choice is shown only for a Combined unit.",
+        "If the exam is not scheduled, or has not started yet, the page shows a message and the course unit is cleared."
+      ]
+    },
+    {
+      "title": "Show the mark sheet",
+      "description": "Lists each student by matching code with their marks and total, so they can be checked before verifying.",
+      "steps": [
+        "Choose the exam.",
+        "Click Show Mark Sheet.",
+        "Check the marks."
+      ],
+      "validations": [
+        "If attendance has not been entered for the exam, there is nothing to verify yet.",
+        "Marking is blind. Only the matching code is shown, never the student’s name or registration number.",
+        "Students marked absent show ABS and cannot be edited."
+      ]
+    },
+    {
+      "title": "Correct a mark",
+      "description": "Fix a mark before verifying. This is optional.",
+      "steps": [
+        "Click Edit on the student’s row.",
+        "Change the marks.",
+        "Click Update to save the student."
+      ],
+      "validations": [
+        "Corrections work exactly as on Mark Entry — UE: every mark column is required, and marks must be whole numbers, not negative, and not more than the column maximum.",
+        "Edit is available only for students who were present, and only before the exam is verified.",
+        "Edit and Update are shown only to users with permission to save marks."
+      ]
+    },
+    {
+      "title": "Verify the exam",
+      "description": "Locks the marks of the exam as verified.",
+      "steps": [
+        "Check the marks and make any corrections first.",
+        "Click Verify.",
+        "Confirm when asked, \"Do you want to verify the exam {course unit}?\"",
+        "The page shows that the record was verified, and the form is cleared."
+      ],
+      "validations": [
+        "At least one student must have marks saved. Otherwise the page asks you to enter marks before proceeding.",
+        "Verifying does not require every present student to have a mark. An exam can be verified with only some students marked.",
+        "If the exam is already verified, the page tells you so. This is information, not an error.",
+        "Choosing No or closing the box makes no change.",
+        "Verify is shown only to users with permission to verify."
+      ]
+    }
+  ],
+  "constraints": [
+    "Verifying is one-way. There is no way to unverify, so check the marks and make any correction first.",
+    "Once verified, the marks are locked on every screen, including Mark Entry — UE and UE Mark Import.",
+    "Viewing, correcting and verifying each have their own permission."
+  ]
+}

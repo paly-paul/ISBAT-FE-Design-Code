@@ -1,0 +1,60 @@
+{
+  "url": "/assessment/assessment-master",
+  "purpose": [
+    "Fee Clearance Master holds the assessment types, such as class tests and coursework, together with the share of fees a student must have paid before they can sit each one.",
+    "When a student who has not paid enough tries to start the assessment, they are stopped and told how much of the required percentage they have paid so far."
+  ],
+  "features": [
+    {
+      "title": "Assessment type list and search",
+      "description": "All assessment types with their code, name, fee clearance and actual fee clearance.",
+      "steps": [
+        "Type in the search box to find an assessment type by code or name.",
+        "Click a row to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add assessment type",
+      "description": "Add a new assessment type with its fee clearance.",
+      "steps": [
+        "Click Add Fee Clearance.",
+        "Enter the assessment code and name.",
+        "Enter the fee clearance: the percentage of the semester’s fees a student must have paid to sit this assessment.",
+        "Enter the actual fee clearance: the percentage shown to the student in the message when they have not paid enough.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 10 characters. The name is required and can be up to 100 characters.",
+        "Both fee clearance values are required, must be greater than zero, and cannot be more than 100.",
+        "The same assessment code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Update fee clearance",
+      "description": "Change the fee clearance of an assessment type.",
+      "steps": [
+        "Click Edit on the row.",
+        "Change the fee clearance and the actual fee clearance.",
+        "Click Update Fee Clearance."
+      ],
+      "validations": [
+        "The code and name cannot be changed after the assessment type is created.",
+        "The same rules for the fee clearance values apply."
+      ]
+    },
+    {
+      "title": "Delete assessment type",
+      "description": "Remove an assessment type that was added by mistake.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The fee check only applies to students whose student category has Mandatory Fee Check ticked in Student Category Master.",
+    "ISMIS finds some assessment types by their code, for example the class test type. Do not delete those types.",
+    "Deleted assessment types are hidden, not erased."
+  ]
+}

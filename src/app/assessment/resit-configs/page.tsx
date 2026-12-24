@@ -19,6 +19,7 @@ import { getResitConfigs } from '@/lib/api/assessment/resitConfig'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZE = 10
 const STATUS_COL_OPTS = ['Active Window', 'Inactive']
@@ -131,6 +132,7 @@ export default function ResitConfigsPage() {
               <i className="lni lni-plus" /> Create Resit Window
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

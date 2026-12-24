@@ -1,0 +1,124 @@
+{
+  "url": "/assessment/university-exam-question-print",
+  "purpose": [
+    "University Exam Theory QP Print is the exam office’s screen for printing everything a Theory course unit needs for its university exam: the question paper, the answer booklet, the answer key, the attendance sheet, the cover letter and the consolidated mark sheet. The question paper can also be downloaded as a Word file.",
+    "It covers Theory and Combined course units. Practical-only units use the separate Practical print page. The intake is always the current intake and cannot be changed."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the programme, semester and course unit to print for.",
+      "steps": [
+        "Check the Intake. It is the current intake and is locked.",
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Course Unit."
+      ],
+      "validations": [
+        "Only course units planned for the intake are listed. Combined units are listed under their real course units.",
+        "A lecturer who teaches any planned unit in the intake sees only the units they teach. Everyone else sees all planned units."
+      ]
+    },
+    {
+      "title": "QP Print",
+      "description": "Prints the question paper for the course unit as a PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print.",
+        "If asked, confirm that the questions should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "If the question paper was already printed, the page asks whether to reprint the same set before doing so.",
+        "If the university exam has not been scheduled yet, the page says so and nothing is printed.",
+        "If a section has fewer questions in the question bank than its exam rule requires, the page says the questions are not yet uploaded and nothing is printed.",
+        "The questions for each section are picked at random from the question bank, up to the number the exam rule asks for.",
+        "The sections A, B and C follow the exam rule for the course unit, such as how many questions are attempted and the mark for each."
+      ]
+    },
+    {
+      "title": "QP Print in MS Word",
+      "description": "Prints the question paper and downloads it as a Word file instead of a PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print in MS Word.",
+        "If asked, confirm the reprint.",
+        "Open the downloaded file in Word."
+      ],
+      "validations": [
+        "It follows the same checks and reprint confirmation as QP Print."
+      ]
+    },
+    {
+      "title": "QP Delete",
+      "description": "Deletes the printed question paper set for the course unit so that it can be printed again fresh.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Delete.",
+        "Read the confirmation, which names the unit, programme and semester, and confirm."
+      ],
+      "validations": [
+        "Nothing is deleted until the confirmation is accepted.",
+        "If nothing has been printed yet for the course unit, there is nothing to delete."
+      ]
+    },
+    {
+      "title": "Booklet",
+      "description": "Prints the answer booklets for the students of the course unit as a PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click Booklet.",
+        "If asked, confirm that the booklets should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "If the booklets were already printed, the page asks whether to reprint the same set.",
+        "Booklets can only be printed for the current intake.",
+        "If no eligible students are found for the programme, semester and course unit, nothing is printed.",
+        "Each booklet carries a matching code, which is the same code shown for the student in the mark entry grid."
+      ]
+    },
+    {
+      "title": "Answer Key",
+      "description": "Downloads the answer key for the printed question paper.",
+      "steps": [],
+      "validations": [
+        "The question paper must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Attendance sheet",
+      "description": "Downloads the attendance sheet for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Cover letter",
+      "description": "Downloads the cover letter for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Consolidated mark sheet",
+      "description": "Downloads the consolidated mark sheet for the course unit. It lists students by matching code, without names.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once.",
+        "Students with no matching code are listed last, with a blank code."
+      ]
+    }
+  ],
+  "constraints": [
+    "Printing and deleting are blocked once the university exam has started. The page shows a message and nothing is printed or deleted. Downloads of material that was already printed stay available.",
+    "For the booklet, printing is stopped only once every scheduled exam of the unit has started, so a combined unit stays open until its last exam starts.",
+    "If no exam date has been set, printing is not restricted by date.",
+    "Printing again always asks for confirmation first. Deleting always asks for confirmation first.",
+    "The answer key, attendance sheet, cover letter and consolidated mark sheet use whatever was last printed. They are not available until the question paper or booklet has been printed.",
+    "Each button is shown only to users with the matching permission.",
+    "Everything is downloaded as a PDF, apart from QP Print in MS Word, which is a Word file. There is no viewer inside the page."
+  ]
+}

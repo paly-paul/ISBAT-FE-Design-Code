@@ -21,6 +21,7 @@ import {
   exportIaEvaluationReport, getIaEvaluationReportPreview,
   type IaEvaluationReportFilters, type IaEvaluationReportRow, type IaEvaluationUnitSummary,
 } from '@/lib/api/assessment/iaEvaluationReport'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // IA Evaluation Report — erp-docs/pages/assessment/ia-evaluation-report-page.md.
 // Same flow as the Outstanding Report: Process → page 1 (summary + 15 rows) →
@@ -418,6 +419,7 @@ export default function IaEvaluationReportPage() {
           <div className="pg-title">IA Evaluation Report</div>
           <div className="pg-sub">How far internal assessment marking has got · every submitted Class Test and Coursework, with its mark and evaluator</div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* Filters — toolbar + floating panel, as on Results & Moderation */}

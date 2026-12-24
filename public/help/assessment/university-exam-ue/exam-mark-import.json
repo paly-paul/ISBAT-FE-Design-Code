@@ -1,0 +1,93 @@
+{
+  "url": "/assessment/exam-mark-import",
+  "purpose": [
+    "Exam Mark Import is where the exam office loads final exam results in bulk from an Excel file. Each row carries one student’s internal assessment (IA) and university exam (UE) marks for one course unit.",
+    "When the file is saved, every row becomes a published exam result, and the system works out Pass, Fail or RL. The student sees it straight away. The page is for results that were marked outside the system. Marks entered through the regular assessment flow do not need it."
+  ],
+  "features": [
+    {
+      "title": "Download the template",
+      "description": "Gives a blank Excel file with the 11 columns the import expects. It is available at any time.",
+      "steps": [
+        "Click Template download.",
+        "Fill in one row per student and course unit, and save the file as an Excel workbook."
+      ],
+      "validations": [
+        "The sheet must have exactly 11 columns: SLNO, STUDENTNUM, STUDENTNAME, SEMCODE, ACADEMICINTAKE, UNITCODE, UNITNAME, IATOTAL, IAMAX, UETOTAL and UEMAX. The order does not matter, and capital letters and dots are ignored.",
+        "Rows with a blank SLNO are skipped."
+      ]
+    },
+    {
+      "title": "Choose the file and sheet",
+      "description": "Pick the Excel file and the sheet to import.",
+      "steps": [
+        "Click Choose file and pick the Excel file.",
+        "Select the sheet. If the workbook has only one sheet, it is selected for you."
+      ],
+      "validations": [
+        "The file is required, must be an Excel .xlsx file, and cannot be larger than 5 MB.",
+        "A sheet must be selected.",
+        "A sheet can have up to 2,000 data rows."
+      ]
+    },
+    {
+      "title": "Import and review",
+      "description": "Checks the file and shows every row with the result that saving would give. Nothing is saved yet.",
+      "steps": [
+        "Click Import.",
+        "Read the summary cards: rows read, rows ready, rows with problems, and the Pass, Fail and RL counts.",
+        "Use All rows or Problems only to filter the list.",
+        "Fix any problem in the Excel file and import it again."
+      ],
+      "validations": [
+        "A problem with the whole file, such as the wrong number of columns, no data rows or too many rows, shows one message under the file. The file is kept so another sheet can be picked.",
+        "Rows with problems are listed first, with the problem shown under the value.",
+        "A required column cannot be blank.",
+        "Semester and academic session must be whole numbers. Marks must be numbers, not negative, with at most 2 decimals, and the maximums must be more than 0.",
+        "The student number must be found, and the academic session code must match exactly one session.",
+        "The semester must belong to the student’s programme, and the course unit must belong to that semester.",
+        "A student can have only one result per semester and course unit. A row is rejected if a result already exists, whichever session it was saved in.",
+        "The same student, semester and course unit cannot appear on more than one row in the file.",
+        "The IA mark cannot be more than the IA maximum, and the UE mark cannot be more than the UE maximum.",
+        "The names in the sheet are for reference only and are not checked against the records."
+      ]
+    },
+    {
+      "title": "How the result is worked out",
+      "description": "Each row gets a Pass, Fail or RL.",
+      "steps": [],
+      "validations": [
+        "RL: the UE mark is 0.",
+        "Pass: the IA mark is at least 50% of the IA maximum and the UE mark is at least 50% of the UE maximum.",
+        "Fail: anything else."
+      ]
+    },
+    {
+      "title": "Save and publish",
+      "description": "Saves every row as a published exam result.",
+      "steps": [
+        "Check that no row has a problem.",
+        "Click Save.",
+        "Confirm when asked, \"Save and publish the exam results of N rows? Saved results cannot be changed on this page.\"",
+        "The page shows how many exam results were saved, and clears the file, sheet and list."
+      ],
+      "validations": [
+        "Save is available only when no row has a problem.",
+        "Everything is checked again when saving. If something changed since the preview, the problems are shown and nothing is saved.",
+        "Save is all or nothing. If any row fails the check, no result is saved."
+      ]
+    },
+    {
+      "title": "Cancel",
+      "description": "Clears the file, the sheet and the list. Nothing is saved.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Saved results are published immediately and can be seen by the student straight away.",
+    "The page only adds results. Existing results are never changed here.",
+    "The file is not stored between steps. It is checked again at preview and again at save.",
+    "Opening the page and downloading the template, previewing, and saving each have their own permission."
+  ]
+}

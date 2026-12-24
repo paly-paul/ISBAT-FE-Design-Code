@@ -1,0 +1,82 @@
+{
+  "url": "/assessment/exam-grievances",
+  "purpose": [
+    "Exam Grievances is where the exam office works through the grievances students raise about a course unit’s exam result. Students raise them from the portal when they disagree with a result, usually asking for the paper to be re-marked, and may quote the receipt of the grievance fee.",
+    "The exam office sees every grievance in an academic session, opens one to check the student, the course unit, the payment and the answer booklet’s matching code, then sets the new status and writes a response. The response is saved on the grievance and emailed to the student."
+  ],
+  "features": [
+    {
+      "title": "Grievance list",
+      "description": "Lists the grievances of the chosen academic session, with the code and date, student, programme and batch, course unit, status and whether the fee is paid.",
+      "steps": [
+        "Choose the Academic Session. The current session is selected by default.",
+        "Use the status tabs and the Payment filter to narrow the list.",
+        "Type in the search box to find a grievance.",
+        "Use the pager to move through the list, 10 to a page.",
+        "Click a row to open the grievance."
+      ],
+      "validations": [
+        "The academic session is required. It is the session the grievance was raised in.",
+        "The list shows unpaid grievances first, then the oldest first, so the oldest unpaid ones are at the top.",
+        "The search matches the grievance code, student number, registration number, student name, unit code and unit name, up to 100 characters.",
+        "A paid grievance shows its receipt number. An unpaid one shows Not paid.",
+        "The programme, batch and contact details are the student’s current ones.",
+        "If there are no grievances in the session, the page says so. If the Active tab is empty but others exist, it says all grievances for the session are closed. If the filters match nothing, it says no grievances match your filters."
+      ]
+    },
+    {
+      "title": "Status tabs and payment filter",
+      "description": "Tabs group the grievances by status, with the number in each. A Payment filter shows All, Paid or Not paid.",
+      "steps": [
+        "Click Active, Open, In Progress, Pending, Closed or All. Active is shown first.",
+        "Choose All, Paid or Not paid in Payment."
+      ],
+      "validations": [
+        "Active shows Open, In Progress and Pending together.",
+        "The counts follow the session, payment and search, so they always match what the tab will list."
+      ]
+    },
+    {
+      "title": "Open a grievance",
+      "description": "Shows the grievance in a side panel.",
+      "steps": [
+        "Click the grievance in the list.",
+        "Read the student, contact details, course unit, receipt, matching code and the grievance text."
+      ],
+      "validations": [
+        "The panel shows the student’s name and number, programme and batch, and the personal email, university email and mobile as links. A contact the student has not given is hidden.",
+        "The matching code is the answer booklet number for the student’s university exam in that course unit. Staff use it to find the paper for re-marking. It can be copied.",
+        "The matching code is available only once the student has an exam result for the unit. Otherwise the panel says it is not available.",
+        "The grievance text is read-only.",
+        "If the grievance has already had a response, the last response is shown with who sent it and when.",
+        "If the student deleted the grievance in the meantime, the page says it was not found and reloads the list."
+      ]
+    },
+    {
+      "title": "Set the status and respond",
+      "description": "Sets the new status of the grievance and writes a response. The student is emailed.",
+      "steps": [
+        "Open the grievance.",
+        "Choose the Status. The current status is selected for you.",
+        "Write the Response.",
+        "Click Save & email.",
+        "Click Cancel to close the panel without saving. If a response has been typed, the page asks whether to discard it."
+      ],
+      "validations": [
+        "The status is required.",
+        "The response is required, cannot be only spaces, and can be up to 5,000 characters. A counter shows how many are left.",
+        "Any status can be set from any status, including reopening a Closed grievance.",
+        "The status can be saved unchanged, so a second response can be sent without moving the grievance.",
+        "Every save stores the response, who saved it and when. The panel shows the latest one.",
+        "The student is emailed at both the personal and university address with the new status and the response. If the student has neither address, the change is still saved and the page says no email was sent.",
+        "After saving, the panel closes and the list reloads, so the row, its tab and the counts move together."
+      ]
+    }
+  ],
+  "constraints": [
+    "The statuses are Open, In Progress, Pending and Closed. Open means submitted and not yet picked up. In Progress means being worked on, for example sent for re-marking. Pending means waiting on something, such as the fee payment or the paper. Closed means finished and the student has the outcome.",
+    "A student can edit or delete a grievance on the portal only while it is Open. Setting it back to Open lets the student edit or delete it again.",
+    "Students raise and edit grievances on the Student Portal Exam Grievance page. This page only works through them.",
+    "Viewing and updating have separate permissions. Save & email is disabled for a user who cannot update."
+  ]
+}

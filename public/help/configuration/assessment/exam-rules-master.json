@@ -1,0 +1,57 @@
+{
+  "url": "/assessment/exam-rules",
+  "purpose": [
+    "Exam Rules Master holds the question-paper layouts used for exams: how many sections a paper has, and for each section the question type, how many questions are on the paper, how many must be answered, and the marks per question."
+  ],
+  "features": [
+    {
+      "title": "Rule list and search",
+      "description": "All exam rules with their code and name, and for each section the questions available, marks per question and question type.",
+      "steps": [
+        "Type in the search box to find a rule by code or name.",
+        "Click a rule to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add exam rule",
+      "description": "Set up a new paper layout section by section.",
+      "steps": [
+        "Click Add.",
+        "Enter the rule name.",
+        "For Section A, choose the question type (MCQ or Descriptive) and enter the questions available, the questions to attempt and the marks per question.",
+        "Add Section B and Section C in the same way if the paper has them.",
+        "Check the total marks shown, then save."
+      ],
+      "validations": [
+        "The rule name is required and can be up to 100 characters.",
+        "At least one section must be filled. Sections must be filled in order: Section A first, then B, then C.",
+        "In each section, the questions available, questions to attempt and marks per question must all be greater than zero.",
+        "Questions to attempt cannot be more than the questions available.",
+        "The total marks, the marks per question times the questions to attempt across all sections, cannot be more than 100.",
+        "The same rule name cannot be used twice, and two rules cannot have exactly the same sections."
+      ]
+    },
+    {
+      "title": "Edit exam rule",
+      "description": "Change the name or the sections of a rule.",
+      "steps": [
+        "Click Edit on the rule, make the changes and click Update Rule."
+      ],
+      "validations": [
+        "The same rules as adding an exam rule apply."
+      ]
+    },
+    {
+      "title": "Delete exam rule",
+      "description": "Remove a rule that is no longer used.",
+      "steps": [
+        "Click Delete on the rule and confirm."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Deleted rules are hidden, not erased."
+  ]
+}

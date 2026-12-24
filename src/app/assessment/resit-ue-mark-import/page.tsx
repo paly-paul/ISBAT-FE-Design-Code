@@ -15,6 +15,7 @@ import { useResitUeExams } from '@/hooks/assessment/useResitUeMarkImport'
 import type { ResitUeExamLayout, ResitUeExamStatus } from '@/lib/api/assessment/resitUeMarkImport'
 import { MarkSheet } from './MarkSheet'
 import { PART_BADGE, errMsg, fmtDate } from './parts'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Resit UE Mark Import (resit-ue-mark-import-page.md). Lists the resit UE
 // exams of the chosen Academic Session's resit with their progress; Open
@@ -192,6 +193,7 @@ function ResitUeMarkImportContent() {
                 label: i.description || `Intake ${i.intakeCode}`,
               }))}
             />
+            <PageHelpButton />
           </div>
         </div>
 

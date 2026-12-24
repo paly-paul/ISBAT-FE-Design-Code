@@ -24,6 +24,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function ResitApplyPage() {
   const permissions = usePagePermissions()
@@ -244,6 +245,7 @@ export default function ResitApplyPage() {
           <h1 className="pg-title">Resit Apply</h1>
           <p className="pg-sub">Apply for resit on behalf of students</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card">

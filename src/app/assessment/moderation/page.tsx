@@ -36,6 +36,7 @@ import {
   searchModerationStudents,
 } from '@/lib/api/assessment/moderation'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const OPERATOR_OPTIONS = [
   { value: '', label: 'Any' },
@@ -738,24 +739,26 @@ export default function ResultModerationPage() {
             Review results and apply moderation marks for an academic intake.
           </div>
         </div>
-
-        {/* Academic Intake Dropdown */}
-        <div className="flex flex-col gap-1 min-w-[270px]">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Academic Intake Dropdown */}
+          <div className="flex flex-col gap-1 min-w-[270px]">
           <label className="text-[12px] font-semibold text-slate-600">
-            Academic intake
+          Academic intake
           </label>
           <SearchSelect
-            options={intakeOptions}
-            value={selectedIntake}
-            onChange={(val) => {
-              setSelectedIntake(val)
-              setPage(1)
-              setLoadedRows([])
-              setModerationPanelOpen(false)
-            }}
-            placeholder="Select Academic Intake"
-            isLoading={intakesQ.isLoading}
+          options={intakeOptions}
+          value={selectedIntake}
+          onChange={(val) => {
+          setSelectedIntake(val)
+          setPage(1)
+          setLoadedRows([])
+          setModerationPanelOpen(false)
+          }}
+          placeholder="Select Academic Intake"
+          isLoading={intakesQ.isLoading}
           />
+          </div>
+          <PageHelpButton />
         </div>
       </div>
 

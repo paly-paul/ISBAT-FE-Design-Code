@@ -19,6 +19,7 @@ import {
 } from '@/hooks/assessment/useUeMarkImport'
 import { UeMarkImportPreviewItem } from '@/lib/api/assessment/ueMarkImport'
 import { hasTheoryMarks } from '@/lib/api/assessment/ueMarks'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function UeMarkImportPage() {
   const permissions = usePagePermissions()
@@ -273,6 +274,7 @@ export default function UeMarkImportPage() {
             Upload and process legacy Excel templates for student marks.
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5 p-5">

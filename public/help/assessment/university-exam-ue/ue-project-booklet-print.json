@@ -1,0 +1,71 @@
+{
+  "url": "/assessment/university-exam-project-booklet-print",
+  "purpose": [
+    "UE Project Booklet Print lets exam-office staff print the answer booklets for a Project course unit and download the attendance sheet, the cover letter and the consolidated mark sheet.",
+    "Project units have no question paper, so there is no question paper, answer key or delete on this page. Only Project course units are offered."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the intake, programme, semester and Project course unit.",
+      "steps": [
+        "Check the Intake. It starts on the current intake and can be changed.",
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Course Unit. Only Project units of that programme and semester are listed."
+      ],
+      "validations": [
+        "Booklets can only be printed for the current intake. If another intake is chosen and Print is clicked, the page shows a message and nothing is printed. The downloads still work for any intake."
+      ]
+    },
+    {
+      "title": "Print booklets",
+      "description": "Prints the answer booklets for the students of the unit as one PDF, titled Answer Booklet - Projects. Each booklet has a one-row grid for Methodology (20), Analysis and Findings (20), Report (15), Viva (15) and a Total of 70, for three hours and 70 marks.",
+      "steps": [
+        "Choose the course unit.",
+        "Click Print.",
+        "If asked, confirm that the booklets should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "If the booklets were already printed, the page asks whether to reprint the same set before doing so.",
+        "If there are no eligible students for the programme, semester and course unit, nothing is printed.",
+        "The students are the registered students of the programme and semester whose batch belongs to a session of the current intake.",
+        "Each booklet carries a matching code, which is the same code shown for the student in the mark entry grid."
+      ]
+    },
+    {
+      "title": "Attendance sheet",
+      "description": "Downloads the attendance sheet for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Cover letter",
+      "description": "Downloads the confidential cover letter for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Consolidated mark sheet",
+      "description": "Downloads the project mark sheet, titled with the intake and Project Exams. Internal marks (30) are Synopsis (15) and Review (15). External marks (70) are Methodology (20), Analysis and Findings (20), Report (15) and Viva (15). The Total is 100. It lists students by matching code, without names.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once.",
+        "Students with no matching code are listed last, with a blank code."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only Project course units are listed. Theory, Practical and Combined units are handled on other pages.",
+    "Printing is blocked once the university exam has started. A Project unit is scheduled as a Theory-type university exam, so booklet printing stops when that exam’s date and start time are reached. Downloads of material already printed stay available.",
+    "If no exam date has been set, printing is not restricted by date. A date with no start time counts as starting at midnight.",
+    "Reprinting always asks for confirmation first.",
+    "Unlike the other university exam print pages, the intake can be changed here, although only the current intake can be printed.",
+    "Print, attendance sheet, cover letter and consolidated mark sheet each have their own permission, so a user may be able to see only some of the buttons."
+  ]
+}

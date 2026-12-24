@@ -1,0 +1,82 @@
+{
+  "url": "/assessment/ue-mark-import",
+  "purpose": [
+    "UE Mark Import lets a lecturer or the exam office load university exam marks from an Excel file instead of typing them in one by one. The file is checked and shown for review first, and the marks are saved only when the reviewer clicks Save.",
+    "The marks columns depend on the exam: Theory, Practical or Project. The Excel template is built fresh for each exam from the students who were present and have no marks yet."
+  ],
+  "features": [
+    {
+      "title": "Choose the exam",
+      "description": "Pick the programme, semester, course unit and intake. The maximum marks for the exam are then shown.",
+      "steps": [
+        "Choose the Programme and the Semester.",
+        "Choose the Course Unit.",
+        "Choose the Intake.",
+        "For a Combined unit, choose Theory or Practical. A Combined unit has two exams, which are imported separately.",
+        "Check the Maximum Marks shown for the exam."
+      ],
+      "validations": [
+        "Combination units are expanded to their real course units.",
+        "If no university exam matches the choices, or its exam date has not been reached, the page says the exam is not scheduled or has not yet commenced.",
+        "The Theory or Practical choice is shown only for a Combined unit."
+      ]
+    },
+    {
+      "title": "Download the template",
+      "description": "Gives an Excel file with the students who were present and have no marks yet, with blank mark columns to fill in.",
+      "steps": [
+        "Choose the exam.",
+        "Click Template.",
+        "Fill in the marks and save the file as an Excel workbook."
+      ],
+      "validations": [
+        "Attendance must already have been entered for the exam. Otherwise the page says no students were found.",
+        "Only students marked present who have no marks saved are included.",
+        "Each row has a matching code filled in for the student. Do not change it.",
+        "The mark columns follow the exam: Theory has Section A, B or C for each section that has marks in the exam rule, Practical has Record, Coding, Output and Viva, and Project has Synopsis, Review, Methodology, Analysis, Report and Viva."
+      ]
+    },
+    {
+      "title": "Import and preview",
+      "description": "Loads the filled-in file and shows the marks for review. Nothing is saved yet.",
+      "steps": [
+        "Choose the Excel file.",
+        "Select the sheet to use. The first sheet is used if none is chosen.",
+        "Click Import to see the preview."
+      ],
+      "validations": [
+        "The marks must not already be verified. If they are, the import is refused.",
+        "Attendance must already have been entered.",
+        "The sheet must have the right number of columns for the exam: 10 for Project, 8 for Practical, and 6 or 7 for Theory, counting the serial number, matching code, registration number and student name.",
+        "Rows with a blank serial number are ignored.",
+        "A student whose matching code already has marks saved cannot be imported again.",
+        "The matching code cannot be blank, and it must belong to a student who is present in the attendance register.",
+        "Every mark column for the exam must be filled in.",
+        "No mark can be more than the maximum. Project maximums are Synopsis 15, Review 15, Methodology 20, Analysis 20, Report 15 and Viva 15. Practical maximums are Record 10, Coding 30, Output 10 and Viva 20. Theory maximums come from the exam rule for each section.",
+        "A Theory exam whose exam rule has no section marks cannot be imported.",
+        "The check stops at the first rule that fails and shows its message."
+      ]
+    },
+    {
+      "title": "Save the marks",
+      "description": "Saves the marks from the file once the preview looks right.",
+      "steps": [
+        "Check the preview.",
+        "Click Save."
+      ],
+      "validations": [
+        "The file is checked again when saving, with the same rules as the preview. Nothing is saved if it no longer passes.",
+        "If there is nothing valid to save, the page asks you to import marks before saving.",
+        "The total mark of each student is the sum of the marks entered.",
+        "The file that was imported is kept, with a dated copy for each import.",
+        "The saved marks can then be seen on the Mark Entry page."
+      ]
+    }
+  ],
+  "constraints": [
+    "The marks of a Combined unit are imported once for Theory and once for Practical.",
+    "Marks that are already verified cannot be imported over.",
+    "Only students marked present are in the template, so attendance must be entered first.",
+    "Template, preview and save each have their own permission."
+  ]
+}

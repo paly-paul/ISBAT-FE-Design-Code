@@ -1,0 +1,109 @@
+{
+  "url": "/assessment/university-exam-material-print",
+  "purpose": [
+    "University Exam Material Print lets exam-office staff print and download all the materials for a Theory course unit’s university exam in one place: the question paper, the answer booklets, the answer key, the attendance sheet, the cover letter and the consolidated mark sheet.",
+    "The list includes Theory and Combined units. For a Combined unit, a Theory or Practical choice decides which question paper is printed. Project units are handled on a separate page. The intake is always the current intake and is not shown as a choice."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the programme, semester and course unit. For a Combined unit, also choose Theory or Practical.",
+      "steps": [
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Course Unit.",
+        "For a Combined unit, choose Theory or Practical. Theory is selected by default."
+      ],
+      "validations": [
+        "Only course units planned for the intake are listed. Combined units are listed under their real course units.",
+        "A lecturer who teaches any planned unit in the intake sees only the units they teach. Everyone else sees all planned units.",
+        "The Theory or Practical choice is offered only for a Combined unit. It changes only the question paper, QP delete and answer key. The booklet, attendance sheet, cover letter and consolidated mark sheet always use the Theory layout.",
+        "Refresh clears the choices so you can start again."
+      ]
+    },
+    {
+      "title": "Print booklets",
+      "description": "Prints the attendance sheet, the confidential cover and one answer booklet page per student as one PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click Print.",
+        "If asked, confirm that the booklets should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "Booklets can only be printed for the current intake.",
+        "If the booklets were already printed, the page asks whether to reprint the same set.",
+        "The students on the booklet are the registered students of the programme and semester whose batch belongs to a session of the current intake. If nobody qualifies, nothing is printed.",
+        "An elective is not narrowed to the students who chose it. If it is offered in the intake, the whole eligible group of the programme and semester is listed, so a student may appear for an elective they did not take. An elective not offered in the intake lists nobody.",
+        "For a unit restricted to a specialization, the correct stream is worked out automatically.",
+        "Each booklet carries a matching code, which is the same code shown for the student in the mark entry grid."
+      ]
+    },
+    {
+      "title": "QP Print",
+      "description": "Prints the question paper for the course unit and downloads it as a PDF or a Word file.",
+      "steps": [
+        "Choose the course unit, and Theory or Practical for a Combined unit.",
+        "Click QP Print.",
+        "If asked, confirm the reprint.",
+        "Download the PDF or the Word file."
+      ],
+      "validations": [
+        "If the question paper was already printed, the page asks whether to reprint the same set before doing so.",
+        "If the university exam has not been scheduled yet, the page says so and nothing is printed.",
+        "If a section has fewer questions in the question bank than its exam rule requires, the page says the questions are not yet uploaded and nothing is printed.",
+        "The questions for each section are picked at random from the question bank, up to the number the exam rule asks for.",
+        "A Theory paper is a single paper. A Practical paper has one page per student, each with their own set of questions.",
+        "Options are printed only for multiple-choice questions, and section and grand totals count the questions to be answered, not the questions shown."
+      ]
+    },
+    {
+      "title": "QP Delete",
+      "description": "Deletes the printed question paper set so that QP Print can be run again from scratch, with a new set of questions.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Delete.",
+        "Read the confirmation and confirm."
+      ],
+      "validations": [
+        "Nothing is deleted until the confirmation is accepted.",
+        "If nothing has been printed yet, there is nothing to delete.",
+        "A reprint keeps the same questions. Only delete and print again gives a new set."
+      ]
+    },
+    {
+      "title": "Answer Key",
+      "description": "Downloads the answer key for the printed question paper. For a Practical paper, each distinct question is listed once with its answer, as one PDF for the unit.",
+      "steps": [],
+      "validations": [
+        "The matching question paper must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Attendance sheet and cover letter",
+      "description": "Downloads the attendance sheet or the confidential cover letter on their own, without the whole booklet.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Consolidated mark sheet",
+      "description": "Downloads the consolidated mark sheet for the course unit. It lists students by matching code, without names.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once.",
+        "Students with no matching code are listed last, with a blank code."
+      ]
+    }
+  ],
+  "constraints": [
+    "Printing and deleting are blocked once the university exam has started. The page shows a message and nothing is printed or deleted. Downloads of material already printed stay available.",
+    "For the booklet, printing is stopped only once every scheduled exam of the unit has started, so a combined unit stays open until its last exam starts.",
+    "If no exam date has been set, printing is not restricted by date. A date with no start time counts as starting at midnight.",
+    "Reprinting and deleting always ask for confirmation first.",
+    "The answer key, attendance sheet, cover letter and consolidated mark sheet use whatever was last printed, so print the booklet or question paper first.",
+    "Print, download, answer key, attendance sheet, cover letter, consolidated mark sheet and delete each have their own permission. A role may be able to view a printed paper without being able to print, delete or see the answers.",
+    "Printed pages follow the wording of the legacy reports, with a page number footer and a closing line."
+  ]
+}

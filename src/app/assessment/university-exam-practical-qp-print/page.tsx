@@ -16,6 +16,7 @@ import {
   useDownloadUeQuestionPracticalWord,
   useDeleteUeQuestionPractical
 } from '@/hooks/assessment/useUePracticalPrint'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PRACTICAL_UNIT_TYPES = ['Practical']
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ExamRuleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
@@ -280,6 +281,7 @@ export default function UniversityExamPracticalQpPrintPage() {
           <h1 className="pg-title">University Exam Practical QP Print</h1>
           <p className="pg-sub">Generate and print exam materials for Practical course units</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

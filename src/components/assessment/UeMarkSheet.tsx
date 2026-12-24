@@ -10,6 +10,7 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { AuthError } from '@/lib/api/client'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 import {
   useUeDetailedMarks, useSaveUeMark, useVerifyUeMarks,
   useUeMarkFormSemesters, useUeMarkFormUnits,
@@ -287,8 +288,8 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
               : 'Review the entered UE marks and verify the exam · verifying locks it for mark entry'}
           </div>
         </div>
-        {mode === 'verify' && permissions.verify && (
-          <div className="pg-actions">
+        <div className="pg-actions flex items-center gap-2 flex-wrap">
+          {mode === 'verify' && permissions.verify && (
             <button
               className="btn btn-primary"
               onClick={() => setConfirmVerify(true)}
@@ -305,8 +306,9 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
             >
               <i className="lni lni-shield"></i> {verify.isPending ? 'Verifying…' : 'Verify'}
             </button>
-          </div>
-        )}
+          )}
+          <PageHelpButton />
+        </div>
       </div>
 
       {/* ── Selection ── */}

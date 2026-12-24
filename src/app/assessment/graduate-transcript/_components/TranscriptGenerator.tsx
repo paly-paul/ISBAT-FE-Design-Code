@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
+import { PageHelpButton } from '@/components/HelpPanel'
 import {
   useDownloadGraduateTranscriptPdf,
   useGenerateGraduateTranscripts,
@@ -183,12 +184,13 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
           <div className="pg-title">{title}</div>
           <div className="pg-sub">{subtitle}</div>
         </div>
-        <div className="pg-actions">
+        <div className="pg-actions flex items-center gap-2 flex-wrap">
           {permissions.generate && activeTab === 'pending' && (
           <button className="btn btn-primary" onClick={handleGenerate} disabled={!effectiveIntake || selected.size === 0 || generateMut.isPending}>
             {generateMut.isPending ? <i className="lni lni-spinner-solid animate-spin"></i> : <i className="lni lni-certificate"></i>} Generate selected ({selected.size})
           </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

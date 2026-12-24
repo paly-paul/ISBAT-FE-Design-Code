@@ -1,0 +1,95 @@
+{
+  "url": "/assessment/resit-evaluation",
+  "purpose": [
+    "Resit IA Evaluation is where lecturers mark the resit coursework (Course Work 1) that students submitted online, and submit each student’s evaluation. A lecturer sees only the units they are planned to teach in the chosen academic session.",
+    "The page has two screens. The dashboard shows the units as cards under a Pending tab and an Evaluated tab. The evaluate screen shows the unit’s students on the left and the chosen student’s questions and marks on the right."
+  ],
+  "features": [
+    {
+      "title": "Choose the session and resit",
+      "description": "Pick the academic session and the resit to see its units.",
+      "steps": [
+        "Choose the Academic Session. The current session is selected by default.",
+        "Choose the Resit. The active resit of that session is selected by default, otherwise the first one."
+      ],
+      "validations": [
+        "Changing the academic session reloads the resits for that session and then the units.",
+        "If the session has no resit, the page says no resit was found for this academic session."
+      ]
+    },
+    {
+      "title": "Dashboard of units",
+      "description": "Shows each unit as a card with its progress. The Pending tab has units with students still to evaluate, and the Evaluated tab has finished units.",
+      "steps": [
+        "Open the Pending or the Evaluated tab. Each tab shows how many units it has.",
+        "Type in Search unit to filter the cards by unit code or name.",
+        "Click Start evaluating, Continue or View on a card."
+      ],
+      "validations": [
+        "A card shows the unit code and name, the programmes, a progress bar, how many are done, and how many applied, submitted and are pending.",
+        "The button reads Start evaluating, or Continue once at least one student has been evaluated. On the Evaluated tab it reads View.",
+        "Only units the lecturer is planned to teach in the session appear. A unit with no planned lecturer is not evaluated on this page.",
+        "If nothing is pending, the page says all caught up. If there are no units at all, it says there are no resit units to evaluate in this session. If a search matches no card, it says no units match."
+      ]
+    },
+    {
+      "title": "Student list",
+      "description": "Lists the unit’s students who submitted their resit coursework, with their progress.",
+      "steps": [
+        "Open a unit from the dashboard.",
+        "Search the list by name or registration number.",
+        "Click a student to open them. The first student not yet evaluated is opened for you."
+      ],
+      "validations": [
+        "Only students who submitted their resit coursework are listed.",
+        "Each student shows as evaluated, in progress or not started. A student in progress shows how many questions are marked, and an evaluated student shows their mark out of the maximum.",
+        "Switching between students does not submit anything. Marks are already saved as they are entered.",
+        "If there are no submissions for the unit, the page says so."
+      ]
+    },
+    {
+      "title": "Mark the questions",
+      "description": "Shows one question at a time with the question, the student’s typed answer, any uploaded file and the maximum mark. The lecturer enters the mark for each.",
+      "steps": [
+        "Read the question and the student’s answer. Open the uploaded file if there is one.",
+        "Enter the mark. It is saved when you move out of the box or to another question.",
+        "Use Previous and Next, or the question numbers, to move between questions."
+      ],
+      "validations": [
+        "A mark must be from 0 up to the question’s maximum, with at most 2 decimals. A mark of 0 counts as marked, and an empty mark does not.",
+        "Multiple-choice answers are marked automatically and cannot be changed.",
+        "If a mark cannot be saved, the message is shown under the box and the value is kept.",
+        "The page shows how many questions are marked and how many are needed at least, and a running total. The total counts the best marks in each section, up to the number of questions the section requires.",
+        "A question that is no longer in the question bank still shows the answer and can be marked against the section maximum."
+      ]
+    },
+    {
+      "title": "Submit a student",
+      "description": "Closes the evaluation of one student.",
+      "steps": [
+        "Mark enough questions.",
+        "Click Submit evaluation.",
+        "The next student not yet evaluated opens automatically. When none are left, the page says all students are evaluated and offers Back to dashboard."
+      ],
+      "validations": [
+        "Submit is available only when at least the minimum number of questions has been marked. The minimum is the number of questions to answer in sections A, B and C of the resit coursework rule.",
+        "Submit waits for any mark still being saved.",
+        "Once a student is submitted, the marks are locked. A mark cannot be changed and the student cannot be submitted again.",
+        "An evaluated student is shown read-only, with the date and the mark out of the maximum."
+      ]
+    },
+    {
+      "title": "Back to the dashboard",
+      "description": "Returns to the dashboard and reloads it. A finished unit moves to the Evaluated tab.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Only the resit coursework (Course Work 1) is evaluated here.",
+    "A lecturer sees only the units they are planned to teach in the chosen session, and only those students can be opened.",
+    "The total mark is always worked out by the system as the best marks in each section.",
+    "Saved marks and submissions are recorded in the activity log.",
+    "Viewing, and saving marks and submitting, have separate permissions."
+  ]
+}

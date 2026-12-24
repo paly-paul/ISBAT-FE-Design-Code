@@ -24,6 +24,7 @@ import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { UE_TYPE, UePrintParams, UeQuestionPrintCourseUnit } from '@/lib/api/assessment/ueMaterialPrint'
 import { UePracticalPrintParams } from '@/lib/api/assessment/uePracticalPrint'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 type EffectiveType = 'Theory' | 'Practical' | 'Project'
 
@@ -330,6 +331,7 @@ export default function UniversityExamMaterialPrintPage() {
           <h1 className="pg-title">University Exam Material Print</h1>
           <p className="pg-sub">A leaner, unit-type-agnostic print console for Theory, Practical, Combined, and Project units.</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

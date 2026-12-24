@@ -38,6 +38,7 @@ import {
   questionSectionLabel,
   getSectionFilterOpts,
 } from './ExistingQuestionsTable'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const CATEGORY_UNIVERSITY_EXAM = 5
 const UE_TYPE = { Theory: 0, Practical: 1 } as const
@@ -754,6 +755,7 @@ function QuestionBankUploadContent() {
             Manage course examination questions individually or in bulk via Excel (.xlsx)
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* ── Unified Filter Card ───── */}

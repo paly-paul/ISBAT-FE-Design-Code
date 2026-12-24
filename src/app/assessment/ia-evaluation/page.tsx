@@ -28,6 +28,7 @@ import {
   StudentForEvaluationDto,
   QuestionForEvaluationDto,
 } from '@/lib/api/assessment/iaEvaluation'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const EMPTY_ARRAY: any[] = []
 
@@ -624,30 +625,32 @@ export default function IaEvaluationPage() {
               : 'Review submitted questions, grade marks per question, and finalize student total.'}
           </div>
         </div>
-
-        {/* Global Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Global Action Buttons */}
+          <div className="flex items-center gap-2 shrink-0">
           {currentStep === 'roster' && (
-            <button
-              type="button"
-              onClick={handleBackToDashboard}
-              className="btn btn-neu btn-sm flex items-center gap-1.5 text-xs font-semibold"
-            >
-              <i className="lni lni-arrow-left"></i>
-              <span>Back to Coursework List</span>
-            </button>
+          <button
+          type="button"
+          onClick={handleBackToDashboard}
+          className="btn btn-neu btn-sm flex items-center gap-1.5 text-xs font-semibold"
+          >
+          <i className="lni lni-arrow-left"></i>
+          <span>Back to Coursework List</span>
+          </button>
           )}
-
+          
           {currentStep === 'detail' && (
-            <button
-              type="button"
-              onClick={handleBackToRoster}
-              className="btn btn-neu btn-sm flex items-center gap-1.5 text-xs font-semibold"
-            >
-              <i className="lni lni-arrow-left"></i>
-              <span>Back to Student Roster</span>
-            </button>
+          <button
+          type="button"
+          onClick={handleBackToRoster}
+          className="btn btn-neu btn-sm flex items-center gap-1.5 text-xs font-semibold"
+          >
+          <i className="lni lni-arrow-left"></i>
+          <span>Back to Student Roster</span>
+          </button>
           )}
+          </div>
+          <PageHelpButton />
         </div>
       </div>
 

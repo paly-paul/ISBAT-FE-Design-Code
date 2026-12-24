@@ -1,0 +1,63 @@
+{
+  "url": "/assessment/resit-applications",
+  "purpose": [
+    "Resit Applications is a read-only list of every resit application under the active resit of the current intake. It shows who applied, for which course unit and part, whether they are resitting coursework (CW), the university exam (UE) or both, and whether the resit fee has been paid.",
+    "The exam office uses it to follow up on unpaid fees and to see who sits each unit. Staff always work on the active resit, so there is no resit or intake to choose. Applications are created and changed on the Resit Apply page."
+  ],
+  "features": [
+    {
+      "title": "Applications list",
+      "description": "Lists each application with the student number, name, programme, campus, course unit code and name, type, CW, UE, fee status, email and phone. Ten rows are shown to a page.",
+      "steps": [
+        "Open the page. The active resit is shown at the top.",
+        "Use the pager to move through the list.",
+        "Click an email address or a phone number to write or call."
+      ],
+      "validations": [
+        "Only applications with CW or UE ticked are listed.",
+        "Applications of inactive students are not listed.",
+        "The type is Theory, Practical or Project. It comes from the student’s own programme, so the same unit can show a different type for students of different programmes.",
+        "A combined unit can show two rows for the same student, one for each part. The Type column tells them apart.",
+        "If there is no active resit in the intake, a banner says so, the filters are disabled and the list is empty."
+      ]
+    },
+    {
+      "title": "Filter by course unit",
+      "description": "Shows only the applications for one course unit.",
+      "steps": [
+        "Open the Course Unit list and search for the unit.",
+        "Choose the unit, or All units to clear it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Filter by fee",
+      "description": "Shows All, Paid or Unpaid applications, with the number of each.",
+      "steps": [
+        "Click All, Paid or Unpaid."
+      ],
+      "validations": [
+        "Paid means the resit fee payment has been recorded for that application. Unpaid covers both not paid and not recorded yet.",
+        "A resit fee payment entered on the finance Other Payment screen marks all of the student’s unpaid applications under the active resit as Paid within a few seconds. Applications made after the payment stay Unpaid until the next payment.",
+        "The three counts follow the course unit and search, but not the fee option itself, so all three stay visible whichever is selected."
+      ]
+    },
+    {
+      "title": "Search",
+      "description": "Finds applications by registration number, student number, name, unit code or unit name.",
+      "steps": [
+        "Type in the search box.",
+        "Click Search. Click Clear to start again."
+      ],
+      "validations": [
+        "The search can be at most 100 characters."
+      ]
+    }
+  ],
+  "constraints": [
+    "The page only shows applications. They are created and changed on the Resit Apply page.",
+    "It always shows the active resit of the current intake.",
+    "If there are no applications yet, the page says so. If a filter matches nothing, it says no applications match the filters.",
+    "If student details cannot be loaded, the page shows a message with a Retry button and keeps the earlier list."
+  ]
+}

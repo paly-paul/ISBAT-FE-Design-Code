@@ -1,0 +1,82 @@
+{
+  "url": "/assessment/graduate-transcript",
+  "purpose": [
+    "Graduate Transcript is the exam office’s screen for generating the official graduate transcript certificates for a graduating group. Each certificate states that the student has been awarded their degree, and carries a QR code that lets anyone check it is genuine.",
+    "This is not the same as Transcript Print. Transcript Print gives a semester-by-semester grade sheet, while the graduate transcript is the final degree certificate and has no table of marks."
+  ],
+  "features": [
+    {
+      "title": "Choose the intake",
+      "description": "Pick the academic intake of the graduating group, and optionally one programme, to list the students waiting for a certificate.",
+      "steps": [
+        "Choose the Academic Intake.",
+        "Optionally choose a Programme to narrow the list.",
+        "Read the list of students."
+      ],
+      "validations": [
+        "A student is listed if they are on the graduation list for the intake and do not yet have a certificate.",
+        "The list shows the student number, name and programme."
+      ]
+    },
+    {
+      "title": "Generate certificates",
+      "description": "Creates the certificates for the selected students in one action.",
+      "steps": [
+        "Tick one or more students, or select all.",
+        "Enter the exam month and year for this sitting.",
+        "Click Generate.",
+        "Read the summary of how many were requested, created and refreshed."
+      ],
+      "validations": [
+        "The exam month must be between 1 and 12, and the exam year is required.",
+        "At least one student must be selected. A student selected twice counts once.",
+        "Selecting a student who already has a certificate does no harm. The certificate is refreshed, with its dates updated, and not duplicated.",
+        "The result is shown as a summary, not per student.",
+        "Each certificate gets its own console number and a verification code."
+      ]
+    },
+    {
+      "title": "See the generated certificates",
+      "description": "The certificates already generated are listed under the students waiting for one, as soon as the page opens.",
+      "steps": [
+        "Open the page and scroll to Generated certificates.",
+        "Read the list, and use the page controls to move through it.",
+        "Optionally type a student number or name in the search box to narrow the list. Clear the box to see everyone again."
+      ],
+      "validations": [
+        "You do not need to search to see the list.",
+        "The list is in alphabetical order of student name, so a certificate you have just generated appears in its alphabetical place, not at the top.",
+        "The list covers every generated certificate, including those made from the HEC Graduate Transcript page."
+      ]
+    },
+    {
+      "title": "View or print a certificate",
+      "description": "Opens the single-page certificate as a PDF, with the QR code and console number already on it.",
+      "steps": [
+        "Find the generated certificate in the list.",
+        "Click Certificate PDF to open or download it."
+      ],
+      "validations": [
+        "The certificate has no table of marks and no crest.",
+        "The award wording is worked out from the student’s CGPA and the level of the programme. Diploma and certificate programmes give Class I, Distinction, Class II, Credit or Class III, Pass. Other programmes give First Class, Second Class (upper division), Second Class (lower division) or Third Class, pass."
+      ]
+    },
+    {
+      "title": "Verify a certificate by QR code",
+      "description": "Scanning the QR code with a phone camera opens a page that confirms the certificate.",
+      "steps": [],
+      "validations": [
+        "It shows the student’s name and number, the programme, the console number, the classification and the issue date. It does not show marks.",
+        "It is meant for outside parties, such as an employer or another institution, who have no login to the system."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only students on the graduation list for the intake can be given a certificate.",
+    "Generating again is safe. It refreshes the dates and never creates a duplicate.",
+    "The award wording is always worked out fresh from the CGPA and programme level when the certificate is opened or verified.",
+    "Viewing the list and certificate, and generating, have separate permissions.",
+    "The physical handover of the certificate is recorded on the Transcript Collection page.",
+    "The HEC Graduate Transcript page works the same way, but only for HEC programmes."
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "url": "/assessment/exam-cancel",
+  "purpose": [
+    "Exam Cancel is used when something goes wrong during an online class test: the student’s internet or power failed, they submitted by accident, or they lost time. The administrator can cancel the attempt so the student sits the test again, or grant extra time so the student can continue.",
+    "It only affects the current intake, never past ones."
+  ],
+  "features": [
+    {
+      "title": "Find the student and course unit",
+      "description": "Search by registration number or name, then pick a course unit. The student’s programme and semester are shown, and the test status: not yet submitted, submitted, or evaluated with the mark.",
+      "steps": [
+        "Search for the student by registration number or name and select them.",
+        "Check the programme and semester shown.",
+        "Pick a course unit. Only units for that student’s programme, semester and stream are listed.",
+        "Check the test status."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Cancel attempt",
+      "description": "Removes the student’s answers for the test so they can sit it again from the start.",
+      "steps": [
+        "Select the student and course unit.",
+        "Choose Test as the exam to cancel.",
+        "Click Cancel attempt."
+      ],
+      "validations": [
+        "All of the student’s answers for the test are removed, along with their remaining-time record.",
+        "If the test was already marked, the mark is removed as well."
+      ]
+    },
+    {
+      "title": "Grant extra time",
+      "description": "Adds minutes to the student’s remaining time and reopens their answers so they can go back in and continue.",
+      "steps": [
+        "Select the student and course unit.",
+        "Enter the minutes to add.",
+        "Click Grant extra time."
+      ],
+      "validations": [
+        "Extra time applies to the test only.",
+        "It only works if the student actually started the test.",
+        "The remaining time cannot go past the full test duration. If it would, reduce the minutes.",
+        "Any existing mark is cleared, so the test is marked again after the student finishes."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only the current intake can be changed.",
+    "Deletions are soft: who did it and when is recorded.",
+    "The administrator needs the matching permission for each action: search, view, cancel or extra time.",
+    "Unlike CW Rectification, which fixes coursework after it has been saved, submitted or marked, Exam Cancel fixes an exam during or just after the sitting."
+  ]
+}

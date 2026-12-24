@@ -17,6 +17,7 @@ import { useResitIaResultCourseUnits, useResitIaResults } from '@/hooks/assessme
 import { getAllResitIaResults, type ResitIaCategory } from '@/lib/api/assessment/resitIaResults'
 import { saveBlob, writeWorkbook } from '@/lib/xlsx'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Resit IA Result (resit-ia-results/get-resit-ia-results.md) — read-only
 // list of submitted resit IA marks for an academic session, filtered by
@@ -216,6 +217,7 @@ export default function ResitIaResultsPage() {
             <div className="pg-title">Resit IA Result</div>
             <div className="pg-sub">Submitted resit IA marks of an academic session</div>
           </div>
+          <PageHelpButton />
         </div>
 
         <div className="card" style={{ padding: 20 }}>

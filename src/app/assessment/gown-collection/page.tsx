@@ -13,6 +13,7 @@ import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { useGownCollectionSearch, useRecordGownCollection } from '@/hooks/assessment/useGownCollection'
 import type { GownCollectionRow } from '@/lib/api/assessment/gownCollection'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function GownCollectionPage() {
   const permissions = usePagePermissions()
@@ -39,6 +40,7 @@ export default function GownCollectionPage() {
           <div className="pg-title">Gown Collection</div>
           <div className="pg-sub">Record physical collection of academic gowns for confirmed graduates.</div>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card">

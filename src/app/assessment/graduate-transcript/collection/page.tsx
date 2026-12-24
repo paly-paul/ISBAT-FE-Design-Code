@@ -21,6 +21,7 @@ import {
   useRecordGraduateTranscriptCollection 
 } from '@/hooks/assessment/useGraduateTranscript'
 import { GraduateTranscriptCollectionRow } from '@/lib/api/assessment/graduateTranscript'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZES = [10, 25, 50, 100]
 const COLLECTION_STATUS_OPTS = ['Collected', 'Pending Collection']
@@ -128,6 +129,7 @@ export default function GraduateTranscriptCollectionPage() {
           <h1 className="pg-title">Transcript Collection</h1>
           <p className="pg-sub">Record physical collection of printed graduate transcripts.</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

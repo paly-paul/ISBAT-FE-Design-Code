@@ -1,0 +1,92 @@
+{
+  "url": "/assessment/ia-creation",
+  "purpose": [
+    "The Assessment Scheduler is where academic and exam staff set up and schedule the internal assessments for a programme. For each course unit in a programme, semester and academic session, it builds the Course Work, Class Test and University Exam entries, shows which units already have them, and opens the form where each one is scheduled.",
+    "Setting up the structure comes first. The dates, times, marks and exam rules are then set on the schedule form for each coursework, class test or university exam."
+  ],
+  "features": [
+    {
+      "title": "Choose programme, semester and academic session",
+      "description": "Select what to work on. The current academic session is selected by default.",
+      "steps": [
+        "Check the Academic Session. The current one is pre-selected.",
+        "Choose the Programme.",
+        "Choose the Semester. It lists every semester of the chosen programme."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View the assessment structure",
+      "description": "Shows one row per course unit with its Course Work, Class Test and University Exam entries.",
+      "steps": [
+        "Choose the Programme, Semester and Academic Session.",
+        "Click Refresh."
+      ],
+      "validations": [
+        "An empty list means the structure has not been created yet. This is normal before the first Create.",
+        "If no session is set up for the programme, semester and academic session, a message asks you to contact Academic Affairs."
+      ]
+    },
+    {
+      "title": "Create the structure",
+      "description": "Builds the assessment entries for every course unit that does not have them yet.",
+      "steps": [
+        "Choose the Programme, Semester and Academic Session.",
+        "Click Create. You do not need to click Refresh first.",
+        "The list updates with the new entries."
+      ],
+      "validations": [
+        "A Course Work entry is created only for units that have CW ticked on the course unit, and a Class Test entry only for units that have CBT ticked.",
+        "University Exam entries are always created: Theory for a theory unit, Theory and Practical for a combined unit, and Practical only for a practical-only unit.",
+        "If everything already exists, the page says the IA structure already exists. This is information, not an error.",
+        "If no session is set up for the programme, semester and academic session, nothing is created.",
+        "Marks are set automatically: Course Work 15, Class Test 15 and University Exam 70. They can be changed on the schedule form."
+      ]
+    },
+    {
+      "title": "Schedule a Class Test",
+      "description": "Opens the class test schedule form from the unit’s Class Test cell. Set the start and end date and time, duration, maximum mark, Online or Offline, publish status and the exam rule.",
+      "steps": [
+        "Click the Class Test cell of the unit.",
+        "Fill in the start and end date and time, duration, maximum mark, test type and publish status.",
+        "Pick an exam rule, using the search if needed.",
+        "Click Save."
+      ],
+      "validations": [
+        "CBT must be ticked on the course unit.",
+        "The end must be after the start, the duration must be more than zero, and the maximum mark cannot be negative.",
+        "An exam rule is required and it must be active."
+      ]
+    },
+    {
+      "title": "Schedule Course Work",
+      "description": "Opens the coursework schedule form from the unit’s Course Work cell. Set the start and end date and time, maximum mark, publish status and the exam rule.",
+      "steps": [],
+      "validations": [
+        "CW must be ticked on the course unit.",
+        "The start cannot be in the past, and the end must be after the start.",
+        "The maximum mark cannot be negative.",
+        "An exam rule is required and it must be active."
+      ]
+    },
+    {
+      "title": "Schedule a University Exam",
+      "description": "Opens the university exam schedule form from the unit’s University Exam cell. A combined unit shows separate Theory and Practical links, and a practical-only unit shows one Add Practical Exam link.",
+      "steps": [],
+      "validations": [
+        "The exam date cannot be in the past, and the end time must be after the start time.",
+        "The maximum mark cannot be negative.",
+        "An exam rule is required and it must be active.",
+        "Questions must already exist for the exam’s own type: theory questions for a Theory exam and practical questions for a Practical exam."
+      ]
+    }
+  ],
+  "constraints": [
+    "Creating the structure does not set any dates or times. Each coursework, class test and university exam is scheduled separately from its cell in the list.",
+    "A unit whose CW or CBT tick is switched on after the structure was created does not get that entry added by clicking Create again.",
+    "Structures created before 2 December 2026 hold a Course Work and a Class Test entry for every unit. Those whose tick is off cannot be scheduled.",
+    "Older practical-only structures, created before 12 November 2026, show Add University Exam instead of Add Practical Exam until their data is updated.",
+    "No Class Activity or Attendance entries are created by this page.",
+    "Past academic sessions can be selected and worked on. Only the current session is pre-selected."
+  ]
+}
