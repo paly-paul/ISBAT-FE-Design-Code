@@ -7,6 +7,7 @@ import { TableSearch } from '@/components/TableSearch'
 import { IntakeFormModal } from '@/components/modals/academic/IntakeFormModal'
 import { ViewIntakeModal } from '@/components/modals/academic/ViewIntakeModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { FilterTh } from '@/components/FilterTh'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
@@ -190,7 +191,10 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Intake Master</div><div className="pg-sub">Configure academic sessions · Set all semester and term dates · Manage current intakes</div></div>
-          {canCreate && <button className="btn btn-primary" onClick={() => openModal('new-intake-modal')}><i className="lni lni-plus"></i> New Intake</button>}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {canCreate && <button className="btn btn-primary" onClick={() => openModal('new-intake-modal')}><i className="lni lni-plus"></i> New Intake</button>}
+          </div>
         </div>
         <div className="g2 mb-[18px]">
           {/* Previous hard-coded hero cards (before GET /api/v1/academic/intakes

@@ -558,20 +558,39 @@ body {
    stays usable so the steps can be followed while reading. Below the
    header (300) and under modals/drawers (500). Built like an ISMIS page:
    the page background with white cards titled by an icon, as .card does. */
+/* A quiet link on the right of .pg-hdr, left of the page's own buttons if it
+   has any, so it doesn't compete with them. */
 .pg-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+  color: var(--b600);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease;
 }
 
 .pg-help-btn i {
   font-size: 14px;
-  color: var(--b600);
 }
 
+.pg-help-btn:hover,
 .pg-help-btn.active {
-  color: var(--b700);
+  color: var(--b800);
   background: var(--b50);
 }
 
+.pg-help-btn:focus-visible,
 .help-panel-close:focus-visible,
 .help-link-btn:focus-visible,
 .help-feat > summary:focus-visible {
