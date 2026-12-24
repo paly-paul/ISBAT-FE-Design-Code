@@ -178,8 +178,9 @@ export function HelpPanel({ route }: { route: string }) {
   )
 }
 
-// "How this page works" in a page's own header (.pg-hdr). Renders nothing
-// on a page without help.
+// "How this page works", a quiet link on the right of the page header
+// (.pg-hdr), left of the page's own buttons if it has any. Renders nothing on
+// a page without help.
 export function PageHelpButton() {
   const route = helpRouteFor(usePathname())
   const open = usePageHelpOpen()
@@ -187,7 +188,7 @@ export function PageHelpButton() {
   return (
     <button
       type="button"
-      className={`btn btn-neu btn-sm pg-help-btn${open ? ' active' : ''}`}
+      className={`pg-help-btn${open ? ' active' : ''}`}
       onClick={e => togglePageHelp(e.currentTarget)}
       aria-expanded={open}
       aria-controls={open ? 'help-panel' : undefined}

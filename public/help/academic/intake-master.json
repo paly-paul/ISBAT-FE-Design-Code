@@ -1,0 +1,110 @@
+{
+  "url": "/academic/intake-master",
+  "purpose": [
+    "Intake Master is where the academic office sets up each intake, the Spring or Fall cycle of a financial year, together with its academic calendar: semester and term dates, admission and re-entry windows, exams, resits and the grievance period.",
+    "It is also where the current academic intake and the current admission intake are chosen. The rest of ISMIS uses these two to decide which cycle is running and which one is open for admissions."
+  ],
+  "features": [
+    {
+      "title": "Intake list and search",
+      "description": "All intakes in one list, with search and filters for the current intakes.",
+      "steps": [
+        "Type in the search box to find an intake by description, month or intake code.",
+        "Tick Current academic intake only or Current admission intake only to narrow the list. With both ticked, the list shows intakes that match either one."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Create intake",
+      "description": "Add the next Spring or Fall intake with its key dates.",
+      "steps": [
+        "Click New Intake.",
+        "Enter the description, financial year, season, exam year and month, duration in weeks, last date for re-registration and the grievance start and end dates.",
+        "Add the academic calendar for the semesters.",
+        "Save the intake."
+      ],
+      "validations": [
+        "Description is required.",
+        "Financial year must be greater than 0.",
+        "Intake type must be 1 (Spring) or 2 (Fall).",
+        "Exam year must be greater than 0.",
+        "Exam month must be between 1 and 12.",
+        "Duration in weeks must be greater than 0.",
+        "Last date for re-registration is required.",
+        "Grievance start date is required.",
+        "Grievance end date is required."
+      ]
+    },
+    {
+      "title": "Academic calendar",
+      "description": "For each semester: semester and term dates, admission, re-entry, lump sum, resit, final exam and clearance dates.",
+      "steps": [
+        "Open the intake and go to its academic calendar.",
+        "Add a row for each semester and fill in its dates.",
+        "Save the intake."
+      ],
+      "validations": [
+        "Each semester can appear only once in the calendar.",
+        "Semester start and end dates and both term start and end dates are required for every semester.",
+        "All dates cannot be before the earliest allowed date for the intake type: 1 January of the financial year for a Fall intake; 1 October of the previous year for a Spring intake.",
+        "Semester end date must be on or after semester start date.",
+        "Term 1 start date must be on or after semester start date.",
+        "Term 2 end date must be on or before semester end date.",
+        "Term 2 start date must be after Term 1 end date.",
+        "Term 2 end date must be on or after Term 2 start date.",
+        "Admission start date cannot be more than 6 months before semester start date.",
+        "Admission late fee date must be on or after admission start date.",
+        "Admission end date must be on or after admission late fee date.",
+        "Re-entry end date must be on or after re-entry start date.",
+        "Re-entry late fee date must be on or after re-entry start date.",
+        "Resit end date must be on or after resit start date.",
+        "Final exam end date must be on or after final exam start date."
+      ]
+    },
+    {
+      "title": "Current intake",
+      "description": "Choose which intake is the current academic intake and which is the current admission intake.",
+      "steps": [
+        "Open the intake that should become current.",
+        "Tick Current academic intake, Current admission intake, or both.",
+        "Save the intake. The intake that was current before is unmarked automatically."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Calendar carried back",
+      "description": "When a new intake is created, its calendar is copied to the matching semesters of up to seven earlier intakes, so students already part-way through follow the same dates.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Edit intake",
+      "description": "Correct any detail of an intake, including its calendar. All the same validation rules apply as for creating an intake.",
+      "steps": [
+        "Search for the intake and open it.",
+        "Change the details or calendar dates.",
+        "Save the intake."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Delete intake",
+      "description": "Remove an intake that was created by mistake and is not used anywhere.",
+      "steps": [
+        "Search for the intake.",
+        "Click Delete and confirm."
+      ],
+      "validations": [
+        "The current academic intake and the current admission intake cannot be deleted.",
+        "An intake that is in use cannot be deleted — for example by batches, timetables, programmes, fees, sessions, students, applications, payments or exams. The error message names where it is used."
+      ]
+    }
+  ],
+  "constraints": [
+    "Each financial year has exactly one Spring intake and one Fall intake.",
+    "There is only one current academic intake and one current admission intake at any time.",
+    "An intake can run into the following year, for example a Fall 2026 intake from December 2026 to May 2027.",
+    "When the calendar is copied to earlier intakes, existing semester dates are never overwritten. Intakes that do not exist are skipped.",
+    "Deleted intakes are soft-deleted and not physically removed from the database."
+  ]
+}
