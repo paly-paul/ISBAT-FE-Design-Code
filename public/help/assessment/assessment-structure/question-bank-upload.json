@@ -1,0 +1,95 @@
+{
+  "url": "/assessment/cw-qbank",
+  "purpose": [
+    "Question Bank Upload is where lecturers and administrators build the bank of questions used for class tests, coursework and university exams. Questions can be loaded in bulk from an Excel file, or viewed, added, edited and deleted one at a time.",
+    "Questions are kept for one course unit, one category and one intake, so each combination has its own bank."
+  ],
+  "features": [
+    {
+      "title": "Download the template",
+      "description": "Gives a blank Excel file with the nine columns the upload expects. It can be used at any time.",
+      "steps": [
+        "Click Template Download.",
+        "Fill in one question per row and save the file as an Excel workbook."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Upload questions from Excel",
+      "description": "Load many questions at once. The file is checked and shown for review before anything is saved.",
+      "steps": [
+        "Choose the Intake, Category and Course Unit. The course unit list shows the lecturer’s own planned units for that intake.",
+        "For a University Exam on a combined course unit, choose Theory or Practical.",
+        "Choose the Excel file and select the sheet to use.",
+        "Click Import to preview the questions. Nothing is saved yet.",
+        "Check the preview, then click Upload to save the questions."
+      ],
+      "validations": [
+        "The sheet must have exactly nine columns named SLNO, QUESTIONTYPE, QUESTION, OPTION1, OPTION2, OPTION3, OPTION4, ANSWER and LEVEL. The order does not matter.",
+        "Rows with a blank SLNO are ignored, and the sheet must have at least one row left.",
+        "A question that is already saved for the same course unit, category and intake cannot be added again. For University Exam, Theory and Practical are checked separately.",
+        "Question, question type and answer cannot be blank, and the question type must be MCQ or DQ.",
+        "An MCQ row needs all four options and a level. The level must be a number up to 3, no two options can be the same, and the answer must match one of the options.",
+        "A DQ (descriptive) row must have all four options blank.",
+        "For a DQ row, the level must be blank for class test and coursework, and must be filled in (up to 3) for University Exam.",
+        "The check stops at the first rule that fails and lists every row that broke that rule, so fix those rows and try again.",
+        "A University Exam on a combined course unit cannot be uploaded until Theory or Practical is chosen."
+      ]
+    },
+    {
+      "title": "View questions",
+      "description": "Shows every question saved for the chosen course unit, category and intake, as a grid or one at a time.",
+      "steps": [
+        "Choose the Intake, Category and Course Unit.",
+        "Click Load to list the questions."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add a question",
+      "description": "Add a single question for the selected course unit, category and intake.",
+      "steps": [
+        "Click Add New.",
+        "Choose MCQ or Descriptive and fill in the question and answer. For MCQ, also fill in the level and all four options.",
+        "Save. The list refreshes with the new question."
+      ],
+      "validations": [
+        "For MCQ, the level, all four options and the answer are required, no two options can be equal, and the answer must be one of the four options.",
+        "For Descriptive, the level and options must be left blank. Only the question and answer are entered.",
+        "A question with the same text as an existing active one in the same course unit, category and intake cannot be added. Re-using the text of a deleted question is allowed."
+      ]
+    },
+    {
+      "title": "Edit a question",
+      "description": "Change the details of a saved question.",
+      "steps": [
+        "Select the question and click Edit.",
+        "Change the fields and save."
+      ],
+      "validations": [
+        "The course unit, category and intake of a question cannot be changed here.",
+        "The same MCQ and Descriptive rules as adding a question apply."
+      ]
+    },
+    {
+      "title": "Delete questions",
+      "description": "Remove a single question, or remove the whole bank for a course unit, category and intake.",
+      "steps": [
+        "Choose the Intake, Category and Course Unit, and select a question if deleting one.",
+        "Click Delete and confirm."
+      ],
+      "validations": [
+        "Deleting asks for confirmation first.",
+        "Deleted questions are not shown again, but a record of the deletion is kept."
+      ]
+    }
+  ],
+  "constraints": [
+    "Each bank belongs to one course unit, one category and one intake.",
+    "The Excel file is not stored between steps. Choose the file once and it is checked again at preview and again at upload, so the upload only saves if the questions still pass.",
+    "Uploading the same sheet twice fails with an \"already added\" message. This is expected.",
+    "The categories offered for Excel upload (class test, coursework, university exam) differ slightly from the categories used when working on single questions (class test, coursework, class activity).",
+    "Lecturers see only their own course units. Other roles see all course units for the intake.",
+    "The Delete button should be offered only to roles allowed to delete questions, such as the Registrar or Director Academic Affairs."
+  ]
+}

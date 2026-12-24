@@ -1,0 +1,96 @@
+{
+  "url": "/assessment/generate-result",
+  "purpose": [
+    "Generate Result is where exam staff generate, publish, withdraw and delete the exam results of an academic intake, by programme, semester or batch. The page shows a tree of programme, semester and batch, with the status of each batch.",
+    "Any intake can be viewed, but only the current academic intake can be changed. Reviewing the generated rows and applying moderation is done on the Result & Moderation page."
+  ],
+  "features": [
+    {
+      "title": "Results tree and summary",
+      "description": "Shows each programme, its semesters and their batches, with the number of students and a status of Not generated, Generated or Published. A summary at the top shows how many batches are published and how many students can see results.",
+      "steps": [
+        "Choose the Academic Intake. The current intake is selected by default.",
+        "Expand a programme and a semester to see their batches.",
+        "Use the status tabs, All, Not generated, Generated and Published, to see only batches at one step. Click the active tab again to clear it."
+      ],
+      "validations": [
+        "A batch with no results is Not generated. A batch with unpublished results is Generated. A batch whose results are all published is Published.",
+        "A programme or semester row shows the earliest step of its batches, with a bar of how many are published.",
+        "The summary does not change when the status filter changes."
+      ]
+    },
+    {
+      "title": "Filters",
+      "description": "Narrow the tree by programme, semester, batch and status.",
+      "steps": [
+        "Click Filters.",
+        "Choose a Programme. Semester and Batch open up as you go.",
+        "Choose a Status if needed.",
+        "Click Show results. Clear all removes the filters."
+      ],
+      "validations": [
+        "Semester is available only after a programme is chosen, and Batch only after a semester is chosen.",
+        "If nothing matches, the page says no batches match and offers Clear filters."
+      ]
+    },
+    {
+      "title": "Generate result",
+      "description": "Works out the IA and UE totals from the marks entered. Nothing is shown to students until the result is published.",
+      "steps": [
+        "Click Generate result on a programme, semester or batch that is Not generated.",
+        "Check the list of batches in the confirmation.",
+        "Confirm.",
+        "Read how many batches changed and how many were skipped."
+      ],
+      "validations": [
+        "Only batches that are Not generated are generated. Others in the same programme or semester are skipped, and the confirmation says how many.",
+        "A batch with a course unit missing its weightage (CBT, CW or UE) is skipped, not failed. The reason names the unit and the missing part. The other batches are still generated.",
+        "The page shows any warnings from generating."
+      ]
+    },
+    {
+      "title": "Publish",
+      "description": "Makes the generated results visible to students on the Student Portal.",
+      "steps": [
+        "Click Publish on a batch, semester or programme with Generated results, or Publish all for everything currently filtered.",
+        "Check the list in the confirmation.",
+        "Confirm."
+      ],
+      "validations": [
+        "Only batches that are Generated are published. Others are skipped and listed with the reason.",
+        "To make changes later, the results must be withdrawn first."
+      ]
+    },
+    {
+      "title": "Withdraw",
+      "description": "Stops students from seeing published results. Afterwards the results can be published again or deleted.",
+      "steps": [
+        "Click Withdraw on a Published batch, semester or programme.",
+        "Confirm. No reason is asked for."
+      ],
+      "validations": [
+        "Only batches that are Published are withdrawn."
+      ]
+    },
+    {
+      "title": "Delete result",
+      "description": "Removes the generated result so that it can be generated again.",
+      "steps": [
+        "Click Delete result on a Generated batch, semester or programme.",
+        "Confirm."
+      ],
+      "validations": [
+        "The generated result is removed, including any moderation applied on it. Generating again starts from the unmoderated totals.",
+        "Marks entered by lecturers are not changed.",
+        "A Published batch must be withdrawn before it can be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only the current academic intake can be changed. For any other intake the page is view-only, and every action button is hidden.",
+    "An action changes only the batches at the right step. Others in the same scope are skipped and listed.",
+    "A student who joins or moves batch after generation is not added automatically. Withdraw if published, delete the batch result and generate it again.",
+    "Two people acting on the same intake are run one after the other. If the other action takes longer than 30 seconds, the page asks you to try again.",
+    "Generate, publish, withdraw and delete each have their own permission, and a button is hidden for a user without it."
+  ]
+}

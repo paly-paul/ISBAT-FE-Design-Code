@@ -1,0 +1,79 @@
+{
+  "url": "/assessment/project-reviews",
+  "purpose": [
+    "Project Reviews is where a supervisor records the progress reviews of a student’s project. Each review is a dated entry with the supervisor’s recommendations and the project’s current status. One project can have many reviews, so the page keeps a history of how the project has progressed.",
+    "A lecturer sees only the projects they supervise. Everyone else sees every project that has a proposal."
+  ],
+  "features": [
+    {
+      "title": "Find the project",
+      "description": "Pick a course unit, then a student, to open that student’s project.",
+      "steps": [
+        "Choose the Course Unit. Only units that have a project proposal in the current intake are listed.",
+        "Choose the Student. Only students with a proposal in that unit are listed."
+      ],
+      "validations": [
+        "A lecturer sees only the units and students of the proposals they supervise.",
+        "A unit with no proposal is not listed.",
+        "Choosing a student opens that student’s own project."
+      ]
+    },
+    {
+      "title": "Project details and review history",
+      "description": "Shows the project name, the members and a link to the synopsis document, followed by the earlier reviews, newest first.",
+      "steps": [
+        "Open the synopsis link to read the proposal without leaving the page.",
+        "Read the earlier reviews."
+      ],
+      "validations": [
+        "Deleted reviews are not shown."
+      ]
+    },
+    {
+      "title": "Add a review",
+      "description": "Record a new review for the project.",
+      "steps": [
+        "Enter the review date.",
+        "Enter the recommendations.",
+        "Enter the current status of the project, in your own words.",
+        "Save. The review appears at the top of the history."
+      ],
+      "validations": [
+        "The review date is required.",
+        "Recommendations and current status are optional, and each can be up to 500 characters.",
+        "Only the date is kept. Any time entered is dropped.",
+        "There is no fixed list of statuses. The current status is free text."
+      ]
+    },
+    {
+      "title": "Edit a review",
+      "description": "Change the date, recommendations or current status of an earlier review.",
+      "steps": [
+        "Choose the review from the history and click Edit.",
+        "Change the date, recommendations or status.",
+        "Save."
+      ],
+      "validations": [
+        "All three fields are saved together, so what is on screen replaces the earlier entry.",
+        "The project a review belongs to cannot be changed.",
+        "The same rules as adding a review apply."
+      ]
+    },
+    {
+      "title": "Delete a review",
+      "description": "Removes a review from the history.",
+      "steps": [
+        "Choose the review and click Delete.",
+        "Confirm when asked whether to delete the review on that date."
+      ],
+      "validations": [
+        "A review that is already deleted cannot be deleted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "A review always belongs to one project proposal, so a proposal must be added on the Project Proposals page before it can be reviewed.",
+    "A proposal that still has reviews cannot be deleted from the Project Proposals page.",
+    "Each add, edit and delete is recorded."
+  ]
+}

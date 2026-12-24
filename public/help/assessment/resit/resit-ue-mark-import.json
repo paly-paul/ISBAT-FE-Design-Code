@@ -1,0 +1,125 @@
+{
+  "url": "/assessment/resit-ue-mark-import",
+  "purpose": [
+    "Resit UE Mark Import is where the exam office records the resit university exam (UE) marks, one course unit and part at a time. The page shows every resit exam with its progress. For each exam, staff open its mark sheet, where they can import the marks of the students still without marks from an Excel template, or enter or correct one student’s marks directly in the list.",
+    "A mark can be changed until the student’s resit result has been pushed on the Resit Mark Update page. The saved total becomes the UE part of that result."
+  ],
+  "features": [
+    {
+      "title": "Choose the session",
+      "description": "Pick the academic session to see its resit exams.",
+      "steps": [
+        "Choose the Academic Session. The current session is selected by default."
+      ],
+      "validations": [
+        "Past sessions can be chosen, so marks of an earlier resit can still be corrected if they have not been pushed.",
+        "The page shows the active resit of the session, or its most recent resit if the session has no active one. A resit that is no longer active is marked Past resit.",
+        "If there is no resit in the session, the page says so and shows no list."
+      ]
+    },
+    {
+      "title": "Exam list",
+      "description": "Lists each resit exam with its course unit, part, exam date and how many marks have been entered. A combined unit appears twice, once for Theory and once for Practical.",
+      "steps": [
+        "Use the tabs To do, Upcoming, Not scheduled, Completed or All. Each tab shows how many exams it has.",
+        "Type a unit code or name to search.",
+        "Click Open on an exam to see its mark sheet."
+      ],
+      "validations": [
+        "To do exams have an Open button. Completed exams can be opened to view or correct marks.",
+        "Upcoming exams show that they open after the exam date.",
+        "An exam that is not scheduled links to the Resit Scheduling page.",
+        "Marks can be recorded only once the exam date has passed and at least one active student has applied for it.",
+        "The progress counts imported and hand-entered marks alike.",
+        "The part is shown as Theory, Practical or Project."
+      ]
+    },
+    {
+      "title": "Mark sheet",
+      "description": "Shows one exam with a row for each student, with the matching code, the student, the marks and the total.",
+      "steps": [
+        "Open an exam from the list.",
+        "Use All, Pending or Entered to filter the rows, and search by student number, name or matching code.",
+        "Click Back to return to the list in the same place."
+      ],
+      "validations": [
+        "The cards show the number of students, entered, pending and pushed.",
+        "The students are the active students who applied for this resit exam. The resit fee is not checked, so every applicant is included.",
+        "Pushed rows are shown only under All.",
+        "The matching code is blank for a student who is in no resit booklet yet or has no legacy id.",
+        "Matching code, student number and name are all shown. This is not blind marking.",
+        "The columns depend on the exam. Theory has the sections of the exam rule. Practical has Record 10, Coding 30, Output 10 and Viva 20. Project has Synopsis 15, Review 15, Methodology 20, Analysis 20, Report 15 and Viva 15."
+      ]
+    },
+    {
+      "title": "Enter or correct one student’s marks",
+      "description": "Edit a row to enter or change the marks of one student.",
+      "steps": [
+        "Click Edit on the student’s row.",
+        "Enter the marks. Press Enter to save, Esc to cancel, or Tab to move to the next mark.",
+        "Click Save. The row shows as Entered with the new total."
+      ],
+      "validations": [
+        "Every mark is required, cannot be negative, can have at most 2 decimals, and cannot be more than its column maximum.",
+        "Only one row can be edited at a time. Moving to another row with unsaved changes asks whether to discard them.",
+        "The total is worked out by the system as the sum of the marks.",
+        "A row that has been pushed is locked and cannot be edited. Theory and Practical of a combined unit are pushed together, so they lock together."
+      ]
+    },
+    {
+      "title": "Download the template",
+      "description": "Gives an Excel file with the students who still have no marks, with blank mark columns to fill in.",
+      "steps": [
+        "Click Import from Excel on the mark sheet.",
+        "Check the columns and maximum marks.",
+        "Click Download template."
+      ],
+      "validations": [
+        "Import from Excel is shown only when there are students still pending and the exam belongs to the active resit. It is hidden for a past resit, where only corrections can be made.",
+        "The template holds only students still without marks, so a partial import is finished with a fresh template."
+      ]
+    },
+    {
+      "title": "Upload and check the file",
+      "description": "Reads the filled-in file and checks every row before anything is saved.",
+      "steps": [
+        "Pick or drop the Excel file.",
+        "Select the sheet. A workbook with one sheet, or one sheet ending in Template, is picked for you.",
+        "Click Check file if asked."
+      ],
+      "validations": [
+        "The file must be an .xlsx file of at most 5 MB. It is read in the browser and is not uploaded.",
+        "The sheet must have a SLNO and a STUDENTNUM column and a column for every mark. The order does not matter, and extra columns are ignored.",
+        "The sheet must have data, and at most 1,000 students.",
+        "The student number is required, cannot appear on more than one row, and must belong to a student who applied for this resit exam.",
+        "A student who already has marks cannot be imported again.",
+        "Every mark is required, must be a number, cannot be negative, can have at most 2 decimals and cannot be more than its column maximum.",
+        "The same checks run again on the server when saving."
+      ]
+    },
+    {
+      "title": "Review and save",
+      "description": "Shows every row with the problems found, and saves the marks when all is well.",
+      "steps": [
+        "Read the cards: rows, ready, problems, average, and highest and lowest total.",
+        "Use Problems only to see the rows with problems. Click Problem list to download them as a CSV.",
+        "Fix any problem in the file and click Upload corrected file.",
+        "When there are no problems, click Save and confirm."
+      ],
+      "validations": [
+        "Rows with problems are listed first, and the problem is shown under the value.",
+        "Save is available only when no row has a problem.",
+        "The import is all or nothing and only adds marks. It never changes a student who already has marks.",
+        "After saving, the page shows how many students still have no marks. You can download a template for the rest, or go on to the next exam that is still to do."
+      ]
+    }
+  ],
+  "constraints": [
+    "Import is allowed only for the active resit. The mark sheet and the row edit work for any resit.",
+    "Marks entered on the mark sheet count as imported, and the other way round, because both write the same marks.",
+    "Once marks exist, the resit exam schedule is locked on the Resit Scheduling page.",
+    "The maximum marks follow the exam. The old fixed bachelor and master maximums are not used.",
+    "Unsaved changes, and a checked file that has not been saved, ask for confirmation before they are discarded.",
+    "This page replaces the old Resit University Exam Mark Entry screen."
+  ]
+}

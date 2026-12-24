@@ -24,6 +24,7 @@ import {
   useCreateIaStructure,
 } from '@/hooks/assessment/useIaCreation'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 function formatDateRange(start: string | null, end: string | null) {
   if (!start) return null
@@ -215,6 +216,7 @@ export default function IaCreationPage() {
               {createMut.isPending ? 'Creating…' : 'Create Structure'}
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

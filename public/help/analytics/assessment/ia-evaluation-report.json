@@ -1,0 +1,92 @@
+{
+  "url": "/assessment/reports/ia-evaluation",
+  "purpose": [
+    "The IA Evaluation Report shows how far internal assessment marking has got. For each student who submitted a Coursework 1, Coursework 2 or Class Test, it shows whether the work has been evaluated, the mark and maximum mark, who evaluated it and when.",
+    "The exam office and heads of department use it to find units with marking still outstanding and to check the marks, by semester, programme, batch or sponsor, and to download the list as Excel. The page first shows an on-screen preview with a summary and the rows. Export to Excel then produces the full file."
+  ],
+  "features": [
+    {
+      "title": "Choose the filters",
+      "description": "Narrows the report. Every filter is optional.",
+      "steps": [
+        "Choose the Intake. The current intake is selected by default.",
+        "Choose one or more Campuses. The Programme list opens after that, then Semester, then Batch.",
+        "Choose one or more Sponsors and Course units. Type to find a unit.",
+        "Choose the Assessment: Class Test, Coursework 1 or Coursework 2.",
+        "Choose the Status: Submitted, not evaluated, or Evaluated.",
+        "Type in the search box to find a student, if needed.",
+        "Click Process."
+      ],
+      "validations": [
+        "Everything except the intake can have several values, up to 50 each. Values inside one filter are alternatives, and different filters all apply together.",
+        "Leaving all filters empty reports on the current academic intake.",
+        "Changing the campus clears the programme, semester and batch. Changing the programme clears the semester and batch. Changing the semester clears the batch.",
+        "Choosing both statuses is the same as choosing none.",
+        "The search needs at least 3 characters. It matches name, registration number, student number, email or phone."
+      ]
+    },
+    {
+      "title": "Summary",
+      "description": "Shows the overall totals and one line for each unit: how many students are enrolled, how many submitted, how many are evaluated and pending, and the average percentage.",
+      "steps": [],
+      "validations": [
+        "The summary is shown once for the whole result and stays fixed while you scroll.",
+        "A student who never submitted has no row, but counts in the number enrolled in the unit.",
+        "The average percentage is the total marks divided by the total maximum marks of the evaluated rows, so a unit with different maximum marks is weighted by marks. Pending rows are not counted."
+      ]
+    },
+    {
+      "title": "Preview",
+      "description": "Shows the rows in a table. More rows load as you scroll.",
+      "steps": [
+        "Click Process.",
+        "Read the number of rows and students at the top.",
+        "Scroll down to load more rows. The page says End of report when all are loaded.",
+        "Click Show filters to change the filters, then Process again."
+      ],
+      "validations": [
+        "The filters fold away after Process, so the table has more room.",
+        "More rows load using the filters from the last Process click, not any changes made to the filters afterwards.",
+        "If a page fails to load, the rows already loaded stay and a Retry appears at the bottom.",
+        "If a lecturer finalises evaluations while you scroll, rows can change. Click Process again for a fresh result.",
+        "If nothing matches, the page says no submitted assessments match these filters, and hides the summary and Export."
+      ]
+    },
+    {
+      "title": "Columns",
+      "description": "Each row shows the student number and name, campus, programme, semester, batch, sponsor, unit code and name, the assessment, the status, the mark and maximum mark, who evaluated it, when, and the comment.",
+      "steps": [],
+      "validations": [
+        "There is one row for each student and assessment. Coursework 1, Coursework 2 and the Class Test of a unit are separate rows. All class tests of a unit count as one Class Test.",
+        "Only submitted work is listed.",
+        "The status shows as Evaluated, or Submitted, not evaluated. A row is evaluated once a mark has been saved for it. Until then, the mark, maximum mark, evaluated by, evaluated date and comment are empty.",
+        "Evaluated By is the last person who saved the evaluation. It is empty for evaluations that were brought over from the older system without an evaluator.",
+        "Campus, batch and sponsor are the student’s current ones, not those at the time of the assessment.",
+        "An empty cell shows as a dash."
+      ]
+    },
+    {
+      "title": "Export to Excel",
+      "description": "Produces the full file with the same rows and filters as the preview. It is built in the background, so you can keep working.",
+      "steps": [
+        "Click Export to Excel.",
+        "A message says it has been queued. The download icon shows progress.",
+        "When it is ready, open the Downloads list from the icon and download the file."
+      ],
+      "validations": [
+        "The export uses the filters from the last Process click.",
+        "Clicking Export twice while it is running gives the same job, so no duplicate is made.",
+        "The file has three sheets, in order: Report Info (the filters and the row and student counts), Summary (one line for each unit, then a Total line) and IA Evaluation (one row for each student and assessment).",
+        "If the download link has expired, the page says: This report has expired. Please export it again.",
+        "Exported files are kept for 30 days and can be seen only by the person who requested them.",
+        "The Export button is shown only to users with the export permission."
+      ]
+    }
+  ],
+  "constraints": [
+    "The report only reads. Marks are entered on the IA Evaluation page.",
+    "It covers the assessments of the chosen academic intake, the current one by default.",
+    "Viewing and exporting have separate permissions. They are meant for the roles that follow up on marking.",
+    "The Downloads list works the same way as on the other report pages."
+  ]
+}

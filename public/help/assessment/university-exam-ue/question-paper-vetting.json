@@ -1,0 +1,95 @@
+{
+  "url": "/assessment/qp-vetting",
+  "purpose": [
+    "Question Paper Vetting is where the University Exam question bank for a course unit is prepared and signed off. Lecturers add and edit the questions for their units. The vetting committee then reviews the whole set and verifies it, which locks the questions.",
+    "Questions are grouped into Section A, Section B and Section C, and kept separately for Theory and Practical exams. The page always works on the current intake."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the course unit, and whether to work on the Theory or the Practical questions.",
+      "steps": [
+        "Choose the Course Unit.",
+        "Choose Theory or Practical."
+      ],
+      "validations": [
+        "A lecturer sees only the units they are planned to teach in the current intake.",
+        "The vetting committee sees every unit planned in the current intake."
+      ]
+    },
+    {
+      "title": "Question summary",
+      "description": "Shows the total number of questions for the unit and how many are in Section A, Section B and Section C, and whether the whole set has been verified.",
+      "steps": [],
+      "validations": [
+        "The counts include verified and unverified questions alike, whoever is viewing."
+      ]
+    },
+    {
+      "title": "View questions by section",
+      "description": "Lists the questions of one section at a time.",
+      "steps": [
+        "Choose the course unit and Theory or Practical.",
+        "Open Section A, Section B or Section C."
+      ],
+      "validations": [
+        "The vetting committee sees every question, verified or not.",
+        "Everyone else, such as a lecturer, no longer sees questions that have been verified."
+      ]
+    },
+    {
+      "title": "Add a question",
+      "description": "Add a single question to the unit’s bank.",
+      "steps": [
+        "Click Add New.",
+        "Choose MCQ or Descriptive.",
+        "Enter the question and the answer. For MCQ, also choose the level (section) and enter the four options.",
+        "Save."
+      ],
+      "validations": [
+        "The question and the answer cannot be blank.",
+        "For MCQ, the level must be chosen, all four options are required, no two options can be the same, and the answer must match one of the options.",
+        "For Descriptive, the four options must be left blank.",
+        "A question with exactly the same text already in the unit’s bank cannot be added again.",
+        "New questions are always saved against the current intake."
+      ]
+    },
+    {
+      "title": "Edit a question",
+      "description": "Change the wording, options or answer of a question that has not been verified.",
+      "steps": [
+        "Open the question and click Edit.",
+        "Change the details.",
+        "Save."
+      ],
+      "validations": [
+        "The course unit, category and Theory or Practical type of a question cannot be changed after it has been created.",
+        "A question that has been verified can no longer be edited.",
+        "The new wording cannot match another question already in the unit’s bank.",
+        "The same MCQ and Descriptive rules as adding a question apply."
+      ]
+    },
+    {
+      "title": "Verify the question paper",
+      "description": "The vetting committee signs off the questions for a course unit in one action. Sections A, B and C are verified together.",
+      "steps": [
+        "Choose the course unit and Theory or Practical.",
+        "Review the questions in each section.",
+        "Click Verify."
+      ],
+      "validations": [
+        "Only users with the vetting permission can verify.",
+        "Verifying marks every question for that unit and exam type as verified, and records who verified and when.",
+        "Verification cannot be undone. Verified questions are locked from further editing.",
+        "There must be questions to verify for the chosen unit and type."
+      ]
+    }
+  ],
+  "constraints": [
+    "The page always uses the current intake. The intake is never chosen.",
+    "Theory and Practical questions are kept as separate banks for each course unit.",
+    "Once verified, a question cannot be edited, and there is no way to un-verify it.",
+    "What a user sees depends on their permission: the vetting committee sees everything, and lecturers see only their own units and only unverified questions.",
+    "Each unit’s vetting status also appears on the Assessment Dashboard as a count of units waiting for vetting."
+  ]
+}

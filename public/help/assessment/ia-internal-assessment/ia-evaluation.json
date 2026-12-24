@@ -1,0 +1,83 @@
+{
+  "url": "/assessment/ia-evaluation",
+  "purpose": [
+    "IA Evaluation is where a lecturer marks the Coursework 1 and Coursework 2 submitted by students on the course units they teach. The lecturer sees which units still have submissions waiting, marks each student’s answers question by question, and finalizes the student when marking is done.",
+    "A lecturer sees only the units they are planned to teach in the chosen intake."
+  ],
+  "features": [
+    {
+      "title": "Pending list",
+      "description": "Lists each course unit and coursework with at least one submitted student not yet evaluated, with the number studying, submitted, evaluated and pending.",
+      "steps": [
+        "Choose the Intake.",
+        "Open the Pending list.",
+        "Click a unit and coursework to see its students."
+      ],
+      "validations": [
+        "Only Coursework 1 and Coursework 2 appear here. Class tests are not listed.",
+        "A lecturer with no planned units in the intake sees an empty list."
+      ]
+    },
+    {
+      "title": "Evaluated list",
+      "description": "Lists the units where every student who submitted has been finalized. It is read-only.",
+      "steps": [
+        "Choose the Intake.",
+        "Open the Evaluated list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Student list",
+      "description": "Shows every student who submitted the chosen coursework, marked Pending or Evaluated, with the programme and semester. Evaluated students also show the mark, maximum mark, comment and date.",
+      "steps": [
+        "Open a unit from the Pending or Evaluated list.",
+        "Filter to Pending or Evaluated, or view both.",
+        "Click a student to see their questions."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Mark a student’s answers",
+      "description": "Shows one question at a time with the question, the student’s typed answer, any uploaded file and the maximum mark for that question’s section. Each mark is saved as soon as the lecturer clicks Save & Next.",
+      "steps": [
+        "Open the student.",
+        "Read the answer, and open the uploaded file if there is one.",
+        "Enter the mark and click Save & Next.",
+        "Repeat for each question. A marks summary shows the progress."
+      ],
+      "validations": [
+        "A mark cannot be more than the maximum mark for that question’s section.",
+        "A mark of 0 counts as marked. A saved mark can be cleared.",
+        "Nothing is lost if the lecturer leaves part-way, because saved marks are shown again on return."
+      ]
+    },
+    {
+      "title": "Finalize a student",
+      "description": "Closes the student’s evaluation. The system works out the total mark itself and moves straight on to the next pending student.",
+      "steps": [
+        "Mark the questions for the student.",
+        "Add an optional comment.",
+        "Click Submit.",
+        "The next pending student opens automatically. When none are left, the page returns to the updated Pending list."
+      ],
+      "validations": [
+        "A student can be finalized only when at least the minimum number of questions required by the exam rule has been marked.",
+        "For each section, only the best-scoring answers up to the number the section requires are counted. Extra answers are left out of the total even if marked."
+      ]
+    },
+    {
+      "title": "Review an evaluated student",
+      "description": "Open an evaluated student to see each question, answer and mark again, without changing anything.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Only Coursework 1 and Coursework 2 are evaluated here.",
+    "A lecturer sees only the course units they are planned to teach in the chosen intake.",
+    "The total mark is always calculated by the system, never entered by hand.",
+    "Marks are saved question by question, so partly marked students stay in the Pending list until finalized.",
+    "The Class Test is not listed in the pending or evaluated lists."
+  ]
+}

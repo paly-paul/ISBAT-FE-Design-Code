@@ -1,0 +1,76 @@
+{
+  "url": "/assessment/hec-graduate-transcript",
+  "purpose": [
+    "HEC Graduate Transcript is the exam office’s screen for generating the official graduate transcript certificates for graduates of the HEC and HECHS programmes. Each certificate states that the student has been awarded their degree, and carries a QR code that lets anyone check it is genuine.",
+    "It is separate from the regular Graduate Transcript page. It works the same way, but uses the HEC graduation list and offers only HEC and HECHS programmes."
+  ],
+  "features": [
+    {
+      "title": "Choose the intake",
+      "description": "Pick the academic intake, and optionally a programme group, to list the HEC students waiting for a certificate.",
+      "steps": [
+        "Choose the Academic Intake. No intake is selected for you.",
+        "Optionally choose a Programme Group, HEC or HECHS, to narrow the list.",
+        "Read the list of students."
+      ],
+      "validations": [
+        "Only intakes from 20222 onwards are offered, because transcript data in the system starts from that intake. Earlier intakes would give empty transcripts.",
+        "Only the HEC and HECHS programme groups are offered.",
+        "Choosing a programme group lists only the waiting students of that group. Leaving it on All lists both groups.",
+        "A student is listed if they are on the HEC graduation list for the intake and do not yet have a certificate. Students who already hold a certificate issued earlier are not listed, so no student is given a second certificate. Without a programme group, all HEC and HECHS students waiting for a certificate are shown.",
+        "Only students on the HEC graduation list are shown. Students from other programmes never appear here.",
+        "The list can be empty. This is normal when every HEC graduate of the intake already has a certificate, or when none has been added to the HEC graduation list yet. The page then shows a message that no students are waiting.",
+        "The list shows the student number, name and programme."
+      ]
+    },
+    {
+      "title": "Generate certificates",
+      "description": "Creates the certificates for the selected students in one action.",
+      "steps": [
+        "Tick one or more students, or tick the box in the header to select all.",
+        "Enter the exam month and year for this sitting.",
+        "Click Generate.",
+        "Read the summary of how many were requested, created and refreshed. The list then reloads."
+      ],
+      "validations": [
+        "The exam month must be between 1 and 12, and the exam year is required.",
+        "At least one student must be selected.",
+        "Selecting a student who already has a certificate does no harm. The certificate is refreshed, with its dates updated, and not duplicated. Students who already have one do not appear in the list.",
+        "Each certificate gets its own console number."
+      ]
+    },
+    {
+      "title": "See the generated certificates",
+      "description": "The certificates already generated are listed under the students waiting for one, as soon as the page opens.",
+      "steps": [
+        "Open the page and scroll to Generated certificates.",
+        "Read the list, and use the page controls to move through it.",
+        "Optionally type a student number or name in the search box to narrow the list. Clear the box to see everyone again."
+      ],
+      "validations": [
+        "You do not need to search to see the list.",
+        "The list is in alphabetical order of student name, so a certificate you have just generated appears in its alphabetical place, not at the top.",
+        "The list covers every generated certificate, including those made from the regular Graduate Transcript page."
+      ]
+    },
+    {
+      "title": "Download a certificate",
+      "description": "Opens the single-page certificate as a PDF, with the QR code and console number already on it.",
+      "steps": [
+        "Find the generated certificate in the list.",
+        "Click Certificate PDF to open or download it."
+      ],
+      "validations": [
+        "The classification, such as First Class, is worked out fresh from the student’s CGPA and programme level each time the certificate is opened. The CGPA saved on the graduation list is used when there is one, and otherwise it is worked out from the student’s marks."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only students on the HEC graduation list can be given a certificate here.",
+    "A student who already holds a certificate issued earlier does not appear in the waiting list and cannot be given a new one from this page.",
+    "Generating again is safe. It refreshes the dates and never creates a duplicate.",
+    "Viewing and generating have separate permissions.",
+    "Verifying a certificate by its QR code works the same way as for the regular Graduate Transcript.",
+    "The regular Graduate Transcript page covers all other programmes. Transcript Print is a different document, a semester grade sheet."
+  ]
+}

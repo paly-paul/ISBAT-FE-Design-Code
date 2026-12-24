@@ -12,6 +12,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { FilterTh } from '@/components/FilterTh'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Resit Applications (resit-applications-list-page.md) — read-only list of
 // every resit application under the active resit of the current intake.
@@ -180,6 +181,7 @@ export default function ResitApplicationsListPage() {
             {resit ? <>Active resit: <strong>{resit.refCode}</strong></> : isLoading ? 'Loading the active resit…' : 'No active resit'}
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {noResit && <div className="warn-box mb-5"><i className="lni lni-warning mt-0.5"></i><span>{NO_RESIT_MSG}</span></div>}

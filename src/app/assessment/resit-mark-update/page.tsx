@@ -24,6 +24,7 @@ import {
 } from '@/hooks/assessment/useResitMarkUpdates'
 import type { ResitMarkUpdateItem, ResitMarkUpdatePart } from '@/lib/api/assessment/resitMarkUpdates'
 import { useQueryClient } from '@tanstack/react-query'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Marks show up to 2 decimals ("30", "13.30"); null (no exam result) shows —.
 function fmtMark(n: number | null | undefined) {
@@ -296,6 +297,7 @@ export default function ResitMarkUpdatePage() {
               }))}
             />
           </div>
+          <PageHelpButton />
         </div>
       </div>
 

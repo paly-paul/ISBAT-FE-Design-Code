@@ -20,6 +20,7 @@ import {
   type ExamMarkProblem,
 } from '@/lib/api/assessment/examMarkImport'
 import { saveBlob } from '@/lib/xlsx'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Exam Mark Import (exam-mark-import-page.md). The exam office loads final
 // exam results (IA + UE per student and course unit) from Excel: pick a file
@@ -172,12 +173,13 @@ export default function ExamMarkImportPage() {
           <div className="pg-title">Exam Mark Import</div>
           <div className="pg-sub">Load final exam results (IA and UE marks) from Excel. Saved results are published straight away.</div>
         </div>
-        <div className="pg-actions">
+        <div className="flex items-center gap-2 flex-wrap pg-actions">
           {permissions.download && (
             <button className="btn btn-neu" onClick={handleTemplate} disabled={templateMut.isPending}>
               <i className="lni lni-download"></i> {templateMut.isPending ? 'Preparing…' : 'Template download'}
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

@@ -1,0 +1,104 @@
+{
+  "url": "/assessment/university-exam-practical-qp-print",
+  "purpose": [
+    "UE Practical QP Print lets exam-office staff print, reprint and delete the practical question paper for a Practical course unit, and print the practical booklet, attendance sheet, cover letter and consolidated mark sheet.",
+    "Each student gets their own page with their own set of questions, so no two students in a class get the same practical questions. Only Practical course units are offered on this page."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the intake, programme, semester and Practical course unit.",
+      "steps": [
+        "Check the Intake. It starts on the current intake.",
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Course Unit. Only Practical units of that programme and semester are listed."
+      ],
+      "validations": []
+    },
+    {
+      "title": "QP Print",
+      "description": "Prints the practical question paper, one page per student, and downloads it as a PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print.",
+        "If asked, confirm that the questions should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "If the question paper was already printed, the page asks whether to reprint the same set before doing so.",
+        "A reprint keeps the questions already given to each student and adds a page only for students who have become eligible since the last print.",
+        "If the university exam has not been scheduled yet, the page says so and nothing is printed.",
+        "If there are no eligible students for the programme, semester and course unit, nothing is printed.",
+        "If the question bank does not have enough practical questions for one student’s set, the page says the questions are not yet uploaded and nothing is printed.",
+        "Each student’s questions are picked at random from the question bank.",
+        "The students are the registered students of the programme and semester whose batch belongs to a session of the intake. An elective lists students only if it is offered in the intake, and a unit for a specialization lists only students of that stream."
+      ]
+    },
+    {
+      "title": "QP Print in MS Word",
+      "description": "Prints the same question paper and downloads it as a Word file.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print in MS Word.",
+        "If asked, confirm the reprint.",
+        "Open the downloaded file in Word."
+      ],
+      "validations": [
+        "It follows the same checks and reprint confirmation as QP Print. Both formats share the same printed set."
+      ]
+    },
+    {
+      "title": "QP Delete",
+      "description": "Deletes the printed question paper set so that QP Print can be run again from scratch, with new questions for every student.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Delete.",
+        "Read the confirmation and confirm."
+      ],
+      "validations": [
+        "Nothing is deleted until the confirmation is accepted.",
+        "If nothing has been printed yet, there is nothing to delete."
+      ]
+    },
+    {
+      "title": "Booklet",
+      "description": "Prints the practical answer booklet for the students of the unit as a PDF. Each booklet has a one-row grid for Record (10), Coding (30), Output (10), Viva (20) and Remarks, for 70 marks and two hours.",
+      "steps": [
+        "Choose the course unit.",
+        "Click Booklet.",
+        "If asked, confirm the reprint.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "Booklets can only be printed for the current intake.",
+        "If the booklets were already printed, the page asks whether to reprint the same set.",
+        "For a Combined unit, the booklet keeps the Theory layout."
+      ]
+    },
+    {
+      "title": "Attendance sheet and cover letter",
+      "description": "Downloads the attendance sheet or the cover letter for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Consolidated mark sheet",
+      "description": "Downloads the practical mark sheet, with columns for Record (10), Coding (30), Output (10), Viva (20) and a Total of 70. It lists students by matching code, without names.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only Practical course units are listed. Theory, Combined and Project units are handled on other pages.",
+    "Printing and deleting are blocked once the university exam has started. The page shows a message and nothing is printed or deleted. Downloads of material already printed stay available.",
+    "If no exam date has been set, printing is not restricted by date.",
+    "Reprinting and deleting always ask for confirmation first.",
+    "Print, view, delete, attendance, cover letter and consolidated mark sheet each have their own permission, so a user may be able to see only some of the buttons.",
+    "The printed practical pages follow the legacy report, with one page per student."
+  ]
+}

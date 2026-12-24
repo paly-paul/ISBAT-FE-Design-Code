@@ -20,6 +20,7 @@ import {
   useReevaluateCwSubmission,
 } from '@/hooks/assessment/useCwRectification'
 import { CwSubmissionStatus, CwRecheckQuestion } from '@/lib/api/assessment/cwRectification'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -362,6 +363,7 @@ export default function CwRectificationPage() {
             Reopen, delete, re-evaluate or review a student&apos;s coursework from one consolidated lookup — only actions valid for the current state are enabled.
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* ── Lookup Panel (Filterbar & Summary Strip) ──────────────────────── */}

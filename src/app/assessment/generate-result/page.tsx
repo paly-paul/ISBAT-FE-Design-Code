@@ -10,6 +10,7 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 import {
   useGenerateResultStatus,
   useGenerateResultsScope,
@@ -890,24 +891,27 @@ export default function GenerateResultPage() {
           <h1>Generate Result</h1>
           <p className="gr-sub">Generate, publish and withdraw exam results by programme, semester or batch.</p>
         </div>
-        <div style={{ minWidth: 280, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--gr-muted)' }}>
-              Academic intake
-            </span>
-            {selectedIntakeObj && (
-              <span className={`gr-tagc ${readOnly ? 'gr-old' : 'gr-cur'}`}>
-                {readOnly ? 'Past' : 'Current'}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ minWidth: 280, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--gr-muted)' }}>
+                Academic intake
               </span>
-            )}
+              {selectedIntakeObj && (
+                <span className={`gr-tagc ${readOnly ? 'gr-old' : 'gr-cur'}`}>
+                  {readOnly ? 'Past' : 'Current'}
+                </span>
+              )}
+            </div>
+            <SearchSelect
+              options={intakeOptions}
+              value={selectedIntakeGuid}
+              onChange={val => changeIntake(val)}
+              placeholder="Select Academic Intake"
+              isLoading={intakesQ.isLoading}
+            />
           </div>
-          <SearchSelect
-            options={intakeOptions}
-            value={selectedIntakeGuid}
-            onChange={val => changeIntake(val)}
-            placeholder="Select Academic Intake"
-            isLoading={intakesQ.isLoading}
-          />
+          <PageHelpButton />
         </div>
       </div>
 

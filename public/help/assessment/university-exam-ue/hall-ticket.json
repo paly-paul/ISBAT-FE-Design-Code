@@ -1,0 +1,107 @@
+{
+  "url": "/assessment/hall-ticket",
+  "purpose": [
+    "Hall Ticket is the one page for checking which students are ready for their exams, issuing their hall tickets and printing them. For each student it shows whether the hall ticket has been issued and, if not, which requirements are met and which are still outstanding.",
+    "Hall tickets can only be viewed and issued for the current intake."
+  ],
+  "features": [
+    {
+      "title": "Find the students",
+      "description": "Choose the intake, programme and semester to list the students. The list can be narrowed by term, issue status and eligibility.",
+      "steps": [
+        "Choose the Intake, Programme and Semester.",
+        "Optionally choose the Term. If it is left on Auto, the system picks the term.",
+        "Optionally filter by Issued or Not issued, or by Eligible or Not eligible.",
+        "Search or scroll the list. The cards at the top show the totals for All, Issued, Eligible and Not eligible students."
+      ],
+      "validations": [
+        "Programme and semester must be chosen before the list loads.",
+        "A non-current intake cannot be used. The page says hall tickets can only be viewed and issued for a current intake."
+      ]
+    },
+    {
+      "title": "Eligibility checks",
+      "description": "Each student who has not been issued a ticket shows a tick, cross or dash for fee, coursework, class test, and, where they apply, Guild and NCHE, with a score such as 3/3 or 4/5.",
+      "steps": [],
+      "validations": [
+        "Cleared (green tick) means the requirement is met. Not cleared (red cross) means it is not met, or could not be checked. The reason is shown beside the student.",
+        "A dash means the check does not apply, for example for a student exempt from fees.",
+        "Guild and NCHE apply only in term 2 of an even semester. Otherwise only three checks are shown, scored out of 3. In term 2 of an even semester all five are shown, scored out of 5.",
+        "If the fee system or the student’s details cannot be reached, the check shows as not cleared and the reason explains why. Try again later.",
+        "Students who have already been issued a ticket show \"Cleared at issue\" instead of the checks."
+      ]
+    },
+    {
+      "title": "Issue one hall ticket",
+      "description": "Issues the hall ticket for a single eligible student.",
+      "steps": [
+        "Find the student in the list.",
+        "Click Issue."
+      ],
+      "validations": [
+        "Only a student who has cleared every check that applies can be issued a hall ticket.",
+        "A student whose last exam is already over shows an Exam over badge and cannot be issued or printed.",
+        "The Issue button is shown only to users with permission to issue."
+      ]
+    },
+    {
+      "title": "Issue all eligible",
+      "description": "Issues hall tickets to every eligible student in the chosen programme and semester in one action.",
+      "steps": [
+        "Choose the Programme and Semester.",
+        "Click Issue all eligible.",
+        "Confirm when asked, for example Issue 120 hall tickets.",
+        "Read the result panel."
+      ],
+      "validations": [
+        "The result panel shows how many were issued, already issued, not eligible, exam over and failed.",
+        "Students who are not eligible are skipped, not issued."
+      ]
+    },
+    {
+      "title": "Print one hall ticket",
+      "description": "Prints the hall ticket of a student who has been issued one.",
+      "steps": [
+        "Find the issued student.",
+        "Click Print."
+      ],
+      "validations": [
+        "Only issued hall tickets can be printed.",
+        "A student whose exam is over cannot be printed."
+      ]
+    },
+    {
+      "title": "Print selected",
+      "description": "Prints the hall tickets of the students ticked in the list as one PDF, one page per student.",
+      "steps": [
+        "Tick the issued students to print.",
+        "Click Print selected."
+      ],
+      "validations": [
+        "At least one student must be selected.",
+        "Only students who have already been issued a hall ticket are included. Selected students without one are left out.",
+        "If none of the selected students has an issued ticket, nothing is printed."
+      ]
+    },
+    {
+      "title": "Print all issued",
+      "description": "Prints every issued hall ticket for the chosen programme and semester as one PDF.",
+      "steps": [
+        "Choose the Programme and Semester.",
+        "Click Print all issued."
+      ],
+      "validations": [
+        "It prints the whole programme and semester, not just the students currently shown after filtering or searching.",
+        "The Print all button is shown only to users with the print-all permission, which is separate from the permission to print one or selected tickets."
+      ]
+    }
+  ],
+  "constraints": [
+    "Hall tickets can only be viewed and issued for the current intake.",
+    "The checks differ by term. Term 1 looks at fee, coursework and class test. Term 2 in an even semester also looks at Guild and NCHE.",
+    "Buttons are hidden, not just greyed out, for users without the matching permission: view, issue, print and print all.",
+    "Each print is recorded.",
+    "To look up a single student by registration number alone is not available. The programme and semester must be chosen first.",
+    "The Hall Ticket Dashboard is a separate page."
+  ]
+}

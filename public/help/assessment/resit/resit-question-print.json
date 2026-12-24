@@ -1,0 +1,120 @@
+{
+  "url": "/assessment/resit-question-print",
+  "purpose": [
+    "Resit Question Print is the exam office’s screen for printing everything a resit exam needs for a course unit in the active resit: the question paper (Theory or Practical), the answer booklets, the answer key, the attendance sheet, the cover letter and the consolidated mark sheet. The question paper can also be downloaded as a Word file.",
+    "It does the same eight jobs as the University Exam print pages, but for a resit instead of the regular university exam."
+  ],
+  "features": [
+    {
+      "title": "Choose the course unit",
+      "description": "Pick the academic intake, programme, semester, course unit and the intake whose question bank is used.",
+      "steps": [
+        "Choose the Academic Intake. It decides which resit applies.",
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Course Unit.",
+        "Choose the Question Bank Intake. It is usually the same as the Academic Intake, but another intake can be chosen to reuse a question bank approved earlier."
+      ],
+      "validations": [
+        "Only course units with a qualifying resit application in the active resit are listed. Combination units are listed under their real course units.",
+        "The list is not limited by lecturer. Every unit with a resit application is shown, whoever teaches it."
+      ]
+    },
+    {
+      "title": "QP Print",
+      "description": "Prints the resit question paper for the course unit and downloads it as a PDF. Practical units use the same steps with the practical question paper.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print.",
+        "If asked, confirm that the questions should be printed again.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "If the question paper was already printed, the page asks whether to reprint the same set before doing so.",
+        "If the resit exam has not been scheduled, or its exam rule has not been set, the page says so and nothing is printed.",
+        "If the questions have not been uploaded yet, the page says so and nothing is printed.",
+        "The time allowed on a theory paper depends on the programme level: three hours for master’s programmes and two hours for the others.",
+        "For a practical paper, only applicants who have paid the fee and are in the selected programme get a question.",
+        "When a practical paper is reprinted, any newly eligible applicant gets a question added straight away, even before the reprint is confirmed."
+      ]
+    },
+    {
+      "title": "QP Print in MS Word",
+      "description": "Prints the same question paper and downloads it as a Word file.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Print in MS Word.",
+        "If asked, confirm the reprint.",
+        "Open the downloaded file in Word."
+      ],
+      "validations": [
+        "It follows the same checks and reprint confirmation as QP Print."
+      ]
+    },
+    {
+      "title": "QP Delete",
+      "description": "Deletes the printed question paper so that it can be printed again from scratch.",
+      "steps": [
+        "Choose the course unit.",
+        "Click QP Delete.",
+        "Read the confirmation, which names the unit, programme and semester, and confirm."
+      ],
+      "validations": [
+        "Nothing is deleted until the confirmation is accepted.",
+        "If nothing has been printed yet, there is nothing to delete."
+      ]
+    },
+    {
+      "title": "Booklet",
+      "description": "Prints the answer booklets for the students who applied for the resit as a PDF.",
+      "steps": [
+        "Choose the course unit.",
+        "Click Booklet.",
+        "If asked, confirm the reprint.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "The booklet can be printed even before the resit exam has been scheduled.",
+        "Every time it is printed, newly applied students are added to the list automatically, whether or not a reprint is confirmed.",
+        "If the booklets were already printed, the page asks whether to reprint the same set.",
+        "The booklet includes every applicant, whether or not the fee is paid and whatever the programme. This differs from the practical question paper, so the two lists may not match.",
+        "The layout follows the course unit: Theory (two hours for bachelor’s and three hours for master’s programmes), Practical (Record 10, Coding 30, Output 10, Viva 20, total 70) or Project (Methodology 20, Analysis and Findings 20, Report 15, Viva 15, total 70).",
+        "Each booklet carries a matching code, which is also in the resit mark import template."
+      ]
+    },
+    {
+      "title": "Answer Key",
+      "description": "Downloads the answer key for the printed question paper. For a practical paper, each distinct question is listed once with its answer, as one PDF for the unit.",
+      "steps": [],
+      "validations": [
+        "The matching question paper must have been printed at least once."
+      ]
+    },
+    {
+      "title": "Attendance sheet and cover letter",
+      "description": "Downloads the attendance sheet or the cover letter for the course unit.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once.",
+        "The resit exam must have been scheduled for the unit. Otherwise the page says the resit exam is not yet scheduled."
+      ]
+    },
+    {
+      "title": "Consolidated mark sheet",
+      "description": "Downloads the consolidated mark sheet for the course unit. It lists students by matching code, without names.",
+      "steps": [],
+      "validations": [
+        "The booklets must have been printed at least once, and the resit exam must have been scheduled.",
+        "Students with no matching code are listed last, with a blank code."
+      ]
+    }
+  ],
+  "constraints": [
+    "Printing and deleting are blocked once the resit exam has started. The page shows a message and nothing is printed or deleted. Downloads of material already printed stay available.",
+    "If no exam date has been set, printing is not restricted by date.",
+    "Printing again and deleting always ask for confirmation first.",
+    "The answer key, attendance sheet, cover letter and consolidated mark sheet use whatever was last printed, so print the question paper or booklet first.",
+    "Each button is shown only to users with the matching permission.",
+    "Everything is downloaded as a PDF, apart from QP Print in MS Word, which is a Word file."
+  ]
+}

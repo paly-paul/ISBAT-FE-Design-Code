@@ -1,0 +1,76 @@
+{
+  "url": "/assessment/cw-rectify",
+  "purpose": [
+    "CW Rectification is where the Student Support Team corrects a student’s coursework (CW1 or CW2) after something has gone wrong: the wrong file was uploaded, the student wants to start over, or the student believes the mark is too low. It replaces three older pages (re-evaluate and re-open, delete, and recheck) with one screen.",
+    "The page works out the student’s current status and enables only the buttons that make sense, so a step can never be done out of order. The system records who made each change and when."
+  ],
+  "features": [
+    {
+      "title": "Find the coursework",
+      "description": "Pick the intake, course unit, coursework and student. The student’s name, registration number, submitted date, mark and status are then shown.",
+      "steps": [
+        "Choose the Intake.",
+        "Choose the Course Unit. It loads after the intake is chosen.",
+        "Choose the Coursework. It loads after the course unit is chosen.",
+        "Choose the Student. It loads after the coursework is chosen."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Status decides the buttons",
+      "description": "Only the actions allowed for the current status are enabled. Not Submitted: none, as the student can launch it from the Student Portal. Saved: Delete. Submitted: Reopen. Evaluated: Reevaluate and Recheck.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Reopen",
+      "description": "Turns a submitted coursework back into an editable one so the student can replace the file and submit again.",
+      "steps": [
+        "Review the student’s request, for example a wrong file uploaded.",
+        "Find the student and select the coursework.",
+        "Click Reopen."
+      ],
+      "validations": [
+        "Reopen only works on a coursework that is submitted and not yet evaluated.",
+        "An evaluated coursework must be reevaluated first to cancel the mark, and only then reopened."
+      ]
+    },
+    {
+      "title": "Reevaluate",
+      "description": "Cancels the existing mark so the lecturer marks the coursework again. Used when the student says the mark is lower than expected.",
+      "steps": [
+        "Optionally use Recheck first to see what was submitted and how it was marked.",
+        "Click Reevaluate."
+      ],
+      "validations": [
+        "Reevaluate only works on a coursework that has been evaluated.",
+        "The student’s answers are not changed."
+      ]
+    },
+    {
+      "title": "Delete",
+      "description": "Removes the student’s saved answers so the student can launch the coursework again from the Student Portal and start fresh.",
+      "steps": [
+        "Confirm the student has asked to start over.",
+        "Click Delete."
+      ],
+      "validations": [
+        "Delete only works on work that has not been submitted.",
+        "A submitted coursework cannot be deleted directly. It must be reopened first."
+      ]
+    },
+    {
+      "title": "Recheck",
+      "description": "Read-only view of each question in order: the question, the student’s written answer, the uploaded file, the mark given and the maximum mark, with the total at the end. Nothing is changed.",
+      "steps": [],
+      "validations": [
+        "Recheck only works on a coursework that has already been evaluated."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only the Student Support Team uses this page, and only after reviewing the student’s request, because these actions remove or reset a student’s work and marks.",
+    "The student’s status controls which actions are available. Actions cannot be done out of order.",
+    "Every change records who made it and when."
+  ]
+}

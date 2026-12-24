@@ -17,6 +17,7 @@ import {
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function TranscriptPrintPage() {
   const permissions = usePagePermissions()
@@ -115,7 +116,7 @@ export default function TranscriptPrintPage() {
           <h1 className="pg-title">Transcript Print</h1>
           <p className="pg-sub">Print student academic transcripts (Statement of Marks) with QR verification.</p>
         </div>
-        <div>
+        <div className="flex items-center gap-2 flex-wrap">
           {permissions.print && (
             <button
               className="btn btn-primary"
@@ -126,6 +127,7 @@ export default function TranscriptPrintPage() {
               Print All Eligible
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

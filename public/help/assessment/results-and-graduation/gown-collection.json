@@ -1,0 +1,44 @@
+{
+  "url": "/assessment/gown-collection",
+  "purpose": [
+    "Gown Collection is the graduation-day front-desk screen for recording when a confirmed graduate physically collects their academic gown.",
+    "Staff search for the student, check whether the gown has already been collected, and mark it as collected."
+  ],
+  "features": [
+    {
+      "title": "Search for a graduate",
+      "description": "Find a graduate by student number or name. Each match shows whether the gown has been collected.",
+      "steps": [
+        "Type the student number or name.",
+        "Pick the student from the results."
+      ],
+      "validations": [
+        "Only students on the confirmed graduation list appear. A student who has not yet been confirmed for graduation will not be found, even if the name or number matches."
+      ]
+    },
+    {
+      "title": "Already collected",
+      "description": "A student whose gown has already been collected is shown as read-only, with a message that the gown was already collected. The collect action is hidden.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Record a gown collection",
+      "description": "Marks the student’s gown as collected.",
+      "steps": [
+        "Select a student whose gown has not been collected.",
+        "Click Collect and confirm.",
+        "The row then shows as collected."
+      ],
+      "validations": [
+        "A gown can be marked collected only once for a student. A second attempt is refused."
+      ]
+    }
+  ],
+  "constraints": [
+    "Marking a gown as collected cannot be undone.",
+    "Only confirmed graduates can be searched here.",
+    "Searching and recording a collection have separate permissions.",
+    "The same hand-over pattern is used for the printed transcript certificate on the Transcript Collection page."
+  ]
+}

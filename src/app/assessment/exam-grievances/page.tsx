@@ -23,6 +23,7 @@ import {
   type GrievanceStatusOption,
 } from '@/hooks/student/useExamGrievances'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Exam Grievance Management (exam-grievance-management-page.md). The exam
 // office works through the exam grievances students raise from the portal:
@@ -228,6 +229,7 @@ export default function ExamGrievancesPage() {
             <div className="pg-title">Exam Grievance Management</div>
             <div className="pg-sub">Review exam grievances raised by students and respond to them</div>
           </div>
+          <PageHelpButton />
         </div>
 
         <div className="card" style={{ padding: 20 }}>

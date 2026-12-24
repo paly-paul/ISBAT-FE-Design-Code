@@ -1,0 +1,98 @@
+{
+  "url": "/assessment/reports/exam-schedule",
+  "purpose": [
+    "The Exam Schedule Report lists every scheduled assessment in one place: University Exams, Coursework, Tests, Mock Exams and the three resit types (Resit University Exam, Resit Class Test and Resit Coursework). For each schedule it shows when it happens, the programme, semester, unit and intake it belongs to, who scheduled it, and the state of the questions uploaded for that unit and intake.",
+    "The exam office uses it to check that everything is scheduled, published and has its question paper ready, and to download the list as Excel. The page first shows an on-screen preview with a summary and the rows. Export to Excel then produces the full file."
+  ],
+  "features": [
+    {
+      "title": "Choose the filters",
+      "description": "Narrows the report. Every filter is optional, and leaving them all empty reports on everything.",
+      "steps": [
+        "Choose one or more Intakes, Programmes and Semesters. The Semester list opens once a programme is chosen.",
+        "Choose one or more Course units.",
+        "Choose the Schedule type, Status, Mode and Theory / Practical, and a From and To date.",
+        "Choose Scheduling: Scheduled, Not scheduled or All. Scheduled is selected by default.",
+        "Click Process."
+      ],
+      "validations": [
+        "The From date cannot be after the To date.",
+        "No list can have more than 50 values.",
+        "The To date includes everything scheduled on that day.",
+        "The Course unit list does not need a programme. With no programme chosen, it lists all course units and loads as you type. This lets you choose units for Resit University Exam, which is stored by unit and intake, with no programme or semester.",
+        "Some filters hide whole types. A programme or semester filter hides Resit University Exam, Resit Class Test and Resit Coursework. A Theory / Practical filter hides every type except University Exam and Resit University Exam. A Status or Mode filter hides Mock Exams. Not scheduled hides Mock Exams and the three resit types. A hint under the filters says so, so a missing type is not mistaken for missing data."
+      ]
+    },
+    {
+      "title": "Preview",
+      "description": "Shows the total number of rows, a count for each schedule type, and the rows in a table. The filters fold away so the table has more room, and Show filters opens them again.",
+      "steps": [
+        "Click Process.",
+        "Read the totals at the top.",
+        "Scroll down. More rows load as you near the end of the loaded rows.",
+        "If a page fails to load, the rows already loaded stay and a Retry appears at the bottom."
+      ],
+      "validations": [
+        "Each row is one schedule. A unit with a theory and a practical University Exam appears as two rows.",
+        "By default only scheduled rows are listed. A schedule with no date is left out until Scheduling is set to Not scheduled or All. Only University Exam, Coursework and Test can have no date.",
+        "Not scheduled rows come last, with empty date and time cells, and the From and To dates are ignored for them. Many of them are old records created in bulk and never given a date, so narrow them with the Intake filter.",
+        "More rows load using the filters from the Process click, not any change made to the filters afterwards. Click Process again to apply a change.",
+        "If someone saves a schedule that falls in the filters while you scroll, a row can appear twice or be skipped. Click Process again for a fresh result.",
+        "If nothing matches, the page says no schedules match these filters and hides Export."
+      ]
+    },
+    {
+      "title": "Columns",
+      "description": "Each row shows the type, scheduling, date, day, start and end, intake, programme, semester, unit code and name, theory or practical, mode, maximum mark, status, who scheduled it and when, and the state of the questions.",
+      "steps": [],
+      "validations": [
+        "An empty cell shows as a dash. A schedule with no date shows a Not scheduled badge in the Scheduling column. That column appears only when the Scheduling filter is not Scheduled.",
+        "Mock Exams have no mode, status or maximum mark, so those cells are empty.",
+        "The date, start and end are shown as saved, with no time-zone change. The end time is a time of day only, so an end earlier than the start, such as 09:00 to 05:00, means the schedule ends the next day or later. The end date is not shown.",
+        "Scheduled by is the person who last saved the schedule, and Scheduled Date is when, shown in your time zone. The name can be empty when the person cannot be found."
+      ]
+    },
+    {
+      "title": "Question details",
+      "description": "Shows the number of questions, when they were last uploaded, who uploaded them, and whether they are verified.",
+      "steps": [],
+      "validations": [
+        "Questions belong to the unit and intake, not to one schedule. Two schedules of the same unit in the same intake show the same question details. For University Exams the count is split by theory and practical.",
+        "Verified shows Verified when every question is verified, Partially verified when some are, and Not verified when none are. It is empty when there are no questions."
+      ]
+    },
+    {
+      "title": "Resit Class Test and Resit Coursework readiness",
+      "description": "Shows, for each unit, whether every applicant can start on test day. These two types are one schedule for the whole resit round, shown once for each unit that has fee-paid resit applicants.",
+      "steps": [],
+      "validations": [
+        "Each unit row shows Applicants, Required, Available and Ready. These columns are empty on other types.",
+        "Required is what the exam rule asks for. A class test uses Sections A, B and C, and a coursework uses Section A.",
+        "Available is how many approved questions the unit has for those sections. A section never counts more than it needs.",
+        "Ready is a green Ready, or a red Not ready when any section is short, with a count such as 6 of 10. For example, if the rule needs 10 questions in Section A and 5 in Section B, and the unit has 40 in A and none in B, the row shows 10 of 15 and Not ready. Use it to chase the missing questions before the test.",
+        "The programme and semester cells are empty on these rows. All rows share the same date and time.",
+        "A unit filter keeps only the chosen units. If nobody has applied, the schedule shows as one row with 0 applicants and no unit."
+      ]
+    },
+    {
+      "title": "Export to Excel",
+      "description": "Produces the full file with the same rows and filters as the preview. It is built in the background, so you can keep working.",
+      "steps": [
+        "Click Export to Excel once a preview has loaded.",
+        "A message says it has been queued. The download icon shows progress.",
+        "When it is ready, open the Downloads list from the icon and download the file."
+      ],
+      "validations": [
+        "The export uses the filters from the last Process click.",
+        "Clicking Export twice while it is running gives the same job, so no duplicate is made.",
+        "The file has three sheets, in order: Report Info, Summary and Schedule Details. It shows the data at the moment it was generated.",
+        "Exported files are kept for 30 days and can be seen only by the person who requested them."
+      ]
+    }
+  ],
+  "constraints": [
+    "The report only reads schedules. They are created and changed on the Assessment Scheduler and Resit Scheduling pages.",
+    "Viewing and exporting have separate permissions.",
+    "The Downloads list works the same way as on the Discount Report."
+  ]
+}

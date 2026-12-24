@@ -19,6 +19,7 @@ import {
   useGrantExtraTime,
   type AttemptCategory,
 } from '@/hooks/assessment/useExamCancel'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Exam Cancel & Extra Time (exam-cancel/*.md) — port of legacy
 // frmTrnStudentExamCancel ("Class Test Cancelation & Extra Time Management").
@@ -166,9 +167,12 @@ export default function ExamCancelPage() {
             <div className="pg-title">Exam Cancel &amp; Extra Time</div>
             <div className="pg-sub">Cancel a student&apos;s Class Test attempt so they can sit it again, or give extra time on the Class Test</div>
           </div>
-          {studentGuid && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {studentGuid && (
             <button className="btn btn-neu" onClick={clearAll} disabled={busy}><i className="lni lni-reload"></i> Clear</button>
-          )}
+            )}
+            <PageHelpButton />
+          </div>
         </div>
 
         {/* 1 · Student */}

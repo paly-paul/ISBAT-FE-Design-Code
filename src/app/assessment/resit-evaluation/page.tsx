@@ -24,6 +24,7 @@ import type {
   ResitEvaluationStudents,
   ResitEvaluationUnit,
 } from '@/lib/api/assessment/resitEvaluation'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Resit IA Evaluation (resit-ia-evaluation/resit-ia-evaluation-page.md).
 // Two screens: a dashboard of the lecturer's units (Pending / Evaluated
@@ -746,7 +747,10 @@ export default function ResitEvaluationPage() {
             <div className="pg-title">Resit IA Evaluation</div>
             <div className="pg-sub">Mark submitted resit coursework (Course Work 1) for your units</div>
           </div>
-          {filters}
+          <div className="flex items-center gap-2 flex-wrap">
+            {filters}
+            <PageHelpButton />
+          </div>
         </div>
         {screen === 'dashboard' ? renderDashboard() : renderEvaluate()}
       </div>

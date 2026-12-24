@@ -1,0 +1,75 @@
+{
+  "url": "/assessment/resit-mark-update",
+  "purpose": [
+    "Resit Mark Update is where the exam office copies resit marks into the students’ exam results. After a resit coursework is evaluated or a resit university exam is marked, the new mark is pushed into the exam result, but only if it is higher than the student’s current mark. The student always keeps the best result.",
+    "Each row is one student and one course unit, with two parts: IA (coursework) and UE (university exam). Each part is pushed as soon as its own resit mark exists, and the other part can follow later."
+  ],
+  "features": [
+    {
+      "title": "Choose the session and resit",
+      "description": "Pick the academic session and the resit to see its marks.",
+      "steps": [
+        "Choose the Academic Session. The current session is selected by default.",
+        "Choose the Resit. The active resit of that session is selected by default, otherwise the first one."
+      ],
+      "validations": [
+        "Changing the academic session reloads the resits for that session and then the list.",
+        "If the session has no resit, the page says no resit was found for this academic session."
+      ]
+    },
+    {
+      "title": "Ready, Pending and Pushed tabs",
+      "description": "Three tabs group the students by where their marks are. Each tab shows how many students it has, whichever tab is open.",
+      "steps": [
+        "Open the Ready tab to see students with a resit mark that can be pushed. This is the tab shown first.",
+        "Open the Pending tab to see students still waiting for a resit mark.",
+        "Open the Pushed tab to see students whose applied parts are all pushed.",
+        "Type in the search box to find a student or unit, up to 100 characters."
+      ],
+      "validations": [
+        "Only resit applications with CW or UE ticked are listed.",
+        "Applications of inactive students are hidden.",
+        "Pending means the coursework has not been evaluated, or the exam has not been marked, yet.",
+        "If a tab is empty, the page says so: nothing to push, no students waiting for resit marks, or no marks pushed yet."
+      ]
+    },
+    {
+      "title": "Marks and status of each part",
+      "description": "For the IA and the UE of each row, the page shows the current mark, the new resit mark and a status.",
+      "steps": [],
+      "validations": [
+        "Not applied: the student did not apply for that part.",
+        "Pending: waiting for the resit mark. A part is never recorded as low just because the mark is missing.",
+        "Ready: shows the current mark, the new mark and the maximum. A small hint says lower when the new mark is not higher, because the push will keep the current mark.",
+        "Updated: the new mark was higher and has been copied into the exam result.",
+        "Not updated – lower mark: the new mark was not higher, so the current mark was kept.",
+        "The new IA is the resit coursework mark scaled to the exam result’s IA maximum. The new UE is the resit exam total scaled to the UE maximum. For a combined unit, the theory and practical halves are added, and a half the student did not resit counts as 0. For a project unit, IA is the review mark times 2, and UE is record, viva, methodology and analysis.",
+        "A row with a warning, such as no exam result or no maximum, cannot be pushed. The warning is shown under the student and Push is disabled."
+      ]
+    },
+    {
+      "title": "Push a student’s marks",
+      "description": "Copies the ready resit marks into the student’s exam result.",
+      "steps": [
+        "On the Ready tab, click Push on the student’s row.",
+        "Read the confirmation. It shows each part: the mark that will be updated, the part that will keep its current mark, and the part that stays pending.",
+        "Click Push marks.",
+        "Read the message, for example that IA was updated to 30 and UE is still pending."
+      ],
+      "validations": [
+        "A part is pushed only if its resit mark exists. Otherwise it stays pending.",
+        "The exam result is changed only when the new mark is higher. An equal or lower mark is recorded as Not updated and the current mark is kept.",
+        "Pushing changes the student’s IA and UE totals straight away. This feeds the pass percentage, resit eligibility and unit results elsewhere.",
+        "After a push, the student leaves the Ready tab. The student moves to Pushed, or to Pending if a part is still waiting.",
+        "If the exam result was removed, or the application no longer exists, the page shows the message and reloads the list.",
+        "Every push is recorded in the activity log with the old and new marks."
+      ]
+    }
+  ],
+  "constraints": [
+    "Marks are entered on the Resit IA Evaluation and Resit UE Mark Import pages. This page only copies them into the exam results.",
+    "A student always keeps the best of the current and the resit mark. A lower resit mark never replaces it.",
+    "If student details cannot be loaded, the page shows a message with a Retry button and keeps the earlier rows.",
+    "Viewing and pushing have separate permissions."
+  ]
+}

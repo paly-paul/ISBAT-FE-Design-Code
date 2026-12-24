@@ -1,0 +1,97 @@
+{
+  "url": "/assessment/resit-apply",
+  "purpose": [
+    "Resit Apply lets the exam and academic office staff apply for a resit on behalf of a student, and view, edit or delete the student’s existing resit applications.",
+    "A student can resit a unit they failed, meaning the internal assessment (IA) or the university exam (UE) is below 50%. Each unit can be applied for once per resit. Staff work under the active resit of the current intake and, unlike students on the portal, are not limited by the resit’s start and end dates."
+  ],
+  "features": [
+    {
+      "title": "Student list",
+      "description": "Lists the students who currently have something to resit, 10 to a page, with student number, name, programme, batch and semester.",
+      "steps": [
+        "Open the page to see the list.",
+        "To find a student, type the student number, registration number or part of the name and click Search. Click Clear to start again.",
+        "Click View on a student to open their resit form."
+      ],
+      "validations": [
+        "A student appears only if they are active and have at least one unit whose latest published result is a fail and which is not yet applied for under the active resit.",
+        "A fail means the IA or the UE is below 50% of its maximum, or the mark is missing. If a unit was failed and later passed, it does not appear.",
+        "If the list is empty, the page says no students have pending resit units. This also happens when no resit is active for the current intake, or when everyone has already applied."
+      ]
+    },
+    {
+      "title": "Apply for a resit",
+      "description": "Applies for a resit unit on the student’s behalf.",
+      "steps": [
+        "Open the student with View. Their details are shown at the top.",
+        "Choose the Course Unit. Only units the student can still apply for are listed.",
+        "Tick IA, UE or both. For a unit with separate theory and practical exams, also choose Theory or Practical.",
+        "Click Apply."
+      ],
+      "validations": [
+        "Apply is available only when a unit is chosen and at least one of IA or UE is ticked.",
+        "If the student passed the IA, IA is unticked and disabled, so only the UE can be resat. In the same way, if they passed the UE, UE is disabled.",
+        "If the unit has no published result yet, both IA and UE can be ticked.",
+        "The Theory or Practical choice is shown only for a unit that has separate theory and practical exams. Theory is selected by default.",
+        "Choosing Practical unticks and disables IA, because a practical resit is UE only.",
+        "Each unit can be applied for once per resit. After applying, the unit leaves the list. A Theory and a Practical resit of the same unit are not two applications. Saving the other type updates the existing one.",
+        "If no resit is active for the current intake, or no current intake is set, the form is disabled and the page says so.",
+        "If the student’s results changed and the unit is no longer eligible, the page says so and the list of units is reloaded.",
+        "When no units are left to apply for, the page says so. Existing applications can still be edited or deleted."
+      ]
+    },
+    {
+      "title": "Applied units",
+      "description": "Lists the student’s resit applications with the unit code and name, type, IA, UE, status and payment.",
+      "steps": [],
+      "validations": [
+        "Status is shown as Pending when the application has been made.",
+        "Payment shows Paid or Not Paid. It is set by the fee payment process, never on this page: recording a resit fee payment on the finance Other Payment screen marks all of the student’s unpaid applications under the active resit as paid.",
+        "The type is the unit’s category, such as Core, Elective, Specialization, Professional or Requisite.",
+        "No fee amount is shown on this page."
+      ]
+    },
+    {
+      "title": "Edit an application",
+      "description": "Changes the IA, UE or Theory and Practical choice of an application.",
+      "steps": [
+        "Click Edit on the application.",
+        "Change the ticks or the Theory or Practical choice.",
+        "Click Update. Click Cancel to leave without saving."
+      ],
+      "validations": [
+        "The course unit is locked, because changing it would create a new application. To apply for another unit, apply separately.",
+        "The same rules as applying apply: a passed IA or UE stays disabled, and Practical is UE only.",
+        "If both IA and UE are already passed, there is nothing left to resit and Update is disabled.",
+        "Status and payment stay as they were.",
+        "Editing a paid application can change what the student has paid for, so Edit is best disabled for paid applications unless the business decides otherwise.",
+        "If the application was deleted in the meantime, the page says it was not found and reloads the list."
+      ]
+    },
+    {
+      "title": "Delete an application",
+      "description": "Removes a resit application so that the unit can be applied for again.",
+      "steps": [
+        "Click Delete on the application.",
+        "Confirm when asked to delete the resit application for the unit."
+      ],
+      "validations": [
+        "A paid application cannot be deleted. Delete is disabled and the page explains why.",
+        "If the application was already deleted, or was paid by someone else in the meantime, the page says so and reloads the list.",
+        "After a delete, the unit becomes available again in the list of units."
+      ]
+    },
+    {
+      "title": "Back to the list",
+      "description": "Returns to the student list and reloads it. A student who has now applied for every failed unit drops out, and a student whose application was deleted may appear again.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Staff always work on the active resit of the current intake. There is no resit or intake to choose.",
+    "Nothing on this page is blocked by the resit’s start and end dates. It stops working only when no resit is active for the current intake.",
+    "The page does not re-check the tick rules for the same unit, so the disabled boxes are the only guard. A practical resit for a unit that is not a theory and practical unit is saved as Theory.",
+    "The student’s own Resit Application on the portal is the same process, but is limited by the resit dates and shows the fee."
+  ]
+}
