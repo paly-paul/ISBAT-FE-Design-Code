@@ -8,6 +8,7 @@ The ISMIS docs are now shown inside the ERP, in the "How this page works" panel 
 | Admission | 3 | [admission.md](admission.md) |
 | Finance | 2 | [finance.md](finance.md) |
 | Student | 11 | [student.md](student.md) |
+| Assessment | 36 | [assessment.md](assessment.md) |
 
 ## How to use these files
 
@@ -22,4 +23,4 @@ The ISMIS docs are now shown inside the ERP, in the "How this page works" panel 
 
 ## What was checked
 
-The 47 pages that have the help panel so far were checked: Academic, Admission, Finance and Student. Button names were compared on every page, and the main fields and steps on the pages that looked doubtful. Rules enforced only by the backend were not checked, so smaller differences may remain. Assessment, Configuration and Analytics have not been checked yet.
+The 47 pages that have the help panel so far were checked: Academic, Admission, Finance and Student. Button names were compared on every page, and the main fields and steps on the pages that looked doubtful. Rules enforced only by the backend were not checked, so smaller differences may remain. Configuration and Analytics have not been checked yet.
