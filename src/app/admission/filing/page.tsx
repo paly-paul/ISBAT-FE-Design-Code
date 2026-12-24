@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
@@ -1422,7 +1423,10 @@ export default function FilingPage() {
           <h1 className="text-xl font-bold text-g900">Stage 2 &middot; Application Filing</h1>
           <p className="text-sm text-g500 mt-1">Counsellor enters applicant details, qualifications, family info and uploads documents.</p>
         </div>
-        {canOpenPayment && <button className="btn" onClick={() => guard.confirmThen(() => router.push('/admission/payment'))}><i className="lni lni-arrow-left" /> Stage 1</button>}
+        <div className="flex items-center gap-[10px] flex-wrap">
+          <PageHelpButton />
+          {canOpenPayment && <button className="btn" onClick={() => guard.confirmThen(() => router.push('/admission/payment'))}><i className="lni lni-arrow-left" /> Stage 1</button>}
+        </div>
       </div>
 
       <div className="pipeline">

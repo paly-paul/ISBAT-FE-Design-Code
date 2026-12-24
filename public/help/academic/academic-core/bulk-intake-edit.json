@@ -1,0 +1,54 @@
+{
+  "url": "/academic/bulk-intake-edit",
+  "purpose": [
+    "Bulk Intake Edit lets the academic office change calendar dates for several semesters at once, instead of opening each intake one by one.",
+    "It works on the current admission intake and the earlier intakes its calendar was copied to. For example, when the resit window moves for everyone, the new dates can be applied to all affected semesters in one save."
+  ],
+  "features": [
+    {
+      "title": "Semester list",
+      "description": "Shows every semester linked to the current admission intake, with its intake, description and semester start and end dates.",
+      "steps": [
+        "Open Bulk Intake Edit. The semesters of the current admission intake load automatically."
+      ],
+      "validations": [
+        "A current admission intake must be set in Intake Master, otherwise there is nothing to show.",
+        "The current admission intake must have an academic calendar."
+      ]
+    },
+    {
+      "title": "Select semesters",
+      "description": "Tick the semesters to change, or use select all to tick every row.",
+      "steps": [
+        "Tick the checkbox on each semester to change.",
+        "Or tick the box in the table header to select every semester."
+      ],
+      "validations": [
+        "At least one semester must be selected before saving."
+      ]
+    },
+    {
+      "title": "Apply the same dates to all selected semesters",
+      "description": "Fill in the calendar dates once and they are applied to every selected semester.",
+      "steps": [
+        "Select the semesters to change.",
+        "Fill in the dates in the edit form: semester and term dates, admission, re-entry, resit, final exam, lump sum and clearance dates.",
+        "Save. The list refreshes with the new dates."
+      ],
+      "validations": [
+        "Semester start and end dates and both term dates are required, because the same dates are applied to every selected semester.",
+        "Each term must end on or after the day it starts, and term 2 must start after term 1 ends.",
+        "The admission dates must run in order: start, late fee, end.",
+        "Re-entry, resit and final exam end dates cannot be earlier than their start dates, and the re-entry late fee date cannot be before the re-entry start.",
+        "If one of the selected semesters was changed or removed by someone else in the meantime, nothing is saved. Reload the list and select again."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only dates can be changed here. Semester numbers, intakes and descriptions stay as they are.",
+    "The same values go to every selected semester. To give semesters different dates, save them in separate rounds.",
+    "Semesters that are not selected are not changed.",
+    "The save is all or nothing: if any selected semester fails a check, none of them are updated.",
+    "New intakes are not created here; that is done in Intake Master."
+  ]
+}

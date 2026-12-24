@@ -1,0 +1,55 @@
+{
+  "url": "/admission/registration",
+  "purpose": [
+    "The Registrar’s Desk is the last stage of admission: vetted applicants of the current admission intake are registered as students.",
+    "Registering gives the applicant a registration number and a student number, creates their student record, and sends them a link to activate their student portal account."
+  ],
+  "features": [
+    {
+      "title": "Registration totals",
+      "description": "Cards for Ready to Register (registration fee paid), Awaiting Reg. Payment (fee outstanding) and Registered This Intake.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Applicants to register",
+      "description": "The applications of the current admission intake, with their reference, name, programme and whether the registration fee is paid. Only applications approved at the Vetting Desk can be registered.",
+      "steps": [
+        "The intake the desk is working on is shown at the top. Only the current admission intake is listed.",
+        "Search by student name, or type an application reference number.",
+        "Click Register, or the student’s name, to open the registration."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Complete registration",
+      "description": "Check the application and the payment on record, then register the student.",
+      "steps": [
+        "The top of the form shows three checks: whether the registration fee is confirmed, the provisional letter was issued and the documents were verified.",
+        "The left side shows the application. The right side shows the registration and admission fees due against the payment recorded in Payment Console.",
+        "Choose the registration type: Regular, Lateral Entry, Credit Exemption or Existing Students.",
+        "Click Complete Registration & Onboard Student."
+      ],
+      "validations": [
+        "Registering needs the register permission.",
+        "The registration type is required.",
+        "Only vetted applications of the current admission intake can be registered.",
+        "Regular students must be in Year One Semester One, Lateral Entry students in Year One Semester Two, and Credit Exemption students in Semester 3.",
+        "The admission fee and the registration fee must be paid in Payment Console first. For Existing Students, the re-registration fee must be paid instead.",
+        "Applicants with a fee exemption can be registered without these fees."
+      ]
+    },
+    {
+      "title": "Student onboarded",
+      "description": "After registering, a message shows the new student number and how the student will get into their portal.",
+      "steps": [
+        "If the student has an email, ISMIS emails them a link to set their own password. The link is valid for 7 days.",
+        "If there is no email, no activation email is sent."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Applicants reach the Registrar’s Desk when they are approved at the Vetting Desk."
+  ]
+}

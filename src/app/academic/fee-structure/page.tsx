@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { FeeStructureModal } from '@/components/modals/academic/FeeStructureModal'
 import { ViewFeeStructureModal } from '@/components/modals/academic/ViewFeeStructureModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -208,7 +209,8 @@ export default function Page() {
             <div className="pg-title">Programme Fee Structure</div>
             <div className="pg-sub">Define and manage fee structures per programme · Set fee items, priorities and base currency</div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {/* Commented out per request — never wired to a real endpoint,
                 only fired a fake success toast. Kept here in case cloning
                 gets a real backend implementation later.

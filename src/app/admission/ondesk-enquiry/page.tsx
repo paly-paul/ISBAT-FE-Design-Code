@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SearchSelect } from '@/components/SearchSelect'
+import { PageHelpButton } from '@/components/HelpPanel'
 import DatePicker from '@/components/DatePicker'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
@@ -310,7 +311,9 @@ export default function OnDeskEnquiryPage() {
         <div>
           <h1 className="text-xl font-semibold text-g900">On-Desk Enquiry Form</h1>
           <p className="text-sm text-g500 mt-0.5">Information Desk — captured by staff during walk-in / phone conversation</p>
-        </div>      </div>
+        </div>
+        <PageHelpButton />
+      </div>
 
       <div className="card w-full">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

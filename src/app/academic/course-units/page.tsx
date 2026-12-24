@@ -10,6 +10,7 @@ import { CourseUnitFormModal } from '@/components/modals/academic/CourseUnitForm
 import { ViewCourseUnitModal } from '@/components/modals/academic/ViewCourseUnitModal'
 import { ElectiveSelectModal } from '@/components/modals/academic/ElectiveSelectModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -192,7 +193,8 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Course Units Master (Curriculum)</div><div className="pg-sub">Define subjects per semester · Set Unit Type and Category · Attach approved syllabus · Configure assessment components</div></div>
-          <div className="flex items-center gap-3 ml-auto mt-2 sm:mt-0">
+          <div className="flex items-center gap-3 flex-wrap ml-auto mt-2 sm:mt-0">
+            <PageHelpButton />
             <TableSearch
               className="w-56"
               placeholder="Search by code or name…"

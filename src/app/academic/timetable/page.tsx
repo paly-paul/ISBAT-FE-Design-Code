@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -245,7 +246,8 @@ export default function SchedulePage() {
             <div className="pg-title">Schedule Timetable</div>
             <div className="pg-sub">Set the context in the left panel, then click any open slot on the calendar to schedule</div>
           </div>
-          <div className="flex gap-2 tt-no-print">
+          <div className="flex items-center gap-[10px] flex-wrap tt-no-print">
+            <PageHelpButton />
             {/* Hidden until their APIs exist (unscheduled lecturers, bulk import).
             <button type="button" className="btn btn-neu btn-sm" disabled title="Not available yet — needs an unscheduled-lecturers API"><i className="lni lni-warning"></i> Unscheduled</button>
             <button type="button" className="btn btn-neu btn-sm" disabled title="Not available yet — needs a bulk import API"><i className="lni lni-upload"></i> Bulk Import</button>

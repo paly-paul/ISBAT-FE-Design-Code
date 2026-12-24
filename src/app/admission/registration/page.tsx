@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
@@ -167,6 +168,7 @@ export default function RegistrationPage() {
           <h1 className="text-xl font-semibold text-g900">Registrar&rsquo;s Desk &mdash; Stage 4&ndash;5</h1>
           <p className="text-sm text-g500 mt-0.5">Registration payment verification &amp; final student registration</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="pipeline mb-6">

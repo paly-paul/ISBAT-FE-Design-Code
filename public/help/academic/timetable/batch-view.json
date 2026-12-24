@@ -1,0 +1,63 @@
+{
+  "url": "/academic/timetable-batch",
+  "purpose": [
+    "Batch-wise Timetable View shows the weekly class timetable of one batch, the cohort of students who study together, for a session and term. It is used to check the class distribution of a cohort and to spot gaps and overlaps in its week.",
+    "It is a read-only view of what has been scheduled under Schedule Timetable. The timetable can be downloaded as a PDF to share with the cohort."
+  ],
+  "features": [
+    {
+      "title": "Generate a batch timetable",
+      "description": "Choose the session, term and batch, then build the weekly schedule.",
+      "steps": [
+        "Choose the session. The current session is chosen for you.",
+        "Choose the term.",
+        "Choose the batch. You can search the list by batch code.",
+        "A programme head can switch on My Batches to list only the batches they head.",
+        "Click Generate."
+      ],
+      "validations": [
+        "Session and batch are required before Generate can be used."
+      ]
+    },
+    {
+      "title": "Weekly schedule across all shifts",
+      "description": "One grid with the days down the side and every shift’s time slots across the top.",
+      "steps": [
+        "Read the days from Monday to Saturday down the left, and the slots across the top. Each slot is labelled with its shift (Day, Evening or Weekend) and its time.",
+        "A booked cell shows the course unit code and name, the lecturer and the room.",
+        "A dash means the batch has no class in that slot.",
+        "Scroll across to see the later slots, as the weekend shift has many."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Batch summary",
+      "description": "The heading tells you which batch you are looking at and how big it is.",
+      "steps": [
+        "After Generate, the heading shows the batch, session and term, and the number of students enrolled in the batch.",
+        "Tags at the right show the shifts the batch has classes in, for example Day Shift and Weekend Shift."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Export PDF and Excel",
+      "description": "Download the batch timetable as a PDF or an Excel sheet.",
+      "steps": [
+        "Generate the timetable first. The export buttons are switched off until a timetable is shown.",
+        "Click Export PDF for a ready-to-print weekly grid on a page headed with the ISBAT logo, the batch, session, term and number of students.",
+        "Click Export Excel for a sheet with one row per class: day, time, course unit, lecturer, room and head count.",
+        "The file is named after the batch, session and term, with the date it was downloaded."
+      ],
+      "validations": [
+        "Only term 1 or term 2 can be exported.",
+        "If the batch has no classes in the chosen session and term, no file is made and a message says so."
+      ]
+    }
+  ],
+  "constraints": [
+    "The view only shows sessions already saved in Schedule Timetable. To change a session, use Schedule Timetable.",
+    "A batch cannot be booked into two classes in the same slot on the same day, except for specialization units, where a batch splits into several groups.",
+    "Downloading needs the same permission as viewing the timetable.",
+    "My Batches lists only the batches where the signed-in user is the programme head."
+  ]
+}

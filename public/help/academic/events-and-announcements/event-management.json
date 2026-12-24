@@ -1,0 +1,47 @@
+{
+  "url": "/student/event-management",
+  "purpose": [
+    "Event Management is where staff create and maintain events that are displayed to all users in the Student Portal.",
+    "Events are global — they are not scoped to a specific student, intake or programme."
+  ],
+  "features": [
+    {
+      "title": "Event list",
+      "description": "Shows all active events. Staff can search by subject or filter by event date.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Create event",
+      "description": "Add a new event with a subject, body and date.",
+      "steps": [
+        "Click New Event.",
+        "Enter the subject.",
+        "Enter the event body.",
+        "Select the event date.",
+        "Save."
+      ],
+      "validations": [
+        "Subject is required and must be 100 characters or fewer.",
+        "Event body is required and must be 5000 characters or fewer.",
+        "Event date is required."
+      ]
+    },
+    {
+      "title": "Edit event",
+      "description": "Update an existing event's subject, body or date. The same validation rules apply as for creating an event.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Delete event",
+      "description": "Soft-delete an event. Deleted events are removed from the list and no longer shown in the Student Portal.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Events are global and visible to all users in the Student Portal regardless of programme, intake or campus.",
+    "Deleted events are soft-deleted and not physically removed from the database."
+  ]
+}

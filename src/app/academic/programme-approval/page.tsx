@@ -8,6 +8,7 @@ import { TableSearch } from '@/components/TableSearch'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { ViewProgrammeModal } from '@/components/modals/academic/ViewProgrammeModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { EmptyState } from '@/components/EmptyState'
@@ -172,6 +173,7 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Programme Approval</div><div className="pg-sub">Approve or delete pending programmes</div></div>
+          <PageHelpButton />
         </div>
 
         <Breadcrumb items={[

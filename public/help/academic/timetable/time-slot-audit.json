@@ -1,0 +1,80 @@
+{
+  "url": "/academic/timetable-slot-audit",
+  "purpose": [
+    "Time Slot-wise Audit shows how every room on campus is used at one chosen hour: which classes are in which room, how many students are in each, and whether the room is big enough.",
+    "It is used to find rooms that are overfull so those classes can be moved, and rooms that are free so they can be allocated. It is a read-only view of what has been scheduled under Schedule Timetable."
+  ],
+  "features": [
+    {
+      "title": "Search a time slot",
+      "description": "Pick the hour to audit, then search.",
+      "steps": [
+        "Choose the session. The current session is chosen for you.",
+        "Choose the batch time (the shift): Day, Evening, Distance or Weekend.",
+        "Choose the day. The days offered follow the shift, for example Monday to Friday for Day.",
+        "Choose the time slot. The slots offered follow the shift, for example four slots for Day.",
+        "Choose the term, then click Search.",
+        "Click Cancel to clear the choices and start again."
+      ],
+      "validations": [
+        "Session, batch time, day and time slot are all required before Search can be used.",
+        "The day and time slot cannot be chosen until the batch time is chosen."
+      ]
+    },
+    {
+      "title": "Room usage summary",
+      "description": "Four figures that sum up the chosen hour.",
+      "steps": [
+        "Rooms In Use is the number of rooms with a class at that hour, out of all the rooms on record.",
+        "Near Capacity is the number of rooms that are 80% full or more but still fit their students.",
+        "Over Capacity is the number of rooms with more students than seats. These classes need reassigning to another room.",
+        "Available Rooms is the number of rooms with no class at that hour, ready to be allocated."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Room facility audit",
+      "description": "The list of every class in a room at the chosen hour.",
+      "steps": [
+        "After Search, the heading shows the day, slot and shift being audited.",
+        "Each row shows the lecturer, the course unit, the batch, the room, the head count and the utilisation.",
+        "Utilisation is a bar with the students over the room capacity, for example 74/50, in a colour that matches the status.",
+        "When classes share a room at the same hour, their course units are joined with a slash and their batches with a plus sign, and the head count is the total.",
+        "Type in the search box to find a row by room, faculty or batch."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Status of a room",
+      "description": "Each row is marked so problem rooms stand out.",
+      "steps": [
+        "Over Cap: the students are more than the room holds.",
+        "Near Cap: the students fit, but the room is at least 80% full.",
+        "OK: the room has plenty of space.",
+        "No capacity recorded: the room has no capacity set, so it cannot be checked. Set its capacity under Room Management."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Export PDF and Excel",
+      "description": "Download the classes of the chosen hour as a PDF or an Excel sheet.",
+      "steps": [
+        "Search a time slot first. The export buttons are switched off until a result is shown.",
+        "Click Export PDF for a printable list headed with the ISBAT logo, the shift, day, slot, session and term.",
+        "Click Export Excel for the same list as a sheet.",
+        "Each row shows the batch with its course unit, the lecturer, the room and the head count, in room order.",
+        "The file is named after the slot and day, with the session, term and the date it was downloaded."
+      ],
+      "validations": [
+        "Only term 1 or term 2 can be exported.",
+        "The export lists every class in the slot, whatever is typed in the search box.",
+        "If there are no classes at that hour, no file is made and a message says so."
+      ]
+    }
+  ],
+  "constraints": [
+    "The audit only shows sessions already saved in Schedule Timetable. To move a class to another room, edit it in Schedule Timetable.",
+    "Rooms with no capacity recorded are counted as in use, but are left out of the Near Capacity and Over Capacity figures.",
+    "Each slot is audited on its own, so the same room can be fine in one slot and overfull in the next."
+  ]
+}

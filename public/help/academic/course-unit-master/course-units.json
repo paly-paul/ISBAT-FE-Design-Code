@@ -1,0 +1,121 @@
+{
+  "url": "/academic/course-units",
+  "purpose": [
+    "Course Units Master is the catalogue of every course unit the university teaches. For each unit it keeps the code and name, the credits, the number of chapters, the assessment components that apply (Course Work and Class Test), the marks and final weight of each component, the approved syllabus and the chapter and topic outline.",
+    "Programmes, timetables, assessments and attendance all pick their course units from this list, so the academic office keeps it accurate. Assigning a unit to a programme is done elsewhere, under Programme Master."
+  ],
+  "features": [
+    {
+      "title": "Course unit list and search",
+      "description": "All course units in one list, in code order, with search and filters.",
+      "steps": [
+        "Type in the search box to find a unit by its code or name.",
+        "Choose a programme from the All Programmes list to see only the units assigned to that programme.",
+        "Use the filter icon on the MID, CW or CA column to show only the units where it is Yes or No.",
+        "The list shows the code, unit name, credits, chapters, MID, CW and CA, and whether the syllabus is attached or Missing. The total number of units and the page are shown at the bottom, with Previous, Next and Go to to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add course unit",
+      "description": "Add a new course unit in two steps: Unit Details, then Course Outline.",
+      "steps": [
+        "Click Add Course Unit.",
+        "In Unit Details, enter the unit code, unit name and credits. Optionally enter the number of chapters and choose a repetition tag.",
+        "Under Include In, tick Course Work and Class Test (CBT) as they apply.",
+        "In Assessment Weightage, set the marks each component is assessed out of and the final weight it carries: Coursework, Class Test and University Exam. The bar shows the total out of 100.",
+        "Optionally attach the approved syllabus. It can also be added later.",
+        "Click Save & Continue. The unit is saved and the Course Outline step opens."
+      ],
+      "validations": [
+        "Unit code, unit name and credits are required. The code can be up to 20 characters and the name up to 100.",
+        "Credits must be more than zero.",
+        "The number of chapters, if entered, must be between 1 and 100.",
+        "Weights, if entered, cannot be negative.",
+        "The code must be unique. A code already used by another course unit is refused, whatever the capital letters.",
+        "A name already used by another unit only gives a warning while you type. You can still save, but a different name is better.",
+        "The syllabus must be a non-empty file no larger than 5 MB."
+      ]
+    },
+    {
+      "title": "Code and name check",
+      "description": "While you type, the page tells you whether the code or name is already taken.",
+      "steps": [
+        "Enter the unit code or unit name.",
+        "If the code is taken, a message asks for a different one. If the name is taken, a message suggests changing it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Assessment components",
+      "description": "Choose which of Course Work and Class Test apply to the unit.",
+      "steps": [],
+      "validations": [
+        "Class Test (CBT) stays ticked while Course Work is ticked. Untick Course Work first to untick Class Test.",
+        "Course Work cannot be unticked once coursework has been scheduled for the unit.",
+        "Class Test cannot be unticked once a class test has been scheduled for the unit.",
+        "If ISMIS cannot check whether either is scheduled, the change is refused and can be tried again later."
+      ]
+    },
+    {
+      "title": "Course outline",
+      "description": "The chapters of a unit and the topics taught in each chapter. It is the second step of Add and Edit.",
+      "steps": [
+        "After Save & Continue, add a chapter with its number and name.",
+        "Under each chapter add its topics, with the topic details, the study sequence and who teaches it.",
+        "Save the outline. Chapters and topics left out of what you save are removed."
+      ],
+      "validations": [
+        "Chapter numbers must be more than zero, cannot repeat, and cannot be higher than the number of chapters set on the unit.",
+        "A unit can have at most 100 chapters, and a chapter at most 200 topics.",
+        "Each chapter needs a name of up to 200 characters, and each topic needs details of up to 2,000 characters and a teacher.",
+        "Study sequence numbers run on across the chapters in order, for example 1, 2, 3 in chapter 1 and 4, 5, 6 in chapter 2, with no gaps or repeats."
+      ]
+    },
+    {
+      "title": "View course unit",
+      "description": "See everything about a unit in one window without changing it.",
+      "steps": [
+        "Click the three dots on the row and choose View.",
+        "Overview shows the code, name, credits, number of chapters, repetition tag, approval, the assessment components and the final weighting.",
+        "Course Outline shows the chapters and topics, and Syllabus shows the attached document. Each says so when nothing has been added.",
+        "Click Edit Details to change the unit, or Close to leave."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit course unit",
+      "description": "Change any detail of a course unit, or replace its syllabus.",
+      "steps": [
+        "Click the three dots on the row and choose Edit, or click Edit Details while viewing the unit.",
+        "Change the details.",
+        "To replace the syllabus, attach a new file. Without a new file, the existing syllabus stays.",
+        "Click Save & Continue, then update the outline if needed."
+      ],
+      "validations": [
+        "The rules for adding a unit apply again. The code cannot be changed to one already used by another unit.",
+        "Course Work and Class Test cannot be unticked while they are scheduled for the unit."
+      ]
+    },
+    {
+      "title": "Delete course unit",
+      "description": "Remove a course unit that was created by mistake or is no longer needed.",
+      "steps": [
+        "Click the three dots on the row and choose Delete.",
+        "Confirm the delete."
+      ],
+      "validations": [
+        "A unit still assigned to a programme cannot be deleted. The message says how many programmes use it, and the assignments must be removed first.",
+        "A unit that is in use cannot be deleted, for example in programme planning, electives, combinations, timetables, student records, assessments or attendance. The message names where it is used.",
+        "If ISMIS cannot check whether the unit is in use, the delete is refused and can be tried again later.",
+        "A unit that is already deleted cannot be deleted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "Course unit codes are stored in capital letters and are unique across the catalogue.",
+    "Deleting a unit also removes its outline and its syllabus file. Deleted units are hidden from every list.",
+    "Viewing, adding, editing and deleting course units are separate permissions, so a user may be able to see the page but not change it. The outline uses the same permissions as the unit.",
+    "Changes to a course unit are recorded in the audit trail."
+  ]
+}

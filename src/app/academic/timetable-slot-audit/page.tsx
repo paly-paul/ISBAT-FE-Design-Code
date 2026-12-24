@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -73,16 +74,19 @@ export default function SlotAuditPage() {
           <div className="pg-sub">Campus-wide room occupancy at any given hour</div>
         </div>
         {/* Every booking in the searched slot — the search box doesn't narrow the file. */}
-        {permissions.export && (
-          <div className="flex gap-2 tt-no-print">
-            <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Pdf' } })}>
-              <i className={`lni ${pending === 'by-slot-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
-            </button>
-            <button type="button" className="btn btn-neu btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Xlsx' } })}>
-              <i className={`lni ${pending === 'by-slot-Xlsx' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export Excel
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-[10px] flex-wrap tt-no-print">
+          <PageHelpButton />
+          {permissions.export && (
+            <div className="flex gap-2 tt-no-print">
+              <button type="button" className="btn btn-primary btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Pdf' } })}>
+                <i className={`lni ${pending === 'by-slot-Pdf' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
+              </button>
+              <button type="button" className="btn btn-neu btn-sm" disabled={!data || !!pending} onClick={() => params && download({ view: 'by-slot', params: { ...params, format: 'Xlsx' } })}>
+                <i className={`lni ${pending === 'by-slot-Xlsx' ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export Excel
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="tt-filter-bar tt-no-print">

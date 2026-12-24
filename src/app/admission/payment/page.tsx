@@ -2,6 +2,7 @@
 import React, { Suspense, useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
@@ -1054,7 +1055,9 @@ function PaymentPageContent() {
             <div className="pg-title">Stage 1 · Application Payment</div>
             <div className="pg-sub">Collect application fee · Supports Cash &amp; Bank Transfer · Generates official receipt</div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">            {/* Hidden for now — the Enquiry dropdown above already pulls in an enquiry.
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {/* Hidden for now — the Enquiry dropdown above already pulls in an enquiry.
             <button className="btn btn-neu btn-sm" onClick={() => openModal('import-source')}>
               <i className="lni lni-download" /> Import from Enquiry
             </button>

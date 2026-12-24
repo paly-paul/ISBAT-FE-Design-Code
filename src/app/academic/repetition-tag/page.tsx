@@ -7,6 +7,7 @@ import { TableSearch } from '@/components/TableSearch'
 import { RepTagFormModal } from '@/components/modals/academic/RepTagFormModal'
 import { ViewRepTagModal } from '@/components/modals/academic/ViewRepTagModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -131,11 +132,14 @@ export default function Page() {
             <div className="pg-title">Course Units Repetition Tag</div>
             <div className="pg-sub">Define repetition tags for course units · Linked to programme levels</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-rep-tag-modal')}>
-              <i className="lni lni-plus"></i> Add Repetition Tag
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-rep-tag-modal')}>
+                <i className="lni lni-plus"></i> Add Repetition Tag
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

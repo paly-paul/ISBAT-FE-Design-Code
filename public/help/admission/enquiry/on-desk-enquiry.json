@@ -1,0 +1,88 @@
+{
+  "url": "/admission/ondesk-enquiry",
+  "purpose": [
+    "On-Desk Enquiry is where admissions staff record an enquiry from a prospective student who comes to the desk, with their contact details and the programme they are interested in.",
+    "Every enquiry is recorded against the current admission intake and starts out waiting for a follow-up. The candidate’s email must be verified with a one-time code before the enquiry can be saved."
+  ],
+  "features": [
+    {
+      "title": "Enquiry details",
+      "description": "The candidate’s details and the programme they are asking about.",
+      "steps": [
+        "Enter the first name and last name, and choose the gender.",
+        "Enter the phone number. The country code is set to the default country and can be changed.",
+        "Enter the email and verify it.",
+        "Choose the date of birth and the country. The country is set to the default country and can be changed.",
+        "The enquiry date is set to today. Change it if the enquiry was made on an earlier day.",
+        "Choose the campus, then the programme. Only approved programmes of the chosen campus are offered, and changing the campus clears the programme.",
+        "Optionally choose the ISBAT source and enter a source name, such as who referred the candidate, and any notes."
+      ],
+      "validations": [
+        "First name, last name, gender, phone, email, date of birth, country, enquiry date, campus and programme are required.",
+        "The names can contain only letters and spaces, and the first and last name together can be up to 50 characters.",
+        "The phone number must be 7 to 15 digits, without the country code, and its country code must be chosen.",
+        "The candidate must be at least 10 years old.",
+        "The enquiry date must be within the last 3 months and cannot be in the future.",
+        "The source name can be up to 100 characters and the notes up to 100."
+      ]
+    },
+    {
+      "title": "Intake and enquiry source",
+      "description": "The preferred intake and the enquiry source are filled in for you and cannot be changed here.",
+      "steps": [
+        "The preferred intake is always the current admission intake set in Intake Master.",
+        "The enquiry source is always Direct, because the candidate came to the desk."
+      ],
+      "validations": [
+        "If no admission intake is open, the enquiry cannot be saved. Set the current admission intake in Intake Master.",
+        "If there is no enquiry source called Direct, the enquiry cannot be saved. Add it in Enquiry Source."
+      ]
+    },
+    {
+      "title": "Verify email",
+      "description": "Confirm the email belongs to the candidate with a 6-digit code sent to it.",
+      "steps": [
+        "Enter the email and click Verify. A 6-digit code is sent to that address.",
+        "Ask the candidate for the code, enter it and confirm.",
+        "Once verified, the email is locked so it cannot be changed by mistake."
+      ],
+      "validations": [
+        "The email must be a valid address of up to 50 characters.",
+        "The code must be the 6 digits sent to the email, and it expires after 10 minutes.",
+        "A code can be sent to the same email at most 5 times in 24 hours. After that, try again the next day.",
+        "The verification lasts 30 minutes. If the enquiry is not saved in that time, verify the email again."
+      ]
+    },
+    {
+      "title": "Sponsor details",
+      "description": "Optionally record who is sponsoring the candidate.",
+      "steps": [
+        "Enter the sponsor’s name, phone with its country code, email and country, as far as they are known."
+      ],
+      "validations": [
+        "All sponsor details are optional.",
+        "A sponsor phone must be 7 to 15 digits, and its country code must be chosen.",
+        "A sponsor email must be a valid address.",
+        "The sponsor name can be up to 100 characters."
+      ]
+    },
+    {
+      "title": "Save enquiry",
+      "description": "Record the enquiry and get its enquiry code.",
+      "steps": [
+        "Fill in the form and verify the email.",
+        "Click Save Enquiry. The button stays disabled until the email is verified. A message shows the new enquiry code.",
+        "Close the message to go to the Enquiry List, where the enquiry can be assigned for follow-up."
+      ],
+      "validations": [
+        "The email must have been verified, and it must still be the same address that was verified.",
+        "If the intake, a source, the programme or a country was removed while the form was open, nothing is saved. Reload the page and try again."
+      ]
+    }
+  ],
+  "constraints": [
+    "Enquiry codes are given by ISMIS in the form EQ, the intake code, then a running number.",
+    "A new enquiry always starts out waiting for its first follow-up.",
+    "Enquiries are only taken for the current admission intake. To take enquiries for the next intake, change the current admission intake in Intake Master."
+  ]
+}

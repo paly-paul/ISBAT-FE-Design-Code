@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useTimetableIntakes, useTimetableLecturers, useTimetableByLecturer, useTimetableDownload, useTimeSlots } from '@/hooks/academic/useTimetable'
@@ -45,11 +46,14 @@ export default function LecturerViewPage() {
           <div className="pg-title">Lecturer Timetable View</div>
           <div className="pg-sub">A lecturer&apos;s weekly schedule across every shift, with their workload</div>
         </div>
-        {permissions.export && (
-          <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-lecturer', params: shown })}>
-            <i className={`lni ${pending ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
-          </button>
-        )}
+        <div className="flex items-center gap-[10px] flex-wrap tt-no-print">
+          <PageHelpButton />
+          {permissions.export && (
+            <button type="button" className="btn btn-primary btn-sm tt-no-print" disabled={!data || !!pending} onClick={() => shown && download({ view: 'by-lecturer', params: shown })}>
+              <i className={`lni ${pending ? 'lni-spinner-arrow spin' : 'lni-download'}`}></i> Export PDF
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="tt-filter-bar tt-no-print">

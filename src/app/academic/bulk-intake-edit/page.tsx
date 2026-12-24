@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { useCalendarBatch, useBulkUpdateCalendarBatch } from '@/hooks/academic/useCalendarBatch'
@@ -422,6 +423,7 @@ export default function Page() {
             <div className="pg-title">Bulk Intake Calendar Update</div>
             <div className="pg-sub">Update calendar dates across the current admission intake&apos;s back-fill batch · Select entries, edit values, then save</div>
           </div>
+          <PageHelpButton />
         </div>
 
         {canEdit && (

@@ -1,0 +1,77 @@
+{
+  "url": "/academic/course-allocation",
+  "purpose": [
+    "Course Allocation is where the academic office assigns lecturers to course units for an academic session. Each allocation links one lecturer to one course unit in one school or faculty, for a session and a term, with an optional teaching load.",
+    "These allocations are the lecturer planning that the rest of ISMIS relies on, for example to know which lecturer teaches which unit in the current session."
+  ],
+  "features": [
+    {
+      "title": "Allocation list and search",
+      "description": "All allocations in one list, with search and filters.",
+      "steps": [
+        "Type in the search box to find an allocation by course unit, school or session.",
+        "Use the filter icon on the Lecturer, Course Unit, School or Session column to narrow the list.",
+        "The list shows the lecturer, course unit, school, session, term and teaching load. The total number of allocations and the page are shown at the bottom, with Previous, Next and Go to to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Allocate lecturer",
+      "description": "Assign one lecturer to several course units at once for a session.",
+      "steps": [
+        "Click Allocate Lecturer.",
+        "Choose the academic session, the school or faculty and the lecturer.",
+        "Optionally choose a Default Term. It is applied to every course unit that has no term of its own.",
+        "Open the Course Units list. It shows only units not yet allocated to that lecturer in that session. Search by code or name, tick the units, or use Select All.",
+        "Each ticked unit appears in a table with its own Term and an optional Teaching Load. Set the term for any unit that should not use the default.",
+        "Click Allocate."
+      ],
+      "validations": [
+        "Academic session, school or faculty, lecturer and at least one course unit are required.",
+        "Every course unit must end up with a term, either its own or the default term. The term is Term 1 or Term 2.",
+        "Up to 50 course units can be allocated in one go, and the same unit cannot be picked twice.",
+        "The course unit list opens only after the session and lecturer are chosen.",
+        "A lecturer cannot be allocated the same course unit twice in one session. The message names the units already allocated."
+      ]
+    },
+    {
+      "title": "View allocation",
+      "description": "See one allocation without changing it.",
+      "steps": [
+        "Click the three dots on the row and choose View.",
+        "The window shows the course unit, the lecturer, the school or faculty, the academic session, the term and the teaching load.",
+        "Click Edit to change it, or Close to leave."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit allocation",
+      "description": "Change the lecturer, course unit, school, session, term or teaching load of one allocation.",
+      "steps": [
+        "Click the three dots on the row and choose Edit, or click Edit while viewing the allocation.",
+        "Change the details. Teaching load is optional.",
+        "Click Update Allocation."
+      ],
+      "validations": [
+        "Session, term, school or faculty, lecturer and course unit are required.",
+        "The term must be Term 1 or Term 2.",
+        "The lecturer cannot end up with the same course unit twice in the same session."
+      ]
+    },
+    {
+      "title": "Delete allocation",
+      "description": "Remove an allocation that was made by mistake or has changed.",
+      "steps": [
+        "Click the three dots on the row and choose Delete.",
+        "Confirm the delete."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The same course unit can be allocated to more than one lecturer in a session, for example when a unit is taught by several lecturers.",
+    "A course unit that has an allocation cannot be deleted from Course Units until its allocations are removed.",
+    "Viewing, adding, editing and deleting allocations are separate permissions, so a user may be able to see the page but not change it.",
+    "Changes to an allocation are recorded in the audit trail. Deleted allocations are hidden, not erased."
+  ]
+}

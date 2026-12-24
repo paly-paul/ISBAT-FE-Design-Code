@@ -1,0 +1,46 @@
+{
+  "url": "/admission/paid-students",
+  "purpose": [
+    "Application Payment Status lists everyone who paid the application fee for an intake, or was exempted from it, and shows where each application now stands.",
+    "It is used to follow up applicants who paid but have not finished their application, and to reprint payment receipts."
+  ],
+  "features": [
+    {
+      "title": "Filter the list",
+      "description": "Choose which payments to see.",
+      "steps": [
+        "Choose the intake. The current admission intake is shown until another is chosen.",
+        "Choose Paid, Exempted, or Paid & Exempted.",
+        "Choose an application stage to see only applications at that stage.",
+        "Search by reference number, name, email or mobile."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Payment list",
+      "description": "One row per payment, newest first, with the reference number, student, programme and campus, amount, date paid, receipt number, payment type and stage.",
+      "steps": [
+        "An amount paid in a foreign currency also shows its value in UGX.",
+        "Payment shows Paid, or Exempted with the exemption type.",
+        "Stage shows where the application stands: Payment received, Application in progress, Waiting, Vetting, Registrar desk, Rejected or Registered."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Reprint receipt",
+      "description": "Print the receipt of a payment again.",
+      "steps": [
+        "Click the print button on the row. The receipt opens for printing."
+      ],
+      "validations": [
+        "Printing needs the print permission.",
+        "Exempted applicants have no receipt, so there is nothing to print.",
+        "If the receipt cannot be produced right now, a message says so. Try again shortly."
+      ]
+    }
+  ],
+  "constraints": [
+    "Payments are taken in Application Payment. Nothing can be changed on this page.",
+    "If no intake is chosen and no admission intake is open, nothing is listed. Set the current admission intake in Intake Master, or choose an intake."
+  ]
+}

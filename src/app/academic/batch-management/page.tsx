@@ -7,6 +7,7 @@ import { FilterTh } from '@/components/FilterTh'
 import { BatchFormModal } from '@/components/modals/academic/BatchFormModal'
 import { ViewBatchModal } from '@/components/modals/academic/ViewBatchModal'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -258,7 +259,8 @@ export default function Page() {
       <div className="page active" id="page-batch-management">
         <div className="pg-hdr">
           <div><div className="pg-title">Batch Management</div><div className="pg-sub">Create batches per intake · Assign Batch In-Charge · Track head counts</div></div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
             {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-batch-modal')}><i className="lni lni-plus"></i> Create Batch</button>}
           </div>
         </div>

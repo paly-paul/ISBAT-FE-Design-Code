@@ -1,0 +1,60 @@
+{
+  "url": "/academic/timetable-lecturer",
+  "purpose": [
+    "Lecturer Timetable View shows one lecturer’s whole weekly teaching schedule for a session and term, across every shift, together with the lecturer’s workload.",
+    "It is a read-only view of what has been scheduled under Schedule Timetable. It is used to check a lecturer’s week, to see how many hours they teach, and to print or share the schedule as a PDF."
+  ],
+  "features": [
+    {
+      "title": "Generate a lecturer’s timetable",
+      "description": "Choose the session, term and lecturer, then build the weekly schedule.",
+      "steps": [
+        "Choose the session. The current session is chosen for you.",
+        "Choose the term.",
+        "Choose the lecturer. You can search the list by name.",
+        "Click Generate."
+      ],
+      "validations": [
+        "Session, term and lecturer are all required before Generate can be used."
+      ]
+    },
+    {
+      "title": "Weekly schedule across all shifts",
+      "description": "One grid with the days down the side and every shift’s time slots across the top.",
+      "steps": [
+        "Read the days from Monday to Saturday down the left, and the slots across the top. Each slot is labelled with its shift (Day, Evening or Weekend) and its time.",
+        "A booked cell shows the course unit code and name, the batch and the room.",
+        "A dash means the lecturer has nothing in that slot.",
+        "Scroll across to see the later slots, as the weekend shift has many."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Workload",
+      "description": "The hours the lecturer teaches in the chosen term.",
+      "steps": [
+        "After Generate, the heading shows the lecturer, session and term with the number of sessions.",
+        "The badge at the right shows the total hours for the term, for example “8 hrs this term”. It adds up the load of every session across all shifts."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Export PDF",
+      "description": "Download the lecturer’s timetable as a PDF.",
+      "steps": [
+        "Generate the timetable first. Export PDF is switched off until a timetable is shown.",
+        "Click Export PDF. The page is headed with the ISBAT logo, the lecturer’s name and the weekly hours, for example “Time Table - Dr Okello - 8 hours/week”.",
+        "Each slot heading in the PDF starts with its shift, and each class shows the course unit, the batch and the room.",
+        "The file is named after the lecturer, session and term, with the date it was downloaded."
+      ],
+      "validations": [
+        "Only term 1 or term 2 can be exported.",
+        "If the lecturer has no classes in the chosen session and term, no file is made and a message says so."
+      ]
+    }
+  ],
+  "constraints": [
+    "The view only shows sessions already saved in Schedule Timetable. To change a session, use Schedule Timetable.",
+    "Downloading needs the same permission as viewing the timetable."
+  ]
+}

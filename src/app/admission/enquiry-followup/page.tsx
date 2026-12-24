@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
@@ -108,6 +109,7 @@ export default function EnquiryFollowupPage() {
           <h1 className="text-xl font-semibold text-g900">Enquiry Followup</h1>
           <p className="text-sm text-g500 mt-0.5">Track &amp; log follow-ups allocated to staff</p>
         </div>
+        <PageHelpButton />
       </div>
 
 

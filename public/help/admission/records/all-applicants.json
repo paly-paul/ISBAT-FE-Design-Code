@@ -1,0 +1,49 @@
+{
+  "url": "/admission/applicants",
+  "purpose": [
+    "All Applicants is the complete list of applications on file, from every intake and at every stage, newest first.",
+    "Admissions staff use it to find any applicant, see their full application and open the student profile of a registered applicant."
+  ],
+  "features": [
+    {
+      "title": "Applicant list",
+      "description": "One row per application with its reference, applicant name, phone, email, programme, intake, status and date.",
+      "steps": [
+        "The status shows where the application stands: Yet to Submit, Waiting, Submitted, Vetted, Rejected or Registered. Yet to Submit means the application is still being filled in.",
+        "Type at least 2 characters in the search box to find an applicant by name or reference number, or by their exact phone or email. You can type a full name in any order, or only part of a reference number.",
+        "Use the page controls below the list to move between pages."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Export to CSV",
+      "description": "Download the applications as a file that opens in Excel.",
+      "steps": [
+        "Click Export CSV. The file holds every application, not only the ones matching your search."
+      ],
+      "validations": []
+    },
+    {
+      "title": "View applicant",
+      "description": "See the full application.",
+      "steps": [
+        "Click View on the row.",
+        "Personal Information shows the identity details and contact information.",
+        "Application & Academic shows the programme applied for and the verification details.",
+        "Documents & Sponsor shows the uploaded documents, sponsor details and references. Click a document to preview it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Student profile",
+      "description": "Open the student record of an applicant who has been registered.",
+      "steps": [
+        "Click Student Profile on the row. It only appears once the applicant is registered."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Nothing can be changed on this page. Applications are worked on in Application Filing, the Vetting Desk and the Registrar’s Desk."
+  ]
+}

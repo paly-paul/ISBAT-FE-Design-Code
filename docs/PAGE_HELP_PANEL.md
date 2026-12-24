@@ -57,7 +57,7 @@ Open the page, click the button and read through the text, since users will see 
 
 ## How it works
 
-1. The script converts each ISMIS doc into `public/help/<route>.json` and lists the routes in `src/help/manifest.json`.
+1. The script converts each ISMIS doc into a JSON file and lists each page's route and file in `src/help/manifest.json`. Folders follow the menu in `menu-response.txt`: `public/help/<module>/<section>/<page>.json`, for example `public/help/academic/academic-core/intake-master.json`.
 2. `PageHelpButton` shows only if the current route is in the manifest.
 3. Clicking it opens `HelpPanel`, which fetches that page's JSON. No backend API is involved.
 
@@ -67,7 +67,7 @@ Open the page, click the button and read through the text, since users will see 
 | `HelpPanel` in the same file | The side panel, with loading, error and retry states | No, the shared [Header](../src/components/Header.tsx) renders it |
 | [pageHelp.ts](../src/lib/pageHelp.ts) | Shared open/closed state | No |
 | `.pg-help-btn` and `.help-*` styles in [globals.css](../src/app/globals.css) | Button and panel styling | No |
-| [sync-help.mjs](../scripts/sync-help.mjs) | Creates the JSON files and manifest | No, just run it |
+| [sync-help.mjs](../scripts/sync-help.mjs) | Creates the JSON files and manifest, in the menu's hierarchy | No, just run it |
 
 ## Changing the help text
 
@@ -77,8 +77,9 @@ Edit the doc in the docs repo, then sync, commit and deploy again. Don't edit th
 
 | Problem | Cause and fix |
 |---|---|
-| The button doesn't appear | The route isn't in the manifest. Sync it, and check that the doc's `url` matches the page's route exactly. |
-| The script prints `No doc found for ...` | No doc has that `url`. Check the route's spelling. In Git Bash, also check the `MSYS_NO_PATHCONV=1` prefix. |
+| The button doesn't appear | The route isn't in the manifest. Sync it, and check that the doc's `url` matches the page's URL in `menu-response.txt`. |
+| The script prints `No help added for ...` | No doc has that `url`, or the page was skipped (see the next row). Check the route's spelling. In Git Bash, also check the `MSYS_NO_PATHCONV=1` prefix. |
+| The script prints `... is not in menu-response.txt` | The page isn't in the saved menu, so it has no place in the hierarchy. Update `menu-response.txt` if the page has since been added to the menu. |
 | The script prints `Docs folder not found` | The path to `ismis-docs/content` is wrong. |
 | Another page lost its help | It was left out of `--only`. Run the sync again with every route listed. |
 | The panel shows twice | `<HelpPanel />` was added to the page. Remove it and keep only `<PageHelpButton />`. |
