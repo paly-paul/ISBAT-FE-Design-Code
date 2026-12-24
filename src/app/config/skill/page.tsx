@@ -10,6 +10,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { SkillFormModal } from '@/components/modals/config/SkillFormModal'
 import { ViewSkillModal } from '@/components/modals/config/ViewSkillModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useSkillMastersPaged, useCreateSkillMaster, useUpdateSkillMaster, useDeleteSkillMaster, SkillMaster } from '@/hooks/config/useSkillMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -77,11 +78,14 @@ export default function SkillPage() {
             <div className="pg-title">Skill Master</div>
             <div className="pg-sub">Define skills and subject areas for lecturer profiles</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-skill-modal')}>
-              <i className="lni lni-plus"></i> Add Skill
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-skill-modal')}>
+                <i className="lni lni-plus"></i> Add Skill
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

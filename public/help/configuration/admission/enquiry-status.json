@@ -1,0 +1,55 @@
+{
+  "url": "/config/enquiry-status",
+  "purpose": [
+    "Enquiry Status holds the statuses an admission enquiry moves through, from a new enquiry to a registered applicant.",
+    "Each status has a short code. ISMIS uses the status with code REG on its own: when an enquiry is turned into an application, the enquiry is moved to that status."
+  ],
+  "features": [
+    {
+      "title": "Status list and search",
+      "description": "All enquiry statuses with their code and name.",
+      "steps": [
+        "Type in the search box to find a status by code or name.",
+        "Click a status to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add status",
+      "description": "Add a new enquiry status.",
+      "steps": [
+        "Click Add.",
+        "Enter the status code and name.",
+        "Save."
+      ],
+      "validations": [
+        "The status code and name are required. The code can be up to 8 characters.",
+        "The same status code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit status",
+      "description": "Change the code or name of a status.",
+      "steps": [
+        "Click Edit on the status, make the change and save."
+      ],
+      "validations": [
+        "The code cannot be changed to one that another status already uses."
+      ]
+    },
+    {
+      "title": "Delete status",
+      "description": "Remove a status that should no longer be offered.",
+      "steps": [
+        "Click Delete on the status and confirm."
+      ],
+      "validations": [
+        "A status that is used on any enquiry cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Keep a status with the code REG. Without it, enquiries cannot be turned into applications.",
+    "Deleted statuses are hidden, not erased."
+  ]
+}

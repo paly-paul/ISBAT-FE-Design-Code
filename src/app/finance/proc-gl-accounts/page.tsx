@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { ProcGlAccountFormModal } from '@/components/modals/finance/ProcGlAccountFormModal'
 import { ViewProcGlAccountModal } from '@/components/modals/finance/ViewProcGlAccountModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { PROC_GL_ACCOUNTS_KEY, useCreateProcGlAccount, useUpdateProcGlAccount, useDeleteProcGlAccount, ProcGlAccount } from '@/hooks/finance/useProcGlAccounts'
 import { getProcGlAccountsPaged } from '@/lib/api/finance/procGlAccount'
 import { STATUS_LABELS, TYPE_LABELS } from '@/lib/api/finance/procGlAccount'
@@ -76,11 +77,14 @@ export default function Page() {
             <div className="pg-title">Proc GL Account Master</div>
             <div className="pg-sub">Manage the general ledger accounts used for procurement postings</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-proc-gl-account-modal')}>
-              <i className="lni lni-plus"></i> Add GL Account
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-proc-gl-account-modal')}>
+                <i className="lni lni-plus"></i> Add GL Account
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

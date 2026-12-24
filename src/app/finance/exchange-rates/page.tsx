@@ -6,6 +6,7 @@ import { FieldError } from '@/components/FieldError'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useCurrencyDropdownOptions } from '@/hooks/finance/useCurrencies'
 import {
   useExchangeRatesByDate,
@@ -310,9 +311,12 @@ export default function Page() {
             <div className="pg-title">Exchange Rate Management</div>
             <div className="pg-sub">Set per-currency daily rates · Required before payments in that currency can be allocated</div>
           </div>
-          <button className="btn btn-primary" disabled={isSaving || dirtyCount === 0 || (!permissions.add && !permissions.edit)} onClick={handleSaveAll}>
-            <i className="lni lni-save"></i> {isSaving ? 'Saving…' : dirtyCount > 0 ? `Save ${dirtyCount} rate${dirtyCount === 1 ? '' : 's'}` : 'Save Rates'}
-          </button>
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            <button className="btn btn-primary" disabled={isSaving || dirtyCount === 0 || (!permissions.add && !permissions.edit)} onClick={handleSaveAll}>
+              <i className="lni lni-save"></i> {isSaving ? 'Saving…' : dirtyCount > 0 ? `Save ${dirtyCount} rate${dirtyCount === 1 ? '' : 's'}` : 'Save Rates'}
+            </button>
+          </div>
         </div>
 
         <div className="er-layout">

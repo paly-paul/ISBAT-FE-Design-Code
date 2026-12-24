@@ -1,0 +1,62 @@
+{
+  "url": "/student/specialization",
+  "purpose": [
+    "Specialization Management is where the academic office puts students on a specialization, such as Software Engineering or General, for their programme.",
+    "Students are handled a batch at a time: choose the intake and batch, pick the specialization, tick the students and save. One save can cover the whole batch or just a few students."
+  ],
+  "features": [
+    {
+      "title": "Find the batch",
+      "description": "Choose an intake, then one of its batches.",
+      "steps": [
+        "Select the intake.",
+        "Select the batch. The batch list shows only batches of the chosen intake, and you can type to search by batch code."
+      ],
+      "validations": [
+        "An intake must be selected before the batch list can load."
+      ]
+    },
+    {
+      "title": "Batch details",
+      "description": "Once a batch is selected, its programme and current semester are shown. These cannot be changed here.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Student list",
+      "description": "Every student in the batch, with their registration number and the specialization they are on now. A student with no specialization shows a blank.",
+      "steps": [
+        "Select a batch. Its students load in name order."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Assign specialization",
+      "description": "Put the ticked students on the chosen specialization in one save.",
+      "steps": [
+        "Select the intake and batch.",
+        "Choose the specialization. Only the specializations linked to the batch’s programme are offered.",
+        "Tick the students to include.",
+        "Save. A message confirms how many students were updated, and the list refreshes to show their new specialization."
+      ],
+      "validations": [
+        "A batch, a specialization and at least one student must be selected.",
+        "The specialization must be one linked to the batch’s programme.",
+        "Terminated students cannot be given a specialization. If any ticked student is terminated, nothing is saved and the message names them. Untick them and save again."
+      ]
+    },
+    {
+      "title": "Change a specialization",
+      "description": "A student who is already on a specialization can be moved to another one the same way: tick the student, choose the new specialization and save.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "The specializations offered for a batch come from its programme. To offer a new one, create it under Configuration › Academic › Specialization and link it to the programme in Programme Master.",
+    "If no specialization is linked to the batch’s programme, there is nothing to choose.",
+    "Each change is recorded in the student’s history from the current academic intake, or from the student’s own intake if that is later. Earlier history is kept.",
+    "The save is all or nothing: if any ticked student fails a check, no student is updated.",
+    "The batch, programme and semester of the students do not change here; only their specialization does."
+  ]
+}

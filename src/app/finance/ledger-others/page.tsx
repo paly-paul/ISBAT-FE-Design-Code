@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { LedgerOtherFormModal } from '@/components/modals/finance/LedgerOtherFormModal'
 import { ViewLedgerOtherModal } from '@/components/modals/finance/ViewLedgerOtherModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { LEDGER_OTHERS_KEY, useCreateLedgerOther, useUpdateLedgerOther, useDeleteLedgerOther, LedgerOther } from '@/hooks/finance/useLedgerOthersMaster'
 import { getLedgerOthersPaged } from '@/lib/api/finance/ledgerOthersMaster'
 import { useProcGlAccountsDropdown } from '@/hooks/finance/useProcGlAccounts'
@@ -98,11 +99,14 @@ export default function Page() {
             <div className="pg-title">Other Ledgers</div>
             <div className="pg-sub">The other-fees catalogue (ID replacement, transcripts, lateral-entry fee, …) used by Other Payment</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-ledger-other-modal')}>
-              <i className="lni lni-plus"></i> Add Other Ledger
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-ledger-other-modal')}>
+                <i className="lni lni-plus"></i> Add Other Ledger
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

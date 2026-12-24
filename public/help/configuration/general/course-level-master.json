@@ -1,0 +1,53 @@
+{
+  "url": "/config/course-level-master",
+  "purpose": [
+    "Course Level Master holds the list of qualifications, such as A Level, Diploma, Bachelors, Masters or PhD, that a designation can name as its minimum qualification in Designation Master.",
+    "Each course level is just a name."
+  ],
+  "features": [
+    {
+      "title": "Course level list and search",
+      "description": "All course levels in name order.",
+      "steps": [
+        "Type in the search box to find a course level by name."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add course level",
+      "description": "Add a new qualification.",
+      "steps": [
+        "Click Add Course Level.",
+        "Enter the course level name.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required and can be up to 100 characters.",
+        "The same name cannot be used twice. Spaces at the start and end are ignored when checking."
+      ]
+    },
+    {
+      "title": "Edit course level",
+      "description": "Correct the name of a course level.",
+      "steps": [
+        "Click Edit on the course level, change the name and save."
+      ],
+      "validations": [
+        "The same rules as adding a course level apply."
+      ]
+    },
+    {
+      "title": "Delete course level",
+      "description": "Remove a course level that is no longer used.",
+      "steps": [
+        "Click Delete on the course level and confirm."
+      ],
+      "validations": [
+        "A course level that a designation uses as its minimum qualification cannot be deleted. Change those designations first."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted course levels are hidden, not erased."
+  ]
+}

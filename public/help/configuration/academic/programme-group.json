@@ -1,0 +1,56 @@
+{
+  "url": "/academic/programme-group",
+  "purpose": [
+    "Programme Group gives a single generic name to all the curriculum versions of a programme, so they can be reported on together.",
+    "For example, every version of a Bachelor of Science programme can sit under one group."
+  ],
+  "features": [
+    {
+      "title": "Group list and search",
+      "description": "All groups with their code and name, the number of active and inactive programme versions, and the total number of students.",
+      "steps": [
+        "Type in the search box to find a group by code or name.",
+        "Click a group to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add group",
+      "description": "Add a new programme group.",
+      "steps": [
+        "Click Add.",
+        "Enter the group code and name, and choose the programme level.",
+        "Save."
+      ],
+      "validations": [
+        "Group code, group name and programme level are all required. The code can be up to 10 characters and the name up to 200.",
+        "The same group code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit group",
+      "description": "Change the code, name or level of a group.",
+      "steps": [
+        "Click Edit on the group, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a group apply."
+      ]
+    },
+    {
+      "title": "Delete group",
+      "description": "Remove a group that is not used.",
+      "steps": [
+        "Click Delete on the group and confirm."
+      ],
+      "validations": [
+        "A group that programmes or assessments still use cannot be deleted.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Programmes are put into a group in Programme Master.",
+    "Deleted groups are hidden, not erased."
+  ]
+}

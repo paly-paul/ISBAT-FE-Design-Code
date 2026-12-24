@@ -12,6 +12,7 @@ import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useCreateProgramGroup, useDeleteProgramGroup, useProgramGroupsPaged, useUpdateProgramGroup, ProgramGroup } from '@/hooks/academic/useProgramGroups'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -115,7 +116,10 @@ export default function Page() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Programme Group Master</div><div className="pg-sub">Generic programme names for reporting · Groups all curriculum versions under one umbrella</div></div>
-          {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-proggroup-modal')}><i className="lni lni-plus"></i> Add Programme Group</button>}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && <button className="btn btn-primary" onClick={() => openModal('new-proggroup-modal')}><i className="lni lni-plus"></i> Add Programme Group</button>}
+          </div>
         </div>
 
         <Breadcrumb items={[

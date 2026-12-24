@@ -1,0 +1,53 @@
+{
+  "url": "/config/student-category-master",
+  "purpose": [
+    "Student Category Master holds the categories a student can be placed in, such as HEC or a sponsor category. A student’s category is set on their profile.",
+    "Each category also decides whether its students must have paid their fees before they count as registered and can sit fee-cleared assessments."
+  ],
+  "features": [
+    {
+      "title": "Category list",
+      "description": "All student categories, with whether the fee check applies to each one.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Add category",
+      "description": "Add a new student category.",
+      "steps": [
+        "Click Add.",
+        "Enter the category name, a short code such as HEC.",
+        "Tick Mandatory Fee Check if students in this category must pay their fees as usual. Leave it unticked for categories whose students are treated as fee-cleared, for example fully sponsored students.",
+        "Save."
+      ],
+      "validations": [
+        "The name is required and can be up to 10 characters.",
+        "The same category cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit category",
+      "description": "Change the name of a category or switch its fee check on or off.",
+      "steps": [
+        "Click Edit on the category.",
+        "Make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a category apply.",
+        "The name cannot be changed to one that another category already uses."
+      ]
+    },
+    {
+      "title": "Delete category",
+      "description": "Remove a category that is no longer used.",
+      "steps": [
+        "Click Delete on the category."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Changing the fee check affects every student in the category from the next time their registration status is worked out.",
+    "Deleted categories are hidden, not erased."
+  ]
+}

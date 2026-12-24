@@ -1,0 +1,61 @@
+{
+  "url": "/finance/receipt-books",
+  "purpose": [
+    "Receipt Books holds the numbered receipt books used when payments are taken: a book is a range of receipt numbers, optionally with a prefix, for cash, bank or online payments.",
+    "Each time a receipt is issued, the next number in an active book is used, until the book runs out."
+  ],
+  "features": [
+    {
+      "title": "Receipt book list and search",
+      "description": "All books with their code, prefix, number range, current receipt number, count, category, book category, copy and status.",
+      "steps": [
+        "Type in the search box to find a book by code or prefix.",
+        "Click a book to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add receipt book",
+      "description": "Register a new book of receipt numbers.",
+      "steps": [
+        "Click Add.",
+        "Enter the book code, an optional prefix such as RC, the start number and the count of receipts in the book.",
+        "Choose the category (Cash, Bank or Online), the book category, the copy and the status.",
+        "Save. The first receipt issued from the book uses the start number."
+      ],
+      "validations": [
+        "The book code is required and can be up to 50 characters. The prefix can be up to 10 characters.",
+        "The start number and the count must both be greater than zero.",
+        "The same book code cannot be used twice.",
+        "The copy is required and must be greater than zero."
+      ]
+    },
+    {
+      "title": "Edit receipt book",
+      "description": "Change the status, category, book category or copy of a book.",
+      "steps": [
+        "Click Edit on the book, make the change and save."
+      ],
+      "validations": [
+        "The copy is required and must be greater than zero. A book saved earlier without a copy must be given one before it can be saved again.",
+        "The book code, prefix, start number and count cannot be changed after the book is created.",
+        "If someone else changed the book in the meantime, nothing is saved. Reload and try again."
+      ]
+    },
+    {
+      "title": "Delete receipt book",
+      "description": "Remove a book that was created by mistake.",
+      "steps": [
+        "Click Delete on the book and confirm."
+      ],
+      "validations": [
+        "A book that receipts have already been issued from cannot be deleted.",
+        "If ISMIS cannot check whether the book is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Receipts are only issued from active books. An inactive book, or one whose numbers have all been used, cannot issue receipts.",
+    "Deleted books are hidden, not erased."
+  ]
+}

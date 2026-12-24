@@ -1,0 +1,53 @@
+{
+  "url": "/config/weekdays",
+  "purpose": [
+    "Weekdays holds the days of the week used in scheduling and timetables."
+  ],
+  "features": [
+    {
+      "title": "Weekday list and search",
+      "description": "All weekdays with their code and name.",
+      "steps": [
+        "Type in the search box to find a day by code or name.",
+        "Click a day to view it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add weekday",
+      "description": "Add a day.",
+      "steps": [
+        "Click Add.",
+        "Enter the day code and name, for example MON and Monday.",
+        "Save."
+      ],
+      "validations": [
+        "The code is required and can be up to 10 characters. The name is required and can be up to 50 characters.",
+        "The same day code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit weekday",
+      "description": "Correct the code or name of a day.",
+      "steps": [
+        "Click Edit on the day, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a weekday apply."
+      ]
+    },
+    {
+      "title": "Delete weekday",
+      "description": "Remove a day that is not used.",
+      "steps": [
+        "Click Delete on the day and confirm."
+      ],
+      "validations": [
+        "A day that is used in a timetable cannot be deleted."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted weekdays are hidden, not erased."
+  ]
+}

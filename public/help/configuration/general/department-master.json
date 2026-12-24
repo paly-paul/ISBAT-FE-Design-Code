@@ -1,0 +1,56 @@
+{
+  "url": "/config/department-master",
+  "purpose": [
+    "Department Master holds the university’s departments, each with a short code and, optionally, a head of department.",
+    "Staff are placed in a department on their employee record, and programmes are linked to a department."
+  ],
+  "features": [
+    {
+      "title": "Department list and search",
+      "description": "All departments with their short code and name.",
+      "steps": [
+        "Type in the search box to find a department by code or name.",
+        "Click a department to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add department",
+      "description": "Add a new department.",
+      "steps": [
+        "Click Add.",
+        "Enter the short code and department name.",
+        "Optionally choose the head of department from the staff list.",
+        "Save."
+      ],
+      "validations": [
+        "The short code and name are required. The code can be up to 10 characters and the name up to 100.",
+        "The same short code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit department",
+      "description": "Change the code, name or head of department.",
+      "steps": [
+        "Click Edit on the department, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a department apply."
+      ]
+    },
+    {
+      "title": "Delete department",
+      "description": "Remove a department that is no longer used.",
+      "steps": [
+        "Click Delete on the department and confirm."
+      ],
+      "validations": [
+        "A department that any employee or programme belongs to cannot be deleted. The message says where it is used.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Deleted departments are hidden, not erased."
+  ]
+}

@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { CurrencyFormModal } from '@/components/modals/finance/CurrencyFormModal'
 import { ViewCurrencyModal } from '@/components/modals/finance/ViewCurrencyModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { CURRENCIES_KEY, useCreateCurrency, useUpdateCurrency, useDeleteCurrency, Currency } from '@/hooks/finance/useCurrencies'
 import { getCurrenciesPaged } from '@/lib/api/finance/currencyMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Currency Master</div>
             <div className="pg-sub">Configure system currencies and set the default</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-currency-modal')}>
-              <i className="lni lni-plus"></i> Add Currency
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-currency-modal')}>
+                <i className="lni lni-plus"></i> Add Currency
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

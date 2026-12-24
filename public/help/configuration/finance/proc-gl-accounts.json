@@ -1,0 +1,56 @@
+{
+  "url": "/finance/proc-gl-accounts",
+  "purpose": [
+    "Proc GL Accounts holds the general ledger accounts that finance postings go to. Ledgers and Other Ledgers are linked to these accounts."
+  ],
+  "features": [
+    {
+      "title": "GL account list and search",
+      "description": "All GL accounts with their short code, name, type, status and whether they are blocked.",
+      "steps": [
+        "Type in the search box to find an account by code or name.",
+        "Click an account to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add GL account",
+      "description": "Add a new general ledger account.",
+      "steps": [
+        "Click Add.",
+        "Enter the short code and account name.",
+        "Choose the account type: Asset, Liability, Equity, Revenue or Expense.",
+        "Set the status and, if needed, mark it as blocked.",
+        "Save."
+      ],
+      "validations": [
+        "The short code, account name and account type are required.",
+        "The short code can be up to 50 characters and the account name up to 200."
+      ]
+    },
+    {
+      "title": "Edit GL account",
+      "description": "Change any detail of a GL account.",
+      "steps": [
+        "Click Edit on the account, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a GL account apply."
+      ]
+    },
+    {
+      "title": "Delete GL account",
+      "description": "Remove a GL account that is no longer used.",
+      "steps": [
+        "Click Delete on the account and confirm."
+      ],
+      "validations": [
+        "A GL account that ledgers are linked to cannot be deleted. Link those ledgers to another account first."
+      ]
+    }
+  ],
+  "constraints": [
+    "Short codes are not checked for duplicates, so check the list before adding an account.",
+    "Deleted GL accounts are hidden, not erased."
+  ]
+}

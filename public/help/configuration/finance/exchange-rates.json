@@ -1,0 +1,79 @@
+{
+  "url": "/finance/exchange-rates",
+  "purpose": [
+    "Exchange Rates is where the finance office enters the daily rate for each foreign currency against the default currency, for example how many UGX one USD is worth on a given day.",
+    "A rate must be in place for a currency and date before payments in that currency can be allocated."
+  ],
+  "features": [
+    {
+      "title": "Rate board",
+      "description": "One row per currency for the chosen date, showing the saved rate and yesterday’s rate with the change between them.",
+      "steps": [
+        "The board opens on today’s date. Pick another date to see or enter its rates, or click Back to today."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Fetch market rates",
+      "description": "Fill today’s rates from the daily market feed as a starting point.",
+      "steps": [
+        "Click Fetch market rates. Each currency’s rate for today is filled from the market feed.",
+        "Check each rate against the bank rate and adjust it.",
+        "Save. Fetched rates are not saved until you click Save."
+      ],
+      "validations": [
+        "Market rates are only offered for today, not for past dates.",
+        "Currencies with no market rate are listed and must be entered by hand."
+      ]
+    },
+    {
+      "title": "Enter and save rates",
+      "description": "Enter the rate for one or more currencies and save them together.",
+      "steps": [
+        "Choose the date.",
+        "Type the rate for each currency that needs one.",
+        "Click Save. The button shows how many rates will be saved."
+      ],
+      "validations": [
+        "The date is required and cannot be in the future.",
+        "The rate must be greater than zero.",
+        "Each currency can have only one rate per date."
+      ]
+    },
+    {
+      "title": "Correct a rate",
+      "description": "Change a rate that was entered wrongly.",
+      "steps": [
+        "Choose the date, change the rate and save."
+      ],
+      "validations": [
+        "Only today’s rates, or rates that were entered today, can be changed. To correct an older rate, delete it in the rate history and enter it again.",
+        "A rate cannot be changed once payments have used it, or if payments or admission transactions exist in that currency on that date."
+      ]
+    },
+    {
+      "title": "Rate history",
+      "description": "All saved rates, newest date first, with filters for currency and a date range.",
+      "steps": [
+        "Choose a currency, or leave it on all currencies.",
+        "Set the From and To dates to narrow the list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Delete rate",
+      "description": "Remove a rate from the history, for example to re-enter a wrong past rate.",
+      "steps": [
+        "Find the rate in the rate history and click Delete."
+      ],
+      "validations": [
+        "A rate cannot be deleted if transactions exist in that currency on that date.",
+        "If ISMIS cannot check whether the rate is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Rates are always against the default currency set in Currency Master.",
+    "Deleted rates are hidden, not erased."
+  ]
+}

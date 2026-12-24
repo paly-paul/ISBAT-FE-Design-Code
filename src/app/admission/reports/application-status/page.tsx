@@ -6,6 +6,7 @@ import { MultiSelect } from '@/components/MultiSelect'
 import DatePicker from '@/components/DatePicker'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { FilterPanel } from '@/components/FilterPanel'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
@@ -201,6 +202,7 @@ export default function ApplicationStatusReportPage() {
           <div className="pg-title">Application Status Report</div>
           <div className="pg-sub">Where every applicant of the chosen intakes is in the admission pipeline · from payment to registration</div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* Filters — toolbar + floating panel, as on Results & Moderation */}

@@ -12,6 +12,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { CountryFormModal } from '@/components/modals/config/CountryFormModal'
 import { ViewCountryModal } from '@/components/modals/config/ViewCountryModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { COUNTRIES_KEY, useCreateCountry, useUpdateCountry, useDeleteCountry, Country } from '@/hooks/config/useCountries'
 import { getCountriesPaged } from '@/lib/api/academic/country'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -106,11 +107,14 @@ export default function Page() {
             <div className="pg-title">Country Master</div>
             <div className="pg-sub">Manage countries for student nationality and address records</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-country-modal')}>
-              <i className="lni lni-plus"></i> Add Country
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-country-modal')}>
+                <i className="lni lni-plus"></i> Add Country
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

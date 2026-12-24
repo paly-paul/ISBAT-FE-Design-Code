@@ -11,6 +11,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getUnitCategoriesPaged } from '@/lib/api/academic/unitCategory'
 import { UnitCategoryFormModal } from '@/components/modals/config/UnitCategoryFormModal'
 import { ViewUnitCategoryModal } from '@/components/modals/config/ViewUnitCategoryModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { UNIT_CATEGORIES_KEY, useCreateUnitCategory, useUpdateUnitCategory, useDeleteUnitCategory, UnitCategory } from '@/hooks/config/useUnitCategories'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -72,11 +73,14 @@ export default function Page() {
             <div className="pg-title">Unit Category Master</div>
             <div className="pg-sub">Manage the unit categories used when allocating course units to a programme</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-unit-category-modal')}>
-              <i className="lni lni-plus"></i> Add Unit Category
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-unit-category-modal')}>
+                <i className="lni lni-plus"></i> Add Unit Category
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

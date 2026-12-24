@@ -1,0 +1,55 @@
+{
+  "url": "/student/termination-reasons",
+  "purpose": [
+    "Termination Reason Master holds the list of reasons a student can be terminated for, such as Fake Certificate.",
+    "These are the reasons offered when a student is terminated, so the list should be set up before anyone is terminated."
+  ],
+  "features": [
+    {
+      "title": "Reason list and search",
+      "description": "All termination reasons, newest first, with a search box.",
+      "steps": [
+        "Type in the search box to find a reason by name."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add reason",
+      "description": "Add a new reason to the list.",
+      "steps": [
+        "Click Add.",
+        "Enter the reason name.",
+        "Save."
+      ],
+      "validations": [
+        "The reason name is required and can be up to 100 characters.",
+        "The same reason cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit reason",
+      "description": "Correct the name of a reason.",
+      "steps": [
+        "Find the reason and click Edit.",
+        "Change the name and save."
+      ],
+      "validations": [
+        "The same rules as adding a reason apply.",
+        "The name cannot be changed to one that another reason already uses."
+      ]
+    },
+    {
+      "title": "Delete reason",
+      "description": "Remove a reason that should no longer be offered.",
+      "steps": [
+        "Find the reason and click Delete.",
+        "Confirm."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Students who were already terminated keep the reason they were terminated with, even if that reason is later deleted.",
+    "Deleted reasons are hidden, not erased."
+  ]
+}

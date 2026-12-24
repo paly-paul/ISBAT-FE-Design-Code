@@ -12,6 +12,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { CampusFormModal } from '@/components/modals/config/CampusFormModal'
 import { ViewCampusModal } from '@/components/modals/config/ViewCampusModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { CAMPUSES_KEY, useCreateCampus, useUpdateCampus, useDeleteCampus, Campus } from '@/hooks/config/useCampuses'
 import { getCampusesPaged } from '@/lib/api/academic/campus'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -106,11 +107,14 @@ export default function Page() {
             <div className="pg-title">Campus Master</div>
             <div className="pg-sub">Manage university campuses and their contact details</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-campus-modal')}>
-              <i className="lni lni-plus"></i> Add Campus
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-campus-modal')}>
+                <i className="lni lni-plus"></i> Add Campus
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

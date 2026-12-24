@@ -1,0 +1,59 @@
+{
+  "url": "/config/country-master",
+  "purpose": [
+    "Country Master holds the countries used for nationality, address and phone records of students, applicants and staff, with each country’s dial prefix and nationality.",
+    "One country is marked as the default."
+  ],
+  "features": [
+    {
+      "title": "Country list and search",
+      "description": "All countries with their code, name, dial prefix and whether they are the default.",
+      "steps": [
+        "Type in the search box to find a country by code or name.",
+        "Click a country to view its details."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add country",
+      "description": "Add a new country.",
+      "steps": [
+        "Click Add.",
+        "Enter the country code, country name, dial prefix and nationality.",
+        "Mark it as the default only if it should replace the current default.",
+        "Save."
+      ],
+      "validations": [
+        "Country code, country name, dial prefix and nationality are all required.",
+        "The code and dial prefix can be up to 10 characters each, and the name and nationality up to 100.",
+        "The same country code cannot be used twice."
+      ]
+    },
+    {
+      "title": "Edit country",
+      "description": "Change any detail of a country.",
+      "steps": [
+        "Click Edit on the country, make the change and save."
+      ],
+      "validations": [
+        "The same rules as adding a country apply."
+      ]
+    },
+    {
+      "title": "Delete country",
+      "description": "Remove a country that is not used.",
+      "steps": [
+        "Click Delete on the country and confirm."
+      ],
+      "validations": [
+        "The default country cannot be deleted.",
+        "A country that is in use, for example on a staff, applicant or student record, cannot be deleted. The message says where it is used.",
+        "If ISMIS cannot check whether it is in use, nothing is changed and you can try again later."
+      ]
+    }
+  ],
+  "constraints": [
+    "Keep exactly one country marked as the default. ISMIS does not unmark the old default automatically, so when switching, edit the old default and clear it as well.",
+    "Deleted countries are hidden, not erased."
+  ]
+}

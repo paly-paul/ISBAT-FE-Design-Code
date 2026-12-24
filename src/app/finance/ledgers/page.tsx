@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { LedgerFormModal } from '@/components/modals/finance/LedgerFormModal'
 import { ViewLedgerModal } from '@/components/modals/finance/ViewLedgerModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { LEDGERS_KEY, useCreateLedger, useUpdateLedger, useDeleteLedger, Ledger } from '@/hooks/finance/useLedgers'
 import { getLedgersPaged } from '@/lib/api/finance/ledger'
 import { useProcGlAccountsDropdown } from '@/hooks/finance/useProcGlAccounts'
@@ -90,11 +91,14 @@ export default function Page() {
             <div className="pg-title">Ledger Master</div>
             <div className="pg-sub">Define ledger codes used across fee structures and financial records</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-ledger-modal')}>
-              <i className="lni lni-plus"></i> Add Ledger
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-ledger-modal')}>
+                <i className="lni lni-plus"></i> Add Ledger
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

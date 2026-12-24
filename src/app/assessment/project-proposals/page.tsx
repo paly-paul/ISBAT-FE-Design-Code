@@ -207,6 +207,7 @@ export default function ProjectProposalsPage() {
               value={searchInput}
               onChange={setSearchInput}
               onEnter={() => { setSearch(searchInput); setPage(1) }}
+              onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }}
             />
             {search && <button className="btn btn-neu" onClick={() => { setSearchInput(''); setSearch(''); setPage(1) }}>Clear</button>}
           </div>

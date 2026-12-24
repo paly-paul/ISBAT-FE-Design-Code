@@ -12,6 +12,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getFollowUpModesPaged } from '@/lib/api/admission/followUpMode'
 import { FollowUpModeFormModal } from '@/components/modals/config/FollowUpModeFormModal'
 import { ViewFollowUpModeModal } from '@/components/modals/config/ViewFollowUpModeModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { FOLLOWUP_MODES_KEY, useCreateFollowUpMode, useUpdateFollowUpMode, useDeleteFollowUpMode, FollowUpMode } from '@/hooks/admission/useFollowUpModes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -75,11 +76,14 @@ export default function Page() {
             <div className="pg-title">Followup Mode Master</div>
             <div className="pg-sub">Manage the channels used to follow up with admission enquiries</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-followup-mode-modal')}>
-              <i className="lni lni-plus"></i> Add Followup Mode
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-followup-mode-modal')}>
+                <i className="lni lni-plus"></i> Add Followup Mode
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

@@ -11,6 +11,7 @@ import { useServerTable } from '@/hooks/useServerTable'
 import { getEnquirySourceMastersPaged } from '@/lib/api/admission/enquirySourceMaster'
 import { EnquirySourceMasterFormModal } from '@/components/modals/config/EnquirySourceMasterFormModal'
 import { ViewEnquirySourceMasterModal } from '@/components/modals/config/ViewEnquirySourceMasterModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ENQUIRY_SOURCE_MASTERS_KEY, useCreateEnquirySourceMaster, useUpdateEnquirySourceMaster, useDeleteEnquirySourceMaster, EnquirySourceMaster } from '@/hooks/admission/useEnquirySourceMasters'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -72,11 +73,14 @@ export default function Page() {
             <div className="pg-title">Enquiry Source Master</div>
             <div className="pg-sub">Manage the channels through which admission enquiries originate</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-enquiry-source-master-modal')}>
-              <i className="lni lni-plus"></i> Add Enquiry Source
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-enquiry-source-master-modal')}>
+                <i className="lni lni-plus"></i> Add Enquiry Source
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">

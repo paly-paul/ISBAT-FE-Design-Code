@@ -11,6 +11,7 @@ import { Pagination } from '@/components/Pagination'
 import { useServerTable } from '@/hooks/useServerTable'
 import { DiscountFormModal } from '@/components/modals/finance/DiscountFormModal'
 import { ViewDiscountModal } from '@/components/modals/finance/ViewDiscountModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { DISCOUNTS_KEY, useCreateDiscount, useUpdateDiscount, useDeleteDiscount, Discount } from '@/hooks/finance/useDiscounts'
 import { getDiscountsPaged } from '@/lib/api/finance/discount'
 import { CALC_TYPE_LABELS, CALC_TYPE_VALUES } from '@/lib/api/finance/discount'
@@ -77,11 +78,14 @@ export default function Page() {
             <div className="pg-title">Discount Master</div>
             <div className="pg-sub">Manage discounts applied to student fee structures</div>
           </div>
-          {permissions.add && (
-            <button className="btn btn-primary" onClick={() => openModal('new-discount-modal')}>
-              <i className="lni lni-plus"></i> Add Discount
-            </button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {permissions.add && (
+              <button className="btn btn-primary" onClick={() => openModal('new-discount-modal')}>
+                <i className="lni lni-plus"></i> Add Discount
+              </button>
+            )}
+          </div>
         </div>
         <div className="card">
           <div className="card-hdr">
