@@ -1,0 +1,139 @@
+{
+  "url": "/finance/advanced-payments",
+  "purpose": [
+    "Advanced Payments & Deposits holds money a student pays ahead of any specific fee. A deposit is receipted when it is taken and kept as a credit, then drawn down later when the student pays other fees, so no second receipt is needed.",
+    "The page lists every deposit account, takes new deposits, and lets finance correct or cancel a deposit that was entered wrongly."
+  ],
+  "features": [
+    {
+      "title": "Deposit list",
+      "description": "Shows every deposit, newest first, under \"Active Deposit Accounts\".",
+      "steps": [
+        "Each row shows the student name and registration number, the deposit code, the deposit date, the amount deposited, the currency, the payment method, the amount remaining and the receipt number.",
+        "The footer shows the page, for example \"Page 1 of 35 · 348 deposit accounts\".",
+        "Use Previous and Next, or type a page number in Go to, to move through the list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Search and filter",
+      "description": "Narrow the list to one student or one currency.",
+      "steps": [
+        "Type a student name or student number in the search box above the list.",
+        "Click the filter icon on the Cur. column, tick the currency (for example UGX or USD) and click OK. Reset clears the filter, and Cancel closes it."
+      ],
+      "validations": []
+    },
+    {
+      "title": "New deposit",
+      "description": "Take money from a student ahead of any specific fee and issue a receipt.",
+      "steps": [
+        "Click New Deposit.",
+        "Search for the applicant by name, application reference, phone number or email, and pick them from the list.",
+        "Enter the amount and choose the currency. It starts as Uganda Shillings.",
+        "Choose the deposit date and the payment method. The date starts as today and the method as Cash.",
+        "Choose the receipt book. For any method other than cash, also choose the bank.",
+        "Add remarks if needed and click Save Deposit."
+      ],
+      "validations": [
+        "The amount must be more than zero and no more than 1,000,000,000, with at most two decimal places. A number with far too many digits shows the same message, \"Amount cannot be more than 1,000,000,000.\".",
+        "A cash deposit must be dated today. Other methods can use a past date, such as the date on a bank slip.",
+        "A bank must be chosen for every deposit that is not cash.",
+        "A cash deposit needs a cash receipt book, and every other method needs a bank receipt book.",
+        "If the receipt book is inactive or has run out of numbers, choose another book.",
+        "A current academic intake must be set before a deposit can be taken.",
+        "The deposit is saved even when the student has no fee structure yet."
+      ]
+    },
+    {
+      "title": "Edit a deposit",
+      "description": "Correct the amount, date, bank or remarks of a deposit.",
+      "steps": [
+        "Click the three dots on the row and choose Edit.",
+        "Change the amount, the payment date or the remarks. For a deposit that was not paid in cash, you can also change the bank.",
+        "Click Save Changes, or Cancel to leave without saving."
+      ],
+      "validations": [
+        "Once any part of a deposit has been used, its amount cannot be changed. The screen says \"Funds have already been drawn from this deposit, so its amount can’t change. The date, bank and remarks still can.\" A deposit that has not been used can still have its amount changed, whatever its currency.",
+        "The amount must be more than zero and no more than 1,000,000,000, with at most two decimal places. A number with far too many digits shows the same message, \"Amount cannot be more than 1,000,000,000.\".",
+        "A cash deposit has no bank, so the Bank box is not shown when you edit one.",
+        "A deposit that was not paid in cash must keep a bank.",
+        "The currency cannot be changed.",
+        "A cash deposit cannot be moved to a past date.",
+        "The receipt number stays the same.",
+        "When the amount or date changes and the currency differs from the programme currency, an exchange rate for the new date must exist."
+      ]
+    },
+    {
+      "title": "Cancel a deposit",
+      "description": "Cancel a deposit and its receipt. Only users with permission to cancel can do this.",
+      "steps": [
+        "Click the three dots on the row and choose Cancel.",
+        "Type the reason. It is required and can be up to 200 characters.",
+        "Click Cancel Payment to confirm, or Keep Payment to leave it as it is."
+      ],
+      "validations": [
+        "A deposit can be cancelled only while none of it has been used. If it was used, the payments and adjustments that used it must be cancelled first.",
+        "A deposit that was created automatically from the leftover of a payment cannot be cancelled here. Cancel that payment instead.",
+        "A deposit that was created from the leftover of an advance adjustment cannot be cancelled here. Cancel that adjustment instead.",
+        "A deposit that is already cancelled cannot be cancelled again.",
+        "The receipt number is cancelled and never used again."
+      ]
+    },
+    {
+      "title": "Cancelled deposits",
+      "description": "A cancelled deposit stays in the list so the record is complete.",
+      "steps": [
+        "The row shows a Cancelled badge with the reason, who cancelled it and the date.",
+        "It has no three-dot menu, so it cannot be edited or cancelled again.",
+        "Cancelled deposits are not counted in the student’s advance balance."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Deposits from overpayments",
+      "description": "Some deposits are created by the system, not by New Deposit.",
+      "steps": [
+        "When a tuition payment is more than the student owes, the extra becomes a deposit automatically.",
+        "Its code starts with PAY and repeats the code of the payment that created it. Deposits taken here start with PAD."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Using a deposit",
+      "description": "A deposit is spent when the student pays other fees.",
+      "steps": [
+        "On the Payment Console, other fees can be paid from a deposit instead of taking new money.",
+        "No new receipt is issued for that payment, because the deposit was already receipted.",
+        "The Remaining column falls as the deposit is used."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Student notification",
+      "description": "The student is told when a deposit is received, corrected or cancelled.",
+      "steps": [
+        "A new deposit sends the student a notice and emails the receipt.",
+        "Changing the amount sends the corrected receipt. Changing only the date or remarks sends nothing.",
+        "A cancellation emails the student the receipt stamped CANCELLED, with the reason."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Access",
+      "description": "Viewing, adding, editing and cancelling are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view advanced payments to see the list.",
+        "Staff need the permission to add to take a deposit, to edit to correct one, and to cancel to cancel one."
+      ]
+    }
+  ],
+  "constraints": [
+    "A deposit is receipted when it is taken, and each receipt number is used only once.",
+    "Once a deposit has been used, its amount is frozen.",
+    "Cancelling is final. A cancelled deposit cannot be edited, used or cancelled again.",
+    "A deposit is held in the currency it was taken in, and its value is fixed at the exchange rate of the deposit date.",
+    "Deposits are stamped with the academic intake that is current when they are received, not the student’s own intake."
+  ]
+}

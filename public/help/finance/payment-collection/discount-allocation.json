@@ -1,0 +1,131 @@
+{
+  "url": "/finance/discount-allocation",
+  "purpose": [
+    "Discount Allocation is where finance gives a student a discount on tuition, changes it or cancels it. The discounts themselves are set up in Finance › Configuration › Discounts; this page decides which student gets which discount.",
+    "Once a discount is assigned, the Payment Console applies it automatically when the student pays, so the cashier never calculates it by hand."
+  ],
+  "features": [
+    {
+      "title": "Find a student",
+      "description": "Look up the student whose discount you want to manage.",
+      "steps": [
+        "Type at least 3 characters of the applicant’s name, application reference, phone number or email.",
+        "Pick the student from the list. Each result shows the name, application reference, phone number and email.",
+        "Click Clear to start again with another student."
+      ],
+      "validations": [
+        "The search needs at least 3 characters.",
+        "Students who have passed out are not found."
+      ]
+    },
+    {
+      "title": "View current discount",
+      "description": "Shows who the student is and the discount they hold.",
+      "steps": [
+        "Find the student.",
+        "The student card shows the programme, application reference, campus, semester, batch, year, registration status, refugee status, category and email.",
+        "Next to it, the Discount Allocation panel shows the discount with its type and value, its status and any remarks. A student with no discount sees the Apply Discount form instead."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Assign a discount",
+      "description": "Give a student a discount, starting from their current semester.",
+      "steps": [
+        "Find a student who has no discount.",
+        "Choose the discount from the list. You can type to search the list.",
+        "A summary shows the discount’s type, amount and how long it lasts. For a discount with a fixed value, the calculation type and the amount or percentage are filled in and cannot be changed.",
+        "If the discount has no fixed value, choose the calculation type and enter the amount or percentage.",
+        "If the discount is for a corporate sponsor, choose the sponsor.",
+        "Add remarks if needed and click Assign Discount."
+      ],
+      "validations": [
+        "The discount is required.",
+        "The student must have an active registration.",
+        "A student can hold only one active discount. Cancel the current one before assigning another.",
+        "A discount cannot be assigned once the student has fully paid the programme fee.",
+        "A discount that is for a corporate sponsor needs a sponsor to be chosen.",
+        "The value must be more than zero, and a percentage cannot be more than 100.",
+        "Remarks can be up to 500 characters."
+      ]
+    },
+    {
+      "title": "Edit a discount",
+      "description": "Change the type, value, sponsor or remarks of an active discount.",
+      "steps": [
+        "Find the student whose discount is active.",
+        "Click Edit Discount.",
+        "Change the calculation type, the amount or percentage, the sponsor or the remarks. A discount with a fixed value keeps its own type and value.",
+        "Click Save Changes, or Discard to leave without saving."
+      ],
+      "validations": [
+        "Only an active discount can be edited. A cancelled discount cannot.",
+        "A discount cannot be edited once the student has fully paid the programme fee.",
+        "A discount that is for a corporate sponsor needs a sponsor to be chosen.",
+        "The value must be more than zero, and a percentage cannot be more than 100.",
+        "The discount itself and the semester it starts from cannot be changed here. To use a different discount, cancel this one and assign the other."
+      ]
+    },
+    {
+      "title": "Cancel a discount",
+      "description": "Stop a student’s discount, from next semester or straight away.",
+      "steps": [
+        "Find the student whose discount is active.",
+        "Click Cancel Discount.",
+        "Choose Cancel from Next Semester to keep the discount for the current semester, or Cancel Immediately to stop it from the current semester."
+      ],
+      "validations": [
+        "Only an active discount can be cancelled. A discount that is already cancelled cannot be cancelled again.",
+        "The student’s current semester must be known."
+      ]
+    },
+    {
+      "title": "How the discount reduces fees",
+      "description": "The discount lowers the tuition due, from the semester it starts in.",
+      "steps": [],
+      "validations": [
+        "Only tuition fees and their instalments are discounted. Other fees are not reduced.",
+        "A percentage is taken from the semester’s tuition fee. A fixed amount is deducted as it stands.",
+        "A fixed amount is in the programme’s currency, which is UGX for a local programme and USD for a foreign one. It is converted to the fee’s currency using the exchange rate. If there is no rate, the payment cannot be saved until one is added.",
+        "The discount applies only within the programme the student was in when it was assigned.",
+        "If the discount was cancelled from next semester, it still applies up to and including the current semester. If it was cancelled immediately, it applies only to earlier semesters."
+      ]
+    },
+    {
+      "title": "One-semester discounts",
+      "description": "Some discounts cover a single semester and do not continue.",
+      "steps": [],
+      "validations": [
+        "The discount summary shows how long a discount lasts. A discount that lasts until cancelled continues semester after semester.",
+        "A discount that does not continue is assigned as already cancelled, so it applies to its starting semester only.",
+        "When the student’s batch moves to the next semester, a discount that does not continue ends automatically."
+      ]
+    },
+    {
+      "title": "Student notification",
+      "description": "The student is told automatically when a discount is assigned, updated or cancelled.",
+      "steps": [
+        "The student sees a notice in the student portal.",
+        "The notice for a cancellation says whether it takes effect immediately or from next semester."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Access",
+      "description": "Viewing, assigning, editing and cancelling are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view discounts to find a student and see the discount.",
+        "Staff need the permission to add discounts to assign one.",
+        "Staff need the permission to edit discounts to edit one.",
+        "Staff need the permission to cancel discounts to cancel one."
+      ]
+    }
+  ],
+  "constraints": [
+    "A student can hold only one active discount at a time.",
+    "Assigning and editing are blocked once the student has fully paid the programme fee. Cancelling is still allowed.",
+    "There is no delete. To remove a discount, cancel it. The history of what was assigned and cancelled is kept.",
+    "The discount stays with the student through a batch transfer, a fee structure transfer, a dropout rejoin and a resume."
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "url": "/student/refugee-approval",
+  "purpose": [
+    "Refugee Approval manages the assignment and approval of refugee status for eligible students.",
+    "An application is submitted with a supporting document, reviewed by staff and then approved. Approved status makes the student eligible for the refugee fee reduction. Staff can also remove refugee status when it is no longer applicable."
+  ],
+  "features": [
+    {
+      "title": "Assign refugee status",
+      "description": "Submit a refugee assignment request for a student. Country, refugee ID and a supporting document are all required.",
+      "steps": [
+        "Select the student.",
+        "Select the student's country of origin.",
+        "Enter the refugee ID (up to 20 characters).",
+        "Attach the supporting document.",
+        "Click Submit."
+      ],
+      "validations": [
+        "Country is required.",
+        "Refugee ID is required and must be 20 characters or fewer.",
+        "A supporting document must be attached.",
+        "The student must exist.",
+        "The student must not already have an approved refugee status: \"Student already has an approved refugee status.\"",
+        "A request cannot be submitted if one is already pending: \"A refugee assignment request is already pending approval.\""
+      ]
+    },
+    {
+      "title": "Approve refugee status",
+      "description": "Approve a pending refugee assignment request to activate refugee status for the student.",
+      "steps": [
+        "Open the pending request.",
+        "Click Approve."
+      ],
+      "validations": [
+        "The student must exist.",
+        "The student must have a pending (Applied) refugee assignment request: \"No pending refugee assignment request found for this student.\""
+      ]
+    },
+    {
+      "title": "Remove refugee status",
+      "description": "Clear a student's refugee status and all associated data.",
+      "steps": [
+        "Open the student's refugee record.",
+        "Click Remove."
+      ],
+      "validations": [
+        "The student must exist."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only one pending refugee assignment request can exist per student at a time.",
+    "On approval the refugee flag is set to 1, the status is set to Approved and the system attempts to sync the country to the admissions service. A sync failure produces a warning but does not block the approval.",
+    "Removing refugee status clears the refugee flag, refugee ID, country and assignment status entirely."
+  ]
+}

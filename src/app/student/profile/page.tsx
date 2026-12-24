@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ActionMenu } from '@/components/ActionMenu'
@@ -487,9 +488,12 @@ function StudentProfileContent() {
       <div className="page active mp-page sp-page">
         <div className="pg-hdr">
           <div><div className="pg-title">Student Profile</div><div className="pg-sub">Search a student or navigate from Student Master to view and edit their profile</div></div>
-          {cameFromStudentMaster && (
-            <button className="btn btn-neu btn-sm" onClick={() => unsaved.confirmThen(() => router.back())}><i className="lni lni-arrow-left"></i> Back to Student Master</button>
-          )}
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            {cameFromStudentMaster && (
+              <button className="btn btn-neu btn-sm" onClick={() => unsaved.confirmThen(() => router.back())}><i className="lni lni-arrow-left"></i> Back to Student Master</button>
+            )}
+          </div>
         </div>
 
         <StudentLookup

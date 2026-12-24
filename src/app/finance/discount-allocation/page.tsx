@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { StudentAvatar } from '@/components/StudentAvatar'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useSearchStudentsInfinite, useStudentProfile } from '@/hooks/finance/usePaymentConsole'
@@ -453,7 +454,9 @@ function DiscountAllocationContent() {
           <div>
             <div className="pg-title">Discount Allocation</div>
             <div className="pg-sub">Search student → review current discount → assign, edit, or cancel an allocation</div>
-          </div>        </div>
+          </div>
+          <PageHelpButton />
+        </div>
 
         {/* Student Search — same bar/dropdown as Payment Console. */}
         <div className="card">

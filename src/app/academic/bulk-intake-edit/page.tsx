@@ -427,7 +427,7 @@ export default function Page() {
         </div>
 
         {canEdit && (
-          <div className="card" style={{ marginBottom: 18 }}>
+          <div className="card">
             <div className="card-hdr">
               <div className="card-title"><span className="ctitle-icon"><i className="lni lni-calendar"></i></span> Edit Calendar Dates</div>
             </div>

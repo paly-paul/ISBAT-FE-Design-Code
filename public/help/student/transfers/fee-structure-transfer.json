@@ -1,0 +1,36 @@
+{
+  "url": "/student/fee-structure-transfer",
+  "purpose": [
+    "Fee Structure Transfer switches a student from their current fee structure to a different one without changing their programme or batch.",
+    "After a successful transfer the finance ledger is rebuilt so that future invoices and receipts reflect the new structure."
+  ],
+  "features": [
+    {
+      "title": "Execute fee structure transfer",
+      "description": "Select a new fee structure for the student and save. The new fee structure is required.",
+      "steps": [
+        "Search for and select the student.",
+        "Choose the new fee structure from the list.",
+        "Enter optional remarks (up to 500 characters).",
+        "Click Transfer."
+      ],
+      "validations": [
+        "The student must be Active.",
+        "The student must have an active registration history row.",
+        "The selected fee structure must not be the same as the student's current fee structure: \"Student is already on the selected fee structure.\"",
+        "The selected fee structure must exist: \"The selected fee structure was not found.\"",
+        "The selected fee structure must be active: \"The selected fee structure is not active.\"",
+        "When the fee structure is programme-scoped, its programme must match the student's current programme.",
+        "If a concurrent transfer already moved the student to the same fee structure, the system returns: \"A concurrent transfer already moved this student to the selected fee structure.\"",
+        "Remarks must be 500 characters or fewer."
+      ]
+    }
+  ],
+  "constraints": [
+    "The ChangeAllSemesters flag controls whether past semester ledgers are also rebuilt. When enabled, all historical semester ledgers are recalculated under the new structure.",
+    "If the ledger rebuild fails after a successful transfer, an outbox worker retries the rebuild automatically. No manual intervention is needed unless the outbox worker itself fails.",
+    "Only active students can have their fee structure changed. Terminated students are blocked.",
+    "A transfer reference code is generated and displayed after a successful transfer.",
+    "If the finance sync fails permanently after all retries, an admin can view the failed sync records and manually trigger a retry once the finance service has recovered."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "url": "/student/learning-mode",
+  "purpose": [
+    "Learning Mode lets a student or staff member request a change to the student's learning mode (Campus, Blended or Online), or lets staff apply the change directly without going through the approval workflow.",
+    "Student-initiated requests go into a pending state and require staff approval before the mode is updated."
+  ],
+  "features": [
+    {
+      "title": "Apply for learning mode change (student / staff request)",
+      "description": "Submit a request to change the student's learning mode. A supporting document is required.",
+      "steps": [
+        "Select the student.",
+        "Choose the requested learning mode: Campus (1), Blended (2) or Online (3).",
+        "Attach the supporting document.",
+        "Enter optional remarks (up to 500 characters).",
+        "Click Submit."
+      ],
+      "validations": [
+        "The requested learning mode must be one of: Campus (1), Blended (2), Online (3).",
+        "A supporting document must be attached.",
+        "Remarks must be 500 characters or fewer.",
+        "The student must be Active: \"Student is not active.\"",
+        "A request cannot be submitted if one is already pending: \"A learning mode change request is already pending approval.\""
+      ]
+    },
+    {
+      "title": "Direct admin update",
+      "description": "Staff can update the student's learning mode immediately without going through the approval workflow.",
+      "steps": [
+        "Select the student.",
+        "Choose the new learning mode: Campus (1), Blended (2) or Online (3).",
+        "Click Update."
+      ],
+      "validations": [
+        "The selected learning mode must be one of: Campus (1), Blended (2), Online (3)."
+      ]
+    }
+  ],
+  "constraints": [
+    "A student can have only one pending learning mode change request at a time. Submitting a second request while one is pending is blocked.",
+    "The direct admin update bypasses the pending-request gate and takes effect immediately.",
+    "Valid learning mode values are: 1 = Campus, 2 = Blended, 3 = Online."
+  ]
+}

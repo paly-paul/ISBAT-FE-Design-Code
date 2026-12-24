@@ -1,0 +1,31 @@
+{
+  "url": "/student/terminate-student",
+  "purpose": [
+    "Terminate Student permanently ends a student's enrolment. The student is set to Inactive, all active registration history rows are deactivated and a termination record is created for audit purposes.",
+    "Termination is irreversible from this page. A terminated student cannot be transferred, rejoined or resumed."
+  ],
+  "features": [
+    {
+      "title": "Terminate a student",
+      "description": "Select a termination reason and confirm to end the student's enrolment.",
+      "steps": [
+        "Search for and select the student.",
+        "Select the termination reason.",
+        "Enter remarks.",
+        "Click Terminate."
+      ],
+      "validations": [
+        "The student must exist.",
+        "The student must not already be terminated: \"Student is already terminated.\"",
+        "The student must have at least one registration history row.",
+        "The selected termination reason must exist.",
+        "Remarks must be within the maximum length defined for the history remarks field."
+      ]
+    }
+  ],
+  "constraints": [
+    "Termination sets StudActive to Inactive and deactivates all active history rows. A new history row is cloned from the latest history with the termination flag applied.",
+    "All transfer operations (batch, programme, fee, rejoin, resume) check for termination and are blocked for terminated students.",
+    "There is no undo for termination from this page. Re-activating a terminated student requires a data correction."
+  ]
+}

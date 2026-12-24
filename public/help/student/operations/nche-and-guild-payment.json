@@ -1,0 +1,75 @@
+{
+  "url": "/finance/nche-guild-payment",
+  "purpose": [
+    "NCHE & Guild Payment is used to record statutory payments that students owe to the National Council for Higher Education (NCHE) and to the Student Guild.",
+    "Both payment types are calculated at a fixed rate per semester and can only be received in the base currency. The page also supports cancelling an existing Guild payment."
+  ],
+  "features": [
+    {
+      "title": "Record NCHE payment",
+      "description": "Record a payment against the student's outstanding NCHE balance. Amount, currency, payment date and PNR number are all required.",
+      "steps": [
+        "Search for and select the student application.",
+        "Enter the amount being paid.",
+        "Select the currency (must be the base currency).",
+        "Enter the payment date.",
+        "Enter the PNR number.",
+        "Click Save."
+      ],
+      "validations": [
+        "Amount must be greater than 0.",
+        "Currency must be the base currency: only base currency payments are accepted for NCHE.",
+        "Payment date is required.",
+        "PNR number is required, must contain digits only, and must not exceed the maximum reference length.",
+        "The application must have an intake and a programme assigned.",
+        "The programme must have a configured semester count.",
+        "The NCHE rate must be configured in system settings (genSet \"NCHE\").",
+        "The amount must not exceed the student's outstanding NCHE balance.",
+        "The amount must be an exact multiple of the NCHE rate."
+      ]
+    },
+    {
+      "title": "Record Guild payment",
+      "description": "Record a payment against the student's outstanding Guild balance. Amount, currency, payment date and bank deposit reference are all required.",
+      "steps": [
+        "Search for and select the student application.",
+        "Enter the amount being paid.",
+        "Select the currency (must be the base currency).",
+        "Enter the payment date.",
+        "Enter the bank deposit reference.",
+        "Click Save."
+      ],
+      "validations": [
+        "Amount must be greater than 0.",
+        "Currency must be the base currency: only base currency payments are accepted for Guild.",
+        "Payment date is required.",
+        "Bank deposit reference is required and must not exceed the maximum reference length.",
+        "The application must have an intake and a programme assigned.",
+        "The programme must have a configured semester count.",
+        "The Guild rate must be configured in system settings (genSet \"GUILD\").",
+        "The amount must not exceed the student's outstanding Guild balance.",
+        "The amount must be an exact multiple of the Guild rate."
+      ]
+    },
+    {
+      "title": "Cancel Guild payment",
+      "description": "Cancel an existing Guild payment that was recorded in error.",
+      "steps": [
+        "Find the Guild payment in the payment list.",
+        "Click Cancel.",
+        "Confirm the cancellation."
+      ],
+      "validations": [
+        "The payment must exist.",
+        "The payment must not already be cancelled.",
+        "Cancellation is blocked if it would violate coverage rules for the student's balance."
+      ]
+    }
+  ],
+  "constraints": [
+    "NCHE and Guild payments are only accepted in the base currency. Foreign currency payments are not supported for these payment types.",
+    "Each payment amount must be a whole multiple of the respective statutory rate. Partial multiples are rejected.",
+    "NCHE payments cannot be cancelled from this page. Only Guild payments have a cancellation option.",
+    "The statutory rates are read from system general settings. If a rate is not configured, the payment cannot be processed."
+  ]
+}

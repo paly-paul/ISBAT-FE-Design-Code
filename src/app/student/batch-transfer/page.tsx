@@ -3,6 +3,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -146,7 +147,10 @@ function BatchTransferContent() {
   return (
     <>
       <div className="page active">
-        <div className="pg-hdr"><div><div className="pg-title">Batch Transfer</div><div className="pg-sub">Reassign a student to a different batch or shift their intake period</div></div></div>
+        <div className="pg-hdr">
+          <div><div className="pg-title">Batch Transfer</div><div className="pg-sub">Reassign a student to a different batch or shift their intake period</div></div>
+          <PageHelpButton />
+        </div>
 
         <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
 

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { AuthError } from '@/lib/api/client'
@@ -650,6 +651,7 @@ export default function FinanceDashboardPage() {
           <div className="pg-sub">{intakeLabel ? `${intakeLabel} · ` : ''}Real-time overview of fee collection and student status</div>
         </div>
         <div className="fd-actions">
+          <PageHelpButton />
           {!noIntake && (
             <div className={`fd-status${livePaused ? ' paused' : ''}`} role="status">
               <span className="fd-pulse" aria-hidden="true" />

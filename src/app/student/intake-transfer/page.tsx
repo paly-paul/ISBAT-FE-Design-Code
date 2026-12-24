@@ -3,6 +3,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -54,6 +55,7 @@ function IntakeTransferContent() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Dropout Rejoin</div><div className="pg-sub">Move a dropped-out student back into an active intake cohort</div></div>
+          <PageHelpButton />
         </div>
 
         <div className="flex gap-2 mb-4">
@@ -355,7 +357,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
           {/* Tabs — same horizontal tab strip as Programme Master's View
               modal: review the student's academic and financial record
               before running the rejoin itself. */}
-          <div className="card" style={{ padding: 0, marginBottom: 16, overflow: 'hidden' }}>
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <div style={{ display: 'flex', background: '#fafafa' }}>
               {REJOIN_TABS.map(t => (
                 <div
@@ -556,7 +558,7 @@ function DefermentPanel({ showToast }: { showToast: (msg: string, type?: string)
               </div>
             </div>
             <div>
-              <div className="card" style={{ marginBottom: 16 }}>
+              <div className="card">
                 <div className="card-hdr"><div className="card-title"><i className="lni lni-dollar"></i> Fee Re-mapping Preview</div></div>
                 {!target ? (
                   <div style={{ textAlign: 'center', padding: '28px 0', color: 'var(--g400)', fontSize: 13 }}><i className="lni lni-calendar" style={{ fontSize: 28, display: 'block', marginBottom: 8 }}></i>Select a target intake to preview fee re-mapping</div>

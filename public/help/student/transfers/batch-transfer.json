@@ -1,0 +1,39 @@
+{
+  "url": "/student/batch-transfer",
+  "purpose": [
+    "Batch Transfer moves a student from their current batch to a different batch within the same programme.",
+    "The operation creates a new registration history row and deactivates the old one so the full audit trail is preserved."
+  ],
+  "features": [
+    {
+      "title": "View student snapshot and transfer history",
+      "description": "When a student is selected the page shows their current programme, semester, batch, campus, fee structure and intake. Prior batch transfers are listed below.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Execute batch transfer",
+      "description": "Select a new batch for the student and save to move them immediately. Only active batches for the student's current programme are shown, excluding the student's current batch.",
+      "steps": [
+        "Search for and select the student.",
+        "Choose the target batch from the dropdown.",
+        "Enter optional remarks.",
+        "Click Transfer."
+      ],
+      "validations": [
+        "The student must be Active.",
+        "The student must have an active registration history row.",
+        "The selected batch must differ from the student's current batch.",
+        "The selected batch must exist in the academic service.",
+        "If a concurrent transfer moved the student to the same batch while this request was in flight, the system returns: \"A concurrent transfer already moved this student to the selected batch.\"",
+        "Remarks must be 500 characters or fewer."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only active students can be transferred. Terminated students are blocked.",
+    "The transfer is protected by a database-level concurrency check. If two transfers are submitted simultaneously for the same student, one will fail with a retry prompt: \"Another transfer was in progress for this student. Please retry.\"",
+    "A transfer reference code is generated and displayed after a successful transfer.",
+    "Batch transfer does not change the student's programme, campus, registration number or fee structure."
+  ]
+}

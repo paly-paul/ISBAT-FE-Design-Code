@@ -1,0 +1,119 @@
+{
+  "url": "/finance/refugee-status",
+  "purpose": [
+    "Refugee Status is where finance records that a student is a refugee, corrects the details on record, or removes the status. Each record holds the student’s country of origin, refugee ID, remarks and a supporting document.",
+    "Granting the status is a request. The student counts as a refugee only after a senior staff member approves the request on the Refugee Status Approval page."
+  ],
+  "features": [
+    {
+      "title": "Find a student",
+      "description": "Look up the student whose refugee status you want to manage.",
+      "steps": [
+        "Type the student’s ID, name or registration number in the Student Lookup box.",
+        "Pick the student from the list. Each result shows the name and registration number.",
+        "Click Clear to start again with another student."
+      ],
+      "validations": [
+        "Until a student is picked, the page shows \"No Student Loaded\"."
+      ]
+    },
+    {
+      "title": "Student details",
+      "description": "Shows who the student is and whether they hold refugee status.",
+      "steps": [
+        "The read-only card shows the student’s name, registration number, programme and semester.",
+        "The Refugee Status box reads \"Refugee\" or \"Not a refugee\"."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Grant refugee status",
+      "description": "Submit a refugee status request for a student who does not have it.",
+      "steps": [
+        "Find a student whose status is \"Not a refugee\".",
+        "Choose the country of origin.",
+        "Enter the refugee ID, which is the number on the refugee document or registration.",
+        "Enter the remarks, for example \"UNHCR verified\".",
+        "Upload the supporting document.",
+        "Click Grant Status."
+      ],
+      "validations": [
+        "The country, refugee ID, remarks and supporting document are all required on the screen.",
+        "The refugee ID can be up to 20 characters.",
+        "The request is rejected without a supporting document, and the file must be of an accepted type and size.",
+        "A student who already has refugee status cannot be granted it again.",
+        "A student whose request is still waiting for approval cannot be submitted again."
+      ]
+    },
+    {
+      "title": "Approval",
+      "description": "A granted request does not take effect straight away.",
+      "steps": [
+        "After Grant Status, the request waits for approval.",
+        "A user with the approval permission approves it on the Refugee Status Approval page.",
+        "Once approved, the student is a refugee and the country is also saved on their application."
+      ],
+      "validations": [
+        "Until it is approved, the student is not treated as a refugee anywhere else in the system."
+      ]
+    },
+    {
+      "title": "View refugee status on record",
+      "description": "Shows the details held for a student who has refugee status.",
+      "steps": [
+        "Find the student.",
+        "The \"Refugee Status on Record\" box shows the refugee ID and remarks.",
+        "Click View Document to open the supporting document."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Edit refugee status",
+      "description": "Correct the country, refugee ID, remarks or document of a student on record.",
+      "steps": [
+        "Find the student and click Edit.",
+        "Change the country, refugee ID or remarks.",
+        "Upload the supporting document again. The new file replaces the one on record.",
+        "Click Save Changes, or Cancel to leave without saving."
+      ],
+      "validations": [
+        "The country, refugee ID, remarks and supporting document are all required, so the document must be uploaded again on every edit.",
+        "The refugee ID can be up to 20 characters."
+      ]
+    },
+    {
+      "title": "Remove refugee status",
+      "description": "Take the refugee status off a student.",
+      "steps": [
+        "Find the student and click Remove Status."
+      ],
+      "validations": [
+        "Removing clears the refugee ID, country and remarks, and also cancels a request that is still waiting for approval.",
+        "There is no restore. To give the status back, submit a new request with a new document."
+      ]
+    },
+    {
+      "title": "Notifications",
+      "description": "Staff are told when the status changes.",
+      "steps": [
+        "When a refugee status is assigned or removed, staff who hold the matching permission receive a notice in the system."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Access",
+      "description": "Viewing, granting, editing and removing are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view refugee status to find a student and see the details.",
+        "Staff need the permission to add to grant, to edit to edit, and to delete to remove.",
+        "Approving a request needs its own approval permission and is done on a different page."
+      ]
+    }
+  ],
+  "constraints": [
+    "A student has at most one refugee record: either one waiting for approval or an approved one.",
+    "A granted request counts only after it is approved.",
+    "The supporting document is mandatory every time a request is submitted or edited."
+  ]
+}

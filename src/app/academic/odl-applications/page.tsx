@@ -100,7 +100,7 @@ export default function Page() {
           <div className="pip-step"><div className="pip-circle">6</div><div className="pip-info"><div className="pip-label">Admission</div><div className="pip-desc">Student status</div></div></div>
         </div>
 
-        <div className="g4 mb-[18px]">
+        <div className="g4 mb-[15px]">
           <div className="stat-card"><div className="stat-lbl">Total ODL Applications</div><div className="stat-num">31</div><div className="stat-sub up">This intake</div></div>
           <div className="stat-card [--b700:var(--amber)] [--b400:#fbbf24]"><div className="stat-lbl">Awaiting Payment</div><div className="stat-num text-clr-amber">9</div><div className="stat-sub warn">In temp table</div></div>
           <div className="stat-card [--b700:var(--purple)] [--b400:#a78bfa]"><div className="stat-lbl">Paid — Pending Recon.</div><div className="stat-num text-clr-purple">4</div><div className="stat-sub warn">Accounts action needed</div></div>

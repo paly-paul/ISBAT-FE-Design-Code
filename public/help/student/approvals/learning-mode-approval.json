@@ -1,0 +1,32 @@
+{
+  "url": "/student/learning-mode-approval",
+  "purpose": [
+    "Learning Mode Approval is the staff screen for reviewing and approving pending learning mode change requests submitted by students or other staff.",
+    "Once approved, the student's actual learning mode is updated to the requested value and the request is closed."
+  ],
+  "features": [
+    {
+      "title": "List pending requests",
+      "description": "Shows all students who have a learning mode change request in the Applied (pending) state.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Approve learning mode change",
+      "description": "Review the request and approve it to update the student's learning mode.",
+      "steps": [
+        "Open the pending request for the student.",
+        "Review the requested mode and attached document.",
+        "Click Approve."
+      ],
+      "validations": [
+        "The student must exist.",
+        "The student must have a pending (Applied) learning mode change request: \"No pending learning mode change request found for this student.\""
+      ]
+    }
+  ],
+  "constraints": [
+    "Only requests in Applied status can be approved. There is no reject action — requests are either approved or left pending.",
+    "On approval the requested learning mode is promoted to the student's actual learning mode, the status is set to Approved and the requested mode field is cleared."
+  ]
+}

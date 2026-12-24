@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { SearchSelect } from '@/components/SearchSelect'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { useStudentRefugeeDetails, useAssignRefugeeStatus, useUpdateRefugeeStatus, useRemoveRefugeeStatus } from '@/hooks/student/useRefugee'
@@ -143,6 +144,7 @@ export default function FinanceRefugeeStatusPage() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Refugee Status</div><div className="pg-sub">Grant, update or remove a student&apos;s refugee status</div></div>
+          <PageHelpButton />
         </div>
 
         <StudentLookup onLoad={handleLoad} onClear={handleClear} loaded={!!student} />

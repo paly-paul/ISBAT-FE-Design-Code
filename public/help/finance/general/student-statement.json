@@ -1,0 +1,132 @@
+{
+  "url": "/finance/student-statements",
+  "purpose": [
+    "The Student Statement is the official record of a student’s fees: what has been paid, what is still owed this semester and what will fall due in later semesters. Finance staff use it to answer a student’s questions, to check whether fees are cleared, and to print the statement or a receipt.",
+    "The figures are read live from the payment records, so the statement is always up to date. Nothing is changed on this page."
+  ],
+  "features": [
+    {
+      "title": "Find a student",
+      "description": "Look up the student whose statement you need.",
+      "steps": [
+        "Type the student’s name, registration number, email or phone number in the search box.",
+        "Pick the student from the list. Each result shows the name, registration number, programme and batch.",
+        "Click Change Student to look up someone else."
+      ],
+      "validations": [
+        "Until a student is picked, the page asks you to choose one and the PDF button stays disabled.",
+        "A student with no application on record has no statement to show."
+      ]
+    },
+    {
+      "title": "Student details",
+      "description": "The top of the statement identifies the student and shows whether a balance is pending.",
+      "steps": [
+        "The card shows the student’s name, programme, registration number, current semester, batch, admission type and application reference.",
+        "A badge next to the name shows whether a balance is pending.",
+        "Click Copy Reg No to copy the registration number."
+      ],
+      "validations": [
+        "The admission type is Regular, Lateral Entry, Credit Exemption or Existing Student."
+      ]
+    },
+    {
+      "title": "Fee clearance",
+      "description": "A summary of how much of the fees the student has paid.",
+      "steps": [
+        "A ring shows the percentage paid.",
+        "Amount Paid, Pending Fee and Future Payments are each shown in UGX and in USD, with the number of payments, pending dues and upcoming fees.",
+        "A label shows whether fee clearance is pending."
+      ],
+      "validations": [
+        "Amount Paid adds up every payment recorded for the student, with UGX and USD payments kept separate.",
+        "Pending Fee is what is still owed for the current semester, plus charges that do not belong to a semester, such as NCHE and Guild fees.",
+        "Future Payments are fees for semesters the student has not reached yet. They are not included in Pending Fee.",
+        "The percentages weigh the UGX and USD amounts together using the exchange rate shown under the heading."
+      ]
+    },
+    {
+      "title": "Payment History",
+      "description": "Every payment the student has made, with the fees each one cleared.",
+      "steps": [
+        "Open the Payment History tab.",
+        "Payments are grouped by semester, each group with its total in USD. Click a semester to open it, or Expand all.",
+        "Switch to All Records to see the payments as one list.",
+        "Each payment shows its code and date, receipt number and method, amount and currency, the USD equivalent, and the fees it paid with the amount for each.",
+        "Type in the filter box to find a payment, or choose a category: Semester Fee, NCHE Fee, Guild Fee, Advance Deposit or Application Fee.",
+        "Use the currency switch to show amounts in USD or in the currency each was paid in."
+      ],
+      "validations": [
+        "Tuition payments are labelled Semester Fee.",
+        "The application fee is shown with the payments, outside any semester group.",
+        "A payment that covers several fees lists each fee with its share of the amount."
+      ]
+    },
+    {
+      "title": "Receipts",
+      "description": "View or print the receipt for a payment, or copy its numbers.",
+      "steps": [
+        "Click the three dots at the start of a payment row.",
+        "Choose View Receipt, Print Receipt, Copy Receipt # or Copy Code."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Outstanding Items",
+      "description": "The fees the student still owes now.",
+      "steps": [
+        "Open the Outstanding Items tab.",
+        "Items are grouped by semester. Charges that do not belong to a semester, such as Guild or NCHE, appear under General / Unassigned.",
+        "Each item shows its description, semester, category, the amount outstanding and the currency. The total outstanding is shown at the bottom, in USD and in UGX."
+      ],
+      "validations": [
+        "Only the current semester and earlier unpaid fees are listed here. Later semesters are on the Future Payments tab."
+      ]
+    },
+    {
+      "title": "Future Payments",
+      "description": "The fees that will fall due in semesters the student has not reached yet.",
+      "steps": [
+        "Open the Future Payments tab.",
+        "The list works like Outstanding Items."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Overview, Analytics and Ledger View",
+      "description": "Three ways to look at the same statement.",
+      "steps": [
+        "Overview shows the student details, the Fee clearance summary and the payment tabs.",
+        "Analytics shows the student details and the Fee clearance summary only.",
+        "Ledger View shows the student details, a compact summary of Amount Paid, Pending Fee and Future Payments, and the payment tabs."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Download PDF",
+      "description": "Download the statement as a PDF.",
+      "steps": [
+        "Find the student.",
+        "Click PDF."
+      ],
+      "validations": [
+        "The PDF contains the student details, the payment history, the outstanding items, the future payments and a summary of Total Paid, Current Outstanding, Future Payments and Balance Due."
+      ]
+    },
+    {
+      "title": "Access",
+      "description": "Viewing and downloading are controlled by separate permissions.",
+      "steps": [],
+      "validations": [
+        "Staff need the permission to view student statements to find a student and see the statement.",
+        "Staff need the permission to print student statements to download the PDF."
+      ]
+    }
+  ],
+  "constraints": [
+    "The statement is read-only. Payments, refunds and discounts are recorded elsewhere.",
+    "Fees for later semesters are kept apart from what is owed now, so they never raise the pending fee.",
+    "Amounts stay in the currency they were paid in. The USD column is the equivalent for comparison.",
+    "A student must be linked to an application to have a statement."
+  ]
+}

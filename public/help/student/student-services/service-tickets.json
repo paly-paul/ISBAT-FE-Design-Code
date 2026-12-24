@@ -1,0 +1,74 @@
+{
+  "url": "/student/service-tickets",
+  "purpose": [
+    "Service Tickets is the helpdesk channel between students and university departments. Students raise tickets to request assistance, and assigned staff respond, update status and close tickets.",
+    "Each ticket is linked to a service category (department). Staff see only the tickets belonging to their assigned categories. Closing or updating a ticket notifies the student by in-app notification and email."
+  ],
+  "features": [
+    {
+      "title": "Raise a ticket (student)",
+      "description": "Students can raise a new service ticket by selecting a department and describing their request.",
+      "steps": [
+        "Select the service category (department).",
+        "Describe the issue or request.",
+        "Click Submit."
+      ],
+      "validations": [
+        "Service category is required.",
+        "The selected service category must exist.",
+        "A current academic intake must be active: \"Current intake not found.\"",
+        "The student must exist."
+      ]
+    },
+    {
+      "title": "Edit a ticket (student)",
+      "description": "Students can update the service category or description of their own open tickets.",
+      "steps": [
+        "Open the ticket to edit.",
+        "Change the service category or description.",
+        "Click Save."
+      ],
+      "validations": [
+        "Only the student who raised the ticket can edit it: \"You do not have permission to edit this ticket.\"",
+        "Only tickets in Open status can be edited: \"Only open tickets can be edited.\"",
+        "The new service category must exist."
+      ]
+    },
+    {
+      "title": "Delete a ticket (student)",
+      "description": "Students can delete their own tickets.",
+      "steps": [
+        "Open the ticket.",
+        "Click Delete and confirm."
+      ],
+      "validations": [
+        "Only the student who raised the ticket can delete it: \"You do not have permission to delete this ticket.\""
+      ]
+    },
+    {
+      "title": "Respond to a ticket (staff — category-scoped)",
+      "description": "Staff see only tickets in their assigned service categories. They can reassign the ticket to another of their categories, change the status and write a response.",
+      "steps": [
+        "Open the ticket from the staff queue.",
+        "Select the service category.",
+        "Set the status: Open, InProgress or Closed.",
+        "Enter a response (required when closing).",
+        "Click Save."
+      ],
+      "validations": [
+        "Service category is required.",
+        "Status must be Open, InProgress or Closed.",
+        "A response is required when setting status to Closed: \"A response is required when closing a ticket.\"",
+        "Response must be 5000 characters or fewer.",
+        "Staff must be assigned to the ticket's current category: \"You are not assigned to this ticket's category.\"",
+        "Staff must be assigned to the selected target category: \"You are not assigned to the selected category.\""
+      ]
+    }
+  ],
+  "constraints": [
+    "Ticket codes are generated automatically from the current academic intake code at the time the ticket is raised.",
+    "Staff can only see and respond to tickets belonging to their assigned service categories. A staff member with no category assignments sees an empty queue.",
+    "Every successful staff response triggers an in-app notification and two emails (personal and university address) to the student.",
+    "The expected resolution date shown to the student when a ticket is raised is the next working day, skipping weekends."
+  ]
+}

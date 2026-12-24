@@ -198,7 +198,7 @@ export default function Page() {
           </div>
         </div>
 
-        <div className="g4 mb-[18px]">
+        <div className="g4 mb-[15px]">
           <div className="stat-card"><div className="stat-lbl">Total Skills Logged</div><div className="stat-num">{stats.total}</div><div className="stat-sub up">Across all employees</div></div>
           <div className="stat-card [--b700:var(--green)] [--b400:#34d399]"><div className="stat-lbl">Approved</div><div className="stat-num text-green">{stats.approved}</div><div className="stat-sub up">Ready for allocation</div></div>
           <div className="stat-card [--b700:var(--amber)] [--b400:#fbbf24]"><div className="stat-lbl">Pending Approval</div><div className="stat-num text-amber">{stats.pending}</div><div className="stat-sub warn">Awaiting Dean review</div></div>

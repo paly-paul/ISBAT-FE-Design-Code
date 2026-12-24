@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { FieldError } from '@/components/FieldError'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -132,7 +133,10 @@ function LearningModeContent() {
       <div className="page active">
         <div className="pg-hdr">
           <div><div className="pg-title">Learning Mode</div><div className="pg-sub">Request a change to a student&apos;s learning mode</div></div>
-          <Link className="btn btn-neu" href="/student/learning-mode-approval"><i className="lni lni-checkmark-circle"></i> Approvals</Link>
+          <div className="flex items-center gap-[10px] flex-wrap">
+            <PageHelpButton />
+            <Link className="btn btn-neu" href="/student/learning-mode-approval"><i className="lni lni-checkmark-circle"></i> Approvals</Link>
+          </div>
         </div>
 
         <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />

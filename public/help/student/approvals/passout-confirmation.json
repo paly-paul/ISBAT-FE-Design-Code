@@ -1,0 +1,39 @@
+{
+  "url": "/student/passout-confirmation",
+  "purpose": [
+    "Passout Confirmation is a manual sign-off step for students in PCSE and PCIM programmes before they are formally passed out.",
+    "Staff review a list of eligible students and confirm each one individually. Only students in these two programme groups go through this workflow."
+  ],
+  "features": [
+    {
+      "title": "List students pending passout confirmation",
+      "description": "Shows registered students in PCSE or PCIM programmes who are eligible for passout confirmation.",
+      "steps": [
+        "Select a programme group (PCSE or PCIM) to filter the list.",
+        "Review the students shown."
+      ],
+      "validations": [
+        "Programme group filter, when provided, must be PCSE or PCIM."
+      ]
+    },
+    {
+      "title": "Confirm passout",
+      "description": "Confirm that a student has completed all requirements and can be passed out.",
+      "steps": [
+        "Select the student from the list.",
+        "Enter optional remarks (up to 500 characters).",
+        "Click Confirm."
+      ],
+      "validations": [
+        "The student must have an active registration history row.",
+        "The student's registration status must be Registered: \"Student is not currently Registered.\"",
+        "The student's programme must belong to the PCSE or PCIM programme group: \"Student is not in a PCSE/PCIM program.\"",
+        "Remarks must be 500 characters or fewer."
+      ]
+    }
+  ],
+  "constraints": [
+    "Passout confirmation is only available for students in programmes whose programme group code is PCSE or PCIM. All other programmes use a different passout process.",
+    "The student must be in Registered status at the time of confirmation. YetToRegister or DropOut students cannot be confirmed."
+  ]
+}
