@@ -1,0 +1,60 @@
+{
+  "url": "/assessment/ue-attendance",
+  "purpose": [
+    "UE Attendance is where the attendance of students at a university exam is recorded or corrected. For a chosen course unit, the page shows the exam date and time and the list of eligible students, and the reviewer marks each student present or absent.",
+    "A student with no saved attendance is shown as absent until marked present."
+  ],
+  "features": [
+    {
+      "title": "Choose the exam",
+      "description": "Pick the programme, intake, semester, course unit and exam type. The exam date and time are then shown.",
+      "steps": [
+        "Choose the Programme and the Intake.",
+        "Choose the Semester. It lists the semesters of the programme offered under the intake.",
+        "Choose the Course Unit.",
+        "Choose Theory or Practical. This choice is offered for a Combined unit.",
+        "Check the exam date, start time and end time shown."
+      ],
+      "validations": [
+        "The intake must be the one the assessment structure was created for. An intake that does not match shows that no exam was found.",
+        "If no exam has been set up for the programme, semester, course unit, intake and type, the page shows that it was not found.",
+        "Combination units are expanded to their real course units."
+      ]
+    },
+    {
+      "title": "View the students",
+      "description": "Lists the eligible students for the exam with their attendance so far.",
+      "steps": [
+        "Choose the exam.",
+        "Read the list. Each student shows as present or absent."
+      ],
+      "validations": [
+        "Which students are listed depends on the unit category: a normal unit, a unit for a specialization, or an elective. For a specialization unit the list can be narrowed to one stream.",
+        "A student with no saved attendance is shown as absent.",
+        "Attendance can be viewed and corrected even after the exam date has passed. The page is never locked by date."
+      ]
+    },
+    {
+      "title": "Mark attendance",
+      "description": "Tick each student as present or absent, then save.",
+      "steps": [
+        "Choose the exam and the hall ticket Term, Term 1 or Term 2.",
+        "Mark each student present or absent.",
+        "Click Save."
+      ],
+      "validations": [
+        "The term is required and must be Term 1 or Term 2.",
+        "A student can be marked present only if their hall ticket for that term has been issued in the intake. If any present student has none, nothing is saved and the page says how many students are affected.",
+        "The list of students cannot be empty.",
+        "Saving replaces the whole attendance list for the exam. The full list must be saved every time, because any student left out of the list is dropped.",
+        "The save needs the permission to save attendance, which is separate from the permission to view it."
+      ]
+    }
+  ],
+  "constraints": [
+    "The attendance for an exam is saved as one complete list, not row by row.",
+    "Present can only be recorded after the hall ticket for the chosen term has been issued.",
+    "Viewing and saving have separate permissions.",
+    "Unlike the UE Exam Attendance report, this page changes attendance. The report only displays it."
+  ]
+}

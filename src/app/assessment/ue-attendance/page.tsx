@@ -25,6 +25,7 @@ import {
   getAllUeAttendanceStudents,
   saveUeAttendance
 } from '@/lib/api/assessment/ueAttendance'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function UeAttendancePage() {
   const permissions = usePagePermissions()
@@ -325,6 +326,7 @@ export default function UeAttendancePage() {
           <div className="pg-title">UE Attendance</div>
           <div className="pg-sub">Mark or edit student attendance for scheduled exams</div>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

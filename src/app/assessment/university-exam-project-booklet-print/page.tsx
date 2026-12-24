@@ -19,6 +19,7 @@ import {
   useDownloadUeBookletCover,
   useDownloadUeConsolidatedMarkSheet,
 } from '@/hooks/assessment/useUeMaterialPrint'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PROJECT_UNIT_TYPES = ['Project']
 
@@ -215,9 +216,12 @@ export default function UniversityExamProjectBookletPrintPage() {
           <h1 className="pg-title">University Exam Project Booklet Print</h1>
           <p className="pg-sub">Generate and print exam booklets for Project course units</p>
         </div>
-        <button className="btn btn-neu" onClick={handleCancel} disabled={isWorking}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button className="btn btn-neu" onClick={handleCancel} disabled={isWorking}>
           <i className="lni lni-close"></i> Cancel
-        </button>
+          </button>
+          <PageHelpButton />
+        </div>
       </div>
 
       <div className="card mb-5">

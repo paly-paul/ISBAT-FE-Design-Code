@@ -1,0 +1,64 @@
+{
+  "url": "/assessment/resit-ia-results",
+  "purpose": [
+    "Resit IA Result is a read-only report of the resit IA marks that lecturers have submitted. The exam office picks an academic session and an assessment type, Class Test or Course Work, and sees every evaluated student with the course unit and the mark out of its maximum. The list can be narrowed to one resit or one campus.",
+    "Nothing is edited here. Marks are entered on the Resit IA Evaluation page, and copied into exam results on the Resit Mark Update page."
+  ],
+  "features": [
+    {
+      "title": "Choose the session, resit and campus",
+      "description": "Pick the academic session, and optionally one resit and one campus, to narrow the report.",
+      "steps": [
+        "Choose the Academic Session. The current session is selected by default.",
+        "Optionally choose a Resit. All resits is selected by default.",
+        "Optionally choose a Campus. All campuses is selected by default."
+      ],
+      "validations": [
+        "The academic session is required.",
+        "Changing the academic session reloads the resits and goes back to All resits.",
+        "The academic session is the session the student applied for the resit in.",
+        "If the chosen resit is not found for the session, the page says so and goes back to All resits."
+      ]
+    },
+    {
+      "title": "Class Test and Course Work",
+      "description": "Two tabs choose which assessment is shown. Class Test is shown first.",
+      "steps": [
+        "Click Class Test or Course Work."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Results list",
+      "description": "Lists each evaluated student with their number, name, programme, course unit and mark. The mark is shown out of the maximum, with a small bar and a percentage.",
+      "steps": [
+        "Read the list. Rows are numbered across the pages.",
+        "Use the pager to move through the list, 10 to a page."
+      ],
+      "validations": [
+        "Only submitted evaluations are listed. Marks a lecturer saved but did not submit are not shown.",
+        "The campus and programme are the student’s current ones.",
+        "Students who are no longer active are not listed.",
+        "The mark can have up to 2 decimals. The bar is red under 40%, amber from 40% to 59% and green from 60%.",
+        "A programme that is not known shows a dash.",
+        "If there are no marks for the filters, the page says no resit marks have been submitted for the session yet."
+      ]
+    },
+    {
+      "title": "Search",
+      "description": "Finds students, programmes or course units in the list.",
+      "steps": [
+        "Type in the search box."
+      ],
+      "validations": [
+        "The search can be at most 100 characters.",
+        "If nothing matches, the page says no students, programmes or units match the search."
+      ]
+    }
+  ],
+  "constraints": [
+    "The page is read-only.",
+    "If student details cannot be loaded, the page shows a message with a Retry button and keeps the earlier rows.",
+    "It shows only what lecturers have submitted on the Resit IA Evaluation page."
+  ]
+}

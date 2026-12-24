@@ -14,6 +14,7 @@ import { ExamRuleViewModal } from './_components/ExamRuleViewModal'
 import { EXAM_RULES_KEY, useDeleteExamRule } from '@/hooks/assessment/useExamRules'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { ExamRuleDto, getExamRules } from '@/lib/api/assessment/examRule'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZE = 10
 
@@ -99,6 +100,7 @@ export default function ExamRulesPage() {
           <p className="text-sm text-g500 mt-0.5">Manage reusable exam paper blueprints and section configurations</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">          {permissions.add && <button className="btn btn-primary flex-1 sm:flex-none justify-center whitespace-nowrap" onClick={handleAddNew}><i className="lni lni-plus" /> Add Exam Rule</button>}
+          <PageHelpButton />
         </div>
       </div>
 

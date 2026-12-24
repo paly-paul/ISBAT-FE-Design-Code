@@ -31,6 +31,7 @@ import {
   SCHEDULING_STATUS_LABELS,
   UNDATABLE_SCHEDULE_TYPES,
 } from '@/lib/api/assessment/examScheduleReport'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Exam Schedule Report — erp-docs/pages/assessment/exam-schedule-report-page.md
 // Route: /assessment/reports/exam-schedule
@@ -491,6 +492,7 @@ export default function ExamScheduleReportPage() {
             Every scheduled assessment across University Exams, Coursework, Tests, Mock Exams and Resits
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {/* Filters — toolbar + floating panel, as on Results & Moderation */}

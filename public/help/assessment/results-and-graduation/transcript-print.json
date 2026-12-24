@@ -1,0 +1,66 @@
+{
+  "url": "/assessment/transcript-print",
+  "purpose": [
+    "Transcript Print is the exam office’s screen for printing the official semester transcript, called the Statement of Marks. A transcript can be printed for one student, or for a whole programme and semester in a single PDF.",
+    "Each printed transcript carries a QR code, so that anyone who scans it can check that the transcript is genuine."
+  ],
+  "features": [
+    {
+      "title": "Choose the students",
+      "description": "Pick the programme, semester and academic intake to list the students whose transcripts can be printed.",
+      "steps": [
+        "Choose the Programme.",
+        "Choose the Semester.",
+        "Choose the Academic Intake.",
+        "Read the list of students."
+      ],
+      "validations": [
+        "A student is listed only if they have a published result for the programme, semester and intake. There is no separate step to issue a transcript.",
+        "A student whose transcript has already been printed is marked as already printed."
+      ]
+    },
+    {
+      "title": "Print one transcript",
+      "description": "Prints the transcript of a single student as a PDF.",
+      "steps": [
+        "Find the student in the list.",
+        "Click Print on the row.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "No confirmation is asked for, even if the transcript was printed before.",
+        "Printing again always works. It gives the same transcript with the same number and QR code, and only the print date is updated.",
+        "The Print button is shown only to users with permission to print. A user who can only view sees the list without it."
+      ]
+    },
+    {
+      "title": "Print all",
+      "description": "Prints the transcripts of every listed student for the programme, semester and intake as one PDF, with one page per student.",
+      "steps": [
+        "Choose the Programme, Semester and Academic Intake.",
+        "Click Print All.",
+        "Open or download the PDF."
+      ],
+      "validations": [
+        "It is one combined printout, not a separate file for each student.",
+        "It follows the same rules as printing one transcript, including reprints."
+      ]
+    },
+    {
+      "title": "Verify a transcript by QR code",
+      "description": "Scanning the QR code on a printed transcript shows the whole transcript again, so a recipient can check it.",
+      "steps": [],
+      "validations": [
+        "It shows the student, photo, programme, term, print date, the full list of marks and the GPA.",
+        "If the code does not match any printed transcript, it shows a clean not found message.",
+        "This check is meant for people who have no login to the system."
+      ]
+    }
+  ],
+  "constraints": [
+    "Only students with a published result can have a transcript printed.",
+    "Printing creates or updates the print record. If it cannot be recorded, the print fails.",
+    "The GPA is worked out by the system, weighted by credit units, using the fixed grading key printed on every transcript: A 80-100 (5), B+ 75-79 (4.5), B 70-74 (4), C+ 65-69 (3.5), C 60-64 (3), D+ 55-59 (2.5), D 50-54 (2) and F below 50 (0).",
+    "Viewing the list and printing have separate permissions."
+  ]
+}

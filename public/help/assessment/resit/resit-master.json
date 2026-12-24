@@ -1,0 +1,68 @@
+{
+  "url": "/assessment/resit-configs",
+  "purpose": [
+    "Resit Master is where the resit exam windows are set up. Each resit has a reference code, a start date and an end date, and is tied to an academic intake. The other Resit pages use the active resit.",
+    "Only one resit can be active at a time."
+  ],
+  "features": [
+    {
+      "title": "Resit list",
+      "description": "Lists the resits that have been set up, with the most recently created first, 10 to a page. The list can be limited to one academic intake.",
+      "steps": [
+        "Open the page to see the list.",
+        "Choose an Academic Intake to show only its resits, or leave it empty for all intakes."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add a resit",
+      "description": "Creates a new resit window.",
+      "steps": [
+        "Click Add.",
+        "Enter the Reference Code.",
+        "Choose the Academic Intake.",
+        "Enter the Start Date and End Date.",
+        "Tick Active if this is the resit currently in use.",
+        "Save."
+      ],
+      "validations": [
+        "The reference code is required and can be up to 20 characters.",
+        "The reference code must be unique. A code already used by another resit is refused.",
+        "The academic intake is required.",
+        "The start date and end date are required, and the end date cannot be before the start date.",
+        "Only one resit can be active. Making a resit active makes every other resit inactive automatically, and only once the new one has been saved."
+      ]
+    },
+    {
+      "title": "Edit a resit",
+      "description": "Changes the reference code, intake, dates or active status of a resit.",
+      "steps": [
+        "Open the resit and click Edit.",
+        "Change the details.",
+        "Save."
+      ],
+      "validations": [
+        "All the details are saved together, so everything on screen replaces the earlier entry.",
+        "The same rules as adding a resit apply. Saving without changing the reference code does not count as a duplicate.",
+        "A change of academic intake is saved."
+      ]
+    },
+    {
+      "title": "Delete a resit",
+      "description": "Removes a resit from the list.",
+      "steps": [
+        "Open the resit and click Delete.",
+        "Confirm."
+      ],
+      "validations": [
+        "The resit is removed from the list but a record of it is kept.",
+        "A resit that has already been deleted cannot be deleted again."
+      ]
+    }
+  ],
+  "constraints": [
+    "At most one resit is active across the whole list.",
+    "Reference codes are unique.",
+    "The active resit is the one the other Resit pages and the Assessment Dashboard use. Older resits can still be picked on pages that offer a Resit selector."
+  ]
+}

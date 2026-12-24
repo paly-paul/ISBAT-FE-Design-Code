@@ -1,0 +1,50 @@
+{
+  "url": "/assessment/question-faqs",
+  "purpose": [
+    "Question FAQs holds the frequently asked questions and answers shown to students, for example “Can I defer my semester?”."
+  ],
+  "features": [
+    {
+      "title": "FAQ list",
+      "description": "All FAQs with the question and a preview of the answer.",
+      "steps": [
+        "Click a row to read the full question and answer."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add FAQ",
+      "description": "Add a new question and its answer.",
+      "steps": [
+        "Click Add.",
+        "Enter the question and the answer.",
+        "Save."
+      ],
+      "validations": [
+        "The question and the answer are both required and must each be at least 5 characters.",
+        "The same question cannot be added twice."
+      ]
+    },
+    {
+      "title": "Edit FAQ",
+      "description": "Change the question or the answer.",
+      "steps": [
+        "Click Edit on the row, make the change and click Update FAQ."
+      ],
+      "validations": [
+        "The same rules as adding an FAQ apply."
+      ]
+    },
+    {
+      "title": "Delete FAQ",
+      "description": "Remove an FAQ that is no longer needed.",
+      "steps": [
+        "Click Delete on the row and confirm."
+      ],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Deleted FAQs are hidden, not erased."
+  ]
+}

@@ -23,6 +23,7 @@ import { UeQuestionDto, UeCourseUnitDto, UeQuestionReviewStatus } from '@/lib/ap
 import { RichTextDisplay, stripHtmlTags } from '@/components/RichTextEditor'
 import { UeQuestionModal } from '@/components/modals/assessment/UeQuestionModal'
 import { ViewUeQuestionModal } from '@/components/modals/assessment/ViewUeQuestionModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 function QpUploadVettingContent() {
   const searchParams = useSearchParams()
@@ -318,6 +319,7 @@ function QpUploadVettingContent() {
               <i className="lni lni-shield"></i> Verify Paper
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

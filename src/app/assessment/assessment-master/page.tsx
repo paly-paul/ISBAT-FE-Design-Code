@@ -14,6 +14,7 @@ import { AssessmentTypeViewModal } from './_components/AssessmentTypeViewModal'
 import { ASSESSMENT_TYPES_KEY, useDeleteAssessmentType } from '@/hooks/assessment/useAssessmentTypes'
 import { getAssessmentTypes } from '@/lib/api/assessment/assessmentType'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZE = 10
 
@@ -79,11 +80,13 @@ export default function AssessmentTypesPage() {
           <h1 className="text-[20px] font-semibold text-g900 leading-tight">Fee Clearance Master</h1>
           <p className="text-[13.5px] text-g500 mt-0.5">Manage assessment categories and fee clearances</p>
         </div>
-        <div className="flex items-center gap-3">          {permissions.add && (
+        <div className="flex items-center gap-3">
+          {permissions.add && (
             <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={handleAddNew}>
               <i className="lni lni-plus font-bold" /> Add Fee Clearance
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

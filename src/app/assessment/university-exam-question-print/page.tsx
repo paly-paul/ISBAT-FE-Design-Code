@@ -31,6 +31,7 @@ import {
 import { UE_TYPE } from '@/lib/api/assessment/ueMaterialPrint'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { codeName } from '@/lib/codeName'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const THEORY_QP_UNIT_TYPES = ['Theory', 'Combined']
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ExamRuleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
@@ -457,6 +458,7 @@ export default function UniversityExamTheoryQpPrintPage() {
           <h1 className="pg-title">University Exam Theory QP Print</h1>
           <p className="pg-sub">Generate and download university exam booklets, question papers, answer keys, attendance sheets, and cover letters.</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

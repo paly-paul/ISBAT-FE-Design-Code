@@ -1,0 +1,83 @@
+{
+  "url": "/assessment/project-proposals",
+  "purpose": [
+    "Project Proposals is where a project proposal is registered for a student: which student is doing which project unit in the current intake, with the project name, objective, optional group details and an optional synopsis document.",
+    "A lecturer sees and manages only the proposals they created. Other staff see every proposal in the current intake but cannot change them."
+  ],
+  "features": [
+    {
+      "title": "Proposals list",
+      "description": "Lists every proposal saved in the current intake, sorted by student name, with the student, unit and faculty.",
+      "steps": [],
+      "validations": [
+        "Only proposals from the current intake are listed. Earlier intakes are not shown.",
+        "A lecturer sees only their own proposals, and can edit them. Everyone else sees all proposals as read-only.",
+        "If no current intake is set, the list cannot load."
+      ]
+    },
+    {
+      "title": "Add a proposal",
+      "description": "Register a project for one student on one project unit.",
+      "steps": [
+        "Choose the Course Unit. Only project units planned in the current intake are listed. A lecturer sees only their own units.",
+        "Choose the Student. Only students eligible for that unit are listed.",
+        "Enter the project name, the objective if any, and the proposal date.",
+        "If it is a group project, tick Group and enter the number of students and the member names.",
+        "Optionally attach the synopsis document.",
+        "Save."
+      ],
+      "validations": [
+        "Project name and proposal date are required. The project name can be up to 200 characters.",
+        "The objective and the member names can be up to 500 characters each.",
+        "For a group project, the number of students must be between 1 and 99. For a non-group project, the group details are not kept.",
+        "The synopsis must be a .doc, .docx, .pdf, .ppt or .pptx file and no larger than 5 MB.",
+        "A student is eligible only when they are active and registered, the unit is a project unit in their programme and semester, and their batch belongs to a session in the current intake.",
+        "A student can have only one proposal for a unit. If one already exists, a new one cannot be added, even from an earlier intake.",
+        "A lecturer can only use project units planned for them in the current intake."
+      ]
+    },
+    {
+      "title": "Edit a proposal",
+      "description": "Change the project name, objective, date or group details of a proposal.",
+      "steps": [
+        "Open the proposal from the list.",
+        "Change the details.",
+        "To replace the synopsis, attach a new file. To remove it, choose remove synopsis.",
+        "Save."
+      ],
+      "validations": [
+        "Only the person who created the proposal can edit it.",
+        "The student and the unit cannot be changed. To change them, delete the proposal and add a new one.",
+        "If no new file is attached and remove is not chosen, the existing synopsis is kept.",
+        "The same field rules as adding a proposal apply."
+      ]
+    },
+    {
+      "title": "Download the synopsis",
+      "description": "Opens the synopsis document attached to a proposal.",
+      "steps": [],
+      "validations": [
+        "A proposal with no synopsis attached shows a message that no synopsis file was found."
+      ]
+    },
+    {
+      "title": "Delete a proposal",
+      "description": "Removes a proposal and its synopsis file.",
+      "steps": [
+        "Open the proposal and click Delete.",
+        "Confirm."
+      ],
+      "validations": [
+        "Only the person who created the proposal can delete it.",
+        "A proposal that has reviews cannot be deleted. Delete or handle the reviews first.",
+        "After deletion, the student can be given a new proposal for the same unit."
+      ]
+    }
+  ],
+  "constraints": [
+    "Proposals always belong to the current intake. The intake is set by the system and is never chosen.",
+    "Only project units are offered, and only students eligible for the chosen unit.",
+    "Only the creator can edit or delete a proposal.",
+    "Each add, edit and delete is recorded."
+  ]
+}

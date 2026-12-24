@@ -49,6 +49,7 @@ import {
   SelectedHallTicketStudent,
   StudentClearanceModal,
 } from './_components/StudentClearanceModal'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZE = 15
 
@@ -580,6 +581,7 @@ function HallTicketPageContent() {
             <div className="pg-title">Hall Ticket</div>
             <div className="pg-sub">Check exam clearances, issue hall tickets, and print selected or all issued from a single list</div>
           </div>
+          <PageHelpButton />
         </div>
 
         {!hasAnyAccess ? (

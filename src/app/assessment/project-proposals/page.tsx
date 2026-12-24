@@ -21,6 +21,7 @@ import {
   useDeleteProjectProposal,
 } from '@/hooks/assessment/useProjectProposals'
 import { getProjectProposalSynopsis, ProjectProposalRow } from '@/lib/api/assessment/projectProposals'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 export default function ProjectProposalsPage() {
   const permissions = usePagePermissions()
@@ -190,6 +191,7 @@ export default function ProjectProposalsPage() {
               <i className="lni lni-plus"></i> Add New Proposal
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

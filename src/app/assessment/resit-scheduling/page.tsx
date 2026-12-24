@@ -37,6 +37,7 @@ import type {
   ResitCtScheduleResponse,
   ResitCwScheduleResponse,
 } from '@/lib/api/assessment/resitScheduling'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 // Resit Scheduling (resit-scheduling-page.md) — one page for everything the
 // exam office schedules for the active resit of the current intake:
@@ -400,6 +401,7 @@ function ResitSchedulingContent() {
             {resit ? <>Active resit: <strong>{resit.refCode}</strong></> : loading ? 'Loading the active resit…' : 'No active resit'}
           </div>
         </div>
+        <PageHelpButton />
       </div>
 
       {noResit && (

@@ -1,0 +1,47 @@
+{
+  "url": "/assessment/graduate-transcript/collection",
+  "purpose": [
+    "Transcript Collection is the front-desk screen for recording when a graduate physically collects their printed transcript certificate: who collected it, and a phone number to reach them.",
+    "It is separate from the Graduate Transcript page. That page generates the certificate, while this page only records the handover afterwards. A student must already have a generated certificate to appear here."
+  ],
+  "features": [
+    {
+      "title": "Search for a transcript",
+      "description": "Find a graduate by student number or name. Each match shows whether the certificate has been collected.",
+      "steps": [
+        "Type the student number or name.",
+        "Pick the student from the results."
+      ],
+      "validations": [
+        "Only students who already have a generated certificate appear. A student still waiting for a certificate on the Graduate Transcript page will not be found.",
+        "The search uses the student number and name recorded when the certificate was generated."
+      ]
+    },
+    {
+      "title": "Already collected",
+      "description": "A certificate that has already been collected is shown as read-only, with who collected it and their phone number. The collection form is hidden.",
+      "steps": [],
+      "validations": []
+    },
+    {
+      "title": "Record a collection",
+      "description": "Records who collected the certificate and their phone number.",
+      "steps": [
+        "Select a student whose certificate has not been collected.",
+        "Enter Collected By. Type SELF if the student collected it themselves, or enter the name of the person who did.",
+        "Enter the Phone number.",
+        "Save. The row then shows as collected."
+      ],
+      "validations": [
+        "Collected By is required.",
+        "A phone number is required unless Collected By is SELF. When someone else collects on the student’s behalf, the office needs a contact for them.",
+        "A collection can be recorded only once for a certificate. A second attempt is refused and the first details are not overwritten."
+      ]
+    }
+  ],
+  "constraints": [
+    "Recording a collection cannot be undone and the details cannot be edited afterwards.",
+    "The page records the handover only. Certificates are generated on the Graduate Transcript and HEC Graduate Transcript pages.",
+    "Searching and recording a collection have separate permissions."
+  ]
+}

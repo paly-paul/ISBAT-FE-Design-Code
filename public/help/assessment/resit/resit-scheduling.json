@@ -1,0 +1,123 @@
+{
+  "url": "/assessment/resit-scheduling",
+  "purpose": [
+    "Resit Scheduling is the one page where the exam office schedules everything for the active resit of the current intake. It has three tabs: the University Exam, the Class Test and the Coursework.",
+    "Staff always work on the active resit, so there is no resit or intake to choose. If there is no active resit, a banner says that scheduling is not possible and all the tabs are read-only."
+  ],
+  "features": [
+    {
+      "title": "Summary cards",
+      "description": "Three cards, one for each tab. Clicking a card opens its tab.",
+      "steps": [],
+      "validations": [
+        "University Exam shows how many exams are scheduled and how many course units are still pending.",
+        "Class Test and Coursework show the window in local time, Online or Offline, and Published or Not published. They show how many students have started when the schedule is locked, or Not scheduled.",
+        "A dot on the Class Test or Coursework tab means nothing has been saved yet."
+      ]
+    },
+    {
+      "title": "University Exam list",
+      "description": "Lists each exam with the unit code and name, part, exam date, start and end time, maximum mark, test type, published status and exam rule.",
+      "steps": [
+        "Open the University Exam tab.",
+        "To find a unit, type its code or name and click Search. Click Clear to start again.",
+        "Use the pager to move through the list."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Add a university exam schedule",
+      "description": "Schedules the exam of a course unit.",
+      "steps": [
+        "Click Add.",
+        "Choose the Course Unit.",
+        "For a unit with separate theory and practical exams, choose Theory or Practical.",
+        "Enter the exam date, start time, end time and exam mark.",
+        "Choose Offline or Online, and Published or Not published. Offline and Published are selected by default.",
+        "Choose the Exam rule, using the search if needed.",
+        "Save."
+      ],
+      "validations": [
+        "Each unit and part can be scheduled once per resit. A unit that is fully scheduled cannot be chosen, and a part already scheduled is disabled.",
+        "Practical is offered only for units that have both theory and practical exams.",
+        "The course unit, exam date, start and end time, exam mark and exam rule are required.",
+        "The exam date must be from 1 January 2000, at most two years ahead, and the date and start time cannot be in the past.",
+        "The end time must be after the start time.",
+        "The exam mark must be more than 0 and no more than 9999.99, with at most 2 decimals.",
+        "Only active exam rules can be picked."
+      ]
+    },
+    {
+      "title": "Edit a university exam schedule",
+      "description": "Changes the date, time, mark, test type, publish status or exam rule of a scheduled exam.",
+      "steps": [
+        "Click Edit on the exam.",
+        "Change the details.",
+        "Save."
+      ],
+      "validations": [
+        "The course unit and part cannot be changed.",
+        "Once marks have been entered, the exam rule and the exam mark are locked, and a note explains why.",
+        "The past-date check applies only if the date or start time is changed.",
+        "If the exam was deleted in the meantime, the page says so and reloads the list."
+      ]
+    },
+    {
+      "title": "Schedule the Class Test",
+      "description": "Sets the window, duration, test type, publish status and exam rule of the resit class test. There is one class test for the whole resit.",
+      "steps": [
+        "Open the Class Test tab.",
+        "Enter when it opens and closes, in local time.",
+        "Enter the duration in minutes.",
+        "Choose Online or Offline, and Published or Not published. Online and Published are selected by default.",
+        "Choose the Exam rule.",
+        "Click Save. Click Reset to go back to what was last saved."
+      ],
+      "validations": [
+        "The opening and closing times are required, the close must be after the open, and both must be from 1 January 2000 and at most two years ahead.",
+        "The duration must be from 1 to 600 minutes and cannot be longer than the window.",
+        "Once any student has started, the exam rule, duration and test type are locked. The window and the publish status can still change, for example to extend it or close it early.",
+        "An Offline class test is not shown to students."
+      ]
+    },
+    {
+      "title": "Schedule the Coursework",
+      "description": "Sets the window, test type, publish status and exam rule of the resit coursework. There is one coursework for the whole resit.",
+      "steps": [
+        "Open the Coursework tab.",
+        "Enter when it opens and closes, in local time.",
+        "Choose Online or Offline, and Published or Not published.",
+        "Choose the Exam rule.",
+        "Click Save. Click Reset to go back to what was last saved."
+      ],
+      "validations": [
+        "The same window rules as the Class Test apply.",
+        "Only Section A of the exam rule is used for resit coursework.",
+        "Once any student has opened it, the exam rule and test type are locked.",
+        "An Offline coursework is not shown to students."
+      ]
+    },
+    {
+      "title": "Exam rule search",
+      "description": "Opens a list of active exam rules with the rule code and name and the questions and marks for each section.",
+      "steps": [
+        "Click the search button next to Exam rule.",
+        "Pick a rule. Its code and name are filled in."
+      ],
+      "validations": []
+    },
+    {
+      "title": "Unsaved changes",
+      "description": "If you switch tab, close the form or leave the page with changes not saved, the page asks whether to discard them.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "All times are stored in UTC and always shown in local time.",
+    "Once marks are entered, or students have started, the locked fields cannot be changed.",
+    "If another person has already scheduled the same exam, or a schedule is locked, the page shows the message and reloads that tab.",
+    "Each tab has its own view and save permission. A tab and its card are hidden for a user who cannot view it, and Add and Save are disabled for a user who cannot save.",
+    "This page replaces the separate University Exam, Class Test and Coursework schedule pages."
+  ]
+}

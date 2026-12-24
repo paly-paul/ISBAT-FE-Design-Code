@@ -14,6 +14,7 @@ import { QuestionFaqViewModal } from './_components/QuestionFaqViewModal'
 import { QUESTION_FAQS_KEY, useDeleteQuestionFaq } from '@/hooks/assessment/useQuestionFaqs'
 import { getQuestionFaqs } from '@/lib/api/assessment/questionFaq'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 
 const PAGE_SIZE = 10
 
@@ -87,6 +88,7 @@ export default function QuestionFaqsPage() {
               <i className="lni lni-plus" /> Add FAQ
             </button>
           )}
+          <PageHelpButton />
         </div>
       </div>
 

@@ -1,0 +1,71 @@
+{
+  "url": "/assessment/mark-ue",
+  "purpose": [
+    "Mark Entry — UE is where examiners and data-entry staff enter the university exam marks for a course unit, one student at a time, from the exam’s mark sheet.",
+    "Marking is blind. Each student is shown only by a matching code, never by name or registration number. The same code is printed on the answer booklet and the consolidated mark sheet, which is how a script is matched to its row. Once every mark is in, the exam is verified on the Mark Verify — UE page."
+  ],
+  "features": [
+    {
+      "title": "Choose the exam",
+      "description": "Pick the programme, intake, semester and course unit. The maximum marks for the exam are then shown.",
+      "steps": [
+        "Choose the Programme. The Intake starts on the current intake.",
+        "Choose the Semester.",
+        "Choose the Course Unit.",
+        "For a Combined unit, choose Theory or Practical. Theory is selected by default.",
+        "Check the Maximum Marks shown."
+      ],
+      "validations": [
+        "A lecturer sees only the units planned to them in the current intake. Everyone else sees every unit.",
+        "The Theory or Practical choice is shown only for a Combined unit.",
+        "If the exam is not scheduled, or has not started yet, the page shows a message and the course unit is cleared.",
+        "The Maximum Marks is the exam rule’s total. It can differ from the sum of the column maximums."
+      ]
+    },
+    {
+      "title": "Show the mark sheet",
+      "description": "Lists each student by matching code with their marks and total.",
+      "steps": [
+        "Choose the exam.",
+        "Click Show Mark Sheet."
+      ],
+      "validations": [
+        "If attendance has not been entered for the exam, the page says so and shows no list.",
+        "The columns follow the exam: Theory has Section A, B and C for each section that has marks in the exam rule. Practical has Record, Coding, Output and Viva. Project has Synopsis, Review, Methodology, Analysis & Findings, Report and Viva. Each header shows its maximum.",
+        "A student with no matching code is shown with an empty code.",
+        "Students marked absent show ABS in every mark and the total, and cannot be edited.",
+        "A Theory exam whose exam rule has no section marks shows no mark columns."
+      ]
+    },
+    {
+      "title": "Enter or edit a student’s marks",
+      "description": "Edit a row, fill in its marks and save that student.",
+      "steps": [
+        "Click Edit on the student’s row.",
+        "Enter the marks in each column.",
+        "Click Update to save the student. The row goes back to read-only with the new total.",
+        "Click Cancel instead to discard the change."
+      ],
+      "validations": [
+        "Every mark column of the row is required.",
+        "Marks must be whole numbers, not negative, and not more than the column maximum. Theory maximums come from the exam rule. Practical and Project maximums are fixed.",
+        "Only a student who was present can have marks.",
+        "The total is worked out by the system after each save.",
+        "Nothing is saved until Update is clicked. Moving to another row or leaving the page discards an open edit.",
+        "Update is shown only to users with permission to save marks."
+      ]
+    },
+    {
+      "title": "Refresh",
+      "description": "Clears the choices and the mark sheet so you can start again.",
+      "steps": [],
+      "validations": []
+    }
+  ],
+  "constraints": [
+    "Marking is blind. Only the matching code is shown, never the student’s name or registration number.",
+    "Once the exam has been verified, it is locked. Edit is hidden, and a save is refused even if the exam was verified on another screen while this one was open. The page shows the message and reloads the list.",
+    "Viewing and saving have separate permissions. A user with view only cannot edit.",
+    "Marks can also be loaded in bulk from Excel on the UE Mark Import page. The saved marks then appear here."
+  ]
+}

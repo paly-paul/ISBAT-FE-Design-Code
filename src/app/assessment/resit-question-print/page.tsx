@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { PageHelpButton } from '@/components/HelpPanel'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
 import {
@@ -532,6 +533,7 @@ function ResitQuestionPrintContent() {
           <h1 className="pg-title">Resit Question Print</h1>
           <p className="pg-sub">Generate and download resit exam booklets, question papers, answer keys, attendance sheets, and cover letters.</p>
         </div>
+        <PageHelpButton />
       </div>
 
       <div className="card mb-5">

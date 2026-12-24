@@ -1,0 +1,114 @@
+{
+  "url": "/assessment/moderation",
+  "purpose": [
+    "Result & Moderation is where exam staff review the generated exam results and give moderation marks. Moderation is a small grace adjustment to the IA total or the UE total that lifts a borderline unit result up to the pass mark. It can never push a mark above the pass mark, so it cannot be used to raise a result that already passes.",
+    "Any intake can be viewed, but moderation can be given only for the current academic intake. Every other intake is view-only. Results are generated on the Generate Result page. This page only reads and moderates them."
+  ],
+  "features": [
+    {
+      "title": "Results grid",
+      "description": "Lists the generated results of the chosen academic intake, one row for each student and course unit. It shows the class test, coursework and continuous assessment marks, the IA moderation and total, the UE marks, the UE moderation and total, and the maximums.",
+      "steps": [
+        "Choose the Academic Intake. The current intake is selected by default.",
+        "Scroll down to load more rows. The page shows how many of the total rows are loaded.",
+        "Click Reset to clear the search and every filter. The chosen intake is kept."
+      ],
+      "validations": [
+        "The IA and UE totals are shown against that row’s own maximum, because the maximum differs by programme.",
+        "A UE mark is a mark, ABS for absent, or blank. A blank moderation shows as a dash and a moderation shows with a plus sign.",
+        "Totals show 2 decimals when they are not whole numbers, for example 29.5 after moderation.",
+        "Rows of students who are not scheduled for the unit still show in the grid."
+      ]
+    },
+    {
+      "title": "Search and filters",
+      "description": "Narrows the grid by student, programme, semester, course unit or marks.",
+      "steps": [
+        "Type in the search box to find a student by name, registration number, student number, phone number or email.",
+        "Choose a Programme. The Semester and Course unit lists open up after that.",
+        "Choose a Semester and a Course unit if needed.",
+        "Set IA total or UE total with Below, Equals or Above and a whole number."
+      ],
+      "validations": [
+        "The search starts working from 3 characters.",
+        "Semester and Course unit are disabled until a programme is chosen. Changing the programme clears them.",
+        "When a semester is chosen, only the course units of that semester are listed. A chosen unit that is not in that semester is cleared.",
+        "Each course unit is listed once.",
+        "The operator and the number must be given together, or not at all.",
+        "Changing the intake, search or any filter reloads the grid from the start."
+      ]
+    },
+    {
+      "title": "Bulk moderation",
+      "description": "Gives the same moderation to every row that matches the current search and filters, in one go.",
+      "steps": [
+        "Choose the current intake and set the search and filters for the rows you want.",
+        "Open the Moderation panel.",
+        "Enter the marks in the IA total or the UE total box, then apply.",
+        "Read the confirmation, which shows how many rows will be affected, and confirm.",
+        "Read the result: how many rows were moderated out of how many matched, and the rows that were skipped, with the student, registration number, unit and the reason."
+      ],
+      "validations": [
+        "Bulk moderation affects every matching row, not only the rows loaded on the screen. The confirmation says so.",
+        "The value must be above 0 and can have up to 2 decimals.",
+        "Moderation only raises a total up to the pass mark, which is 50% of that row’s maximum. When the full value would take a row over, only the marks that fit are applied. For example, with a maximum of 30 the pass mark is 15, so an IA total of 12 with a value of 5 becomes 15 (+3). The number of rows moderated matters more than the number entered.",
+        "A row that is already at or above the pass mark is skipped.",
+        "A student who is not scheduled for the unit is skipped, with the reason Course unit is not scheduled or Student is not scheduled for this course unit. A student is scheduled when they are on the unit’s exam list, or have a resit for the unit with a scheduled date.",
+        "A new moderation replaces the row’s earlier one. It never adds to it, so giving +5 twice leaves +5.",
+        "The Moderation button is hidden for any intake other than the current one, and for a user without the bulk moderation permission."
+      ]
+    },
+    {
+      "title": "Edit moderation on one row",
+      "description": "Sets the IA and UE moderation of a single student and unit.",
+      "steps": [
+        "Click the pencil icon on the row.",
+        "Enter the IA moderation and the UE moderation. The current values are filled in, and a blank means 0.",
+        "Save. The totals of that row are updated without reloading the grid."
+      ],
+      "validations": [
+        "Moderation must be 0 or more, with up to 2 decimals.",
+        "Unlike bulk moderation, a value that would take the total over the pass mark is refused with a message and nothing is changed. The value is not reduced to fit.",
+        "A student who is not scheduled for the unit is refused with the same reasons as in bulk moderation. IA and UE are blocked together.",
+        "A moderation replaces the earlier one and never adds to it.",
+        "If the row was deleted elsewhere in the meantime, the page reloads the grid.",
+        "The pencil is shown only for the current intake, and to a user with the edit permission."
+      ]
+    },
+    {
+      "title": "Remove moderation from one row",
+      "description": "Takes the moderation off a row and restores the totals to what they were before.",
+      "steps": [
+        "Click the bin icon on a row that has moderation.",
+        "Confirm."
+      ],
+      "validations": [
+        "The bin is available only when the row has an IA or UE moderation.",
+        "Removing moderation always works, even for a student who is no longer scheduled, so earlier moderation can be cleaned up."
+      ]
+    },
+    {
+      "title": "Look up one student",
+      "description": "Finds a single student and shows their results, one row for each unit with a recorded result, with the pass status of each.",
+      "steps": [
+        "Type a student number, registration number or part of the name.",
+        "Pick the student from the results. Their name, number, programme, batch and semester are shown.",
+        "Change a row’s IA or UE moderation and save. The grid then reloads from the saved values."
+      ],
+      "validations": [
+        "A student who has already passed out, or whose batch is inactive, is not found.",
+        "A unit appears only once it has a recorded result.",
+        "The pass status is Pending when there are no totals, RL when the UE total is 0 or not recorded, Pass when both IA and UE are at least 50% of their maximums, and Fail otherwise. If a maximum is not set, that part counts as passed.",
+        "RL means the student has not yet sat the exam, so only IA moderation can have any effect on that row.",
+        "A moderation of 0 is always accepted, as that is how a moderation is undone."
+      ]
+    }
+  ],
+  "constraints": [
+    "Moderation is possible only for the current academic intake.",
+    "Moderation only raises a total up to 50% of its maximum. A total that is already at or above that cannot be moderated.",
+    "A new moderation replaces the old one, and removing it always returns the row to its original total.",
+    "Only students scheduled for the unit can be moderated. IA and UE are blocked together.",
+    "Viewing the grid, bulk moderation and editing a single row each have their own permission, and a button is hidden for a user without it."
+  ]
+}
