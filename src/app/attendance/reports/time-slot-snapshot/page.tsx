@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportErrorMessage } from '@/components/attendance/reportShared'
 import DatePicker from '@/components/DatePicker'
 import { FilterPanel } from '@/components/FilterPanel'
@@ -23,7 +23,9 @@ import {
   type TimeSlotSnapshotRow,
 } from '@/lib/api/attendance/attendanceReports'
 import { getEmployeeDropdown } from '@/lib/api/employee/employee'
+import { REPORT_STATUS } from '@/lib/api/finance/discountReport'
 import { fmtReportDate } from '@/lib/reportFormat'
+import { upsertReportJob } from '@/lib/reportDownloads'
 
 const TERM_OPTIONS = [
   { value: '', label: 'All terms' },
@@ -60,6 +62,7 @@ export default function TimeSlotSnapshotReportPage() {
   }
   const [result, setResult] = useState<ActionResult | null>(null)
   const guard = useActionGuard(showToast)
+  const queryClient = useQueryClient()
 
   // ── Filters ───────────────────────────────────────────────────────────────
   const [date, setDate] = useState('')
@@ -181,7 +184,7 @@ export default function TimeSlotSnapshotReportPage() {
 
   function handleDownloadExcel() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setExcelBusy(true)
       try {
         const { mock } = await downloadTimeSlotSnapshotExcel(report.filters)
@@ -203,7 +206,21 @@ export default function TimeSlotSnapshotReportPage() {
     guard('export', async () => {
       setExportBusy(true)
       try {
-        await exportTimeSlotSnapshotReport(report.filters)
+        const job = await exportTimeSlotSnapshotReport(report.filters)
+        upsertReportJob(queryClient, {
+          reportJobGuid: job.jobId,
+          reportType: 'attendance.time-slot-snapshot-report',
+          reportName: 'Time-Slot Snapshot Report',
+          status: { value: REPORT_STATUS.Queued, name: 'Queued' },
+          isExpired: false,
+          fileName: null,
+          fileSizeBytes: null,
+          rowCount: null,
+          errorMessage: null,
+          requestedAt: new Date().toISOString(),
+          completedAt: null,
+          expiresAt: null,
+        })
         showToast('Export queued. You will be notified when the file is ready.', 'success')
       } catch (e) {
         setResult({

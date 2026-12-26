@@ -93,10 +93,7 @@ export default function ExamResultReportPage() {
   })
 
   const semesterOptions = useMemo(
-    () => [
-      { value: '', label: 'All' },
-      ...(semestersQuery.data ?? []).map(s => ({ value: s.semesterGuid, label: s.semName })),
-    ],
+    () => (semestersQuery.data ?? []).map(s => ({ value: s.semesterGuid, label: s.semName })),
     [semestersQuery.data],
   )
 
@@ -108,7 +105,7 @@ export default function ExamResultReportPage() {
         seen.set(u.courseUnitGuid, codeName(u.courseUnitCode, u.courseUnitName))
       }
     }
-    return [{ value: '', label: 'All' }, ...Array.from(seen.entries()).map(([value, label]) => ({ value, label }))]
+    return Array.from(seen.entries()).map(([value, label]) => ({ value, label }))
   }, [programUnitsQuery.data, semesterGuid])
 
   const [saved, setSaved] = useState<ExamResultFilters | null>(null)

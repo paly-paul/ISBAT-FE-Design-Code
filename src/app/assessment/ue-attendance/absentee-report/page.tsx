@@ -238,6 +238,7 @@ export default function UeAbsenteeReportPage() {
             <DatePicker
               value={dateFrom}
               maxYmd={dateTo || undefined}
+              rangeMessage="From date must be on or before Date To."
               resetKey={dateResetKey}
               onChange={v => { setDateFrom(v); resetReport() }}
               placeholder="Select start date"
@@ -249,6 +250,7 @@ export default function UeAbsenteeReportPage() {
             <DatePicker
               value={dateTo}
               minYmd={dateFrom || undefined}
+              rangeMessage="Date To must be on or after Date From."
               resetKey={dateResetKey}
               onChange={v => { setDateTo(v); resetReport() }}
               placeholder="Select end date"

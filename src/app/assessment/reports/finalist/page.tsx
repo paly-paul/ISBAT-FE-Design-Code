@@ -69,13 +69,13 @@ export default function FinalistReportPage() {
 
   useEffect(() => {
     if (!report || debouncedSearch === lastLoadedSearchRef.current) return
-    lastLoadedSearchRef.current = debouncedSearch
     let active = true
     const seq = ++loadSeqRef.current
     setPaging(true)
     void getFinalistPreview(report.intakeGuid, debouncedSearch, 1, report.pageSize)
       .then(res => {
         if (!active || seq !== loadSeqRef.current) return
+        lastLoadedSearchRef.current = debouncedSearch
         setReport(prev => (prev ? { ...prev, items: res.items, totalCount: res.totalCount, page: 1 } : prev))
       })
       .catch(e => {
@@ -234,9 +234,12 @@ export default function FinalistReportPage() {
       )}
 
       {phase === 'error' && (
-        <div className="card flex flex-col items-center justify-center text-center py-10 gap-1" role="alert">
+        <div className="card flex flex-col items-center justify-center text-center py-10 gap-2" role="alert">
           <div className="att-placeholder-title">Could not load finalist report</div>
           <div className="att-placeholder-sub">{errorMsg}</div>
+          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={loadReport}>
+            <i className="lni lni-reload" aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 
