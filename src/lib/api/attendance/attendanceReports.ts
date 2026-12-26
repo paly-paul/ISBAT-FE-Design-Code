@@ -120,7 +120,11 @@ export interface ReportStudent { studentNumber: string; fullName: string; batchC
 
 export async function getReportStudent(studentGuid: string): Promise<ReportStudent> {
   const s = await getStudentByGuid(studentGuid)
-  return { studentNumber: s.studentNum || s.studentRegNo || '—', fullName: s.studentName || '—', batchCode: s.batchCode || '—' }
+  return {
+    studentNumber: s.studentNum || s.studentRegNo || s.regNo || '—',
+    fullName: s.studentName || '—',
+    batchCode: s.batchCode || s.batch || '—',
+  }
 }
 
 // Download a report PDF. Mock mode has no file; the page says so instead.

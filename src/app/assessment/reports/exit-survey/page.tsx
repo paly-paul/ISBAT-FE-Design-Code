@@ -106,6 +106,11 @@ export default function ExitSurveyReportPage() {
               onChange={setSelectedYear}
               isLoading={yearsQuery.isLoading}
             />
+            {yearsQuery.isError && (
+              <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                {reportErrorMessage(yearsQuery.error, 'Could not load graduation years.')}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
@@ -161,7 +166,7 @@ export default function ExitSurveyReportPage() {
                   placeholder="Search number, name, survey, collector, phone…"
                   ariaLabel="Search exit survey records"
                 />
-                {!isEmpty && (
+                {(totalCount > 0 || !!debouncedSearch) && (
                   <ReportExportControls
                     resetKey={runId}
                     mockFileName="Exit_Survey_Student_List.xlsx"
@@ -209,7 +214,7 @@ export default function ExitSurveyReportPage() {
                           <td>{r.studentName || '—'}</td>
                           <td>
                             {r.exitSurvey ? (
-                              <span className={`badge ${r.exitSurvey === 'Completed' ? 'b-green' : 'b-amber'}`}>
+                              <span className={`badge ${r.exitSurvey === 'Completed' ? 'badge-green' : 'badge-amber'}`}>
                                 {r.exitSurvey}
                               </span>
                             ) : '—'}

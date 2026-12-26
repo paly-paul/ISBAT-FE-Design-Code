@@ -158,10 +158,18 @@ export function exportTransferReport(
 
   const exportType = TRANSFER_TYPES.find(t => t.value === filters.transferType)?.exportName ?? null
 
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/students/reports/transfers/export', {
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>('/api/v1/students/reports/transfers/export', {
     fromDate: filters.fromDate || null,
     toDate: filters.toDate || null,
     campusGuid: filters.campusGuid || null,
     transferType: exportType,
-  }).then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  }).then(({ data, message }) => ({
+    job: normalizeReportJob({
+      reportType: 'student.transfer-report',
+      reportName: 'Transfer Report',
+      ...(data ?? {}),
+      reportJobGuid: data?.reportJobGuid ?? '',
+    }),
+    message,
+  }))
 }
