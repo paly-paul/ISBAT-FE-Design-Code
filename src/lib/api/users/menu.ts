@@ -282,6 +282,8 @@ const mockMenu: MenuNode[] = [
       leaf('Service Ticket Report', 'bar-chart', '/student/reports/service-ticket'),
       leaf('Learning Mode Report', 'bar-chart', '/student/learning-mode-report'),
       leaf('Student List Report', 'bar-chart', '/student/reports/student-list'),
+      leaf('PH Student Unit Report', 'bar-chart', '/student/reports/ph-student-unit'),
+      leaf('Batchwise Intake History Report', 'bar-chart', '/student/reports/batchwise-intake-history'),
     ]),
     section('Finance', [
       leaf('Payment History', 'bar-chart', '/finance/payment-history'),
@@ -316,6 +318,7 @@ const mockMenu: MenuNode[] = [
       leaf('Exam Schedule Report', 'bar-chart', '/assessment/reports/exam-schedule'),
       leaf('IA Evaluation Report', 'bar-chart', '/assessment/reports/ia-evaluation'),
       leaf('Resit Report', 'bar-chart', '/assessment/resit-report'),
+      leaf('Gown Collected Report', 'bar-chart', '/assessment/reports/gown-list'),
     ]),
     // Sent by the menu API but not listed in v7 (2026-11-20).
     section('Employee', [
