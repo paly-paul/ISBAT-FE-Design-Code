@@ -284,6 +284,7 @@ const mockMenu: MenuNode[] = [
       leaf('Student List Report', 'bar-chart', '/student/reports/student-list'),
       leaf('PH Student Unit Report', 'bar-chart', '/student/reports/ph-student-unit'),
       leaf('Batchwise Intake History Report', 'bar-chart', '/student/reports/batchwise-intake-history'),
+      leaf('Batch Summary', 'bar-chart', '/academic/reports/batch-summary'),
     ]),
     section('Finance', [
       leaf('Payment History', 'bar-chart', '/finance/payment-history'),
@@ -297,6 +298,8 @@ const mockMenu: MenuNode[] = [
       leaf('NCHE Payment Report', 'bar-chart', '/finance/reports/nche-payments'),
       leaf('Outstanding Fee Summary', 'bar-chart', '/finance/reports/outstanding-summary'),
       leaf('Resit Payment Report', 'bar-chart', '/finance/reports/resit-payment'),
+      leaf('Corporate Discount Report', 'bar-chart', '/finance/reports/corporate-discount'),
+      leaf('Daily Collection Report - Ledgerwise', 'bar-chart', '/finance/reports/daily-collection'),
     ]),
     section('Admission', [
       leaf('Enquiry Report', 'bar-chart', '/admission/reports/enquiry'),
@@ -308,6 +311,7 @@ const mockMenu: MenuNode[] = [
       leaf('Course Unit Inventory Report', 'bar-chart', '/academic/reports/course-unit-inventory'),
       leaf('Course Unit Repetition Matrix', 'bar-chart', '/academic/reports/course-unit-repetition-matrix'),
       leaf('Syllabus Coverage', 'bar-chart', '/academic/reports/syllabus-coverage'),
+      leaf('Course Unit Outline', 'bar-chart', '/academic/reports/course-unit-outline'),
     ]),
     section('Attendance', [
       leaf('Attendance by Date', 'calendar', '/attendance/reports/by-date'),
