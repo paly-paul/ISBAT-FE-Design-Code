@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
@@ -9,6 +10,7 @@ import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { codeName } from '@/lib/codeName'
 import { AuthError } from '@/lib/api/client'
 import {
+  COURSE_UNIT_INVENTORY_PAGE_SIZE,
   INVENTORY_TERMS,
   type CourseUnitInventoryFilterOptions,
   type CourseUnitInventoryFilters,
@@ -19,12 +21,20 @@ import {
 import { fmtReportCount, reportChipValue, reportErrorMessage } from '@/lib/reportFormat'
 
 // Course Unit Inventory Report — erp-docs/pages/academic/course-unit-inventory-report-page.md.
-// Required Term filter (always the current intake), plus optional multi-select
-// Programme, Semester and Lecturer filters populated from preview filterOptions
-// after the term has been processed once → Export to Excel reuses the saved filters.
+// Required Term filter (always current intake): selecting a Term loads filterOptions
+// for Programme, Semester and Lecturer without replacing the table; Process loads page 1
+// (15 rows) with server-side Previous/Next button pagination; Export reuses saved filters.
 
 const TERM_OPTIONS = INVENTORY_TERMS.map(t => ({ value: String(t.value), label: t.label }))
 const ELECTIVE_NOTE = 'For elective units, the count is all students allowed to take the unit, not those who chose it.'
+
+function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof AuthError && (err.code === 'forbidden' || err.status === 403)) {
+    return 'You do not have permission to view this report.'
+  }
+  const msg = reportErrorMessage(err, fallback)
+  return msg === 'unknown' ? fallback : msg
+}
 
 function lecturerNames(r: CourseUnitInventoryRow) {
   return r.lecturers.map(l => l.name ?? '—').join(', ')
@@ -37,29 +47,60 @@ export default function CourseUnitInventoryReportPage() {
   const [lecturerGuids, setLecturerGuids] = useState<string[]>([])
   const [filtersOpen, setFiltersOpen] = useState(true)
 
-  // Saved copy of filters + display chips from the last Process; Export and
-  // Showing bar reuse them verbatim even if the user edits/resets the form.
+  // Step 2: Selecting a Term loads Programme/Semester/Lecturer options without changing the table.
+  const filterOptionsQuery = useQuery({
+    queryKey: ['academic', 'course-unit-inventory-options', term],
+    queryFn: () => getCourseUnitInventoryPreview({ term: Number(term) }),
+    enabled: !!term,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+
+  // Saved copy of filters + display chips from the last Process; Export, paging,
+  // and Showing bar reuse them verbatim even if the user edits/resets the form.
   const [saved, setSaved] = useState<CourseUnitInventoryFilters | null>(null)
   const [savedChips, setSavedChips] = useState<{ label: string; value: string }[]>([])
+  const [page, setPage] = useState(1)
   const [runId, setRunId] = useState(0)
 
   const preview = useQuery({
-    queryKey: ['academic', 'course-unit-inventory-report', runId, saved],
-    queryFn: () => getCourseUnitInventoryPreview(saved as CourseUnitInventoryFilters),
+    queryKey: ['academic', 'course-unit-inventory-report', runId, saved, page],
+    queryFn: () => getCourseUnitInventoryPreview(saved as CourseUnitInventoryFilters, page, COURSE_UNIT_INVENTORY_PAGE_SIZE),
     enabled: saved !== null,
+    placeholderData: (prev, prevQuery) => {
+      const prevRunId = (prevQuery?.queryKey as unknown[] | undefined)?.[2]
+      return prevRunId === runId ? prev : undefined
+    },
+    retry: false,
     gcTime: 0,
   })
 
   const data = preview.data
-  const processing = preview.isFetching
+  const rows: CourseUnitInventoryRow[] = useMemo(() => data?.rows.items ?? [], [data])
+  const totalCount = data?.rows.totalCount ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / COURSE_UNIT_INVENTORY_PAGE_SIZE))
+  const paging = preview.isFetching && preview.isPlaceholderData
+  const processing = preview.isFetching && !preview.isPlaceholderData
+  const isEmpty = !!data && totalCount === 0
   const errorCode = preview.error instanceof AuthError ? preview.error.code : undefined
-  const isEmpty = !!data && data.rows.length === 0
   const termLabel = (n: number) => INVENTORY_TERMS.find(t => t.value === n)?.label ?? `Term ${n}`
 
-  const activeFilterOptions: CourseUnitInventoryFilterOptions | null =
-    term && data?.term === Number(term) ? (data.filterOptions ?? null) : null
+  const optionsSource =
+    term && filterOptionsQuery.data?.term === Number(term)
+      ? filterOptionsQuery.data.filterOptions
+      : term && data?.term === Number(term)
+        ? data.filterOptions
+        : null
 
+  const activeFilterOptions: CourseUnitInventoryFilterOptions | null = optionsSource ?? null
+  const optionalLoading = !!term && filterOptionsQuery.isFetching && !activeFilterOptions
   const optionalEnabled = !!activeFilterOptions && !processing
+  const optionsError =
+    term && filterOptionsQuery.isError && !activeFilterOptions
+      ? filterOptionsQuery.error instanceof AuthError && filterOptionsQuery.error.code === 'not_found'
+        ? 'No current academic intake is set.'
+        : friendlyError(filterOptionsQuery.error, 'Could not load filter options for this term.')
+      : null
 
   const programOptions = useMemo(
     () => (activeFilterOptions?.programs ?? []).map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })),
@@ -108,9 +149,13 @@ export default function CourseUnitInventoryReportPage() {
     if (nextSaved.lecturerGuids?.length) chips.push({ label: 'Lecturer', value: reportChipValue(lecturerOptions, nextSaved.lecturerGuids, 'selected') })
     setSaved(nextSaved)
     setSavedChips(chips)
+    setPage(1)
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
+
+  const optionalPlaceholder = (allLabel: string) =>
+    optionalLoading ? 'Loading…' : optionalEnabled ? allLabel : term ? 'Not available' : 'Select a term first'
 
   return (
     <div className="page active">
@@ -139,7 +184,7 @@ export default function CourseUnitInventoryReportPage() {
         )}
         footer={<>
           <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
-            Term is required. Programme, Semester and Lecturer load after Process.
+            Term is required. Programme, Semester and Lecturer load when a term is selected.
           </span>
           <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={processing}>Reset</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={!term || processing} aria-busy={processing}>
@@ -151,34 +196,40 @@ export default function CourseUnitInventoryReportPage() {
           <div className="fg m-0">
             <label className="lbl">Term <span className="req">*</span></label>
             <SearchSelect placeholder="Select term" options={TERM_OPTIONS} value={term} onChange={handleTermChange} />
+            {optionsError && (
+              <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{optionsError}</p>
+            )}
           </div>
           <div className="fg m-0">
             <label className="lbl">Programme</label>
             <MultiSelect
-              placeholder={optionalEnabled ? 'All programmes' : 'Process a term first'}
+              placeholder={optionalPlaceholder('All programmes')}
               options={programOptions}
               value={programGuids}
               onChange={setProgramGuids}
+              isLoading={optionalLoading}
               disabled={!optionalEnabled}
             />
           </div>
           <div className="fg m-0">
             <label className="lbl">Semester</label>
             <MultiSelect
-              placeholder={optionalEnabled ? 'All semesters' : 'Process a term first'}
+              placeholder={optionalPlaceholder('All semesters')}
               options={semesterOptions}
               value={semesterGuids}
               onChange={setSemesterGuids}
+              isLoading={optionalLoading}
               disabled={!optionalEnabled}
             />
           </div>
           <div className="fg m-0">
             <label className="lbl">Lecturer</label>
             <MultiSelect
-              placeholder={optionalEnabled ? 'All lecturers' : 'Process a term first'}
+              placeholder={optionalPlaceholder('All lecturers')}
               options={lecturerOptions}
               value={lecturerGuids}
               onChange={setLecturerGuids}
+              isLoading={optionalLoading}
               disabled={!optionalEnabled}
             />
           </div>
@@ -191,16 +242,16 @@ export default function CourseUnitInventoryReportPage() {
             <i className="lni lni-bar-chart" aria-hidden="true" />
             <div className="rpt-empty-title">Choose a term, then Process</div>
           </div>
-        ) : preview.isError ? (
+        ) : preview.isError && !data ? (
           <div className="rpt-empty">
             <i className="lni lni-warning" aria-hidden="true" style={{ color: 'var(--red)' }} />
             <div className="rpt-empty-title">Couldn’t load the report</div>
-            <div style={{ fontSize: 13, marginBottom: errorCode === 'students_unavailable' ? 14 : 0 }}>
+            <div style={{ fontSize: 13, marginBottom: errorCode === 'not_found' || errorCode === 'forbidden' ? 0 : 14 }}>
               {errorCode === 'not_found'
                 ? 'No current academic intake is set.'
-                : reportErrorMessage(preview.error, 'Something went wrong. Please try again.')}
+                : friendlyError(preview.error, 'Something went wrong. Please try again.')}
             </div>
-            {errorCode === 'students_unavailable' && (
+            {errorCode !== 'not_found' && errorCode !== 'forbidden' && (
               <button className="btn btn-neu btn-sm" onClick={() => preview.refetch()} disabled={processing}>
                 <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" /> Retry
               </button>
@@ -216,17 +267,37 @@ export default function CourseUnitInventoryReportPage() {
             <div className="rpt-results-hdr">
               <div className="rpt-count">
                 <strong>{data.intakeName}</strong> · {termLabel(data.term)}
+                {' · '}
+                <strong>{fmtReportCount(totalCount)}</strong> {totalCount === 1 ? 'row' : 'rows'}
               </div>
               {!isEmpty && (
                 <ReportExportControls
                   resetKey={runId}
                   mockFileName="Course_Unit_Inventory_Report.xlsx"
                   hideWithoutPermission
-                  startExport={() => exportCourseUnitInventoryReport(saved)}
+                  startExport={async () => {
+                    try {
+                      return await exportCourseUnitInventoryReport(saved)
+                    } catch (err) {
+                      if (err instanceof Error && err.message === 'unknown') {
+                        throw new Error('Could not start the export. Please try again.')
+                      }
+                      throw err
+                    }
+                  }}
                 />
               )}
             </div>
             <p className="text-g500" style={{ fontSize: 'var(--fs-sm)', margin: '0 0 12px' }}>{ELECTIVE_NOTE}</p>
+
+            {preview.isError && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 mb-3 rounded-lg text-xs" style={{ background: 'var(--red-bg)', color: 'var(--red)' }}>
+                <span>{friendlyError(preview.error, 'Failed to load this page. Please try again.')}</span>
+                <button type="button" className="btn btn-neu btn-xs" onClick={() => preview.refetch()} disabled={paging}>
+                  Retry
+                </button>
+              </div>
+            )}
 
             {isEmpty ? (
               <div className="rpt-empty">
@@ -234,30 +305,42 @@ export default function CourseUnitInventoryReportPage() {
                 <div className="rpt-empty-title">No course units are running in this term</div>
               </div>
             ) : (
-              <ScrollTable key={runId} className="rpt-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Unit Code</th><th>Unit Name</th><th>Programme</th><th>Semester</th>
-                      <th>Category</th><th>Unit Type</th><th>Lecturer</th><th className="num">Eligible Students</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.rows.map((r, i) => (
-                      <tr key={`${r.unitGuid}-${r.programGuid}-${r.semesterGuid}-${r.unitCategoryGuid}-${r.unitTypeGuid}-${i}`}>
-                        <td className="rpt-mono">{r.unitCode}</td>
-                        <td>{r.unitName}</td>
-                        <td title={r.programName}>{r.programCode}</td>
-                        <td>{r.semesterName}</td>
-                        <td>{r.unitCategoryName}</td>
-                        <td>{r.unitTypeName}</td>
-                        <td>{r.lecturers.length ? lecturerNames(r) : '—'}</td>
-                        <td className="num">{fmtReportCount(r.eligibleStudents)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollTable>
+              <>
+                <div className={`tbl-refetch-wrap${paging ? ' is-refetching' : ''}`} aria-busy={paging}>
+                  <ScrollTable key={`${runId}-${page}`} className="rpt-scroll no-sticky-col">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Unit Code</th><th>Unit Name</th><th>Programme</th><th>Semester</th>
+                          <th>Category</th><th>Unit Type</th><th>Lecturer</th><th className="num">Eligible Students</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r, i) => (
+                          <tr key={`${r.unitGuid}-${r.programGuid}-${r.semesterGuid}-${r.unitCategoryGuid}-${r.unitTypeGuid}-${i}`}>
+                            <td className="rpt-mono">{r.unitCode}</td>
+                            <td>{r.unitName}</td>
+                            <td title={r.programName}>{r.programCode}</td>
+                            <td>{r.semesterName}</td>
+                            <td>{r.unitCategoryName}</td>
+                            <td>{r.unitTypeName}</td>
+                            <td>{r.lecturers.length ? lecturerNames(r) : '—'}</td>
+                            <td className="num tabular-nums">{fmtReportCount(r.eligibleStudents)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ScrollTable>
+                </div>
+                <Pagination
+                  page={Math.min(page, totalPages)}
+                  totalPages={totalPages}
+                  totalCount={totalCount}
+                  itemLabel="rows"
+                  disabled={paging}
+                  onPageChange={setPage}
+                />
+              </>
             )}
           </>
         )}

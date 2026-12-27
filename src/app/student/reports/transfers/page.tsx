@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import DatePicker from '@/components/DatePicker'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { FilterPanel } from '@/components/FilterPanel'
@@ -104,7 +104,10 @@ export default function TransferReportPage() {
     queryKey: ['students', 'transfer-report', runId, saved, page],
     queryFn: () => getTransferReport(saved as TransferReportFilters, page, TRANSFER_REPORT_PAGE_SIZE),
     enabled: !!saved,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => {
+      const prevRunId = (prevQuery?.queryKey as unknown[] | undefined)?.[2]
+      return prevRunId === runId ? prev : undefined
+    },
   })
 
   const rowsData = query.data?.rows

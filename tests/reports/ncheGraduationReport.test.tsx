@@ -47,6 +47,7 @@ vi.mock('@/lib/api/assessment/ncheGraduationReport', async importOriginal => {
 })
 
 import NcheGraduationReportPage from '@/app/assessment/reports/nche-graduation/page'
+import { AuthError } from '@/lib/api/client'
 
 describe('RPT-063 NCHE Graduation Report', () => {
   beforeEach(() => {
@@ -88,6 +89,16 @@ describe('RPT-063 NCHE Graduation Report', () => {
     await user.click(screen.getByRole('button', { name: /Filters/ }))
     await user.click(screen.getByRole('button', { name: /Process/ }))
     await waitFor(() => expect(screen.getByText('No records found.')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
+
+    state.permissions = { get: true, export: false }
+    state.getNcheGraduationPreview.mockRejectedValueOnce(new AuthError('not_found', 'unknown', undefined, 404))
+    await user.click(screen.getByRole('button', { name: /Filters/ }))
+    await user.click(screen.getByRole('button', { name: /Process/ }))
+    await waitFor(() =>
+      expect(screen.getByText('NCHE Graduation Report endpoint is not yet available on the backend server (404).')).toBeInTheDocument(),
+    )
+    expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Filters/ }))

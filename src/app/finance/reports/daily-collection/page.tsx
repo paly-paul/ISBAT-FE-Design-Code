@@ -228,10 +228,11 @@ export default function DailyCollectionReportPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div className="fg m-0">
-            <label className="lbl">From Date <span className="text-red-500">*</span></label>
+            <label className="lbl">From Date <span className="req">*</span></label>
             <DatePicker
               value={fromDate}
               maxYmd={toDate || undefined}
+              rangeMessage="From date must be on or before To date."
               resetKey={dateResetKey}
               onChange={v => { setFromDate(v); resetReportState() }}
               placeholder="Select start date"
@@ -239,10 +240,11 @@ export default function DailyCollectionReportPage() {
             />
           </div>
           <div className="fg m-0">
-            <label className="lbl">To Date <span className="text-red-500">*</span></label>
+            <label className="lbl">To Date <span className="req">*</span></label>
             <DatePicker
               value={toDate}
               minYmd={fromDate || undefined}
+              rangeMessage="To date must be on or after From date."
               resetKey={dateResetKey}
               onChange={v => { setToDate(v); resetReportState() }}
               placeholder="Select end date"
@@ -261,7 +263,7 @@ export default function DailyCollectionReportPage() {
             />
           </div>
           <div className="fg m-0">
-            <label className="lbl">Report Type <span className="text-red-500">*</span></label>
+            <label className="lbl">Report Type <span className="req">*</span></label>
             <SearchSelect
               options={REPORT_TYPE_OPTIONS}
               value={reportType}
@@ -270,7 +272,7 @@ export default function DailyCollectionReportPage() {
             />
           </div>
           <div className="fg m-0">
-            <label className="lbl">Payment Type <span className="text-red-500">*</span></label>
+            <label className="lbl">Payment Type <span className="req">*</span></label>
             <SearchSelect
               options={PAY_TYPE_OPTIONS}
               value={payType}

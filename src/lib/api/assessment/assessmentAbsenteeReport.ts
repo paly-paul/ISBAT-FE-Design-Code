@@ -109,9 +109,17 @@ export function exportAssessmentAbsenteeReport(
     })
   }
 
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/assessment/reports/assessment-absentee/export', {
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>('/api/v1/assessment/reports/assessment-absentee/export', {
     category: filters.category,
     term: filters.term ?? 0,
     campusGuid: filters.campusGuid || null,
-  }).then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  }).then(({ data, message }) => ({
+    job: normalizeReportJob({
+      reportType: 'assessment.assessment-absentee',
+      reportName: 'Assessment Absentee Report',
+      ...(data ?? {}),
+      reportJobGuid: data?.reportJobGuid ?? '',
+    }),
+    message,
+  }))
 }

@@ -184,8 +184,8 @@ export default function NcheGraduationReportPage() {
             <div style={{ fontSize: 13, marginBottom: 14 }}>
               {friendlyPreviewError(preview.error)}
             </div>
-            <button type="button" className="btn btn-neu btn-sm" onClick={() => { void preview.refetch() }}>
-              <i className="lni lni-reload" aria-hidden="true" /> Retry
+            <button type="button" className="btn btn-neu btn-sm" onClick={() => { void preview.refetch() }} disabled={loading}>
+              <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" /> Retry
             </button>
           </div>
         ) : preview.isLoading ? (
@@ -215,7 +215,16 @@ export default function NcheGraduationReportPage() {
                   hideWithoutPermission
                   resetKey={runId}
                   mockFileName="NcheGraduationReport.xlsx"
-                  startExport={() => exportNcheGraduationReport(saved.intakeGuids)}
+                  startExport={async () => {
+                    try {
+                      return await exportNcheGraduationReport(saved.intakeGuids)
+                    } catch (err) {
+                      if (err instanceof Error && err.message === 'unknown') {
+                        throw new Error('Could not start the export. Please try again.')
+                      }
+                      throw err
+                    }
+                  }}
                 />
               )}
             </div>

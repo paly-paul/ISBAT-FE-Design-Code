@@ -181,8 +181,20 @@ export interface CourseUnitDropdownItem {
 }
 
 export function getCourseUnitDropdown(search?: string): Promise<CourseUnitDropdownItem[]> {
+  const trimmed = search?.trim() ?? ''
+  if (MOCK_AUTH) {
+    const q = trimmed.toLowerCase()
+    const items = mockCourseUnits
+      .filter(u => !q || u.courseUnitCode.toLowerCase().includes(q) || u.courseUnitName.toLowerCase().includes(q))
+      .map(u => ({
+        courseUnitGuid: u.courseUnitGuid,
+        courseUnitCode: u.courseUnitCode,
+        courseUnitName: u.courseUnitName,
+      }))
+    return Promise.resolve(items)
+  }
   const params = new URLSearchParams()
-  if (search && search.trim()) params.set('search', search.trim())
+  if (trimmed) params.set('search', trimmed)
   const qs = params.toString() ? `?${params.toString()}` : ''
   return apiGet<CourseUnitDropdownItem[]>(`/api/v1/academic/courseunits/dropdown${qs}`)
     .then(data => data ?? [])

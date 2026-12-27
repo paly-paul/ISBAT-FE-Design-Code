@@ -81,6 +81,14 @@ export function exportBatchwiseIntakeHistoryReport(intakeGuid: string): Promise<
       message: 'Export started. You will be notified when it is ready to download.',
     })
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>(`${BASE}/export`, { intakeGuid })
-    .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>(`${BASE}/export`, { intakeGuid })
+    .then(({ data, message }) => ({
+      job: normalizeReportJob({
+        reportType: 'BATCHWISE_INTAKE_HISTORY',
+        reportName: 'Batchwise Intake History Report',
+        ...(data ?? {}),
+        reportJobGuid: data?.reportJobGuid ?? '',
+      }),
+      message,
+    }))
 }

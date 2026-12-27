@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { AuthError } from '@/lib/api/client'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
@@ -33,6 +34,14 @@ function ResultBadge({ result }: { result: string | null | undefined }) {
   if (!result) return <span>—</span>
   const cls = result === 'Pass' ? 'badge-green' : result === 'Fail' ? 'badge-red' : 'badge-amber'
   return <span className={`badge ${cls}`}>{result}</span>
+}
+
+function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof AuthError && (err.code === 'forbidden' || err.status === 403)) {
+    return 'Access denied'
+  }
+  const msg = reportErrorMessage(err, fallback)
+  return msg === 'unknown' ? fallback : msg
 }
 
 /**
@@ -162,7 +171,10 @@ export default function ExamResultReportPage() {
     queryKey: ['assessment', 'exam-result-report', runId, saved, page],
     queryFn: () => getExamResultPreview(saved as ExamResultFilters, page, EXAM_RESULT_PAGE_SIZE),
     enabled: !!saved,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => {
+      const prevRunId = (prevQuery?.queryKey as unknown[] | undefined)?.[2]
+      return prevRunId === runId ? prev : undefined
+    },
   })
 
   const items: ExamResultRow[] = preview.data?.items ?? []
@@ -170,6 +182,7 @@ export default function ExamResultReportPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / EXAM_RESULT_PAGE_SIZE))
   const isInitialLoading = preview.isLoading
   const isPaging = preview.isFetching && !preview.isLoading
+  const isForbidden = preview.error instanceof AuthError && (preview.error.code === 'forbidden' || preview.error.status === 403)
   const hasRows = totalCount > 0 && items.length > 0
 
   const recap = savedLabels
@@ -328,8 +341,8 @@ export default function ExamResultReportPage() {
                     ) : preview.isError ? (
                       <TableErrorState
                         colSpan={14}
-                        title={reportErrorMessage(preview.error, 'Could not load the Exam Result Report.')}
-                        onRetry={() => { void preview.refetch() }}
+                        title={friendlyError(preview.error, 'Could not load the Exam Result Report.')}
+                        onRetry={isForbidden ? undefined : () => { void preview.refetch() }}
                       />
                     ) : totalCount === 0 || items.length === 0 ? (
                       <EmptyState

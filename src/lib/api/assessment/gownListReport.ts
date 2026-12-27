@@ -51,8 +51,9 @@ export function getGownListPreview(
     return Promise.resolve({ items: rows.slice(start, start + pageSize), totalCount: rows.length, pageNumber, pageSize })
   }
 
+  const trimmedSearch = search.trim()
   const params = new URLSearchParams({ intakeGuid, pageNumber: String(pageNumber), pageSize: String(pageSize) })
-  if (search) params.set('search', search)
+  if (trimmedSearch) params.set('search', trimmedSearch)
   return apiGet<GownListPreview | null>(`/api/v1/assessment/reports/gown-list/preview?${params.toString()}`)
     .then(data => ({
       items: data?.items ?? [],
@@ -71,6 +72,14 @@ export function exportGownListReport(intakeGuid: string): Promise<{ job: ReportJ
       message: 'Export started. You will be notified when it is ready to download.',
     })
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/assessment/reports/gown-list/export', { intakeGuid })
-    .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>('/api/v1/assessment/reports/gown-list/export', { intakeGuid })
+    .then(({ data, message }) => ({
+      job: normalizeReportJob({
+        reportType: 'assessment.gown-list',
+        reportName: 'Gown List',
+        ...(data ?? {}),
+        reportJobGuid: data?.reportJobGuid ?? '',
+      }),
+      message,
+    }))
 }

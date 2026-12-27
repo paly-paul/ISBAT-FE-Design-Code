@@ -121,5 +121,27 @@ describe('RPT-029 Exam Result Report', () => {
     await user.click(screen.getByRole('button', { name: /Process/ }))
     await waitFor(() => expect(screen.getByText('No results found')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
+
+    // Failed re-Process clears prior Run rows and hides Export instead of keeping stale data
+    state.getExamResultPreview.mockResolvedValueOnce({
+      items: [{
+        studentGuid: 's-2', studentNumber: '010000002', studentName: 'PRIOR RUN STUDENT',
+        programGroupCode: 'BBA', semesterCode: 1, unitCode: 'BBA1101', unitName: 'Management',
+        studentCategory: 'SELF', iaTotal: 25, iaMax: 30, ue: '60', ueMax: 70, total: 85, result: 'Pass',
+      }],
+      totalCount: 1,
+      pageNumber: 1,
+      pageSize: 15,
+    })
+    await user.click(screen.getByRole('button', { name: /Filters/ }))
+    await user.click(screen.getByRole('button', { name: /Process/ }))
+    await waitFor(() => expect(screen.getByText('PRIOR RUN STUDENT')).toBeInTheDocument())
+
+    state.getExamResultPreview.mockRejectedValueOnce(new Error('Invalid filter combination.'))
+    await user.click(screen.getByRole('button', { name: /Filters/ }))
+    await user.click(screen.getByRole('button', { name: /Process/ }))
+    await waitFor(() => expect(screen.getByText('Invalid filter combination.')).toBeInTheDocument())
+    expect(screen.queryByText('PRIOR RUN STUDENT')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
   })
 })
