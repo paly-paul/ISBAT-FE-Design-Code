@@ -285,6 +285,7 @@ const mockMenu: MenuNode[] = [
       leaf('PH Student Unit Report', 'bar-chart', '/student/reports/ph-student-unit'),
       leaf('Batchwise Intake History Report', 'bar-chart', '/student/reports/batchwise-intake-history'),
       leaf('Batch Summary', 'bar-chart', '/academic/reports/batch-summary'),
+      leaf('Dropout Report', 'bar-chart', '/student/reports/dropout'),
     ]),
     section('Finance', [
       leaf('Payment History', 'bar-chart', '/finance/payment-history'),
@@ -312,6 +313,7 @@ const mockMenu: MenuNode[] = [
       leaf('Course Unit Repetition Matrix', 'bar-chart', '/academic/reports/course-unit-repetition-matrix'),
       leaf('Syllabus Coverage', 'bar-chart', '/academic/reports/syllabus-coverage'),
       leaf('Course Unit Outline', 'bar-chart', '/academic/reports/course-unit-outline'),
+      leaf('NCHE Programme Cluster Report', 'bar-chart', '/academic/reports/nche-program-cluster'),
     ]),
     section('Attendance', [
       leaf('Attendance by Date', 'calendar', '/attendance/reports/by-date'),
@@ -323,6 +325,8 @@ const mockMenu: MenuNode[] = [
       leaf('IA Evaluation Report', 'bar-chart', '/assessment/reports/ia-evaluation'),
       leaf('Resit Report', 'bar-chart', '/assessment/resit-report'),
       leaf('Gown Collected Report', 'bar-chart', '/assessment/reports/gown-list'),
+      leaf('Assessment Schedule Report', 'bar-chart', '/assessment/reports/assessment-schedule'),
+      leaf('Resit IA Result Report', 'bar-chart', '/assessment/reports/resit-ia-result'),
     ]),
     // Sent by the menu API but not listed in v7 (2026-11-20).
     section('Employee', [
