@@ -89,7 +89,13 @@ export function getExitSurveyReportPreview(
   })
   if (search?.trim()) params.set('search', search.trim())
 
-  return apiGet<ExitSurveyReportPreview>(`/api/v1/assessment/reports/exit-survey/preview?${params.toString()}`)
+  return apiGet<ExitSurveyReportPreview | null>(`/api/v1/assessment/reports/exit-survey/preview?${params.toString()}`)
+    .then(data => ({
+      items: data?.items ?? [],
+      totalCount: data?.totalCount ?? 0,
+      pageNumber: data?.pageNumber ?? pageNumber,
+      pageSize: data?.pageSize ?? pageSize,
+    }))
 }
 
 export function exportExitSurveyReport(year: number): Promise<{ job: ReportJob; message: string | null }> {
@@ -99,8 +105,16 @@ export function exportExitSurveyReport(year: number): Promise<{ job: ReportJob; 
       message: 'Export started. You will be notified when it is ready to download.',
     })
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>(
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>(
     '/api/v1/assessment/reports/exit-survey/export',
     { year },
-  ).then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  ).then(({ data, message }) => ({
+    job: normalizeReportJob({
+      reportType: 'assessment.exit-survey',
+      reportName: 'Exit Survey Student List',
+      ...(data ?? {}),
+      reportJobGuid: data?.reportJobGuid ?? '',
+    }),
+    message,
+  }))
 }

@@ -1,4 +1,4 @@
-import { AuthError, apiGet, apiPostWithMessage } from '@/lib/api/client'
+import { AuthError, apiGet, post } from '@/lib/api/client'
 import { mockQueueReportJob, normalizeReportJob, type ReportJob } from '@/lib/api/finance/discountReport'
 
 const MOCK_MODE = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
@@ -30,7 +30,7 @@ export interface UeAbsenteePreviewResponse {
   totalCount: number
 }
 
-type RawExportResp = {
+type RawExportPayload = {
   jobId?: string
   reportJobGuid?: string
   reportType?: string
@@ -38,7 +38,15 @@ type RawExportResp = {
   status?: number | string | { value: number; name: string } | null
   statusName?: string
   requestedAt?: string
-} | null
+}
+
+type RawExportEnvelope = RawExportPayload & {
+  success?: boolean
+  data?: RawExportPayload | null
+  message?: string | null
+  code?: string | null
+  errors?: string[] | null
+}
 
 const MOCK_ROWS: UeAbsenteeRow[] = [
   {
@@ -107,7 +115,7 @@ export async function exportUeAbsenteeReport(
 ): Promise<{ job: ReportJob; message: string | null }> {
   if (MOCK_MODE) return { job: mockQueueReportJob('assessment.ue-absentee-report', 'UE Absentee Report'), message: null }
 
-  const { data, message } = await apiPostWithMessage<RawExportResp>(
+  const raw = await post<RawExportEnvelope | null>(
     '/api/v1/assessment/ue-attendance/report/absentees/export',
     {
       dateFrom: filters.dateFrom,
@@ -119,7 +127,12 @@ export async function exportUeAbsenteeReport(
     },
   )
 
-  const d = data ?? {}
+  if (raw && raw.success === false) {
+    throw new AuthError(raw.code ?? 'unknown', raw.errors?.[0] ?? raw.message ?? 'unknown')
+  }
+
+  // Handle both standard { success: true, data } envelopes and unwrapped { jobId, reportType, status } 202 JSON.
+  const d: RawExportPayload = (raw && 'data' in raw && raw.data !== undefined ? raw.data : raw) ?? {}
   return {
     job: normalizeReportJob({
       reportJobGuid: d.reportJobGuid ?? d.jobId ?? '',
@@ -129,6 +142,6 @@ export async function exportUeAbsenteeReport(
       statusName: d.statusName,
       requestedAt: d.requestedAt,
     }),
-    message,
+    message: raw?.message ?? null,
   }
 }

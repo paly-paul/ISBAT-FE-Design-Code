@@ -1,14 +1,13 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { ActionResult, ResultPopup } from '@/components/modals/shared/ResultPopup'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
-import { getCooperatesDropdown } from '@/lib/api/finance/cooperate'
+import { useCooperatesDropdown } from '@/hooks/finance/useCooperates'
 import {
   exportCorporateDiscountReport,
   getCorporateDiscountPreview,
@@ -35,11 +34,7 @@ function fmtValue(row: CorporateDiscountRow): string {
 export default function CorporateDiscountReportPage() {
   const [cooperateGuid, setCooperateGuid] = useState('')
 
-  const corporatesQ = useQuery({
-    queryKey: ['finance', 'cooperates', 'dropdown'],
-    queryFn: () => getCooperatesDropdown(),
-    staleTime: 5 * 60_000,
-  })
+  const corporatesQ = useCooperatesDropdown()
 
   const corporateOptions = useMemo(
     () => (corporatesQ.data ?? []).map(c => ({
@@ -200,9 +195,12 @@ export default function CorporateDiscountReportPage() {
       )}
 
       {phase === 'error' && (
-        <div className="card flex flex-col items-center justify-center text-center py-10 gap-1" role="alert">
+        <div className="card flex flex-col items-center justify-center text-center py-10 gap-2" role="alert">
           <div className="att-placeholder-title">Could not load corporate discount report</div>
           <div className="att-placeholder-sub">{errorMsg}</div>
+          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={loadReport}>
+            <i className="lni lni-reload" aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 

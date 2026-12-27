@@ -150,7 +150,8 @@ export default function UeAbsenteeReportPage() {
     } catch (e) {
       if (seq !== loadSeqRef.current) return
       setReport(null)
-      setErrorMsg(reportErrorMessage(e, 'Failed to load UE absentee report. Please try again.'))
+      const msg = reportErrorMessage(e, 'Failed to load UE absentee report. Please try again.')
+      setErrorMsg(msg === 'unknown' || msg === 'forbidden' ? 'Failed to load UE absentee report. Please try again.' : msg)
       setPhase('error')
     }
   }
@@ -319,9 +320,12 @@ export default function UeAbsenteeReportPage() {
       )}
 
       {phase === 'error' && (
-        <div className="card flex flex-col items-center justify-center text-center py-10 gap-1" role="alert">
+        <div className="card flex flex-col items-center justify-center text-center py-10 gap-2" role="alert">
           <div className="att-placeholder-title">Could not load UE absentee report</div>
           <div className="att-placeholder-sub">{errorMsg}</div>
+          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={loadReport}>
+            <i className="lni lni-reload" aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 

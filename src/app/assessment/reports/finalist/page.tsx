@@ -10,7 +10,16 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { exportFinalistReport, getFinalistPreview, type FinalistRow } from '@/lib/api/assessment/finalistReport'
+import { AuthError } from '@/lib/api/client'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
+
+function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof AuthError && (err.code === 'forbidden' || err.status === 403)) {
+    return 'You do not have permission to view the Finalist Report.'
+  }
+  const msg = reportErrorMessage(err, fallback)
+  return msg === 'unknown' ? fallback : msg
+}
 
 interface Loaded {
   intakeGuid: string
@@ -71,16 +80,16 @@ export default function FinalistReportPage() {
     if (!report || debouncedSearch === lastLoadedSearchRef.current) return
     let active = true
     const seq = ++loadSeqRef.current
+    lastLoadedSearchRef.current = debouncedSearch
     setPaging(true)
     void getFinalistPreview(report.intakeGuid, debouncedSearch, 1, report.pageSize)
       .then(res => {
         if (!active || seq !== loadSeqRef.current) return
-        lastLoadedSearchRef.current = debouncedSearch
         setReport(prev => (prev ? { ...prev, items: res.items, totalCount: res.totalCount, page: 1 } : prev))
       })
       .catch(e => {
         if (active && seq === loadSeqRef.current) {
-          setResult({ ok: false, title: "Couldn't Search", msg: reportErrorMessage(e, 'Failed to filter finalists. Please try again.') })
+          setResult({ ok: false, title: "Couldn't Search", msg: friendlyError(e, 'Failed to filter finalists. Please try again.') })
         }
       })
       .finally(() => {
@@ -139,7 +148,7 @@ export default function FinalistReportPage() {
     } catch (e) {
       if (seq !== loadSeqRef.current) return
       setReport(null)
-      setErrorMsg(reportErrorMessage(e, 'Failed to load finalist report. Please try again.'))
+      setErrorMsg(friendlyError(e, 'Failed to load finalist report. Please try again.'))
       setPhase('error')
     }
   }
@@ -154,7 +163,7 @@ export default function FinalistReportPage() {
       setReport(prev => (prev ? { ...prev, items: res.items, totalCount: res.totalCount, page } : prev))
     } catch (e) {
       if (seq === loadSeqRef.current) {
-        setResult({ ok: false, title: "Couldn't Load Page", msg: reportErrorMessage(e, 'Failed to load that page. Please try again.') })
+        setResult({ ok: false, title: "Couldn't Load Page", msg: friendlyError(e, 'Failed to load that page. Please try again.') })
       }
     } finally {
       if (seq === loadSeqRef.current) setPaging(false)
@@ -204,7 +213,7 @@ export default function FinalistReportPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="fg m-0">
-            <label className="lbl">Academic Session <span className="text-red-500">*</span></label>
+            <label className="lbl">Academic Session <span className="req">*</span></label>
             <SearchSelect
               options={intakeOptions}
               value={intakeGuid}
@@ -213,6 +222,11 @@ export default function FinalistReportPage() {
               isLoading={intakesQ.isLoading}
               disabled={loading}
             />
+            {intakesQ.isError && (
+              <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                {friendlyError(intakesQ.error, 'Could not load academic sessions.')}
+              </p>
+            )}
           </div>
         </div>
       </FilterPanel>
