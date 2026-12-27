@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportErrorMessage } from '@/components/attendance/reportShared'
+import { AuthError } from '@/lib/api/client'
 import DatePicker from '@/components/DatePicker'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ActionResult, ResultPopup } from '@/components/modals/shared/ResultPopup'
@@ -56,10 +57,13 @@ function fmtTime(t: string | null | undefined): string {
  */
 export default function TimeSlotSnapshotReportPage() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   function showToast(msg: string, type = '') {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ msg, type })
-    setTimeout(() => setToast(null), 3500)
+    toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, 3500)
   }
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
   const [result, setResult] = useState<ActionResult | null>(null)
   const guard = useActionGuard(showToast)
   const queryClient = useQueryClient()
@@ -67,6 +71,7 @@ export default function TimeSlotSnapshotReportPage() {
   // ── Filters ───────────────────────────────────────────────────────────────
   const [date, setDate] = useState('')
   const [startTime, setStartTime] = useState('')
+  const [timePending, setTimePending] = useState(false)
   const [term, setTerm] = useState('')
 
   // ── Report state ──────────────────────────────────────────────────────────
@@ -81,7 +86,7 @@ export default function TimeSlotSnapshotReportPage() {
   const loadSeqRef = useRef(0)
 
   const loading = phase === 'loading'
-  const canLoad = !!date && !!startTime && !loading
+  const canLoad = !!date && !!startTime && !timePending && !loading
   const canDownload = phase === 'ready' && !!report && report.totalCount > 0 && !excelBusy
   const canExport = phase === 'ready' && !!report && report.totalCount > 0 && !exportBusy
 
@@ -190,11 +195,15 @@ export default function TimeSlotSnapshotReportPage() {
         const { mock } = await downloadTimeSlotSnapshotExcel(report.filters)
         if (mock) showToast('Preview mode: time-slot-snapshot.xlsx downloads here with the real API.')
       } catch (e) {
-        setResult({
-          ok: false,
-          title: "Couldn't Download Excel",
-          msg: reportErrorMessage(e, 'Excel generation failed. Please try again.', 'No sessions found for the selected date and time slot.'),
-        })
+        if (e instanceof AuthError && (e.status === 404 || e.code === 'not_found')) {
+          showToast('No sessions found for the selected date and time slot.', 'error')
+        } else {
+          setResult({
+            ok: false,
+            title: "Couldn't Download Excel",
+            msg: reportErrorMessage(e, 'Excel generation failed. Please try again.', 'No sessions found for the selected date and time slot.'),
+          })
+        }
       } finally {
         setExcelBusy(false)
       }
@@ -286,7 +295,7 @@ export default function TimeSlotSnapshotReportPage() {
             </div>
             <div className="fg m-0">
               <label className="lbl">Start Time <span className="req">*</span></label>
-              <TimePicker value={startTime} onChange={onStartTimeChange} disabled={loading} />
+              <TimePicker value={startTime} onChange={onStartTimeChange} onPendingInputChange={setTimePending} disabled={loading} />
             </div>
             <div className="fg m-0 span2">
               <label className="lbl">Term</label>
@@ -304,10 +313,13 @@ export default function TimeSlotSnapshotReportPage() {
         {phase === 'error' && (
           <div className="abd-alert" role="alert">
             <i className="lni lni-warning" aria-hidden="true"></i>
-            <div>
+            <div style={{ flex: 1 }}>
               <strong>{errorMsg}</strong>
-              <span>Open Filters and select Load Report to try again.</span>
+              <span>Try again or adjust your filters.</span>
             </div>
+            <button type="button" className="btn btn-neu btn-sm" onClick={loadReport}>
+              <i className="lni lni-reload" aria-hidden="true" /> Retry
+            </button>
           </div>
         )}
 

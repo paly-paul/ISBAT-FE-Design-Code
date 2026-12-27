@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { AuthError } from '@/lib/api/client'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
@@ -23,6 +24,14 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
 const CATEGORY_OPTIONS = ASSESSMENT_ABSENTEE_CATEGORIES.map(c => ({ value: String(c.value), label: c.label }))
 const TERM_OPTIONS = ASSESSMENT_ABSENTEE_TERMS.map(t => ({ value: String(t.value), label: t.label }))
+
+function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof AuthError && (err.code === 'forbidden' || err.status === 403)) {
+    return 'Access denied'
+  }
+  const msg = reportErrorMessage(err, fallback)
+  return msg === 'unknown' ? fallback : msg
+}
 
 /**
  * RPT-025 — Assessment Absentee Report (/assessment/reports/assessment-absentee).
@@ -79,7 +88,10 @@ export default function AssessmentAbsenteeReportPage() {
     queryKey: ['assessment', 'assessment-absentee-report', runId, saved, page],
     queryFn: () => getAssessmentAbsenteePreview(saved as AssessmentAbsenteeFilters, page, ASSESSMENT_ABSENTEE_PAGE_SIZE),
     enabled: !!saved,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => {
+      const prevRunId = (prevQuery?.queryKey as unknown[] | undefined)?.[2]
+      return prevRunId === runId ? prev : undefined
+    },
   })
 
   const items: AssessmentAbsenteeRow[] = preview.data?.items ?? []
@@ -87,6 +99,7 @@ export default function AssessmentAbsenteeReportPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / ASSESSMENT_ABSENTEE_PAGE_SIZE))
   const isInitialLoading = preview.isLoading
   const isPaging = preview.isFetching && !preview.isLoading
+  const isForbidden = preview.error instanceof AuthError && (preview.error.code === 'forbidden' || preview.error.status === 403)
   const hasRows = items.length > 0
 
   const recap = savedLabels ? [
@@ -216,8 +229,8 @@ export default function AssessmentAbsenteeReportPage() {
                     ) : preview.isError ? (
                       <TableErrorState
                         colSpan={9}
-                        title={reportErrorMessage(preview.error, 'Could not load the Assessment Absentee Report.')}
-                        onRetry={() => { void preview.refetch() }}
+                        title={friendlyError(preview.error, 'Could not load the Assessment Absentee Report.')}
+                        onRetry={isForbidden ? undefined : () => { void preview.refetch() }}
                       />
                     ) : items.length === 0 ? (
                       <EmptyState

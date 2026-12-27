@@ -5,8 +5,10 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
 // Course Unit Inventory Report (erp-docs/pages/academic/course-unit-inventory-report-page.md).
 // Docs: academic-service/academic/reports/get-course-unit-inventory-report-preview.md
-// and post-course-unit-inventory-report-export.md. The whole report comes back
-// in one call: no paging, no summary. Always the current academic intake.
+// and post-course-unit-inventory-report-export.md. Preview is paged (15 rows per
+// page, infinite scroll); Term selection loads filterOptions; Export builds Excel.
+
+export const COURSE_UNIT_INVENTORY_PAGE_SIZE = 15
 
 // Fixed list, no lookup API. Required, no default.
 export const INVENTORY_TERMS = [
@@ -66,7 +68,12 @@ export interface CourseUnitInventoryPreview {
   intakeGuid: string
   intakeCode: number
   intakeName: string
-  rows: CourseUnitInventoryRow[]
+  rows: {
+    items: CourseUnitInventoryRow[]
+    totalCount: number
+    pageNumber: number
+    pageSize: number
+  }
   filterOptions?: CourseUnitInventoryFilterOptions | null
 }
 
@@ -103,8 +110,16 @@ function buildMockFilterOptions(rows: CourseUnitInventoryRow[]): CourseUnitInven
   }
 }
 
-// GET /academic/reports/course-unit-inventory/preview?term=1&programGuids=...
-export function getCourseUnitInventoryPreview(filters: CourseUnitInventoryFilters): Promise<CourseUnitInventoryPreview> {
+type RawPreviewPayload = Omit<CourseUnitInventoryPreview, 'rows'> & {
+  rows?: CourseUnitInventoryPreview['rows'] | CourseUnitInventoryRow[] | null
+}
+
+// GET /academic/reports/course-unit-inventory/preview?term=1&programGuids=...&pageNumber=1&pageSize=15
+export function getCourseUnitInventoryPreview(
+  filters: CourseUnitInventoryFilters,
+  pageNumber = 1,
+  pageSize = COURSE_UNIT_INVENTORY_PAGE_SIZE,
+): Promise<CourseUnitInventoryPreview> {
   if (MOCK_AUTH) {
     const base = filters.term === 1 ? MOCK_ROWS : MOCK_ROWS.slice(1, 3)
     const filtered = base.filter(r =>
@@ -112,18 +127,48 @@ export function getCourseUnitInventoryPreview(filters: CourseUnitInventoryFilter
       (!filters.semesterGuids?.length || filters.semesterGuids.includes(r.semesterGuid)) &&
       (!filters.lecturerGuids?.length || r.lecturers.some(l => filters.lecturerGuids!.includes(l.employeeGuid))),
     )
+    const start = (pageNumber - 1) * pageSize
     return new Promise(resolve => setTimeout(() => resolve({
       term: filters.term, intakeGuid: 'mock-intake', intakeCode: 20262, intakeName: 'Fall 2026',
-      rows: filtered,
+      rows: {
+        items: filtered.slice(start, start + pageSize),
+        totalCount: filtered.length,
+        pageNumber,
+        pageSize,
+      },
       filterOptions: buildMockFilterOptions(base),
     }), 500))
   }
 
-  const params = new URLSearchParams({ term: String(filters.term) })
+  const params = new URLSearchParams({
+    term: String(filters.term),
+    pageNumber: String(pageNumber),
+    pageSize: String(pageSize),
+  })
   filters.programGuids?.forEach(g => params.append('programGuids', g))
   filters.semesterGuids?.forEach(g => params.append('semesterGuids', g))
   filters.lecturerGuids?.forEach(g => params.append('lecturerGuids', g))
-  return apiGet<CourseUnitInventoryPreview>(`/api/v1/academic/reports/course-unit-inventory/preview?${params.toString()}`)
+
+  return apiGet<RawPreviewPayload>(`/api/v1/academic/reports/course-unit-inventory/preview?${params.toString()}`)
+    .then(data => {
+      const rawRows = data?.rows
+      const paged = Array.isArray(rawRows)
+        ? { items: rawRows, totalCount: rawRows.length, pageNumber, pageSize }
+        : {
+            items: rawRows?.items ?? [],
+            totalCount: rawRows?.totalCount ?? 0,
+            pageNumber: rawRows?.pageNumber ?? pageNumber,
+            pageSize: rawRows?.pageSize ?? pageSize,
+          }
+      return {
+        term: data?.term ?? filters.term,
+        intakeGuid: data?.intakeGuid ?? '',
+        intakeCode: data?.intakeCode ?? 0,
+        intakeName: data?.intakeName ?? '',
+        rows: paged,
+        filterOptions: data?.filterOptions ?? null,
+      }
+    })
 }
 
 // POST /academic/reports/course-unit-inventory/export (202) with the term
@@ -138,6 +183,14 @@ export function exportCourseUnitInventoryReport(filters: CourseUnitInventoryFilt
     semesterGuids: filters.semesterGuids?.length ? filters.semesterGuids : null,
     lecturerGuids: filters.lecturerGuids?.length ? filters.lecturerGuids : null,
   }
-  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0]>('/api/v1/academic/reports/course-unit-inventory/export', body)
-    .then(({ data, message }) => ({ job: normalizeReportJob(data), message }))
+  return apiPostWithMessage<Parameters<typeof normalizeReportJob>[0] | null>('/api/v1/academic/reports/course-unit-inventory/export', body)
+    .then(({ data, message }) => ({
+      job: normalizeReportJob({
+        reportType: 'COURSE_UNIT_INVENTORY',
+        reportName: 'Course Unit Inventory Report',
+        ...(data ?? {}),
+        reportJobGuid: data?.reportJobGuid ?? '',
+      }),
+      message,
+    }))
 }

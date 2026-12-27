@@ -10,6 +10,9 @@ export function reportErrorMessage(err: unknown, fallback: string, notFound?: st
   const code = err instanceof AuthError ? err.code : null
   if (code === 'forbidden') return 'You don’t have permission to view attendance reports. Ask an administrator for access.'
   if (code === 'not_found' && notFound) return notFound
+  if (err instanceof Error && err.message && err.message !== 'unknown' && err.message !== 'forbidden' && err.message !== 'not_found') {
+    return err.message
+  }
   return fallback
 }
 

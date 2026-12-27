@@ -143,7 +143,8 @@ export default function UeQpReportPage() {
     } catch (e) {
       if (seq !== loadSeqRef.current) return
       setReport(null)
-      setErrorMsg(reportErrorMessage(e, 'Failed to load UE QP report. Please try again.'))
+      const msg = reportErrorMessage(e, 'Failed to load UE QP report. Please try again.')
+      setErrorMsg(msg === 'unknown' || msg === 'forbidden' ? 'Failed to load UE QP report. Please try again.' : msg)
       setPhase('error')
     }
   }
@@ -218,7 +219,7 @@ export default function UeQpReportPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="fg m-0">
-            <label className="lbl">Campus <span className="text-red-500">*</span></label>
+            <label className="lbl">Campus <span className="req">*</span></label>
             <SearchSelect
               options={campusOptions}
               value={campusGuid}
@@ -227,9 +228,14 @@ export default function UeQpReportPage() {
               isLoading={campusesQ.isLoading}
               disabled={loading}
             />
+            {campusesQ.isError && (
+              <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                {reportErrorMessage(campusesQ.error, 'Could not load campuses.')}
+              </p>
+            )}
           </div>
           <div className="fg m-0">
-            <label className="lbl">Term <span className="text-red-500">*</span></label>
+            <label className="lbl">Term <span className="req">*</span></label>
             <SearchSelect
               options={TERM_OPTIONS}
               value={term}
@@ -239,7 +245,7 @@ export default function UeQpReportPage() {
             />
           </div>
           <div className="fg m-0">
-            <label className="lbl">Type <span className="text-red-500">*</span></label>
+            <label className="lbl">Type <span className="req">*</span></label>
             <div className="flex items-center gap-4" style={{ minHeight: 38 }} role="radiogroup" aria-label="Report Type">
               <label className="flex items-center gap-1.5 cursor-pointer text-sm">
                 <input
@@ -283,9 +289,12 @@ export default function UeQpReportPage() {
       )}
 
       {phase === 'error' && (
-        <div className="card flex flex-col items-center justify-center text-center py-10 gap-1" role="alert">
+        <div className="card flex flex-col items-center justify-center text-center py-10 gap-2" role="alert">
           <div className="att-placeholder-title">Could not load UE QP report</div>
           <div className="att-placeholder-sub">{errorMsg}</div>
+          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={loadReport}>
+            <i className="lni lni-reload" aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 

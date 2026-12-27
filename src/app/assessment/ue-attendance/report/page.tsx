@@ -170,7 +170,8 @@ export default function UeExamAttendanceReportPage() {
     } catch (e) {
       if (seq !== loadSeqRef.current) return
       setReport(null)
-      setErrorMsg(reportErrorMessage(e, 'Failed to load UE exam attendance report. Please try again.'))
+      const msg = reportErrorMessage(e, 'Failed to load UE exam attendance report. Please try again.')
+      setErrorMsg(msg === 'unknown' || msg === 'forbidden' ? 'Failed to load UE exam attendance report. Please try again.' : msg)
       setPhase('error')
     }
   }
@@ -279,6 +280,7 @@ export default function UeExamAttendanceReportPage() {
             <DatePicker
               value={dateFrom}
               maxYmd={dateTo || undefined}
+              rangeMessage="From date must be on or before Date To."
               resetKey={dateResetKey}
               onChange={v => { setDateFrom(v); resetReport() }}
               placeholder="Select start date"
@@ -290,6 +292,7 @@ export default function UeExamAttendanceReportPage() {
             <DatePicker
               value={dateTo}
               minYmd={dateFrom || undefined}
+              rangeMessage="Date To must be on or after Date From."
               resetKey={dateResetKey}
               onChange={v => { setDateTo(v); resetReport() }}
               placeholder="Select end date"
@@ -358,9 +361,12 @@ export default function UeExamAttendanceReportPage() {
       )}
 
       {phase === 'error' && (
-        <div className="card flex flex-col items-center justify-center text-center py-10 gap-1" role="alert">
+        <div className="card flex flex-col items-center justify-center text-center py-10 gap-2" role="alert">
           <div className="att-placeholder-title">Could not load UE exam attendance report</div>
           <div className="att-placeholder-sub">{errorMsg}</div>
+          <button type="button" className="btn btn-neu btn-sm mt-2" onClick={loadReport}>
+            <i className="lni lni-reload" aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 

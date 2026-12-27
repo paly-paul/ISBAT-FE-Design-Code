@@ -75,7 +75,10 @@ export default function ExitSurveyReportPage() {
     queryKey: ['assessment', 'exit-survey-report', 'preview', runId, savedYear, debouncedSearch, page],
     queryFn: () => getExitSurveyReportPreview(savedYear as number, debouncedSearch || undefined, page, EXIT_SURVEY_PAGE_SIZE),
     enabled: savedYear !== null,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => {
+      const k = prevQuery?.queryKey as unknown[] | undefined
+      return k?.[3] === runId && k?.[4] === savedYear ? prev : undefined
+    },
     gcTime: 0,
   })
 
@@ -158,23 +161,23 @@ export default function ExitSurveyReportPage() {
               <div className="rpt-count">
                 <strong>{fmtReportCount(totalCount)}</strong> {totalCount === 1 ? 'record' : 'records'} · Year {savedYear}
               </div>
-              <div className="flex items-center gap-2 ml-auto flex-wrap">
-                <TableSearch
-                  value={search}
-                  onChange={setSearch}
-                  onClear={() => setSearch('')}
-                  placeholder="Search number, name, survey, collector, phone…"
-                  ariaLabel="Search exit survey records"
-                />
-                {(totalCount > 0 || !!debouncedSearch) && (
+              {(!isEmpty || !!debouncedSearch) && (
+                <div className="flex items-center gap-2 ml-auto flex-wrap">
+                  <TableSearch
+                    value={search}
+                    onChange={setSearch}
+                    onClear={() => setSearch('')}
+                    placeholder="Search number, name, survey, collector, phone…"
+                    ariaLabel="Search exit survey records"
+                  />
                   <ReportExportControls
                     resetKey={runId}
                     mockFileName="Exit_Survey_Student_List.xlsx"
                     hideWithoutPermission
                     startExport={() => exportExitSurveyReport(savedYear)}
                   />
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {preview.isError && (
