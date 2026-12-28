@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, studentLoadErrorMessage } from '@/lib/loadError'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { SearchSelect } from '@/components/SearchSelect'
 import { StudentLookup } from '@/components/student/StudentLookup'
@@ -53,13 +54,13 @@ function LearningModeContent() {
   const [student, setStudent] = useState<StudentDto | null>(null)
   // Deep-link fetch: only run if the page opened with a ?studentGuid= param
   // and we haven't already seeded the student state (e.g. from StudentLookup).
-  const { data: guidLoadedStudent } = useStudent(studentGuidParam, !student && !!studentGuidParam)
+  const { data: guidLoadedStudent, isError: linkFailed, error: linkError } = useStudent(studentGuidParam, !student && !!studentGuidParam)
   useEffect(() => {
     if (!student && studentGuidParam && guidLoadedStudent) setStudent(normalizeStudentDetail(guidLoadedStudent, studentGuidParam))
   }, [student, studentGuidParam, guidLoadedStudent])
 
-  const { data: detail, isLoading: isDetailLoading } = useStudentLearningModeDetail(student?.studentGuid ?? null)
-  const { data: options = [] } = useLearningModeOptions()
+  const { data: detail, isLoading: isDetailLoading, isError: detailFailed, error: detailError } = useStudentLearningModeDetail(student?.studentGuid ?? null)
+  const { data: options = [], isError: optionsFailed, error: optionsError } = useLearningModeOptions()
   const applyChange = useApplyLearningModeChange()
 
   const [selectedMode, setSelectedMode] = useState('')
@@ -100,7 +101,11 @@ function LearningModeContent() {
     snapshot: JSON.stringify({ selectedMode, remarks, doc: docFile ? `${docFile.name}:${docFile.size}` : null }),
   })
 
-  function handleLoad(s: StudentDto) { setStudent(s); resetForm() }
+  function handleLoad(s: StudentDto) {
+    setStudent(s); resetForm()
+    // Picking the same student again doesn't re-run the effect above.
+    setSelectedMode(detail?.learningMode != null ? String(detail.learningMode) : '')
+  }
   function handleClear() {
     setStudent(null); setSelectedMode(''); resetForm()
     // Drop ?studentGuid= so the effect above doesn't immediately reload the
@@ -135,11 +140,27 @@ function LearningModeContent() {
           <div><div className="pg-title">Learning Mode</div><div className="pg-sub">Request a change to a student&apos;s learning mode</div></div>
           <div className="flex items-center gap-[10px] flex-wrap">
             <PageHelpButton />
-            <Link className="btn btn-neu" href="/student/learning-mode-approval"><i className="lni lni-checkmark-circle"></i> Approvals</Link>
+            <Link
+              className="btn btn-neu"
+              href="/student/learning-mode-approval"
+              // Asks first when the form has unsaved input, like the sidebar's links.
+              onClick={e => {
+                if (!guard.dirty || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                e.preventDefault()
+                guard.confirmThen(() => router.push('/student/learning-mode-approval'))
+              }}
+            ><i className="lni lni-checkmark-circle"></i> Approvals</Link>
           </div>
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+        <StudentLookup onLoad={s => guard.confirmThen(() => handleLoad(s))} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+
+        {!student && studentGuidParam && linkFailed && (
+          <div className="danger-box" role="alert" style={{ marginBottom: 16 }}>
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student. {studentLoadErrorMessage(linkError)}</span>
+          </div>
+        )}
 
         {!student ? (
           <div className="empty">
@@ -149,6 +170,12 @@ function LearningModeContent() {
           </div>
         ) : isDetailLoading ? (
           <div className="text-g400 text-center" style={{ padding: 24 }}>Loading learning mode…</div>
+        ) : detailFailed && !detail ? (
+          // Without it, the current mode and any waiting request aren't known.
+          <div className="danger-box" role="alert">
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student&apos;s learning mode. {studentLoadErrorMessage(detailError)}</span>
+          </div>
         ) : (
           <>
             <BaselinePanel
@@ -179,7 +206,7 @@ function LearningModeContent() {
                   onChange={v => { setSelectedMode(v); clearError('mode') }}
                   disabled={isPending}
                 />
-                <FieldError msg={errors.mode} />
+                <FieldError msg={errors.mode || optionsLoadError('learning modes', optionsFailed, optionsError)} />
               </div>
               <div className="fg">
                 <label className="lbl">Remarks <span className="req">*</span></label>

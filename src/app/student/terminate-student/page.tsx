@@ -14,6 +14,7 @@ import { refugeeLabel, sponsorCategoryLabel } from '@/lib/api/finance/paymentCon
 import { useTerminationReasonsDropdown } from '@/hooks/student/useTerminationReasons'
 import { useTerminateStudent } from '@/hooks/student/useStudentTermination'
 import { AuthError } from '@/lib/api/client'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 
 // Terminates a student mid-program — POST /students/{studentGuid}/terminate
 // (student-termination/post-terminate-student.md), per request (2026-09-15).
@@ -30,6 +31,8 @@ function applicantName(a: { firstName: string | null; lastName: string | null })
   return `${a.firstName ?? ''}${a.lastName ? ` ${a.lastName}` : ''}`.trim() || '—'
 }
 const MIN_SEARCH_CHARS = 3
+// The server's own limit (post-terminate-student.md, 2026-12-07).
+const REMARKS_MAX = 100
 
 function searchResultName(a: { studentName: string | null; firstName: string | null }) {
   return a.studentName || a.firstName || '—'
@@ -95,7 +98,7 @@ export default function TerminateStudentPage() {
     if (el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 48) fetchNextPage()
   }
 
-  const { data: profile, isLoading: isProfileLoading, isError: isProfileError } = useStudentProfile(selectedApplicationGuid, !!selectedApplicationGuid, selectedStudentGuidHint, 'termination')
+  const { data: profile, isLoading: isProfileLoading, isError: isProfileError, error: profileError } = useStudentProfile(selectedApplicationGuid, !!selectedApplicationGuid, selectedStudentGuidHint, 'termination')
   const studentGuid = profile?.studentGuid ?? selectedStudentGuidHint ?? null
 
   // Students terminated from this page during the current visit. Neither the
@@ -107,7 +110,7 @@ export default function TerminateStudentPage() {
   const alreadyTerminated = !!studentGuid && terminatedGuids.has(studentGuid)
   const heroRegStatus = profile?.regStatusName?.trim() || null
 
-  const { data: reasons = [], isLoading: isReasonsLoading } = useTerminationReasonsDropdown('', true)
+  const { data: reasons = [], isLoading: isReasonsLoading, isError: isReasonsError, error: reasonsError } = useTerminationReasonsDropdown('', true)
   const [terminationReasonGuid, setTerminationReasonGuid] = useState('')
   const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -253,7 +256,10 @@ export default function TerminateStudentPage() {
                       <div
                         key={a.applicationGuid}
                         className="cursor-pointer px-3 py-2 hover:bg-b50 border-b border-g100 last:border-b-0"
-                        onMouseDown={() => selectStudent(a.applicationGuid, searchResultName(a), a.studentGuid)}
+                        onMouseDown={() => {
+                          setSearchFocused(false)
+                          guard.confirmThen(() => selectStudent(a.applicationGuid, searchResultName(a), a.studentGuid))
+                        }}
                       >
                         <div className="font-bold">{searchResultName(a)}</div>
                         <div className="text-g500" style={{ fontSize: 11 }}>{a.appRefNo}{a.phone ? ` · ${a.phone}` : ''}{a.emailId ? ` · ${a.emailId}` : ''}</div>
@@ -274,7 +280,7 @@ export default function TerminateStudentPage() {
             {isProfileLoading ? (
               <div className="card text-g400 text-center" style={{ padding: 24, fontSize: 12.5 }}>Loading profile…</div>
             ) : isProfileError || !profile ? (
-              <div className="card text-clr-red text-center" style={{ padding: 24, fontSize: 12.5 }}><i className="lni lni-warning"></i> Couldn&apos;t load this student&apos;s profile.</div>
+              <div className="card text-clr-red text-center" style={{ padding: 24, fontSize: 12.5 }}><i className="lni lni-warning"></i> Couldn&apos;t load this student&apos;s profile. {readableError(profileError)}</div>
             ) : (
               <div className="card p-0 overflow-hidden">
                 <div className="pc-hero">
@@ -324,7 +330,8 @@ export default function TerminateStudentPage() {
               </div>
             )}
 
-            {studentGuid && !alreadyTerminated && (
+            {/* Only once the student's details are on screen: never terminate someone staff can't see. */}
+            {studentGuid && !alreadyTerminated && profile && !isProfileError && (
               <div className="card">
                 <div className="card-hdr">
                   <div className="card-title"><span className="ctitle-icon"><i className="lni lni-shield"></i></span> Termination</div>
@@ -341,6 +348,8 @@ export default function TerminateStudentPage() {
                   />
                   {isReasonsLoading ? (
                     <div className="text-g400 mt-1" style={{ fontSize: 11 }}>Loading termination reasons…</div>
+                  ) : isReasonsError ? (
+                    <FieldError msg={optionsLoadError('termination reasons', isReasonsError, reasonsError)} />
                   ) : reasons.length === 0 ? (
                     <div className="text-g400 mt-1" style={{ fontSize: 11 }}>No termination reasons configured yet — add one in Termination Reason Master first.</div>
                   ) : null}
@@ -349,7 +358,7 @@ export default function TerminateStudentPage() {
 
                 <div className="fg mb-4">
                   <div className="lbl">Remarks</div>
-                  <textarea className="ctrl" rows={2} placeholder="Reason detail captured on the student's record" value={remarks} onChange={e => setRemarks(e.target.value)} />
+                  <textarea className="ctrl" rows={2} maxLength={REMARKS_MAX} placeholder="Reason detail captured on the student's record" value={remarks} onChange={e => setRemarks(e.target.value)} />
                 </div>
 
                 {errors.general && <div className="mb-3"><FieldError msg={errors.general} /></div>}
@@ -379,13 +388,14 @@ export default function TerminateStudentPage() {
               <>
                 <div className="modal-hdr modal-hdr-blue">
                   <div className="modal-title">Confirm Termination</div>
-                  <button className="modal-close" onClick={closeConfirm}><i className="lni lni-close"></i></button>
+                  {/* Not closable while sending: the result shows here. */}
+                  <button className="modal-close" aria-label="Close" disabled={terminateStudent.isPending} onClick={closeConfirm}><i className="lni lni-close"></i></button>
                 </div>
                 <div style={{ padding: '18px 20px', fontSize: 13.5, color: 'var(--g700)', lineHeight: 1.6 }}>
                   Terminate <strong>{applicantName(profile ?? { firstName: null, lastName: null })}</strong> with reason <strong>{selectedReason?.reasonName}</strong>? This sets the student inactive and cannot be undone from this page.
                 </div>
                 <div className="modal-footer">
-                  <button className="btn btn-neu" onClick={closeConfirm}>Cancel</button>
+                  <button className="btn btn-neu" disabled={terminateStudent.isPending} onClick={closeConfirm}>Cancel</button>
                   <button className="btn btn-danger" disabled={terminateStudent.isPending} onClick={confirmTerminate}>
                     <i className="lni lni-shield"></i> {terminateStudent.isPending ? 'Terminating…' : 'Confirm & Terminate'}
                   </button>

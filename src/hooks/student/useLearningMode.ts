@@ -10,7 +10,7 @@ import {
   LearningModeReportFilters,
 } from '@/lib/api/student/learningMode'
 
-const LEARNING_MODE_KEY = ['learning-mode']
+export const LEARNING_MODE_KEY = ['learning-mode']
 
 // Enum-backed, not a DB table (see the .md's own note) — cached like every
 // other static master list in this app.

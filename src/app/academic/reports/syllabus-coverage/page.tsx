@@ -84,10 +84,13 @@ export default function SyllabusCoverageReportPage() {
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setIntakeGuid(currentIntakeGuid)
     setTerm('')
     clearLecturer()
+    setSaved(null)
+    setSavedLabels(null)
   }
 
   const preview = useQuery({

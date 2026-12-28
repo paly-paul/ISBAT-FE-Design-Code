@@ -1,16 +1,19 @@
 # Academic Module: Unit Test Cases
 
-One file per page, grouped the same way as the Academic menu. The Academic Dashboard isn't covered.
+One file per page, grouped the same way as the Academic menu.
 
 Each file follows the same five parts: small calculations (utility functions), forms and pop-ups
 (components), the whole page, data loading (custom hooks) and server requests (API calls).
 
 ## 1. Academic Core
 
+*Approved on 2026-12-28; the tests are in `tests/academic/core/`.*
+
 - [Intake Master](1-academic-core/INTAKE_MASTER_UNIT_TESTS.md)
 - [Bulk Intake Edit](1-academic-core/BULK_INTAKE_EDIT_UNIT_TESTS.md)
 - [Batch Management](1-academic-core/BATCH_MANAGEMENT_UNIT_TESTS.md)
 - [Session Movement](1-academic-core/SESSION_MOVEMENT_UNIT_TESTS.md)
+- [Structure Explorer](1-academic-core/STRUCTURE_EXPLORER_UNIT_TESTS.md)
 
 ## 2. Course Unit Master
 

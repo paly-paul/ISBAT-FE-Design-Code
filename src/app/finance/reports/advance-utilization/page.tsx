@@ -179,7 +179,13 @@ export default function AdvanceUtilizationReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setErrors({})
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   // ── Preview: page 1, then infinite scroll ───────────────────────────────
   const preview = useInfiniteQuery({

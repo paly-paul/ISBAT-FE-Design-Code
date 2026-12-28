@@ -166,6 +166,9 @@ export default function StructureExplorerPage() {
     items = (lecturersQ.data ?? []).map(l => ({ key: l.lecturerGuid, code: '', title: dash(l.lecturerName), sub: '', meta: `Load ${l.totalLoad}` }))
   }
   const count = totalCount ?? items.length
+  // Still typing, or the request is running: the list on hand isn't for what's
+  // in the box yet.
+  const listLoading = searching && (typed !== search || listQ.isLoading)
 
   // After Enter: once this term's results are in (not a previous term's
   // results kept on screen while fetching), open the exact code/name match,
@@ -228,11 +231,11 @@ export default function StructureExplorerPage() {
             placeholder={PLACEHOLDERS[lens]}
             ariaLabel={PLACEHOLDERS[lens]}
           />
-          {searching && !listQ.isLoading && !listQ.isError && <div className="se-k">{plural(count, one, many)}</div>}
+          {searching && !listLoading && !listQ.isError && <div className="se-k">{plural(count, one, many)}</div>}
           <div className="se-list">
             {!typed ? (
               <p className="se-muted" style={{ margin: '8px 0' }}>Search to find {many} in the current intake. Press Enter to open the top match.</p>
-            ) : !searching || listQ.isLoading ? (
+            ) : !searching || listLoading ? (
               <LoadingState title={`Loading ${many}…`} style={{ padding: '32px 8px' }} />
             ) : listQ.isError ? (
               <p style={{ margin: '8px 0', color: 'var(--red)' }}>{errorText(listQ.error, `Could not load ${many}.`)}</p>
@@ -248,7 +251,7 @@ export default function StructureExplorerPage() {
               </button>
             ))}
           </div>
-          {searching && totalCount != null && !listQ.isLoading && !listQ.isError && (
+          {searching && totalCount != null && !listLoading && !listQ.isError && (
             <Pagination page={page} totalPages={Math.max(1, Math.ceil(totalCount / PAGE_SIZE))} totalCount={totalCount} itemLabel={many} onPageChange={setPage} />
           )}
         </aside>

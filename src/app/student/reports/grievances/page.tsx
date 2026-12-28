@@ -56,9 +56,11 @@ export default function GrievanceReportPage() {
     setRunId(r => r + 1)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setSelectedIntakeGuid('')
     setStatus('')
+    setSaved(null)
   }
 
   const preview = useInfiniteQuery({

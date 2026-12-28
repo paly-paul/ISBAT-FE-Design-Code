@@ -22,8 +22,18 @@ export function useBulkUpdateCalendarBatch() {
     // there's no need to invalidate-and-refetch — just seed the cache with
     // the response directly (see patch-calendar-batch-bulk.md: "Replace your
     // client-side state with this response wholesale rather than merging").
-    onSuccess: data => {
+    onSuccess: (data, entries) => {
       queryClient.setQueryData(CALENDAR_BATCH_KEY, data)
+      // The same dates are cached under each intake (Intake Master's cards,
+      // View and Edit) and in the intake lists. Drop the saved intakes, so
+      // Edit can't open on, and save back, the old dates; refresh the rest.
+      for (const guid of new Set(entries.map(e => e.intakeGuid))) {
+        queryClient.removeQueries({ queryKey: ['intakes', guid], exact: true })
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ['intakes'],
+        predicate: q => q.queryKey[1] !== 'calendar-batch',
+      })
     },
   })
 }

@@ -1,5 +1,5 @@
 'use client'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
@@ -25,19 +25,6 @@ type RegFeeFilter = '' | 'paid' | 'not-paid'
 const REG_FEE_OPTIONS = [
   { value: 'paid', label: 'Paid' },
   { value: 'not-paid', label: 'Not Paid' },
-]
-
-// Not part of registrar-desk-api-docs.html — these earlier pipeline stages
-// (App. Payment/Filing/Vetting counts) have no confirmed endpoint of their
-// own here, kept as a decorative static strip same as before. Only "Reg.
-// Payment"/"Registration" (this desk's own stage) are backed by real data
-// below.
-const REG_PIPELINE = [
-  { label: 'App. Payment',  status: 'done',   note: '' },
-  { label: 'App. Filing',   status: 'done',   note: '' },
-  { label: 'Vetting',       status: 'done',   note: '' },
-  { label: 'Reg. Payment',  status: 'active', note: 'Registrar checks fee' },
-  { label: 'Registration',  status: '',       note: "Registrar's Desk" },
 ]
 
 // "—" for null, blank, or the literal string "null" some admission endpoints send.
@@ -169,21 +156,6 @@ export default function RegistrationPage() {
           <p className="text-sm text-g500 mt-0.5">Registration payment verification &amp; final student registration</p>
         </div>
         <PageHelpButton />
-      </div>
-
-      <div className="pipeline mb-6">
-        {REG_PIPELINE.map((step, i) => (
-          <Fragment key={step.label}>
-            <div className={`pip-step ${step.status}`}>
-              <div className="pip-circle">{step.status === 'done' ? <i className="lni lni-checkmark" /> : i + 1}</div>
-              <div className="pip-info">
-                <div className="pip-label">{step.label}</div>
-                {step.note && <div className="pip-desc">{step.note}</div>}
-              </div>
-            </div>
-            {i < REG_PIPELINE.length - 1 && <div className={`pip-line ${step.status === 'done' ? 'done' : ''}`} />}
-          </Fragment>
-        ))}
       </div>
 
       <div className="g3 mb-6">

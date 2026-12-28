@@ -53,14 +53,18 @@ export default function ServiceTicketReportPage() {
   function setField<K extends keyof FormState>(k: K, v: FormState[K]) { setForm(prev => ({ ...prev, [k]: v })) }
   const datesInvalid = !!(form.fromDate && form.toDate && form.toDate < form.fromDate)
 
-  function handleReset() {
-    setForm({ ...defaultDates(), status: '' })
-    setResetKey(k => k + 1)
-  }
-
   // ── Generate: the last good result stays until a new one arrives ─────────
   const [result, setResult] = useState<Result | null>(null)
   const generate = useMutation({ mutationFn: getServiceTicketReport })
+
+  // Back to how the page opened: default filters and no report. A Generate
+  // still running is dropped, so its rows can't appear after the reset.
+  function handleReset() {
+    setForm({ ...defaultDates(), status: '' })
+    setResetKey(k => k + 1)
+    generate.reset()
+    setResult(null)
+  }
 
   function handleGenerate() {
     if (datesInvalid) return

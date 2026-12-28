@@ -57,8 +57,8 @@ types, picks or clicks?*
 | Save a row correctly | "Qualification saved"; the row becomes read-only |
 | Save All with several unsaved rows | "N qualifications saved successfully", then the Documents step opens |
 | A row fails to save | "Failed to save one or more qualifications" (or the server's message) |
-| Remove a saved row | "Qualification removed" |
-| Removing fails | "Failed to delete qualification" (or the server's message) |
+| Remove a saved row | "Delete {institution}?" pop-up; Cancel keeps the row, Delete removes it with "Qualification removed" |
+| Removing fails | "Failed to delete qualification" (or the server's message); the pop-up stays open |
 
 ### Documents step
 
@@ -89,7 +89,8 @@ types, picks or clicks?*
 | Pick an applicant | Their saved details, qualifications and photo are loaded |
 | Arrive from "Proceed to Filing" | The page opens on the applicant who just paid |
 | A finished step | Shows a tick in the step bar |
-| Leave the page with unsaved changes | "You have unsaved changes on this application. If you leave now, they won't be saved. Continue?" |
+| Leave the page with an applicant picked | "Discard changes?" pop-up. "Keep editing" stays and loses nothing; "Discard & leave" leaves |
+| Leave the page before picking an applicant | Leaves straight away |
 | After a successful submit | No unsaved-changes warning |
 
 ## 4. Data loading (Custom hooks: `hooks/admission/useApplicationFiling.ts`)
@@ -113,6 +114,7 @@ types, picks or clicks?*
 |---|---|
 | Searching applicants (`searchApplicationsForFiling`) | GET `/api/v1/admissions/application-filling/payment-search` with search term, page and page size |
 | Loading by payment (`getApplicationByPaymentGuid`) | GET `/api/v1/admissions/application-filling/by-payment/{guid}` |
+| Phone number saved | Sent with its country code, e.g. "+256 772000111" |
 | Saving details (`saveGeneral`) | POST to `/api/v1/admissions/application-filling/general` as form data, with any files |
 | Saving a qualification (`saveQualification`) | POST to `/api/v1/admissions/application-filling/qualifications` as form data, with the proof file |
 | Removing a qualification (`deleteQualification`) | DELETE `/api/v1/admissions/application-filling/qualifications/{id}` |

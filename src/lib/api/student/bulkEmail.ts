@@ -109,6 +109,8 @@ export interface SendBulkEmailResult {
 
 // Documented limits, enforced client-side before sending.
 export const MAX_RECIPIENTS = 10_000
+// Every message carries its own copy of the file, so the limit is lower.
+export const MAX_RECIPIENTS_WITH_ATTACHMENT = 500
 export const MAX_SUBJECT_LENGTH = 998
 export const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.docx'

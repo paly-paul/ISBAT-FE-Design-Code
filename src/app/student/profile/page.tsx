@@ -6,6 +6,7 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ActionMenu } from '@/components/ActionMenu'
+import { FieldError } from '@/components/FieldError'
 import { StudentLookup } from '@/components/student/StudentLookup'
 import { IdCardQrImage, IdCardQrScan } from '@/components/student/IdCardQr'
 import { StudentTimeline } from '@/components/student/StudentTimeline'
@@ -13,6 +14,7 @@ import { StudentAcademicRecord } from '@/components/student/StudentAcademicRecor
 import { useStudent, useStudentTimeline, useUpdateStudentPhoto } from '@/hooks/student/useStudents'
 import { ChangePhotoModal } from '@/components/modals/shared/ChangePhotoModal'
 import { PhotoLightbox } from '@/components/PhotoLightbox'
+import { studentLoadErrorMessage } from '@/lib/loadError'
 import { StudentDto, StudentDetailDto, normalizeStudentDetail } from '@/lib/api/student/student'
 import { oneSemesterDiscountInForce } from '@/lib/api/student/studentDiscount'
 import { useIdCard, useIssueOrRenewIdCard, useUpdateIdCardDates, currentCardIssue } from '@/hooks/student/useIdCards'
@@ -141,7 +143,7 @@ function StudentProfileContent() {
   const [downloadingCard, setDownloadingCard] = useState(false)
 
   const effectiveStudentGuid = student?.studentGuid ?? studentGuidParam
-  const { data: detail, isLoading: isDetailLoading } = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
+  const { data: detail, isLoading: isDetailLoading, isError: detailFailed, error: detailError } = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
 
   // Registration Date and Fee Structure read the student record first, then
   // the timeline's joinedDate / current history row, which both carry them.
@@ -265,6 +267,7 @@ function StudentProfileContent() {
   const [joiningDate, setJoiningDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
   const [cardRemarks, setCardRemarks] = useState('')
+  const [cardDatesError, setCardDatesError] = useState<string | null>(null)
 
   // Communications mock state — no backend contract for this workflow.
   const [stuEmail, setStuEmail] = useState('')
@@ -283,7 +286,10 @@ function StudentProfileContent() {
   // separate current-card field on the real response (see idCards.ts).
   const currentCard = currentCardIssue(card)
 
+  // Runs on every student load too: between two students with no card,
+  // currentCard stays null, and the first one's input would carry over.
   useEffect(() => {
+    setCardDatesError(null)
     if (currentCard) {
       setJoiningDate(currentCard.joiningDate?.slice(0, 10) ?? '')
       setExpiryDate(currentCard.expiryDate?.slice(0, 10) ?? '')
@@ -292,7 +298,7 @@ function StudentProfileContent() {
       setExpiryDate('')
       setCardRemarks('')
     }
-  }, [currentCard])
+  }, [currentCard, student])
 
 
   // "Discard changes?" for the ID card form (dates, remarks) — the only
@@ -385,28 +391,31 @@ function StudentProfileContent() {
 
   function handleIssueCard() {
     if (!student) return
-    const isRenew = Boolean(currentCard)
     const payloadJoining = joiningDate ? (joiningDate.includes('T') ? joiningDate : `${joiningDate}T00:00:00`) : null
     const payloadExpiry = expiryDate ? (expiryDate.includes('T') ? expiryDate : `${expiryDate}T00:00:00`) : null
     issueOrRenewIdCard.mutate(
-      { studentGuid: student.studentGuid, joiningDate: payloadJoining, expiryDate: payloadExpiry, remarks: cardRemarks || null, isRenewal: isRenew },
+      { studentGuid: student.studentGuid, joiningDate: payloadJoining, expiryDate: payloadExpiry, remarks: cardRemarks || null, isRenewal: false },
       {
-        onSuccess: () => setCardResult({ ok: true, title: isRenew ? 'ID Card Renewed!' : 'ID Card Issued!', msg: isRenew ? "The student's ID card has been renewed." : "The student's ID card has been issued." }),
-        onError: (err: any) => setCardResult({ ok: false, title: isRenew ? "Couldn't Renew ID Card" : "Couldn't Issue ID Card", msg: err?.message || 'Could not issue ID card' }),
+        onSuccess: () => setCardResult({ ok: true, title: 'ID Card Issued!', msg: "The student's ID card has been issued." }),
+        onError: (err: any) => setCardResult({ ok: false, title: "Couldn't Issue ID Card", msg: err?.message || 'Could not issue ID card' }),
       },
     )
   }
 
   function handleSaveCard() {
-    if (!student) return
-    if (currentCard) {
-      updateIdCardDates.mutate(
-        { cardIssueId: currentCard.cardIssueId, payload: { joiningDate, expiryDate } },
-        { onSuccess: () => setCardResult({ ok: true, title: 'Card Dates Updated!', msg: 'The ID card dates have been saved.' }), onError: () => setCardResult({ ok: false, title: "Couldn't Update Card Dates", msg: 'Could not update card dates' }) },
-      )
-    } else {
-      handleIssueCard()
+    if (!student || !currentCard) return
+    if (!joiningDate || !expiryDate) {
+      setCardDatesError('Enter both the joining date and the expiry date.')
+      return
     }
+    setCardDatesError(null)
+    updateIdCardDates.mutate(
+      { cardIssueId: currentCard.cardIssueId, payload: { joiningDate, expiryDate } },
+      {
+        onSuccess: () => setCardResult({ ok: true, title: 'Card Dates Updated!', msg: 'The ID card dates have been saved.' }),
+        onError: (err: any) => setCardResult({ ok: false, title: "Couldn't Update Card Dates", msg: err?.message || 'Could not update card dates' }),
+      },
+    )
   }
 
   // Renewing updates the current card's dates — same PUT as Save Dates.
@@ -498,11 +507,18 @@ function StudentProfileContent() {
         </div>
 
         <StudentLookup
-          onLoad={handleLoad}
+          onLoad={s => unsaved.confirmThen(() => handleLoad(s))}
           onClear={() => unsaved.confirmThen(handleClear, 'clear')}
           loaded={!!student}
           hint="Once loaded, all tabs populate at once — including ID card management and credential dispatch."
         />
+
+        {!student && studentGuidParam && detailFailed && (
+          <div className="danger-box" role="alert">
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student&apos;s profile. {studentLoadErrorMessage(detailError)}</span>
+          </div>
+        )}
 
         {!student && (
           <div className="empty">
@@ -780,11 +796,12 @@ function StudentProfileContent() {
                       <div className="fg"><label className="lbl" htmlFor="sp-card-joining">Joining Date</label><input id="sp-card-joining" className="ctrl" type="date" value={joiningDate} onChange={e => setJoiningDate(e.target.value)} /></div>
                       <div className="fg"><label className="lbl" htmlFor="sp-card-expiry">Expiry Date</label><input id="sp-card-expiry" className="ctrl" type="date" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} /></div>
                     </div>
+                    <FieldError msg={cardDatesError} />
                     {cardStatusKnown && !currentCard && (
                       <div className="fg"><label className="lbl" htmlFor="sp-card-remarks">Remarks</label><textarea id="sp-card-remarks" className="ctrl" rows={2} value={cardRemarks} onChange={e => setCardRemarks(e.target.value)} placeholder="Optional — only recorded on first issue" /></div>
                     )}
                     <div className="flex gap-2 sp-card-actions">
-                      {permissions.edit && cardStatusKnown && (
+                      {permissions.edit && cardStatusKnown && !currentCard && (
                         <button
                           className="btn btn-primary btn-sm"
                           onClick={handleIssueCard}

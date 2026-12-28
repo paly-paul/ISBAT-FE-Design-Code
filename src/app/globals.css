@@ -1562,7 +1562,20 @@ body {
   padding: 16px 14px 5px;
 }
 
-/* Collapsible group */
+/* Collapsible group. The second row animates between its content's height and
+   0, so a section is never cut off however many pages it has. */
+.sb-collapse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  flex-shrink: 0;
+  transition: grid-template-rows .28s ease;
+}
+
+.sb-collapse.closed {
+  grid-template-rows: auto 0fr
+}
+
 .sb-group-hdr {
   display: flex;
   align-items: center;
@@ -1605,13 +1618,12 @@ body {
 
 .sb-collapse-body {
   overflow: hidden;
-  max-height: 600px;
+  min-height: 0;
   opacity: 1;
-  transition: max-height .28s ease, opacity .2s ease;
+  transition: opacity .2s ease;
 }
 
 .sb-collapse.closed .sb-collapse-body {
-  max-height: 0;
   opacity: 0
 }
 
@@ -3074,47 +3086,9 @@ input[type="number"] {
   margin-bottom: 0
 }
 
-#page-payment .pmt-sticky-top .pipeline {
-  margin-bottom: 0
-}
-
-/* Pipeline steps wrapping onto a second row recomputed flex-basis per row,
-   so row 2's steps came out a different width than row 1's — keep it to one
-   row and scroll horizontally instead, so every step stays equal-sized and aligned.
-   Arrows sit beside the scroll strip (not overlaid on top of it), so they don't
-   cover the first/last step. */
-#page-payment .pip-scroll-host {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-#page-payment .pip-scroll-host .tbl-arrow {
-  position: static;
-  transform: none;
-  flex-shrink: 0;
-}
-
-#page-payment .pipeline {
-  flex: 1;
-  min-width: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-}
-
-#page-payment .pipeline::-webkit-scrollbar {
-  display: none
-}
-
-#page-payment .pip-step {
-  flex: 1 1 0;
-}
-
 #page-payment > .g2>div:nth-child(2)>.card:first-child {
   position: sticky;
-  top: calc(var(--pmt-sticky-h, 240px) + 10px);
+  top: calc(var(--pmt-sticky-h, 165px) + 10px);
 }
 
 @media(max-width:1024px) {
@@ -11042,7 +11016,7 @@ body {
   opacity: .35;
 }
 
-/* Overall completion strip under the pipeline — reuses the existing
+/* Overall completion strip under the header — reuses the existing
    .prog-bar-track/.prog-bar-fill primitive (fee-collection style) rather
    than inventing a new progress-bar look. */
 #page-filing .filing-progress {
@@ -11066,26 +11040,6 @@ body {
   color: var(--g500);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-/* Pipeline: gentle lift + glow pulse on the active ("Filing") step so the
-   counsellor's current position in the flow reads immediately. */
-#page-filing .pipeline .pip-step {
-  transition: var(--tr);
-}
-
-#page-filing .pipeline .pip-step.active {
-  box-shadow: 0 0 0 3px var(--b100), var(--neu-sm);
-  animation: filing-pip-pulse 2.4s ease-in-out infinite;
-}
-
-#page-filing .pipeline .pip-step:hover {
-  transform: translateY(-1px);
-}
-
-@keyframes filing-pip-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px var(--b100), var(--neu-sm); }
-  50%      { box-shadow: 0 0 0 6px var(--b50), var(--neu-sm); }
 }
 
 /* Small gradient icon badge used before card/section titles. */
@@ -11475,13 +11429,6 @@ body {
   color: var(--g500);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-/* Active pipeline step — same glow-pulse Filing's own pipeline uses
-   (shares that keyframe, just re-applied under this page's own scroll-strip
-   pipeline variant). */
-#page-payment .pip-step.active {
-  animation: filing-pip-pulse 2.4s ease-in-out infinite;
 }
 
 /* Section cards get a gentle lift on hover so the form reads a little less

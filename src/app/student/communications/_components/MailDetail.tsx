@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { TableLoadingState } from '@/components/TableLoadingState'
+import { readableError } from '@/lib/loadError'
 import {
   BulkEmailRecipientStatus,
   RECIPIENT_STATUSES,
@@ -11,7 +12,7 @@ import {
   useBulkEmailRecipients,
   useRefreshBulkEmailRecipients,
 } from '@/hooks/student/useBulkEmail'
-import { JobStatusBadge, ProgressBar, RECIPIENT_STATUS_BADGE, ReconnectingHint, formatStamp, jobProgress, useDebounced } from './shared'
+import { JobStatusBadge, ProgressBar, RECIPIENT_STATUS_BADGE, UpdatesStoppedHint, formatStamp, jobProgress, useDebounced } from './shared'
 
 const RECIPIENT_PAGE_SIZE = 50
 const MAX_ATTEMPTS = 5
@@ -46,10 +47,18 @@ export function MailDetail({ jobGuid, onBack }: { jobGuid: string; onBack: () =>
 
   const notFound = (error as { code?: string } | null)?.code === 'not_found' || (recipients.error as { code?: string } | null)?.code === 'not_found'
 
+  // Either request failing after it had loaded stops that part's updates.
+  const recipientsStopped = recipients.isError && !!recipients.data
+  const updatesStopped = !!job && (isError || recipientsStopped)
+  function refreshAll() {
+    if (isError) refetch()
+    if (recipients.isError) recipients.refetch()
+  }
+
   const toolbar = (
     <div className="cm-toolbar">
       <button className="cm-icon-btn" title="Back to list" onClick={onBack}><i className="lni lni-arrow-left"></i></button>
-      {job && isError && <ReconnectingHint />}
+      {updatesStopped && <UpdatesStoppedHint onRefresh={refreshAll} busy={isFetching || recipients.isFetching} />}
     </div>
   )
 
@@ -85,6 +94,7 @@ export function MailDetail({ jobGuid, onBack }: { jobGuid: string; onBack: () =>
         <div className="empty" style={{ padding: 48 }}>
           <div className="empty-icon"><i className="lni lni-warning"></i></div>
           <div className="empty-title">Could not load this bulk email</div>
+          {readableError(error) && <div className="empty-sub">{readableError(error)}</div>}
           <button className="btn btn-neu btn-sm" style={{ marginTop: 12 }} onClick={() => refetch()} disabled={isFetching}><i className="lni lni-reload"></i> Retry</button>
         </div>
       </section>
@@ -127,7 +137,7 @@ export function MailDetail({ jobGuid, onBack }: { jobGuid: string; onBack: () =>
         <div className="cm-progress-card">
           <div className="cm-progress-head">
             <span>{resolving ? 'Preparing the recipient list…' : `${percent}% processed`}</span>
-            {active && <span className="cm-live"><span className="cm-live-dot"></span> Live</span>}
+            {active && !isError && <span className="cm-live"><span className="cm-live-dot"></span> Live</span>}
           </div>
           <ProgressBar job={job} large />
           <div className="cm-stats">
@@ -142,7 +152,6 @@ export function MailDetail({ jobGuid, onBack }: { jobGuid: string; onBack: () =>
         {job.attachmentFileName && (
           <div className="cm-attach-row">
             <span className="cm-file-chip"><i className="lni lni-paperclip"></i> {job.attachmentFileName}</span>
-            <span className="cm-hint">Attachments are stored but not yet included in the email.</span>
           </div>
         )}
 
@@ -171,6 +180,7 @@ export function MailDetail({ jobGuid, onBack }: { jobGuid: string; onBack: () =>
               ) : recipients.isError && !recipients.data ? (
                 <tr><td colSpan={5} className="tbl-empty-cell"><div className="tbl-empty-inner">
                   <div className="tbl-empty-title">Could not load recipients</div>
+                  {readableError(recipients.error) && <div className="tbl-empty-sub">{readableError(recipients.error)}</div>}
                   <button className="btn btn-neu btn-sm" style={{ marginTop: 8 }} onClick={() => recipients.refetch()}><i className="lni lni-reload"></i> Retry</button>
                 </div></td></tr>
               ) : recipientRows.length === 0 ? (

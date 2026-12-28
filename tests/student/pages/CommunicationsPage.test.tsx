@@ -72,6 +72,22 @@ describe('Communications page', () => {
     expect(screen.getByTestId('mail-detail')).toHaveTextContent('job:job-42')
   })
 
+  it('ignores an unknown status or page in the address, and goes back with the same filters', async () => {
+    searchParamsStr = 'status=Nope&page=abc'
+    const { user, rerender } = renderUi(<CommunicationsPage />)
+    expect(screen.getByTestId('mail-list')).toHaveTextContent('status:all page:1')
+    for (const [query, button] of [['job=j1', 'Back From Detail'], ['view=compose', 'Cancel Compose']]) {
+      searchParamsStr = `status=Failed&q=fee&page=2&${query}`
+      rerender(<CommunicationsPage />)
+      await user.click(screen.getByRole('button', { name: button }))
+      expect(pushMock).toHaveBeenLastCalledWith('/student/communications?status=Failed&q=fee&page=2', { scroll: false })
+    }
+    searchParamsStr = 'status=Failed&page=2&view=compose'
+    rerender(<CommunicationsPage />)
+    await user.click(screen.getByRole('button', { name: 'Simulate Sent' }))
+    expect(pushMock).toHaveBeenLastCalledWith('/student/communications?status=Failed', { scroll: false })
+  })
+
   it('guards Compose by add permission, passes send permission, and opens Email Queued popup on sent', async () => {
     searchParamsStr = 'view=compose'
     permissions = { add: false, send: false }

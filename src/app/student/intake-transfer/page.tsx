@@ -19,6 +19,8 @@ import { StudentDto } from '@/lib/api/student/student'
 import type { DropoutStudentDto } from '@/lib/api/student/dropoutRejoin'
 import { useDropoutStudents, useRejoinCandidate, useRejoinBatches, useRejoinStudent } from '@/hooks/student/useDropoutRejoin'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { codeName } from '@/lib/codeName'
 
@@ -127,7 +129,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
   // isPlaceholderData: the rows on screen are the previous page/search's,
   // kept by keepPreviousData while the new one loads.
   const { data: dropoutPage, isLoading: listLoading, isPlaceholderData: listRefetching, isError: listError } = useDropoutStudents({ searchTerm, page, pageSize: itemsPerPage }, true)
-  const { data: candidate, isLoading: candidateLoading, isError: candidateError } = useRejoinCandidate(selectedGuid, !!selectedGuid)
+  const { data: candidate, isLoading: candidateLoading, isError: candidateError, error: candidateErrorObj } = useRejoinCandidate(selectedGuid, !!selectedGuid)
 
   const paginatedDropouts = dropoutPage?.items ?? []
   const totalCount = dropoutPage?.totalCount ?? 0
@@ -168,7 +170,6 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
   const [targetBatchTime, setTargetBatchTime] = useState('')
   const [targetBatch, setTargetBatch] = useState('')
   const [targetFeeHead, setTargetFeeHead] = useState('')
-  const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<RejoinTab>('academic')
 
@@ -176,12 +177,12 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
   // Admission's own filing form uses, not something the candidate response
   // carries. Sits ahead of Target Batch in the form since get-rejoin-batches.md
   // needs both the semester and this before it can return anything.
-  const { data: batchTimes = [] } = useBatchTimesDropdown(!!selectedGuid)
+  const { data: batchTimes = [], isError: batchTimesFailed, error: batchTimesError } = useBatchTimesDropdown(!!selectedGuid)
   // The real batch dropdown for this form (get-rejoin-batches.md) — replaces
   // candidate.availableBatches entirely rather than falling back to it, since
   // that list isn't scoped to a batch time at all. Only fires once both
   // targetSemester and targetBatchTime are picked.
-  const { data: rejoinBatches = [], isFetching: isRejoinBatchesLoading } = useRejoinBatches(candidate?.studentGuid ?? null, targetSemester || null, targetBatchTime || null, !!candidate)
+  const { data: rejoinBatches = [], isFetching: isRejoinBatchesLoading, isError: batchesFailed, error: batchesError } = useRejoinBatches(candidate?.studentGuid ?? null, targetSemester || null, targetBatchTime || null, !!candidate)
 
   // Seed the dropdowns once the candidate's restricted option lists arrive.
   // Each list can come back missing entirely (not just empty) on a real
@@ -203,10 +204,10 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
 
   function handlePick(studentGuid: string) {
     setPickedRow(paginatedDropouts.find(d => d.studentGuid === studentGuid) ?? null)
-    setSelectedGuid(studentGuid); setRemarks(''); setActiveTab('academic')
+    setSelectedGuid(studentGuid); setActiveTab('academic')
   }
   function handleClear() {
-    setSelectedGuid(null); setPickedRow(null); setRemarks(''); setConfirmOpen(false)
+    setSelectedGuid(null); setPickedRow(null); setConfirmOpen(false)
     // Drop ?studentGuid= so a page revisit doesn't reseed the same guid.
     if (searchParams.get('studentGuid')) router.replace('/student/intake-transfer')
   }
@@ -218,7 +219,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
     isOpen: !!selectedGuid,
     ready: !!candidate,
     resetKey: selectedGuid ?? '',
-    snapshot: JSON.stringify({ targetSemester, targetBatchTime, targetBatch, targetFeeHead, remarks }),
+    snapshot: JSON.stringify({ targetSemester, targetBatchTime, targetBatch, targetFeeHead }),
     onDiscard: () => handleClear(),
   })
 
@@ -313,7 +314,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
         <div className="empty">
           <div className="empty-icon"><i className="lni lni-warning"></i></div>
           <div className="empty-title">Couldn&apos;t Load Candidate</div>
-          <div className="empty-sub">This student may no longer be a dropout, or has no active history/programme on record.</div>
+          <div className="empty-sub">{readableError(candidateErrorObj) ?? 'This student may no longer be a dropout, or has no active history/programme on record.'}</div>
         </div>
       )}
 
@@ -405,6 +406,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                   value={targetBatchTime}
                   onChange={setTargetBatchTime}
                 />
+                <FieldError msg={optionsLoadError('batch times', batchTimesFailed, batchTimesError)} />
               </div>
               <div className="fg">
                 <label className="lbl">Target Batch <span className="req">*</span></label>
@@ -415,6 +417,7 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                   value={targetBatch}
                   onChange={setTargetBatch}
                 />
+                <FieldError msg={optionsLoadError('batches', batchesFailed, batchesError)} />
               </div>
               <div className="fg">
                 <label className="lbl">Fee Head <span className="req">*</span></label>
@@ -425,7 +428,6 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                   onChange={setTargetFeeHead}
                 />
               </div>
-              <div className="fg"><label className="lbl">Remarks</label><textarea className="ctrl" rows={3} placeholder="Optional notes (not sent to the server — the endpoint takes no remarks field)." value={remarks} onChange={e => setRemarks(e.target.value)} /></div>
               {feeMessage && (
                 <div className="warn-box" role="status" style={{ marginBottom: 12 }}><i className="lni lni-warning" aria-hidden="true"></i><div>{feeMessage}</div></div>
               )}

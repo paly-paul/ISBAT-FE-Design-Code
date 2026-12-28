@@ -3,7 +3,7 @@
 // The two pop-ups have their own tests; here they are stand-ins that show
 // what the page hands them.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { renderUi } from '../../helpers/ui'
 
 const push = vi.fn()
@@ -91,7 +91,8 @@ describe("Registrar's Desk page", () => {
   ])('sends "%s" to the matching search field only', async (term, expected) => {
     const { user } = renderUi(<RegistrationPage />)
     await user.type(search(), term)
-    expect(lastPage()[2]).toEqual({ appRefNo: undefined, studentName: undefined, programGuid: undefined, ...expected })
+    // Sent once typing pauses.
+    await waitFor(() => expect(lastPage()[2]).toEqual({ appRefNo: undefined, studentName: undefined, programGuid: undefined, ...expected }))
   })
 
   it('switches to the whole list when filtering by Reg. Fee, and pages it locally', async () => {
@@ -139,15 +140,14 @@ describe("Registrar's Desk page", () => {
     Object.assign(page, { data: { items: [], totalCount: 0 } })
     const { user } = renderUi(<RegistrationPage />)
     await user.type(search(), 'zz')
-    expect(screen.getByText('No results found')).toBeInTheDocument()
+    expect(await screen.findByText('No results found')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Clear filters/ }))
     expect(lastPage()[2]).toEqual({ appRefNo: undefined, studentName: undefined, programGuid: undefined })
   })
 
-  it('shows the title, the stage bar, the three count cards and the table heading', () => {
+  it('shows the title, the three count cards and the table heading', () => {
     renderUi(<RegistrationPage />)
     expect(screen.getByRole('heading', { name: 'Registrar’s Desk — Stage 4–5' })).toBeInTheDocument()
-    expect(document.querySelectorAll('.pipeline .pip-step').length).toBeGreaterThan(1)
     for (const t of ['Ready to Register', 'Reg. fee paid', 'Awaiting Reg. Payment', 'Fee outstanding', 'Registered This Intake']) {
       expect(screen.getByText(t)).toBeInTheDocument()
     }
@@ -170,7 +170,7 @@ describe("Registrar's Desk page", () => {
   it('opens the registration picked from the search suggestions', async () => {
     const { user } = renderUi(<RegistrationPage />)
     await user.type(search(), 'APP')
-    await user.click(screen.getByRole('button', { name: /APP20261\/1/ }))
+    await user.click(await screen.findByRole('button', { name: /APP20261\/1/ }))
     expect(screen.getByRole('dialog', { name: 'Complete Registration' })).toHaveTextContent('for a1')
   })
 
@@ -181,5 +181,11 @@ describe("Registrar's Desk page", () => {
     await user.click(screen.getByRole('button', { name: 'OK' }))
     expect(lastPage()[0]).toBe(1)
     expect(lastPage()[2]).toEqual(expect.objectContaining({ programGuid: 'p1' }))
+  })
+
+  it('shows the programme as "code — name"', () => {
+    Object.assign(page, { data: { items: [{ ...paidRow, programCode: 'BBA22' }], totalCount: 1 } })
+    renderUi(<RegistrationPage />)
+    expect(screen.getByRole('cell', { name: 'BBA22 — BBA' })).toBeInTheDocument()
   })
 })

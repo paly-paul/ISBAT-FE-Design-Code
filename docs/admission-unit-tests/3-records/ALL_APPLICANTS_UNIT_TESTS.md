@@ -53,6 +53,7 @@ types, picks or clicks?*
 | The list loads | Each row shows #, App. Ref, Applicant Name, Phone, Email, Programme, Intake, Status and Date |
 | Search with just 1 letter | Nothing happens yet (needs at least 2) |
 | Search by ref no., name, phone, email or reg no. | The list and the suggestions show matches; picking a suggestion opens View |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Use the Programme, Intake or Status filter | One value can be picked; only matching applicants are listed and the page goes back to 1 |
 | Filters match nothing | The empty message with a "clear filters" option; clicking it resets everything |
 | Change page | The next 10 applicants are shown |

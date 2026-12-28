@@ -88,14 +88,14 @@ describe('StudentLookup', () => {
     const { user, rerender } = renderUi(
       <StudentLookup onLoad={onLoad} onClear={onClear} loaded={false} />,
     )
-    expect(screen.queryByRole('button', { name: /Clear/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
 
     rerender(<StudentLookup onLoad={onLoad} onClear={onClear} loaded />)
     const input = screen.getByPlaceholderText(/Student ID, name, or registration number/) as HTMLInputElement
     await user.type(input, 'Grace')
     expect(input.value).toBe('Grace')
 
-    await user.click(screen.getByRole('button', { name: /Clear/ }))
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
     expect(input.value).toBe('')
     expect(onClear).toHaveBeenCalledTimes(1)
   })

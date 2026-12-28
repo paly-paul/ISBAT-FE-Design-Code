@@ -56,7 +56,7 @@ types, picks or clicks?*
 | Reject correctly | "Application Rejected" pop-up: "The applicant has been notified of the outcome." |
 | The server rejects it | "Couldn't Reject Application" with the server's message |
 | Rejecting is in progress | Button reads "Rejecting…" and can't be clicked again |
-| Click Cancel or ✕ | The pop-up closes; the form is cleared |
+| Click Cancel or ✕ | The pop-up closes and the form is cleared; if anything was entered, "Discard changes?" asks first |
 
 ### Revert rejection pop-up (`RevertRejectionModal`)
 
@@ -76,11 +76,12 @@ types, picks or clicks?*
 |---|---|
 | Open the page | Title "Stage 3 · Application Vetting Desk", the subtitle "Assistant Registrar reviews documents & minimum standards" and the three tabs are shown |
 | Tab counts | Vetting Queue shows the pending count; Waiting List and Rejections show their totals once loaded |
-| Vetting Queue | Lists applicant name, documents and submitted date; search by Application Ref No. or student |
+| Vetting Queue | Lists applicant name, documents and submitted date; search by Application Ref No. or student, applied shortly after the user stops typing |
 | Waiting List | Lists applicant, contact, submitted, waiting since and remarks; search by ref no, phone, email or name |
 | Waiting List is empty | "No applications on hold" — "Applications marked as waiting at vetting will show here." |
 | Rejections | Lists applicant, contact, submitted, rejected and reason |
 | Rejections is empty | "No rejected applications" — "Applications rejected at vetting will show here with their reason." |
+| Programme column (all three tabs) | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Filters match nothing | The empty message with a "clear filters" option |
 | Click Review or the applicant's name | Opens the Review pop-up |
 | Click Reject in the Review pop-up | Opens the Reject pop-up |

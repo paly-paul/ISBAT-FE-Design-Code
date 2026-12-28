@@ -5,7 +5,7 @@
 // won't let export them, so they're checked through what the page shows and
 // sends. Every data hook is replaced with fixed data.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { fakeMutation, fieldOf, pickOptionFor, renderUi, shownIn } from '../../helpers/ui'
 import { AuthError } from '@/lib/api/client'
 
@@ -145,10 +145,9 @@ beforeEach(() => {
 })
 
 describe('Application Payment page: layout', () => {
-  it('shows the title, the stage bar and today’s rates', () => {
+  it('shows the title and today’s rates', () => {
     renderUi(<PaymentPage />)
     expect(screen.getByText('Stage 1 · Application Payment')).toBeInTheDocument()
-    for (const s of ['App. Payment', 'App. Filing', 'Vetting', 'Reg. Payment', 'Registration']) expect(screen.getByText(s)).toBeInTheDocument()
     expect(screen.getByText('3,700.00')).toBeInTheDocument()
     expect(screen.getByText('28.50')).toBeInTheDocument()
   })
@@ -192,12 +191,13 @@ describe('Application Payment page: form checks', () => {
     expect(screen.getByText('Payment Date is required')).toBeInTheDocument()
   })
 
-  // "Country is required" can't be reached from the form: a cleared Country
-  // goes straight back to the home country.
-  it('puts Uganda back when Country is cleared', async () => {
+  it('leaves Country empty when it is cleared, and asks for it on save', async () => {
     const { user } = renderUi(<PaymentPage />)
-    await user.click(within(fieldOf('Country')).getByLabelText('Clear selection'))
     expect(shownIn('Country')).toBe('Uganda')
+    await user.click(within(fieldOf('Country')).getByLabelText('Clear selection'))
+    expect(shownIn('Country')).toBe('-- Select Country --')
+    await user.click(submit())
+    expect(within(fieldOf('Country')).getByText('Country is required')).toBeInTheDocument()
   })
 
   it('asks for the bank when Payment Method is Bank', async () => {
@@ -592,20 +592,44 @@ describe('Application Payment page: saving', () => {
 
 describe('Application Payment page: leaving and clearing', () => {
   it('asks before leaving with unsaved changes, and stays if told to', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { user } = renderUi(<PaymentPage />)
     await user.type(screen.getByPlaceholderText('e.g. Sarah'), 'S')
     await user.click(screen.getByRole('button', { name: /Cancel \/ Close/ }))
-    expect(confirm).toHaveBeenCalledWith("You have unsaved changes on this payment. If you leave now, they won't be saved. Continue?")
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toHaveTextContent('If you leave this page now, they\'ll be lost.')
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('e.g. Sarah')).toHaveValue('S')
     expect(push).not.toHaveBeenCalled()
   })
 
   it('leaves for the dashboard once confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { user } = renderUi(<PaymentPage />)
     await user.type(screen.getByPlaceholderText('e.g. Sarah'), 'S')
     await user.click(screen.getByRole('button', { name: /Cancel \/ Close/ }))
-    expect(push).toHaveBeenCalledWith('/admission/dashboard')
+    await user.click(screen.getByRole('button', { name: 'Discard & leave' }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/admission/dashboard'))
+  })
+
+  it('leaves straight away when nothing has been entered', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await user.click(screen.getByRole('button', { name: /Cancel \/ Close/ }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/admission/dashboard'))
+  })
+
+  it('Clear puts Uganda back after Country was cleared', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await user.click(within(fieldOf('Country')).getByLabelText('Clear selection'))
+    await user.click(screen.getByRole('button', { name: /Clear$/ }))
+    expect(shownIn('Country')).toBe('Uganda')
+  })
+
+  it('Clear after picking another country puts Uganda back', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await pickOptionFor(user, 'Country', 'Kenya')
+    expect(shownIn('Country')).toBe('Kenya')
+    await user.click(screen.getByRole('button', { name: /Clear$/ }))
+    expect(shownIn('Country')).toBe('Uganda')
   })
 
   it('Clear resets the form, the receipt and the messages', async () => {

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import DatePicker from '@/components/DatePicker'
 import { ScrollTable } from '@/components/ScrollTable'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
@@ -11,6 +11,8 @@ import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { useCalendarBatch, useBulkUpdateCalendarBatch } from '@/hooks/academic/useCalendarBatch'
 import { AcademicCalendarBatchEntryDto } from '@/lib/api/academic/intake'
 import { formatDate } from '@/lib/date'
+import { readableError } from '@/lib/loadError'
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -137,7 +139,7 @@ export default function Page() {
   const permissions = usePagePermissions()
   const canEdit = Boolean(permissions.edit || permissions.update)
   const canView = Boolean(permissions.get || permissions.view)
-  const { data: batch = [], isLoading } = useCalendarBatch()
+  const { data: batch = [], isLoading, isError, error } = useCalendarBatch()
   const bulkUpdate = useBulkUpdateCalendarBatch()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
@@ -234,6 +236,9 @@ export default function Page() {
   // Rows that will actually be saved: checked in, and at least one field's
   // value actually differs from what the entry already has.
   const changedSelectedRows = batch.filter(e => selectedGuids.has(e.academicCalendarGuid) && rowHasChanges(e))
+
+  // Ask before leaving the page throws away date changes that aren't saved.
+  const guard = useUnsavedChangesGuard({ changed: changedSelectedRows.length > 0 })
 
   // Live validation of exactly what Save Changes would submit, keyed by
   // pendingKey(guid, field) — recomputed every render, so an error shows up
@@ -531,6 +536,8 @@ export default function Page() {
                   </tr>
                 ) : isLoading ? (
                   <TableLoadingState colSpan={(canEdit ? 4 : 3) + BULK_FIELDS.length} />
+                ) : isError && batch.length === 0 ? (
+                  <TableErrorState colSpan={(canEdit ? 4 : 3) + BULK_FIELDS.length} title="Couldn't load the calendar" error={readableError(error) ? error : undefined} />
                 ) : visibleRows.length === 0 ? (
                   <EmptyState colSpan={(canEdit ? 4 : 3) + BULK_FIELDS.length} hasFilters={!!search} onClearFilters={() => setSearch('')} />
                 ) : (
@@ -702,6 +709,7 @@ export default function Page() {
         )
       })()}
 
+      {guard.dialog}
       <Toast toast={toast} />
     </>
   )

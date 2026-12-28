@@ -43,7 +43,12 @@ export default function ExchangeRateHistoryReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   const preview = useInfiniteQuery({
     queryKey: ['finance', 'exchange-rate-report', runId, saved],

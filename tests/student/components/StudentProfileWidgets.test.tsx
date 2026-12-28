@@ -142,6 +142,54 @@ describe('StudentAcademicRecord', () => {
   })
 })
 
+describe('StudentAcademicRecord details', () => {
+  const show = () => renderUi(<StudentAcademicRecord studentGuid="s1" source="profile" />)
+  const semesters = () => (unitsState.data as { semesters: { units: Record<string, unknown>[] }[] }).semesters
+
+  it('shows the summary, and each unit with its marks and result', async () => {
+    semesters()[1].units.push({ courseUnitGuid: 'u4', unitCode: 'BIT1203', unitName: 'Networks', credit: 3, iaMarksScored: null, iaMaxMarks: null, ueMarksScored: null, ueMaxMarks: null, passStatus: 'RL' })
+    const { user } = show()
+    const stats = Array.from(document.querySelectorAll('.sp-tl-stat')).map(e => e.textContent)
+    expect(stats).toEqual(['Credits Earned72 of 120 · 60%', 'Units Passed1 of 4', 'Awaiting Results2 · 1 failed', 'Current SemesterSem 2'])
+    const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+    expect(row('Databases')).toHaveTextContent('BIT1202Databases420 / 3015 / 70Fail')
+    expect(row('Data Structures')).toHaveTextContent('Pending')
+    expect(within(row('Networks')).getAllByLabelText('Not entered')).toHaveLength(2)
+    expect(row('Networks')).toHaveTextContent('Result Late')
+
+    const sem1 = screen.getByRole('button', { name: /Semester 1/ })
+    await user.click(sem1)
+    expect(row('Intro to IT')).toHaveTextContent('Pass')
+    await user.click(sem1)
+    expect(screen.queryByText('Intro to IT')).not.toBeInTheDocument()
+  })
+
+  it('keeps the semesters when only the credit summary fails', () => {
+    Object.assign(creditState, { data: undefined, isError: true, error: new Error('x') })
+    show()
+    expect(screen.getByText('Couldn’t load the credit summary.')).toBeInTheDocument()
+    expect(screen.getByText('Data Structures')).toBeInTheDocument()
+  })
+
+  it.each([['not_found', /record couldn’t be found/], ['failure', /no programme, semester or batch assigned yet/]] as const)('%s: the reason, without Try again', (code, message) => {
+    Object.assign(unitsState, { data: undefined, isError: true, error: new AuthError(code, code) })
+    show()
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument()
+  })
+
+  it('says so when a semester has no units, or nothing is set up; one semester has no Expand all', () => {
+    const data = unitsState.data as Record<string, unknown>
+    unitsState.data = { ...data, autoExpandSemesterIndex: 0, semesters: [{ ...semesters()[0], units: [] }] }
+    const { rerender } = show()
+    expect(screen.getByText('No units in this semester.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Expand all|Collapse all/ })).not.toBeInTheDocument()
+    unitsState.data = { ...data, semesters: [] }
+    rerender(<StudentAcademicRecord studentGuid="s1" source="profile" />)
+    expect(screen.getByText('No curriculum units are set up for this student’s programme yet.')).toBeInTheDocument()
+  })
+})
+
 describe('StudentFinancialRecord', () => {
   it('shows loading/error states, renders multi-currency summaries, switches tabs, and opens statement PDF', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -158,7 +206,11 @@ describe('StudentFinancialRecord', () => {
 
     resetStates()
     rerender(<StudentFinancialRecord studentGuid="stu-9" />)
-    expect(screen.getByText(/2,500,000\.00/)).toBeInTheDocument()
+    // Totals add up the statement rows per currency, never the fee summary.
+    const total = (label: string) => screen.getByText(label, { selector: '.stat-lbl' }).closest('.stat-card')
+    expect(total('Total Paid')).toHaveTextContent('UGX 1,500,000.00')
+    expect(total('Current Outstanding')).toHaveTextContent('USD 500.00')
+    expect(total('Future Payments')).toHaveTextContent('UGX 1,200,000.00')
     expect(screen.getByText('PAY-1')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Outstanding Items \(1\)/ }))
@@ -169,6 +221,48 @@ describe('StudentFinancialRecord', () => {
 
     await user.click(screen.getByRole('button', { name: /PDF/ }))
     expect(openSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/students/dropout-rejoin/statement/stu-9/pdf'), '_blank')
+  })
+})
+
+it('StudentFinancialRecord says when each list is empty', async () => {
+  statementState.data = { paymentHistory: [], outstandingItems: [], futurePayments: [] }
+  const { user } = renderUi(<StudentFinancialRecord studentGuid="s1" />)
+  expect(screen.getByText('No payment history.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Outstanding Items \(0\)/ }))
+  expect(screen.getByText('Fully settled — no outstanding items.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Future Payments \(0\)/ }))
+  expect(screen.getByText('No future payments scheduled.')).toBeInTheDocument()
+})
+
+describe('StudentTimeline details', () => {
+  const event = (over: Record<string, unknown>) => ({ eventDate: '2025-09-01', semester: 'Sem 1', programme: 'BSc IT', batch: 'BIT-A', academicIntake: 'Fall 2025', feeStructure: 'Fee', remarks: null, isActive: false, ...over })
+
+  it('shows the summary, and marks the current record', () => {
+    renderUi(<StudentTimeline studentGuid="s1" />)
+    expect(Array.from(document.querySelectorAll('.sp-tl-stat')).map(e => e.textContent))
+      .toEqual(['Joined01/09/2025', 'Joined IntakeFall 2025 (20252)', 'Current SemesterSem 2', 'History Records2'])
+    const items = Array.from(document.querySelectorAll<HTMLElement>('.sp-tl-item'))
+    expect(items[0]).toHaveTextContent('Admitted')
+    expect(within(items[0]).queryByText('Current')).not.toBeInTheDocument()
+    expect(within(items[1]).getByText('Current')).toBeInTheDocument()
+  })
+
+  it('a missing value on either record isn\'t marked as a change', () => {
+    timelineState.data = { joinedDate: null, joinedIntake: null, events: [event({ batch: null }), event({ batch: 'BIT-B', semester: null })] }
+    renderUi(<StudentTimeline studentGuid="s1" />)
+    expect(screen.queryByText(/^was /)).not.toBeInTheDocument()
+    expect(screen.getByText('Not recorded')).toBeInTheDocument()
+  })
+
+  it('no history, and no permission', () => {
+    timelineState.data = { joinedDate: null, joinedIntake: null, events: [] }
+    const { rerender } = renderUi(<StudentTimeline studentGuid="s1" />)
+    expect(screen.getByText('No history has been recorded for this student since joining.')).toBeInTheDocument()
+    Object.assign(timelineState, { data: undefined, isError: true, error: new AuthError('forbidden', 'forbidden') })
+    rerender(<StudentTimeline studentGuid="s1" />)
+    expect(screen.getByText('Couldn’t load the timeline')).toBeInTheDocument()
+    expect(screen.getByText(/don’t have permission to view this student’s timeline/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument()
   })
 })
 

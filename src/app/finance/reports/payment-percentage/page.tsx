@@ -99,7 +99,12 @@ export default function PaymentPercentageReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(emptyForm(currentIntakeGuid)) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(emptyForm(currentIntakeGuid))
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   // ── Preview: page 1, then infinite scroll ───────────────────────────────
   const preview = useInfiniteQuery({

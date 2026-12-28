@@ -109,6 +109,7 @@ export interface StudentStatementApplicationFeeDto {
   payDate: string
   amount: number
   currencyGuid: string | null
+  currencyName?: string | null
   receipt: string | null
   payTypeName: string | null
   iStatus: number | null
@@ -147,7 +148,7 @@ function normalizeStatement(raw: RawStatement): StudentStatementDto {
   const feeRow: StudentStatementPaymentDto[] = fee && (fee.amount > 0 || fee.receipt)
     ? [{
         slNo: 0, paymentGuid: fee.paymentGuid, category: 6, paymentCode: fee.paymentCode, payDate: fee.payDate,
-        amount: fee.amount, currencyGuid: fee.currencyGuid, currencyName: null, receipt: fee.receipt, payType: fee.payTypeName,
+        amount: fee.amount, currencyGuid: fee.currencyGuid, currencyName: fee.currencyName ?? null, receipt: fee.receipt, payType: fee.payTypeName,
       }]
     : []
   const history = raw.paymentHistory ?? []

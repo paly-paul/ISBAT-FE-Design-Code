@@ -100,6 +100,7 @@ describe('Reject pop-up (RejectModal)', () => {
     await pickOption(user, /Select reason/, 'Other')
     await user.type(screen.getByPlaceholderText(/detailed remarks/i), 'half written')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Discard & close' }))
     rerender(<RejectModal {...common} isOpen onClose={onClose} applicationGuid="app1" vetApplication={vet} />)
     expect(screen.getByPlaceholderText(/detailed remarks/i)).toHaveValue('')
     expect(screen.getByText('(0/500)')).toBeInTheDocument()

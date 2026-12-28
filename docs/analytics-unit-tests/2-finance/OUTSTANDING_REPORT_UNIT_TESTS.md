@@ -38,7 +38,7 @@ The tests are grouped into five parts, from the smallest piece of code to the wh
 | Search box | Stops at 100 characters |
 | Press Enter in the search box | Same as Process, but not while a report is loading |
 | Note | "Every filter is optional. Empty checks the current intake with the default statuses." |
-| Reset | Back to the current intake and the default statuses |
+| Reset | Back to the current intake and the default statuses, and the loaded report is cleared |
 
 ### Process
 

@@ -87,12 +87,16 @@ describe('discount one-semester rules', () => {
 })
 
 describe('currentCardIssue', () => {
-  it('returns null when missing or empty and picks the latest entry otherwise', () => {
+  it('returns null when missing or empty, and picks the latest issue date in either order', () => {
     expect(currentCardIssue(null)).toBeNull()
     expect(currentCardIssue({ studentGuid: 's1', studentRegNo: null, studentName: null, batchTimeInfo: null, cardHistory: [] })).toBeNull()
-    const first = { cardIssueId: 'c1', issueCode: 'C1', issueDate: null, joiningDate: null, expiryDate: null, status: 1, isRenewal: false }
-    const latest = { cardIssueId: 'c2', issueCode: 'C2', issueDate: null, joiningDate: null, expiryDate: null, status: 1, isRenewal: true }
-    expect(currentCardIssue({ studentGuid: 's1', studentRegNo: null, studentName: null, batchTimeInfo: null, cardHistory: [first, latest] })).toEqual(latest)
+    const first = { cardIssueId: 'c1', issueCode: 'C1', issueDate: '2025-01-10T00:00:00', joiningDate: null, expiryDate: null, status: 1, isRenewal: false }
+    const latest = { cardIssueId: 'c2', issueCode: 'C2', issueDate: '2026-01-10T00:00:00', joiningDate: null, expiryDate: null, status: 1, isRenewal: true }
+    const card = { studentGuid: 's1', studentRegNo: null, studentName: null, batchTimeInfo: null }
+    expect(currentCardIssue({ ...card, cardHistory: [first, latest] })).toEqual(latest)
+    expect(currentCardIssue({ ...card, cardHistory: [latest, first] })).toEqual(latest)
+    // An undated entry never wins over a dated one.
+    expect(currentCardIssue({ ...card, cardHistory: [{ ...latest, issueDate: null }, first] })).toEqual(first)
   })
 })
 

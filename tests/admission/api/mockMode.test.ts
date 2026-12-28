@@ -1,4 +1,4 @@
-// "Mock mode is on" rows (On-Desk Enquiry and Enquiry Followup Master, part 5).
+// "Mock mode is on" rows (Dashboard, On-Desk Enquiry and Enquiry Followup Master, part 5).
 // The API modules read NEXT_PUBLIC_AUTH_MOCK when they load, so it is switched
 // on before the imports run. Every other API test runs with it off.
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ vi.mock('@/lib/api/client', async o => ({
 
 import { apiGet, apiPost, apiPut } from '@/lib/api/client'
 import { createEnquiry, getEnquiryGenders, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
+import { getAdmissionDashboard } from '@/lib/api/admission/dashboard'
 import { createEnquiryFollowUp } from '@/lib/api/admission/enquiryFollowUp'
 
 function nothingSent() {
@@ -26,6 +27,13 @@ function nothingSent() {
 }
 
 describe('mock mode', () => {
+  it('Dashboard: returns sample figures and sends nothing', async () => {
+    const d = await getAdmissionDashboard()
+    expect(d.sourceMix.totalApplicants).toBeGreaterThan(0)
+    expect(d.conversion.steps).toHaveLength(5)
+    nothingSent()
+  })
+
   it('On-Desk: returns fake genders, codes and a saved enquiry, and sends nothing', async () => {
     expect((await getEnquiryGenders()).length).toBeGreaterThan(0)
     const { challengeToken } = await requestEnquiryEmailOtp('brian@x.com')

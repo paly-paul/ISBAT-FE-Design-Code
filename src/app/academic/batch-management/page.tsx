@@ -20,17 +20,8 @@ import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { IntakeDropdownItem } from '@/lib/api/academic/intake'
 import { EMPTY_GUID, type BatchColumnFilters } from '@/lib/api/academic/batch'
 import { codeName } from '@/lib/codeName'
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-// bStartDate/bEndDate come back as "2024-02-12T00:00:00" — display as
-// "12 Feb 2024" rather than the raw ISO date.
-function formatDisplayDate(dateStr?: string | null) {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return dateStr
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
-}
+import { readableError } from '@/lib/loadError'
+import { formatDayMonYyyy as formatDisplayDate } from '@/lib/date'
 
 // Fallback label when a row has no semesterName: semCode counts semesters
 // across the whole programme (1, 2, 3…), two per year.
@@ -170,6 +161,7 @@ export default function Page() {
   // Live preview in the search dropdown — the server's matches for the
   // current search (already applied to the list), capped to a handful.
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS
+  const searchPending = activeSearch && (debouncedSearch !== searchTrimmed || listQ.isLoading || refetching)
   const searchMatches = activeSearch && debouncedSearch === searchTrimmed ? pageItems.slice(0, 8) : []
 
   // Each column's options from filter-options, as {value, label}. Labels must
@@ -299,6 +291,7 @@ export default function Page() {
               value={search}
               onChange={v => { setSearch(v); setPage(1) }}
               results={searchMatches.map(r => ({ id: r.batchGuid, primary: r.batchCode, secondary: r.programName ?? '' }))}
+              loading={searchPending}
               minChars={MIN_SEARCH_CHARS}
               onSelect={(r) => openViewModal(r.id)}
             />
@@ -332,7 +325,7 @@ export default function Page() {
                   {listQ.isLoading
                     ? <TableLoadingState colSpan={13} />
                     : listQ.isError
-                      ? <tr><td colSpan={13} className="tbl-empty-cell"><div className="tbl-empty-inner" role="alert"><div className="tbl-empty-title">Couldn&apos;t load batches</div><button className="btn btn-neu btn-sm" onClick={() => listQ.refetch()}><i className="lni lni-reload"></i> Retry</button></div></td></tr>
+                      ? <tr><td colSpan={13} className="tbl-empty-cell"><div className="tbl-empty-inner" role="alert"><div className="tbl-empty-title">Couldn&apos;t load batches</div>{readableError(listQ.error) && <div className="tbl-empty-sub">{readableError(listQ.error)}</div>}<button className="btn btn-neu btn-sm" onClick={() => listQ.refetch()}><i className="lni lni-reload"></i> Retry</button></div></td></tr>
                     : pageItems.length === 0
                       ? <EmptyState colSpan={13} hasFilters={!!searchTrimmed || hasColumnFilters} onClearFilters={clearFilters} />
                       : pageItems.map((r, i) => {

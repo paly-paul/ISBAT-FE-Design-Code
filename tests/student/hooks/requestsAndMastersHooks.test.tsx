@@ -1,6 +1,7 @@
 // Student Requests, Approvals, Discounts, Specialization & Support Hooks:
 // useLearningMode, useRefugee, useSponsor, useStudentDiscount,
 // useSpecialization, useServiceCategories, useServiceTickets, useExamGrievances.
+import { QueryClient } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, withQueryClient } from '../../helpers/ui'
@@ -80,7 +81,7 @@ import * as discountApi from '@/lib/api/student/studentDiscount'
 import * as ticketApi from '@/lib/api/student/serviceTickets'
 import { EXAM_GRIEVANCE_KEYS, useExamGrievance, useExamGrievances, useExamGrievancesMulti, useUpdateGrievanceStatus } from '@/hooks/student/useExamGrievances'
 import { useApplyLearningModeChange, useApproveLearningModeChange, useLearningModeApprovalDetail, useLearningModeReport, usePendingLearningModeApprovals, useStudentLearningModeDetail } from '@/hooks/student/useLearningMode'
-import { useApproveRefugeeStatus, useAssignRefugeeStatus, useEligibleRefugeeStudents, useRefugeeApprovalDetails, useRefugeeStudents, useRemoveRefugeeStatus, useStudentRefugeeDetails, useUpdateRefugeeStatus } from '@/hooks/student/useRefugee'
+import { useApproveRefugeeStatus, useAssignRefugeeStatus, useEligibleRefugeeStudents, usePendingRefugeeApprovals, useRefugeeApprovalDetails, useRefugeeStudents, useRemoveRefugeeStatus, useStudentRefugeeDetails, useUpdateRefugeeStatus } from '@/hooks/student/useRefugee'
 import { useCreateServiceCategory, useServiceCategoryDropdown } from '@/hooks/student/useServiceCategories'
 import { SERVICE_TICKET_KEYS, useServiceTicket, useServiceTicketQueue, useUpdateServiceTicket } from '@/hooks/student/useServiceTickets'
 import { useAssignSpecialization, useSpecializationBatchContext, useSpecializationBatchesByIntake, useSpecializationStudentsInBatch } from '@/hooks/student/useSpecialization'
@@ -111,9 +112,9 @@ const hook = <T,>(fn: () => T) => renderHook(fn, { wrapper: wrapper() })
 const settle = () => act(() => new Promise(r => setTimeout(r, 0)))
 
 describe('Learning Mode & Refugee hooks', () => {
-  it('calls approval-view when requested, guards campus report filter, and seeds detail cache + invalidates pending/report on apply/approve', async () => {
+  it('calls approval-view when requested, runs the report only once filters are given (campus optional), and seeds detail cache + invalidates pending/report on apply/approve', async () => {
     hook(() => useStudentLearningModeDetail(null))
-    hook(() => useLearningModeReport({ campusGuid: '' }, 1, 10))
+    hook(() => useLearningModeReport(null, 1, 10))
     await settle()
     expect(lmApi.getStudentLearningModeDetail).not.toHaveBeenCalled()
     expect(lmApi.getLearningModeReport).not.toHaveBeenCalled()
@@ -121,10 +122,12 @@ describe('Learning Mode & Refugee hooks', () => {
     hook(() => useLearningModeApprovalDetail('s1'))
     hook(() => usePendingLearningModeApprovals('011', 1, 20))
     hook(() => useLearningModeReport({ campusGuid: 'c1' }, 1, 20))
+    hook(() => useLearningModeReport({ campusGuid: null }, 1, 20))
     await waitFor(() => {
       expect(lmApi.getStudentLearningModeDetail).toHaveBeenCalledWith('s1', true)
       expect(lmApi.getPendingLearningModeApprovals).toHaveBeenCalledWith('011', 1, 20)
       expect(lmApi.getLearningModeReport).toHaveBeenCalledWith({ campusGuid: 'c1' }, 1, 20)
+      expect(lmApi.getLearningModeReport).toHaveBeenCalledWith({ campusGuid: null }, 1, 20)
     })
 
     const apply = hook(() => useApplyLearningModeChange())
@@ -142,6 +145,35 @@ describe('Learning Mode & Refugee hooks', () => {
     const approve = hook(() => useApproveLearningModeChange())
     await act(async () => { await approve.result.current.mutateAsync('s1') })
     expect(invalidated).toEqual(expect.arrayContaining([['learning-mode', 'detail', 's1'], ['learning-mode', 'report'], ['learning-mode', 'pending']]))
+  })
+
+  it('loads an approval request again each time it is opened, even while an earlier copy is kept', async () => {
+    for (const [open, load] of [
+      [() => useRefugeeApprovalDetails('s1', true), refugeeApi.getStudentRefugeeDetails],
+      [() => useLearningModeApprovalDetail('s1'), lmApi.getStudentLearningModeDetail],
+    ] as const) {
+      // The app's own defaults: kept until something asks for it again.
+      const appClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+      const first = renderHook(open as () => unknown, { wrapper: withQueryClient(appClient) })
+      await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+      await settle()
+      first.unmount()
+      renderHook(open as () => unknown, { wrapper: withQueryClient(appClient) })
+      await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+    }
+  })
+
+  it.each([
+    ['learning mode', usePendingLearningModeApprovals, lmApi.getPendingLearningModeApprovals],
+    ['refugee', usePendingRefugeeApprovals, refugeeApi.getPendingRefugeeApprovals],
+  ] as const)('keeps the %s approval rows until the next page arrives', async (_name, useList, load) => {
+    const page1 = { items: [{ studentGuid: 's1' }], totalCount: 11, pageNumber: 1, pageSize: 10 }
+    vi.mocked(load).mockResolvedValueOnce(page1 as never).mockReturnValueOnce(new Promise<never>(() => {}))
+    const view = renderHook(({ page }) => useList('', page, 10), { initialProps: { page: 1 }, wrapper: wrapper() })
+    await waitFor(() => expect(view.result.current.data).toEqual(page1))
+    view.rerender({ page: 2 })
+    expect(load).toHaveBeenLastCalledWith('', 2, 10)
+    expect(view.result.current).toMatchObject({ data: page1, isPlaceholderData: true })
   })
 
   it('refugee hooks gate on enabled/guid, distinguish assign/remove vs update/approve invalidations', async () => {

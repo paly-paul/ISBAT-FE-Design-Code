@@ -188,7 +188,9 @@ function StudentMasterContent() {
   const urlQs = searchParams.toString()
   useEffect(() => {
     const fromUrl = listStateFromUrl(searchParams, defaultIntakeCode)
-    if (fromUrl.awaitingDefault) setAwaitingDefault(true)
+    // Only wait while the intakes are still loading. Once they're in and none
+    // is current, there's no default to wait for: list every intake.
+    if (fromUrl.awaitingDefault && !currentIntakeFetched) setAwaitingDefault(true)
     else if (listStateToQuery(fromUrl.page, fromUrl.search, fromUrl.colFilters) === stateQs) return
     setPage(fromUrl.page); setSearch(fromUrl.search); setColFilters(fromUrl.colFilters)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,24 +244,29 @@ function StudentMasterContent() {
   // GET /academic/semesters/filter/by-semcode — also the Semester column's
   // options when no Programme is picked. Fetched only once needed.
   const needSemCodes = !hasProgramme && (openColFilter === 'semCode' || hasSemester)
-  const { groups: semCodeGroups, isLoading: semCodesLoading } = useSemesterCodeGroups(needSemCodes)
+  const semCodeLookup = useSemesterCodeGroups(needSemCodes)
+  const { groups: semCodeGroups, isLoading: semCodesLoading } = semCodeLookup
   const semesterRowsByCode = new Map(semCodeGroups.map(g => [g.semCode, g.semesters]))
   const awaitingSemesters = hasSemester && !hasProgramme && semCodesLoading
+  // A picked semester whose lookup failed can't be filtered on: that's an
+  // error, not "no results" (nor results for the other picked semesters only).
+  const semesterLookupFailed = !hasProgramme && !semCodesLoading && colFilters.semCode.some(c => semCodeLookup.failedCodes.includes(c))
 
   const combos = getStudentsFilterCombinations(colFilters, semesterRowsByCode, normalizedSearch || undefined)
   const isMultiCombo = combos.length > 1
   const noCombos = combos.length === 0
 
-  const singleQuery = useStudentsFilter(page, PAGE_SIZE, combos[0] ?? {}, !isMultiCombo && !noCombos && !awaitingDefault && !awaitingSemesters)
-  const multi = useStudentsFilterMulti(combos, page, PAGE_SIZE, isMultiCombo && !awaitingDefault && !awaitingSemesters)
+  const singleQuery = useStudentsFilter(page, PAGE_SIZE, combos[0] ?? {}, !isMultiCombo && !noCombos && !awaitingDefault && !awaitingSemesters && !semesterLookupFailed)
+  const multi = useStudentsFilterMulti(combos, page, PAGE_SIZE, isMultiCombo && !awaitingDefault && !awaitingSemesters && !semesterLookupFailed)
 
-  const items = noCombos ? [] : isMultiCombo ? multi.items : (singleQuery.data?.students.items ?? [])
-  const totalCount = noCombos ? 0 : isMultiCombo ? multi.totalCount : (singleQuery.data?.students.totalCount ?? 0)
+  const nothingToList = noCombos || semesterLookupFailed
+  const items = nothingToList ? [] : isMultiCombo ? multi.items : (singleQuery.data?.students.items ?? [])
+  const totalCount = nothingToList ? 0 : isMultiCombo ? multi.totalCount : (singleQuery.data?.students.totalCount ?? 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const isLoading = awaitingDefault || awaitingSemesters || (!noCombos && (isMultiCombo ? multi.isLoading : singleQuery.isLoading))
+  const isLoading = awaitingDefault || awaitingSemesters || (!nothingToList && (isMultiCombo ? multi.isLoading : singleQuery.isLoading))
   // A failed list load is shown as an error, not as "no records".
-  const listQuery = isMultiCombo ? multi : singleQuery
-  const isListError = !noCombos && !awaitingDefault && !awaitingSemesters && listQuery.isError
+  const listQuery = semesterLookupFailed ? semCodeLookup : isMultiCombo ? multi : singleQuery
+  const isListError = !awaitingDefault && !awaitingSemesters && (semesterLookupFailed || (!noCombos && (isMultiCombo ? multi : singleQuery).isError))
 
   // Filter options. The list response carries cascade options — Programmes
   // for the picked Academic Intake, Semesters for the picked Programme,

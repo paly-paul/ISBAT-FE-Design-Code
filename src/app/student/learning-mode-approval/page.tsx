@@ -15,6 +15,7 @@ import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
+import { readableError } from '@/lib/loadError'
 import { codeName } from '@/lib/codeName'
 
 // Approval queue for learning-mode change requests raised on
@@ -73,7 +74,7 @@ function LearningModeApprovalContent() {
   // Picked from the list, or deep-linked as ?studentGuid=<guid> from Learning
   // Mode's "Review it →" link or Student Master's modal.
   const [selectedGuid, setSelectedGuid] = useState<string | null>(() => searchParams.get('studentGuid'))
-  const { data: detail, isLoading: detailLoading, isError: detailError } = useLearningModeApprovalDetail(selectedGuid)
+  const { data: detail, isLoading: detailLoading, isError: detailError, error: detailErrorObj } = useLearningModeApprovalDetail(selectedGuid)
   const approve = useApproveLearningModeChange()
   const [docPreviewOpen, setDocPreviewOpen] = useState(false)
 
@@ -178,7 +179,7 @@ function LearningModeApprovalContent() {
               <div className="empty">
                 <div className="empty-icon"><i className="lni lni-warning"></i></div>
                 <div className="empty-title">Couldn&apos;t Load Request</div>
-                <div className="empty-sub">The student may not exist, or the request couldn&apos;t be fetched.</div>
+                <div className="empty-sub">{readableError(detailErrorObj) ?? 'The student may not exist, or the request couldn’t be fetched.'}</div>
               </div>
             ) : !isPending ? (
               <div className="empty">

@@ -79,7 +79,7 @@ describe('Enquiry Followup Master page', () => {
 
   it('searches after 2 characters and a short pause', async () => {
     const { user } = renderUi(<EnquiryFollowupMasterPage />)
-    await user.type(screen.getByPlaceholderText('Search by name, ref, status…'), 'St')
+    await user.type(screen.getByPlaceholderText('Search by name, ref, mobile or email…'), 'St')
     await waitFor(() => expect(lastPaged()[2]).toBe('St'))
   })
 

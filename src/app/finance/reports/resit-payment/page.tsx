@@ -50,7 +50,12 @@ export default function ResitPaymentReportPage() {
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
-  function handleReset() { setResitGuid(''); setStudentGuid('') }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setResitGuid('')
+    setStudentGuid('')
+    setSaved(null)
+  }
 
   const preview = useQuery({
     queryKey: ['finance', 'resit-payment-report', runId, saved],

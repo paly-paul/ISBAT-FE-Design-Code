@@ -55,6 +55,8 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
   const [docFile, setDocFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<{ title: string; msg: string } | null>(null)
+  // Remove Status asks first, as on Finance's Refugee Status page.
+  const [confirmRemove, setConfirmRemove] = useState(false)
   function clearError(field: string) { setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev)) }
   // Supporting-document preview — same popup as Student Profile's refugee
   // row. Images render as <img>; anything else (PDF, etc.) goes in an
@@ -73,6 +75,7 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
     setEditing(false)
     setErrors({})
     setFailure(null)
+    setConfirmRemove(false)
   }, [isOpen])
 
   // Ask before ✕ / Close / Cancel / browser Back throw away the form. Edit
@@ -148,7 +151,10 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
     const guid = studentGuid
     removeRefugeeStatus.mutate(guid, {
       onSuccess: () => goToFeeTransfer(guid),
-      onError: (error: Error) => setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' }),
+      onError: (error: Error) => {
+        setConfirmRemove(false)
+        setFailure({ title: "Couldn't Remove Refugee Status", msg: error.message || 'Could not remove refugee status' })
+      },
     })
   }
 
@@ -245,8 +251,8 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
                   </button>
                 )}
                 {canDelete && (
-                  <button className="btn btn-primary" style={{ background: 'var(--red)' }} onClick={handleRemove} disabled={removeRefugeeStatus.isPending}>
-                    <i className="lni lni-close"></i> {removeRefugeeStatus.isPending ? 'Removing…' : 'Remove Status'}
+                  <button className="btn btn-primary" style={{ background: 'var(--red)' }} onClick={() => setConfirmRemove(true)} disabled={removeRefugeeStatus.isPending}>
+                    <i className="lni lni-close"></i> Remove Status
                   </button>
                 )}
               </>
@@ -274,6 +280,25 @@ export function StudentRefugeeModal({ isOpen, onClose, studentGuid, studentName 
           <div className="modal-footer">
             <a className="btn btn-neu" href={refugeeDocUrl} target="_blank" rel="noopener noreferrer"><i className="lni lni-exit-up"></i> Open in New Tab</a>
             <button className="btn btn-primary" onClick={() => setDocPreviewOpen(false)}>Close</button>
+          </div>
+        </div>
+      </div>
+    )}
+    {confirmRemove && (
+      <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 500 }}>
+        <div className="perm-delete-card tab-panel-in" role="alertdialog" aria-modal="true" aria-labelledby="student-refugee-remove-title">
+          <div className="perm-delete-icon"><i className="lni lni-close"></i></div>
+          <div className="perm-delete-title" id="student-refugee-remove-title">
+            Remove refugee status for {studentName || refugeeDetail?.studentName || 'this student'}?
+          </div>
+          <div className="perm-delete-sub">
+            The student will no longer be treated as a refugee, and you&apos;ll be taken to Fee Structure Transfer to update their fees.
+          </div>
+          <div className="perm-delete-actions">
+            <button className="btn btn-neu" disabled={removeRefugeeStatus.isPending} onClick={() => setConfirmRemove(false)}>Cancel</button>
+            <button className="btn btn-danger" disabled={removeRefugeeStatus.isPending} onClick={handleRemove}>
+              <i className="lni lni-close"></i> {removeRefugeeStatus.isPending ? 'Removing…' : 'Remove Status'}
+            </button>
           </div>
         </div>
       </div>

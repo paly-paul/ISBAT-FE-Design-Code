@@ -14,6 +14,8 @@ import { StudentDto, normalizeStudentDetail } from '@/lib/api/student/student'
 import { useStudent } from '@/hooks/student/useStudents'
 import { useBatchTransferDetail, useEligibleBatches, useBatchTransferHistory, useExecuteBatchTransfer } from '@/hooks/student/useBatchTransfer'
 import { formatDateTime } from '@/lib/date'
+import { AuthError } from '@/lib/api/client'
+import { readableError, studentLoadErrorMessage, transferWarning } from '@/lib/loadError'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
@@ -58,7 +60,7 @@ function BatchTransferContent() {
   const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const { data: guidLoadedStudent } = useStudent(studentGuidParam, !student && !!studentGuidParam)
+  const { data: guidLoadedStudent, isError: linkFailed, error: linkError } = useStudent(studentGuidParam, !student && !!studentGuidParam)
   useEffect(() => {
     if (!student && studentGuidParam && guidLoadedStudent) setStudent(normalizeStudentDetail(guidLoadedStudent, studentGuidParam))
   }, [student, studentGuidParam, guidLoadedStudent])
@@ -77,6 +79,9 @@ function BatchTransferContent() {
   // normal empty state — so it's shown to the cashier instead.
   const { data: eligibleBatches = [], isLoading: eligibleLoading, isError: eligibleError, error: eligibleErrorObj } = useEligibleBatches(student?.studentGuid ?? null, !!student)
   const { data: history = [], isLoading: historyLoading, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useBatchTransferHistory(student?.studentGuid ?? null, !!student)
+  // Only the server's own 400 means the batch record is the problem; a
+  // permission or connection failure doesn't.
+  const batchRecordProblem = eligibleErrorObj instanceof AuthError && (eligibleErrorObj.code === 'bad_request' || eligibleErrorObj.code === 'failure')
   const executeBatchTransfer = useExecuteBatchTransfer()
 
   // Seed the Target Batch dropdown once eligible batches arrive.
@@ -86,6 +91,9 @@ function BatchTransferContent() {
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   const [result, setResult] = useState<ActionResult | null>(null)
+  // The transfer went through but the finance update didn't. Stays on the page
+  // (the success popup closes by itself) until another student is loaded.
+  const [warning, setWarning] = useState<string | null>(null)
 
   // "Discard changes?" on the browser Back button, Clear and the app's
   // links. The starting values are taken again when the student, the
@@ -97,9 +105,11 @@ function BatchTransferContent() {
     snapshot: JSON.stringify({ transferType, targetBatch, discount, reason, remarks }),
   })
 
-  function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
+  // Each student starts from an empty form; nothing typed for the last one stays.
+  function resetForm() { setDiscount(0); setReason(REASONS[0]); setRemarks(''); setErrors({}); setWarning(null) }
+  function handleLoad(s: StudentDto) { resetForm(); setTargetBatch(eligibleBatches[0]?.batchGuid ?? ''); setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
-    setStudent(null); setDiscount(0); setReason(REASONS[0]); setRemarks(''); setErrors({})
+    setStudent(null); resetForm()
     // Drop ?studentGuid= so the effect above doesn't immediately reload the
     // same student right back in — same reasoning as Profile's own clear.
     if (studentGuidParam) router.replace('/student/batch-transfer')
@@ -127,7 +137,11 @@ function BatchTransferContent() {
     executeBatchTransfer.mutate(
       { studentGuid: student.studentGuid, input: { newBatchGuid: targetBatch, remarks: remarks.trim() || null } },
       {
-        onSuccess: () => { setResult({ ok: true, title: 'Batch Transfer Done!', msg: 'The student has been moved to the new batch.' }); setConfirmOpen(false); setRemarks('') },
+        onSuccess: res => {
+          setResult({ ok: true, title: 'Batch Transfer Done!', msg: `The student has been moved to the new batch.${res?.transferCode ? ` Transfer code: ${res.transferCode}.` : ''}` })
+          setWarning(transferWarning(res?.message))
+          setConfirmOpen(false); setRemarks('')
+        },
         onError: (error: Error) => {
           // A remarks validation_error goes back under the field; anything
           // else (batch inactive, already in that batch, …) goes to the failure popup.
@@ -152,7 +166,14 @@ function BatchTransferContent() {
           <PageHelpButton />
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+        <StudentLookup onLoad={s => guard.confirmThen(() => handleLoad(s))} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+
+        {!student && studentGuidParam && linkFailed && (
+          <div className="danger-box" role="alert" style={{ marginBottom: 16 }}>
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student. {studentLoadErrorMessage(linkError)}</span>
+          </div>
+        )}
 
         {!student && (
           <div className="empty">
@@ -168,6 +189,13 @@ function BatchTransferContent() {
               <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 16, flexShrink: 0, marginTop: 1 }}></i>
               <div><strong>Finance Team Restricted.</strong> Batch changes rewrite the student&apos;s unbilled ledger. Only Finance/Accounts staff on the campus network may execute this action.</div>
             </div>
+
+            {warning && (
+              <div className="warn-box" role="alert" style={{ marginBottom: 16 }}>
+                <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 16, flexShrink: 0, marginTop: 1 }} aria-hidden="true"></i>
+                <div><strong>The transfer was saved, but the server reported a problem.</strong> {warning} Check it in the finance module; don&apos;t transfer the student again.</div>
+              </div>
+            )}
 
             {/* Sourced from GetBatchTransferDetail now — resolves Campus/
                 Intake/Fee Structure server-side, which StudentDto alone
@@ -224,7 +252,8 @@ function BatchTransferContent() {
                       <div className="danger-box mt-2">
                         <i className="lni lni-warning" style={{ color: 'var(--red)', fontSize: 14, flexShrink: 0 }}></i>
                         <div style={{ fontSize: 12 }}>
-                          Couldn&apos;t load eligible batches: {eligibleErrorObj instanceof Error ? eligibleErrorObj.message : 'an unexpected error occurred'}. This student&apos;s current batch record has a data issue on the backend — batch transfer can&apos;t proceed until it&apos;s corrected there.
+                          Couldn&apos;t load eligible batches: {(readableError(eligibleErrorObj) ?? 'an unexpected error occurred').replace(/\.$/, '')}.
+                          {batchRecordProblem && <> This student&apos;s current batch record has a data issue on the backend — batch transfer can&apos;t proceed until it&apos;s corrected there.</>}
                         </div>
                       </div>
                     )}

@@ -38,6 +38,8 @@ tests/
                       (Payment Console, Payment Refund, Discount Allocation, Refugee Status,
                       Advanced Payments), Analytics → Finance (Payment History so far), and
                       outside the Finance menus (NCHE & Guild, Ledger Adjustments)
+  academic/core/      Academic → Academic Core: one file per page, run with its real hooks and requests
+                      against a fake server (helpers.tsx); academicCoreData covers the rest of parts 4-5
 ```
 
 Part 1 (utility functions) has no folder of its own. Exported helpers, such as
@@ -47,7 +49,7 @@ its component. They are tested by rendering the page.
 
 ## What the tests can't reach
 
-Every row of the 10 docs in `docs/admission-unit-tests/` has a test, except where the app behaves
+Every row of the 11 docs in `docs/admission-unit-tests/` has a test, except where the app behaves
 differently from what the doc says. Those rows are listed here; the app code was not changed to suit them.
 
 - **The form doesn't allow it.** These boxes stop at their limit, so the "too long" message can't
@@ -57,9 +59,7 @@ differently from what the doc says. Those rows are listed here; the app code was
   - follow-up remarks, at 300;
   - the email box, at 50.
 
-  These pickers jump back to Uganda when cleared:
-  - the phone country code (On-Desk and sponsor);
-  - Payment's Country.
+  The phone country code (On-Desk and sponsor) jumps back to Uganda when cleared.
 
   Filing's form also blocks three rows:
   - "Select an application above first": Save only appears after an applicant is picked.
@@ -71,7 +71,6 @@ differently from what the doc says. Those rows are listed here; the app code was
   - Enquiry List searches on every keystroke from the 2nd character, with no typing pause.
   - A verified email is locked rather than editable.
   - Enquiry List hides the pager when there are 0 enquiries.
-  - Payment's Cancel asks for confirmation even on an untouched form.
   - Filing has no per-row qualification Save. Save All offers "Next: Documents" instead of moving on
     by itself.
   - Uploading a photo and submitting an application don't refresh any list.

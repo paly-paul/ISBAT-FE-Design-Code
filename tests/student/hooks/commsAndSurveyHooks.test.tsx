@@ -77,8 +77,12 @@ beforeEach(() => {
   vi.spyOn(client, 'invalidateQueries').mockImplementation(async (f?: { queryKey?: readonly unknown[] }) => {
     invalidated.push([...(f?.queryKey ?? [])])
   })
-  vi.spyOn(client, 'removeQueries').mockImplementation((f?: { queryKey?: readonly unknown[] }) => {
+  // Records the call and still removes: otherwise a removed entry only goes
+  // when the cache's own clean-up timer happens to run first.
+  const realRemove = client.removeQueries.bind(client)
+  vi.spyOn(client, 'removeQueries').mockImplementation(f => {
     removed.push([...(f?.queryKey ?? [])])
+    realRemove(f)
   })
 })
 

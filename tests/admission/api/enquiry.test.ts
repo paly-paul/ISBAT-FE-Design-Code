@@ -16,6 +16,7 @@ import {
   getEnquiries,
   getEnquiryById,
   getEnquiryCounts,
+  getEnquiryDropdown,
   getEnquiryGenders,
   requestEnquiryEmailOtp,
   updateEnquiry,
@@ -124,7 +125,20 @@ describe('getEnquiryCounts', () => {
   })
   it('returns zero counts when the server sends nothing', async () => {
     get.mockResolvedValue(null)
-    await expect(getEnquiryCounts()).resolves.toEqual({ totalCount: 0, convertedCount: 0, closedCount: 0, pendingFollowUpCount: 0, odelSourceCount: 0 })
+    await expect(getEnquiryCounts()).resolves.toEqual({ totalCount: 0, convertedCount: 0, closedCount: 0, pendingFollowUpCount: 0 })
+  })
+})
+
+describe('getEnquiryDropdown', () => {
+  it('GETs the enquiry picker options for the trimmed search', async () => {
+    const items = [{ enquiryGuid: 'g1', enquiryCode: 'EQ20261/7', studentName: 'Atim Connie' }]
+    get.mockResolvedValue(items)
+    await expect(getEnquiryDropdown(' Atim C ')).resolves.toEqual(items)
+    expect(get).toHaveBeenCalledWith('/api/v1/admissions/enquiries/dropdown?search=Atim+C')
+  })
+  it('returns an empty list when the server sends nothing', async () => {
+    get.mockResolvedValue(null)
+    await expect(getEnquiryDropdown('abc')).resolves.toEqual([])
   })
 })
 

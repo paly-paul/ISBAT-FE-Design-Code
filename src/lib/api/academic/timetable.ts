@@ -164,6 +164,8 @@ export interface TimetableEntryBatch {
 
 export interface TimetableEntry {
   timetableGuid: string
+  // 1 or 2. Only by-batch and by-slot can return both at once (term=3).
+  term: number
   batchTimeGuid: string
   batchTimeName: string
   timeSlotGuid: string

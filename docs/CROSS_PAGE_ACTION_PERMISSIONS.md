@@ -80,11 +80,6 @@ Buttons that take the user to another page are shown only when the user's menu a
 - **Page:** Application Payment, saved receipt
 - **Goes to:** Application Filing, with the applicant filled in
 - **Shown when:** Application Filing is in the menu with `add`
-### Application Filing › Stage 1
-
-- **Page:** Application Filing, page header (back button)
-- **Goes to:** Application Payment
-- **Shown when:** Application Payment is in the menu with `get`
 ### Application Filing › Continue to Vetting
 
 - **Page:** Application Filing, "Application Submitted!" pop-up

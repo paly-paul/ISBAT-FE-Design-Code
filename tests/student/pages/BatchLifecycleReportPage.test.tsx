@@ -70,7 +70,7 @@ describe('Batch Lifecycle Report page', () => {
     await user.click(screen.getByRole('button', { name: 'Export Excel' }))
     expect(exportMock).toHaveBeenCalledWith(expect.objectContaining({ intakeGuids: ['in1'] }))
 
-    await user.click(screen.getByRole('button', { name: /Show filters/ }))
+    await user.click(screen.getByRole('button', { name: /^Filters/ }))
     await pickOptionFor(user, 'Campus', 'Kampala')
     await waitFor(() => expect(screen.getByRole('button', { name: 'All programmes' })).toBeEnabled())
     await pickOptionFor(user, 'Programme', 'BSc IT')

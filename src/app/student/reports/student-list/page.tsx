@@ -113,7 +113,12 @@ export default function StudentListReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setSaved(null)
+    setRecap([])
+  }
 
   // ── Preview: infinite scroll ────────────────────────────────────────────
   const preview = useInfiniteQuery({

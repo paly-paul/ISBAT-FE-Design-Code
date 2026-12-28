@@ -52,6 +52,9 @@ export interface BatchTransferResultDto {
   oldBatchCode: string | null
   newBatchGuid: string
   newBatchCode: string
+  // The envelope's message (apiPost copies it here). Says so when the transfer
+  // was saved but the finance update failed.
+  message?: string | null
 }
 
 export interface BatchTransferHistoryItemDto {

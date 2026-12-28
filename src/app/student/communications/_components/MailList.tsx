@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
+import { readableError } from '@/lib/loadError'
 import { BulkEmailJobStatus, JOB_STATUSES, isJobActive, useBulkEmails } from '@/hooks/student/useBulkEmail'
-import { JOB_STATUS_DISPLAY, JobStatusBadge, ProgressBar, ReconnectingHint, formatWhen, jobProgress, useDebounced, useNow } from './shared'
+import { JOB_STATUS_DISPLAY, JobStatusBadge, ProgressBar, UpdatesStoppedHint, formatWhen, jobProgress, useDebounced, useNow } from './shared'
 
 export const LIST_PAGE_SIZE = 20
 
@@ -43,7 +44,7 @@ export function MailList({ filters, onFiltersChange, onOpen, onCompose, canCompo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch])
 
-  const { data, isLoading, isError, refetch, isFetching } = useBulkEmails({
+  const { data, isLoading, isError, error, refetch, isFetching } = useBulkEmails({
     page: filters.page,
     size: LIST_PAGE_SIZE,
     status: filters.status || null,
@@ -77,7 +78,7 @@ export function MailList({ filters, onFiltersChange, onOpen, onCompose, canCompo
           <span>–</span>
           <input type="date" className="ctrl" title="Created to" value={filters.to} min={filters.from || undefined} onChange={e => set({ to: e.target.value })} />
         </div>
-        {isError && data && <ReconnectingHint />}
+        {isError && data && <UpdatesStoppedHint onRefresh={() => refetch()} busy={isFetching} />}
         <div className="cm-pager">
           <span>{total ? `${(filters.page - 1) * LIST_PAGE_SIZE + 1}–${Math.min(filters.page * LIST_PAGE_SIZE, total)} of ${total.toLocaleString()}` : '0 of 0'}</span>
           <button className="cm-icon-btn" title="Newer" disabled={filters.page <= 1} onClick={() => onFiltersChange({ ...filters, page: filters.page - 1 })}><i className="lni lni-chevron-left"></i></button>
@@ -104,7 +105,7 @@ export function MailList({ filters, onFiltersChange, onOpen, onCompose, canCompo
           <div className="empty" style={{ padding: 48 }}>
             <div className="empty-icon"><i className="lni lni-warning"></i></div>
             <div className="empty-title">Could not load bulk emails</div>
-            <div className="empty-sub">Check your connection and try again.</div>
+            <div className="empty-sub">{readableError(error) ?? 'Check your connection and try again.'}</div>
             <button className="btn btn-neu btn-sm" style={{ marginTop: 12 }} onClick={() => refetch()} disabled={isFetching}><i className="lni lni-reload"></i> Retry</button>
           </div>
         ) : rows.length === 0 ? (

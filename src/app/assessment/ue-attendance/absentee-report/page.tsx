@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import DatePicker from '@/components/DatePicker'
+import { FieldError } from '@/components/FieldError'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { ActionResult, ResultPopup } from '@/components/modals/shared/ResultPopup'
@@ -18,6 +19,8 @@ import {
   type UeAbsenteeRow,
 } from '@/lib/api/assessment/ueAbsenteeReport'
 import { fmtReportDate, reportErrorMessage } from '@/lib/reportFormat'
+
+const MAX_RANGE_DAYS = 365
 
 const EXAM_TYPE_OPTIONS = [
   { value: '', label: 'All Exam Types' },
@@ -85,7 +88,9 @@ export default function UeAbsenteeReportPage() {
   const loadSeqRef = useRef(0)
 
   const loading = phase === 'loading'
-  const dateInvalid = !!dateFrom && !!dateTo && (dateTo < dateFrom || daysBetween(dateFrom, dateTo) > 365)
+  const rangeDays = dateFrom && dateTo ? daysBetween(dateFrom, dateTo) : 0
+  const rangeTooLong = rangeDays > MAX_RANGE_DAYS
+  const dateInvalid = rangeDays < 0 || rangeTooLong
   const canLoad = !!dateFrom && !!dateTo && !dateInvalid && !loading
 
   function resetReport() {
@@ -217,9 +222,7 @@ export default function UeAbsenteeReportPage() {
         footer={
           <div className="flex items-center justify-between gap-2 w-full flex-wrap">
             <span className="text-g500" style={{ fontSize: 'var(--fs-xs)' }}>
-              {dateInvalid
-                ? 'Date To must be on or after Date From, within a 365-day range.'
-                : 'Date From and Date To are required (max 365 days).'}
+              Date From and Date To are required (max {MAX_RANGE_DAYS} days).
             </span>
             <div className="flex items-center gap-2">
               <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={loading}>
@@ -257,6 +260,8 @@ export default function UeAbsenteeReportPage() {
               placeholder="Select end date"
               disabled={loading}
             />
+            {/* Reversed dates are refused, with a message, by the pickers themselves. */}
+            <FieldError msg={rangeTooLong ? `The dates cover ${rangeDays.toLocaleString()} days. The most allowed is ${MAX_RANGE_DAYS}.` : null} />
           </div>
           <div className="fg m-0">
             <label className="lbl">Intake</label>

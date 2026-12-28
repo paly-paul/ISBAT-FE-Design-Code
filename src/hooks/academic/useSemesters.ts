@@ -41,7 +41,15 @@ export function useSemesterCodeGroups(enabled = true) {
       const rows = r.data ?? []
       if (rows.length > 0) groups.push({ semCode: String(i + 1), semName: rows[0].semName?.trim() || `Semester ${i + 1}`, semesters: rows })
     })
-    return { groups, isLoading: results.some(r => r.isLoading) }
+    return {
+      groups,
+      isLoading: results.some(r => r.isLoading),
+      // Codes whose lookup failed: unknown, not "no semesters".
+      failedCodes: results.flatMap((r, i) => r.isError ? [String(i + 1)] : []),
+      error: results.find(r => r.isError)?.error ?? null,
+      // Re-sends only the failed codes; for the user's Retry click.
+      refetch: () => { results.forEach(r => { if (r.isError) r.refetch() }) },
+    }
   }, [results])
 }
 
