@@ -1,9 +1,13 @@
 # Admission Module: Unit Test Cases
 
-One file per page, grouped the same way as the Admission menu. The Admission Dashboard isn't covered.
+One file per page, grouped the same way as the Admission menu.
 
 Each file follows the same five parts: small calculations (utility functions), forms and pop-ups
 (components), the whole page, data loading (custom hooks) and server requests (API calls).
+
+## 0. General
+
+- [Dashboard](0-general/ADMISSION_DASHBOARD_UNIT_TESTS.md)
 
 ## 1. Enquiry
 

@@ -64,7 +64,12 @@ export default function OutstandingSummaryReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(emptyForm(currentIntakeGuid)) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(emptyForm(currentIntakeGuid))
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   const preview = useQuery({
     queryKey: ['finance', 'outstanding-summary-report', runId, saved],

@@ -15,6 +15,7 @@ import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { usePassoutCandidates, usePassoutCandidateDetail, useConfirmPassout } from '@/hooks/student/usePassoutConfirmation'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
+import { readableError } from '@/lib/loadError'
 import { codeName } from '@/lib/codeName'
 
 const PAGE_SIZE = 10
@@ -67,11 +68,13 @@ function PassoutConfirmationContent() {
   // step back to the new last one instead of showing an empty page.
   useEffect(() => { if (candidatesPage && page > totalPages) setPage(totalPages) }, [candidatesPage, page, totalPages])
 
-  const { data: candidate, isLoading: candidateLoading, isError: candidateError } = usePassoutCandidateDetail(selectedGuid, !!selectedGuid)
-
   const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [successInfo, setSuccessInfo] = useState<{ title: string; subtitle: string } | null>(null)
+
+  // Confirming drops this record from the cache; off once it has succeeded,
+  // so it isn't loaded again on the way back to the list.
+  const { data: candidate, isLoading: candidateLoading, isError: candidateError, error: candidateErrorObj } = usePassoutCandidateDetail(selectedGuid, !!selectedGuid && !successInfo)
 
   const confirmPassout = useConfirmPassout()
 
@@ -107,6 +110,8 @@ function PassoutConfirmationContent() {
             title: 'Passout Confirmed',
             subtitle: `${candidate.studentName} (${candidate.studentRegNo}) has been marked as Passout.`,
           })
+          // Back to the list, with the success message on top of it.
+          guard.leaveNow(handleClear)
         },
         onError: (error: Error) => {
           setResult({ ok: false, title: "Couldn't Confirm Passout", msg: error instanceof AuthError ? error.message : (error.message || 'Could not confirm Passout. Please try again.') })
@@ -117,9 +122,7 @@ function PassoutConfirmationContent() {
 
   function closeConfirmModal() {
     setConfirmOpen(false)
-    const wasSuccess = !!successInfo
     setSuccessInfo(null)
-    if (wasSuccess) handleClear()
   }
 
   return (
@@ -208,7 +211,7 @@ function PassoutConfirmationContent() {
               <div className="empty">
                 <div className="empty-icon"><i className="lni lni-warning"></i></div>
                 <div className="empty-title">Couldn&apos;t Load Candidate</div>
-                <div className="empty-sub">This student may no longer have an active registration on record.</div>
+                <div className="empty-sub">{readableError(candidateErrorObj) ?? 'This student may no longer have an active registration on record.'}</div>
               </div>
             )}
 
@@ -263,12 +266,12 @@ function PassoutConfirmationContent() {
         )}
       </div>
 
-      {confirmOpen && candidate && (
+      {(successInfo || (confirmOpen && candidate)) && (
         <div className="modal-overlay open confirm-modal-overlay">
           <div className="modal modal-md confirm-modal-pop" onClick={e => e.stopPropagation()}>
             {successInfo ? (
               <SuccessPopup title={successInfo.title} subtitle={successInfo.subtitle} onClose={closeConfirmModal} />
-            ) : (
+            ) : candidate && (
               <>
                 <div className="modal-hdr"><div className="modal-title"><i className="lni lni-warning" style={{ color: 'var(--red)' }}></i> Confirm Passout</div><button className="modal-close" onClick={closeConfirmModal}><i className="lni lni-close"></i></button></div>
                 <div>

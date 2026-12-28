@@ -103,7 +103,13 @@ export function useDebounced<T>(value: T, delay = 400): T {
   return debounced
 }
 
-// Shown while a poll has failed but earlier data is still on screen.
-export function ReconnectingHint() {
-  return <span className="cm-reconnecting"><i className="lni lni-spinner-arrow cm-spin"></i> Reconnecting…</span>
+// Shown when an update has failed but earlier data is still on screen. A
+// failed poll stops the updates for good, so the user refreshes by hand.
+export function UpdatesStoppedHint({ onRefresh, busy }: { onRefresh: () => void; busy: boolean }) {
+  return (
+    <span className="cm-reconnecting" role="status">
+      <i className="lni lni-warning"></i> Updates have stopped.
+      <button className="cm-link" onClick={onRefresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+    </span>
+  )
 }

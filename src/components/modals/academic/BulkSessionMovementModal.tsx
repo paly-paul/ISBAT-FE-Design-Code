@@ -6,7 +6,8 @@ import { BulkMovementStatusDto } from '@/hooks/academic/useSessionManagement'
 
 interface BulkSessionMovementModalProps extends ModalProps {
   intakeLabel: string
-  // 'confirm': the typed-CONFIRM gate, before POST .../move-all is sent.
+  // 'confirm': the typed-CONFIRM gate; isRunning here means POST
+  // .../move-all is being sent, so it can't be sent twice or closed.
   // 'result': POST already sent — shows a running state while the bulk run
   // and/or the audit-status poll are still in flight, then the moved/
   // skipped/failed breakdown once terminal.
@@ -55,7 +56,7 @@ export function BulkSessionMovementModal({ isOpen, onClose, showToast, intakeLab
       <div className={`modal ${phase === 'result' ? 'modal-xl' : 'modal-lg'}`} onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-reload"></i> Bulk Session Movement — {intakeLabel}</div>
-          {(phase === 'confirm' || !isRunning) && <button className="modal-close" onClick={onClose}><i className="lni lni-close"></i></button>}
+          {(phase === 'confirm' || !isRunning) && <button className="modal-close" onClick={onClose} disabled={isRunning} aria-label="Close"><i className="lni lni-close"></i></button>}
         </div>
 
         {phase === 'confirm' ? (
@@ -76,9 +77,9 @@ export function BulkSessionMovementModal({ isOpen, onClose, showToast, intakeLab
               />
             </div>
             <div className="modal-footer">
-              <button className="btn btn-neu" onClick={onClose}>Cancel</button>
-              <button className="btn btn-danger" disabled={!confirmed} onClick={handleExecute}>
-                <i className="lni lni-reload"></i> Execute Bulk Movement
+              <button className="btn btn-neu" onClick={onClose} disabled={isRunning}>Cancel</button>
+              <button className="btn btn-danger" disabled={!confirmed || isRunning} onClick={handleExecute}>
+                <i className="lni lni-reload"></i> {isRunning ? 'Executing…' : 'Execute Bulk Movement'}
               </button>
             </div>
           </>

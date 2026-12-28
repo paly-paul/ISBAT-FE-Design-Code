@@ -1,5 +1,6 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
@@ -7,7 +8,7 @@ import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { useLearningModeOptions, useLearningModeReport } from '@/hooks/student/useLearningMode'
+import { LEARNING_MODE_KEY, useLearningModeOptions, useLearningModeReport } from '@/hooks/student/useLearningMode'
 import { LearningModeReportFilters, exportLearningModeReport } from '@/lib/api/student/learningMode'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
@@ -50,6 +51,8 @@ export default function Page() {
   const [saved, setSaved] = useState<Saved | null>(null)
   const [runId, setRunId] = useState(0)
   const [page, setPage] = useState(1)
+  const [cleared, setCleared] = useState(false)
+  const qc = useQueryClient()
   const report = useLearningModeReport(saved?.filters ?? null, page, PAGE_SIZE)
 
   function handleLoad() {
@@ -77,7 +80,22 @@ export default function Page() {
     setFiltersOpen(false)
   }
 
-  const data = report.data
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setSaved(null)
+    setPage(1)
+    setCleared(true)
+    // So the same filters load fresh rows, not the ones just cleared.
+    qc.removeQueries({ queryKey: [...LEARNING_MODE_KEY, 'report'] })
+  }
+
+  // While a report loads the hook keeps the last rows; after a Reset those are
+  // the cleared ones, so they stay hidden until the new report arrives.
+  useEffect(() => {
+    if (cleared && saved && report.data && !report.isPlaceholderData) setCleared(false)
+  }, [cleared, saved, report.data, report.isPlaceholderData])
+  const data = cleared && report.isPlaceholderData ? undefined : report.data
   const items = data?.items ?? []
   const total = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -109,7 +127,7 @@ export default function Page() {
         )}
         footer={<>
           <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>All filters are optional. No campus shows every campus.</span>
-          <button type="button" className="btn btn-neu btn-sm" onClick={() => setForm(EMPTY_FORM)}>Reset</button>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={handleLoad} disabled={loading} aria-busy={loading}>
             <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Loading…' : 'Load'}
           </button>

@@ -270,8 +270,11 @@ describe('Compose', () => {
     await user.click(screen.getByRole('button', { name: 'Apply' }))
     await user.click(screen.getByLabelText('Select page'))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByText('Discard this email?')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Discard/ }))
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(onCancel).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Discard & close' }))
     expect(onCancel).toHaveBeenCalledTimes(1)
 
     await pickOptionFor(user, 'Gender', 'Male')

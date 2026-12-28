@@ -17,6 +17,7 @@ import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
+import { readableError } from '@/lib/loadError'
 import { codeName } from '@/lib/codeName'
 
 // Approval queue for refugee-status requests raised from Student Master /
@@ -88,7 +89,7 @@ function RefugeeApprovalContent() {
   // Picked from the list, or deep-linked as ?studentGuid=<guid>.
   const [selectedGuid, setSelectedGuid] = useState<string | null>(() => searchParams.get('studentGuid'))
   const [selectedRow, setSelectedRow] = useState<PendingRefugeeApprovalRow | null>(null)
-  const { data: detail, isLoading: detailLoading, isError: detailError } = useRefugeeApprovalDetails(selectedGuid, true)
+  const { data: detail, isLoading: detailLoading, isError: detailError, error: detailErrorObj } = useRefugeeApprovalDetails(selectedGuid, true)
   const approve = useApproveRefugeeStatus()
   const [docPreviewOpen, setDocPreviewOpen] = useState(false)
 
@@ -189,7 +190,7 @@ function RefugeeApprovalContent() {
               <div className="empty">
                 <div className="empty-icon"><i className="lni lni-warning"></i></div>
                 <div className="empty-title">Couldn&apos;t Load Request</div>
-                <div className="empty-sub">The request couldn&apos;t be fetched. Please try again.</div>
+                <div className="empty-sub">{readableError(detailErrorObj) ?? 'The request couldn’t be fetched. Please try again.'}</div>
               </div>
             ) : !detail || !isPending ? (
               <div className="empty">

@@ -28,12 +28,15 @@ export function useStudentRefugeeDetails(studentGuid: string | null, enabled: bo
 }
 
 // The same record for Refugee Approval, from its own route. Keyed under the
-// student's details so the writes below refresh it too.
+// student's details so the writes below refresh it too. staleTime 0, as on
+// Learning Mode Approval: the document link expires after a few minutes, and
+// someone else may have approved the request, so reopening loads it again.
 export function useRefugeeApprovalDetails(studentGuid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...REFUGEE_DETAILS_KEY, studentGuid, 'approval-view'],
     queryFn: () => getStudentRefugeeDetails(studentGuid as string, true),
     enabled: enabled && !!studentGuid,
+    staleTime: 0,
   })
 }
 

@@ -612,4 +612,22 @@ describe('Assessment Reports E2E Verification', () => {
     await user.click(screen.getByRole('button', { name: 'Reset' }))
     expect(screen.getByText('Select a date range to view UE absentees.')).toBeInTheDocument()
   })
+
+  it('UE Absentee Report: says when the dates cover more than 365 days, and clears it once they fit', async () => {
+    const { user } = renderUi(<UeAbsenteeReportPage />)
+    const loadBtn = screen.getByRole('button', { name: /Load Report/ })
+    const from = screen.getByPlaceholderText('Select start date')
+    await user.type(from, '01122025')
+    await user.tab()
+    await user.type(screen.getByPlaceholderText('Select end date'), '28122026')
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent('The dates cover 392 days. The most allowed is 365.')
+    expect(loadBtn).toBeDisabled()
+
+    await user.clear(from)
+    await user.type(from, '28122025')
+    await user.tab()
+    expect(screen.queryByText(/The dates cover/)).not.toBeInTheDocument()
+    expect(loadBtn).toBeEnabled()
+  })
 })

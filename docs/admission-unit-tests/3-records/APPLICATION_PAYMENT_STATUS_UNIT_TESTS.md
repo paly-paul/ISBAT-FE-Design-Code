@@ -52,6 +52,7 @@ and checks the output.*
 | Exempted row | Amount is **—**; Payment shows "Exempted · {type}" |
 | Stage is "Application in progress" | The current form step is shown under the badge |
 | No name | Shown as "Unnamed" |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Filters match nothing | The empty message with a "clear filters" option; clicking it resets Payment to "Paid" and clears the rest (the intake stays) |
 | The list fails to load | The server's message, or "Could not load the paid students." |
 | Click the printer button | The receipt PDF opens in a new tab; the button spins while it loads |

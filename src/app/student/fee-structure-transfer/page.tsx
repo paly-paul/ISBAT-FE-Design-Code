@@ -16,6 +16,8 @@ import { useStudent } from '@/hooks/student/useStudents'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { useFeeTransferContext, useFeeTransferHistory, useExecuteFeeTransfer } from '@/hooks/student/useFeeTransfer'
 import { useProgramTransferFeeStructures } from '@/hooks/student/useProgramTransfer'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, studentLoadErrorMessage } from '@/lib/loadError'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 // useSearchParams() requires a Suspense boundary above it (Next.js App
@@ -48,7 +50,7 @@ function FeeStructureTransferContent() {
 
   const [student, setStudent] = useState<StudentDto | null>(null)
 
-  const { data: guidLoadedStudent } = useStudent(studentGuidParam, !student && !!studentGuidParam)
+  const { data: guidLoadedStudent, isError: linkFailed, error: linkError } = useStudent(studentGuidParam, !student && !!studentGuidParam)
   useEffect(() => {
     if (!student && studentGuidParam && guidLoadedStudent) setStudent(normalizeStudentDetail(guidLoadedStudent, studentGuidParam))
   }, [student, studentGuidParam, guidLoadedStudent])
@@ -56,20 +58,21 @@ function FeeStructureTransferContent() {
   const [applyPrevious, setApplyPrevious] = useState(false)
   const [remarks, setRemarks] = useState('')
   const [showSuccess, setShowSuccess] = useState(false)
+  const [transferCode, setTransferCode] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   
   const [page, setPage] = useState(1)
   const itemsPerPage = 10
   
   // Queries
-  const { data: ctx, isFetching: loadingCtx } = useFeeTransferContext(student?.studentGuid || null, !!student)
+  const { data: ctx, isFetching: loadingCtx, isError: ctxFailed, error: ctxError } = useFeeTransferContext(student?.studentGuid || null, !!student)
   const { data: history = [], isFetching: loadingHistory, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useFeeTransferHistory(student?.studentGuid || null, !!student)
   // Back to page 1 whenever another student is loaded.
   useEffect(() => { setPage(1) }, [student?.studentGuid])
   const executeTransfer = useExecuteFeeTransfer()
 
   // Target fee structures from API
-  const { data: feeStructuresRaw = [], isFetching: loadingFeeStructures } = useProgramTransferFeeStructures(ctx?.programGuid || null)
+  const { data: feeStructuresRaw = [], isFetching: loadingFeeStructures, isError: feesFailed, error: feesError } = useProgramTransferFeeStructures(ctx?.programGuid || null)
   
   const feeStructures = feeStructuresRaw
     .filter(f => f.feeHdGuid !== ctx?.currentFeeGuid)
@@ -85,12 +88,12 @@ function FeeStructureTransferContent() {
     snapshot: JSON.stringify({ targetFeeStructure, applyPrevious, remarks }),
   })
 
-  function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
+  // Each student starts from an empty form; nothing picked for the last one stays.
+  function resetForm() { setTargetFeeStructure(''); setApplyPrevious(false); setRemarks('') }
+  function handleLoad(s: StudentDto) { resetForm(); setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
     setStudent(null)
-    setTargetFeeStructure('')
-    setApplyPrevious(false)
-    setRemarks('')
+    resetForm()
     // Drop ?studentGuid= so the effect above doesn't reload the same student.
     if (studentGuidParam) router.replace('/student/fee-structure-transfer')
   }
@@ -111,8 +114,9 @@ function FeeStructureTransferContent() {
         remarks: remarks.trim()
       }
     }, {
-      onSuccess: () => {
+      onSuccess: res => {
         setConfirmOpen(false)
+        setTransferCode(res?.transferCode ?? '')
         setShowSuccess(true)
         setTargetFeeStructure('')
         setApplyPrevious(false)
@@ -136,7 +140,14 @@ function FeeStructureTransferContent() {
           <PageHelpButton />
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+        <StudentLookup onLoad={s => guard.confirmThen(() => handleLoad(s))} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+
+        {!student && studentGuidParam && linkFailed && (
+          <div className="danger-box" role="alert" style={{ marginBottom: 16 }}>
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student. {studentLoadErrorMessage(linkError)}</span>
+          </div>
+        )}
 
         {!student && (
           <div className="empty">
@@ -179,6 +190,8 @@ function FeeStructureTransferContent() {
                     value={targetFeeStructure}
                     onChange={setTargetFeeStructure}
                   />
+                  {/* The list needs the student's programme, so it stays empty when their details fail too. */}
+                  <FieldError msg={optionsLoadError('this student’s details', ctxFailed, ctxError) ?? optionsLoadError('fee structures', feesFailed, feesError)} />
                 </div>
                 <div className="fg" style={{ alignSelf: 'center', marginTop: 24 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--g700)', fontWeight: 500 }}>
@@ -222,6 +235,8 @@ function FeeStructureTransferContent() {
                   <tbody>
                     {historyError ? (
                       <TableErrorState colSpan={4} title="Couldn't load transfer history" error={historyErrorObj} onRetry={() => refetchHistory()} />
+                    ) : loadingHistory && history.length === 0 ? (
+                      <tr><td colSpan={4} style={{ textAlign: 'center', padding: 16, color: 'var(--g400)', fontSize: 12.5 }}>Loading transfer history…</td></tr>
                     ) : paginatedHistory.length === 0 ? (
                       <EmptyState colSpan={4} title="No transfers found" subtitle="This student has no fee structure transfer history." />
                     ) : (
@@ -275,7 +290,7 @@ function FeeStructureTransferContent() {
           <div className="modal" style={{ maxWidth: 400 }}>
             <SuccessPopup 
               title="Transfer Successful" 
-              subtitle="The student's fee structure has been transferred successfully." 
+              subtitle={`The student's fee structure has been transferred successfully.${transferCode ? ` Transfer code: ${transferCode}.` : ''}`}
               onClose={() => setShowSuccess(false)} 
             />
           </div>

@@ -3,6 +3,7 @@ import { ModalProps } from '../types'
 import { FailurePopup } from '../shared/FailurePopup'
 import { useBatch } from '@/hooks/academic/useBatches'
 import { AuthError } from '@/lib/api/client'
+import { formatDayMonYyyy } from '@/lib/date'
 
 interface ViewBatchModalProps extends ModalProps {
   batchGuid: string | null
@@ -85,8 +86,8 @@ export function ViewBatchModal({ isOpen, onClose, batchGuid, onEdit, canEdit }: 
             <div style={{ gridColumn: '1 / -1', height: '1px', background: 'var(--g200)', margin: '8px 0' }} />
 
             <Field label="Batch Time" value={text(batch.batchTimeName)} />
-            <Field label="Start Date" value={batch.bStartDate ? batch.bStartDate.slice(0, 10) : '—'} />
-            <Field label="End Date" value={batch.bEndDate ? batch.bEndDate.slice(0, 10) : '—'} />
+            <Field label="Start Date" value={formatDayMonYyyy(batch.bStartDate)} />
+            <Field label="End Date" value={formatDayMonYyyy(batch.bEndDate)} />
 
             <div style={{ gridColumn: '1 / -1', height: '1px', background: 'var(--g200)', margin: '8px 0' }} />
 

@@ -5,9 +5,10 @@
 // won't let export them, so they're checked through what the page shows and
 // sends. Every data hook is replaced with fixed data.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeMutation, fieldOf, renderUi, shownIn } from '../../helpers/ui'
 import { AuthError } from '@/lib/api/client'
+import { guardLeave } from '@/lib/leaveGuard'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -42,6 +43,7 @@ type Detail = { data: unknown; isError: boolean; isFetched: boolean; isFetching:
 let detail: Detail = { data: undefined, isError: true, isFetched: true, isFetching: false }
 const saveGeneral = fakeMutation<unknown, { intApplication: number }>()
 const saveQual = fakeMutation<unknown, { intApplicationQual: number }>()
+const updateQual = fakeMutation<unknown, unknown>()
 const deleteQual = fakeMutation<number>()
 const uploadPhoto = fakeMutation<unknown, unknown>()
 const submitApp = fakeMutation()
@@ -57,6 +59,7 @@ vi.mock('@/hooks/admission/useApplicationFiling', () => ({
   useApplicationByPaymentGuid: () => detail,
   useSaveGeneral: () => saveGeneral,
   useSaveQualification: () => saveQual,
+  useUpdateQualification: () => updateQual,
   useDeleteQualification: () => deleteQual,
   useUploadPhoto: () => uploadPhoto,
   useSubmitApplication: () => submitApp,
@@ -112,11 +115,12 @@ beforeEach(() => {
   prefill = null
   searchCalls.length = 0; searchResults = []; searchError = null
   detail = { data: undefined, isError: true, isFetched: true, isFetching: false }
-  for (const m of [saveGeneral, saveQual, deleteQual, uploadPhoto, submitApp]) {
+  for (const m of [saveGeneral, saveQual, updateQual, deleteQual, uploadPhoto, submitApp]) {
     m.mutate.mockClear(); m.mutateAsync.mockClear(); m.isPending = false
   }
   saveGeneral.succeedWith({ intApplication: 77 })
   saveQual.succeedWith({ intApplicationQual: 501 })
+  updateQual.succeedWith(undefined)
   deleteQual.succeedWith(undefined)
   uploadPhoto.succeedWith(true)
   submitApp.succeedWith(undefined)
@@ -295,7 +299,7 @@ describe('Application Filing: Personal Info step', () => {
     await user.click(saveDetails())
     expect(saveGeneral.mutate).toHaveBeenCalledWith(expect.objectContaining({
       appRefNo: 'APP20261/388', enquiryGuid: null, intakeCode: '20261', firstName: 'Masereka', lastName: 'Elijah', gender: 0,
-      dob: '2001-02-03', countryGuid: 'ug', phone: '772000111', emailId: 'masereka@x.com', campusGuid: 'c1', programGuid: 'p1',
+      dob: '2001-02-03', countryGuid: 'ug', phone: '+256 772000111', emailId: 'masereka@x.com', campusGuid: 'c1', programGuid: 'p1',
       feeHdGuid: 'f1', semesterGuid: 's1', batchTimeGuid: 'bt1', batchGuid: 'b1', refugee: 0, refugeeId: null,
     }), expect.any(Object))
     expect(toastText()).toContain('Application details saved')
@@ -411,12 +415,27 @@ describe('Application Filing: Qualifications step', () => {
     expect(toastText()).toContain('Failed to save one or more qualifications')
   })
 
+  const deletePopup = () => screen.getByRole('alertdialog', { name: 'Delete Kibuli SS?' })
+
+  it('asks before removing a saved row, and keeps it on Cancel', async () => {
+    const { user } = renderUi(<FilingPage />)
+    await toQuals(user)
+    await fillQual(user, 0)
+    await user.click(screen.getByRole('button', { name: /^Save Qualification$/ }))
+    await user.click(within(card()).getByRole('button', { name: /Delete/ }))
+    await user.click(within(deletePopup()).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(deleteQual.mutate).not.toHaveBeenCalled()
+    expect(within(card()).getByPlaceholderText('School / University')).toHaveValue('Kibuli SS')
+  })
+
   it('removes a saved row', async () => {
     const { user } = renderUi(<FilingPage />)
     await toQuals(user)
     await fillQual(user, 0)
     await user.click(screen.getByRole('button', { name: /^Save Qualification$/ }))
     await user.click(within(card()).getByRole('button', { name: /Delete/ }))
+    await user.click(within(deletePopup()).getByRole('button', { name: 'Delete' }))
     expect(deleteQual.mutate).toHaveBeenCalledWith(501, expect.any(Object))
     expect(toastText()).toContain('Qualification removed')
     expect(within(card()).getByPlaceholderText('School / University')).toHaveValue('')
@@ -429,7 +448,10 @@ describe('Application Filing: Qualifications step', () => {
     await user.click(screen.getByRole('button', { name: /^Save Qualification$/ }))
     deleteQual.failWith('')
     await user.click(within(card()).getByRole('button', { name: /Delete/ }))
+    await user.click(within(deletePopup()).getByRole('button', { name: 'Delete' }))
     expect(toastText()).toContain('Failed to delete qualification')
+    // Still open, so it can be tried again.
+    expect(deletePopup()).toBeInTheDocument()
   })
 
   it('a saved row can’t be deleted without the delete permission', async () => {
@@ -579,28 +601,40 @@ describe('Application Filing: Documents step', () => {
 })
 
 describe('Application Filing: leaving the page', () => {
-  it('asks before leaving with an applicant picked', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  // A sidebar or header link: the app shell sends it through guardLeave.
+  const leave = () => act(() => guardLeave(() => push('/admission/payment')))
+
+  it('asks before leaving with an applicant picked, and stays if told to', async () => {
     const { user } = renderUi(<FilingPage />)
     await pick(user)
-    await user.click(screen.getByRole('button', { name: /Stage 1/ }))
-    expect(confirm).toHaveBeenCalledWith("You have unsaved changes on this application. If you leave now, they won't be saved. Continue?")
+    leave()
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toHaveTextContent('If you leave this page now')
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('doesn’t ask after a successful submit', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
+  it('leaves once "Discard & leave" is clicked', async () => {
     const { user } = renderUi(<FilingPage />)
-    await readyToSubmit(user)
-    await user.click(screen.getByRole('button', { name: /Submit Application for Vetting/ }))
-    await user.click(screen.getByRole('button', { name: /Stage 1/ }))
-    expect(confirm).not.toHaveBeenCalled()
+    await pick(user)
+    leave()
+    await user.click(screen.getByRole('button', { name: 'Discard & leave' }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/admission/payment'))
+  })
+
+  it('doesn’t ask before an applicant is picked', () => {
+    renderUi(<FilingPage />)
+    leave()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(push).toHaveBeenCalledWith('/admission/payment')
   })
 
-  it('hides "Stage 1" when the user can’t open Application Payment', () => {
-    menu = {}
-    renderUi(<FilingPage />)
-    expect(screen.queryByRole('button', { name: /Stage 1/ })).not.toBeInTheDocument()
+  it('doesn’t ask after a successful submit', async () => {
+    const { user } = renderUi(<FilingPage />)
+    await readyToSubmit(user)
+    await user.click(screen.getByRole('button', { name: /Submit Application for Vetting/ }))
+    leave()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(push).toHaveBeenCalledWith('/admission/payment')
   })
 })

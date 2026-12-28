@@ -57,7 +57,7 @@ export default function CourseUnitInventoryReportPage() {
   })
 
   // Saved copy of filters + display chips from the last Process; Export, paging,
-  // and Showing bar reuse them verbatim even if the user edits/resets the form.
+  // and Showing bar reuse them verbatim even if the user edits the form.
   const [saved, setSaved] = useState<CourseUnitInventoryFilters | null>(null)
   const [savedChips, setSavedChips] = useState<{ label: string; value: string }[]>([])
   const [page, setPage] = useState(1)
@@ -130,9 +130,13 @@ export default function CourseUnitInventoryReportPage() {
     }
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setTerm('')
     clearOptionalFilters()
+    setSaved(null)
+    setSavedChips([])
+    setPage(1)
   }
 
   function handleProcess() {

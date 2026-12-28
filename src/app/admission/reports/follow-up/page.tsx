@@ -142,10 +142,13 @@ export default function FollowUpReportPage() {
     setFiltersOpen(false)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setForm(EMPTY_FORM)
     setErrors({})
     setResetKey(k => k + 1)
+    setSaved(null)
+    setSavedForm(null)
   }
 
   // ── Preview: Page 1 includes totals; pages 2+ pass includeTotals=false ────

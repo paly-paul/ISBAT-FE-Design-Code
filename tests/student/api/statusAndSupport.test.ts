@@ -188,6 +188,7 @@ describe('serviceCategories.ts, serviceTickets.ts & examGrievances.ts', () => {
     get.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
     await expect(getServiceCategories(1, 25)).resolves.toEqual({ items: [], totalCount: 0, page: 1, pageSize: 25 })
     await expect(getServiceCategoryDropdown()).resolves.toEqual([])
+    expect(get).toHaveBeenNthCalledWith(2, '/api/v1/students/service-categories/dropdown')
     post.mockResolvedValueOnce({ serviceCategoryGuid: 'sc1', categoryName: 'IT' })
     await createServiceCategory({ categoryName: 'IT' })
     put.mockResolvedValueOnce({ serviceCategoryGuid: 'sc1', categoryName: 'Library' })

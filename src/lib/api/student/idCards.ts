@@ -40,13 +40,13 @@ export interface IdCardDetailsDto {
   photoUrl?: string | null
 }
 
-// There's no separate "current card" field on the wire — the most recent
-// history entry (last in the array, since renewals append) is the current
-// one. Centralized here so every caller derives it the same way rather than
-// re-deciding the ordering assumption per call site.
+// There's no separate "current card" field on the wire: the current card is
+// the one with the latest issue date. The array's order isn't relied on; on
+// equal or missing dates the first wins (the docs list most recent first).
 export function currentCardIssue(details: IdCardDetailsDto | null | undefined): IdCardHistoryEntry | null {
   if (!details || details.cardHistory.length === 0) return null
-  return details.cardHistory[details.cardHistory.length - 1]
+  const issuedAt = (entry: IdCardHistoryEntry) => (entry.issueDate ? new Date(entry.issueDate).getTime() || 0 : 0)
+  return details.cardHistory.reduce((latest, entry) => (issuedAt(entry) > issuedAt(latest) ? entry : latest))
 }
 
 export interface IssueOrRenewIdCardRequest {

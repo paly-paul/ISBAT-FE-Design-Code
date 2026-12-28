@@ -60,13 +60,13 @@ beforeEach(() => {
   paymentPerm = { add: true }
   push.mockReset()
   Object.assign(list, { data: { items: [row], totalCount: 1 }, isLoading: false })
-  counts.data = { totalCount: 11234, convertedCount: 900, pendingFollowUpCount: 45, odelSourceCount: 12, closedCount: 3 }
+  counts.data = { totalCount: 11234, convertedCount: 900, pendingFollowUpCount: 45, closedCount: 3 }
 })
 
 describe('Enquiry List page', () => {
-  it('shows the five count cards', () => {
+  it('shows the four count cards', () => {
     renderUi(<EnquiryListPage />)
-    for (const n of ['11,234', '900', '45', '12', '3']) expect(screen.getByText(n)).toBeInTheDocument()
+    for (const n of ['11,234', '900', '45', '3']) expect(screen.getByText(n)).toBeInTheDocument()
   })
 
   it('shows "—" on the cards until the counts arrive', () => {
@@ -156,7 +156,7 @@ describe('Enquiry List page', () => {
     Object.assign(list, { data: { items: [row], totalCount: 1234 } })
     renderUi(<EnquiryListPage />)
     expect(screen.getByRole('heading', { name: 'Enquiry List' })).toBeInTheDocument()
-    for (const l of ['Total Enquiries', 'Converted', 'Pending Follow-up', 'ODL Specific', 'Closed']) expect(screen.getByText(l)).toBeInTheDocument()
+    for (const l of ['Total Enquiries', 'Converted', 'Pending Follow-up', 'Closed']) expect(screen.getByText(l)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Enquiry Register' })).toBeInTheDocument()
     expect(screen.getByText('1,234 total')).toBeInTheDocument()
   })

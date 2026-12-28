@@ -272,7 +272,17 @@ export default function TransactionReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}); setChosenStudent(null); setStudentSearch(''); setResetKey(k => k + 1) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setErrors({})
+    setChosenStudent(null)
+    setStudentSearch('')
+    setResetKey(k => k + 1)
+    columns.reset()
+    setSaved(null)
+    setSavedStudentLabel(null)
+  }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({

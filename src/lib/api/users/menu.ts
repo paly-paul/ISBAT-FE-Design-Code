@@ -307,6 +307,8 @@ const mockMenu: MenuNode[] = [
       leaf('Follow Up Report', 'bar-chart', '/admission/reports/follow-up'),
       leaf('Application Status Report', 'bar-chart', '/admission/reports/application-status'),
       leaf('Application Payment Report', 'bar-chart', '/admission/reports/application-payment'),
+      leaf('DMR Report', 'bar-chart', '/admission/reports/dmr'),
+      leaf('Pending Follow Up Report', 'bar-chart', '/admission/reports/pending-follow-up'),
     ]),
     section('Academic', [
       leaf('Course Unit Inventory Report', 'bar-chart', '/academic/reports/course-unit-inventory'),

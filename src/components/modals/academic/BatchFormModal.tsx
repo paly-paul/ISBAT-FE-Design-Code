@@ -14,6 +14,8 @@ import { useSpecializationsDropdown } from '@/hooks/config/useStreams'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { AuthError } from '@/lib/api/client'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
@@ -120,7 +122,7 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
 
   const selectedIntake = useIntake(intakeGuid, isOpen && !!intakeGuid)
 
-  const { data: programDropdownItems = [], isLoading: isProgramLoading } = useProgramDropdown(undefined, isOpen)
+  const { data: programDropdownItems = [], isLoading: isProgramLoading, isError: programsFailed, error: programsError } = useProgramDropdown(undefined, isOpen)
   // Create offers exactly the intakes POST /batches accepts (post-batch.md,
   // 2026-11-18): the current intake, the next one after it (see
   // nextIntakeCode) and the admission intake, with the current one preselected.
@@ -129,8 +131,8 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
   // intake, whatever it is.
   const currentIntake = useCurrentAcademicIntake(isOpen && !isEdit)
   const { data: intakeDropdownItems = [] } = useIntakesDropdown(isOpen && !isEdit)
-  const { data: specializationDropdownItems = [], isLoading: isSpecializationLoading } = useSpecializationsDropdown(isOpen)
-  const { data: employeeDropdownItems = [], isLoading: isEmployeesLoading } = useEmployeeDropdown(isOpen)
+  const { data: specializationDropdownItems = [], isLoading: isSpecializationLoading, isError: streamsFailed, error: streamsError } = useSpecializationsDropdown(isOpen)
+  const { data: employeeDropdownItems = [], isLoading: isEmployeesLoading, isError: employeesFailed, error: employeesError } = useEmployeeDropdown(isOpen)
 
   // A saved value the dropdown doesn't list (e.g. staff no longer approved)
   // keeps its label from the batch's own name fields.
@@ -163,11 +165,6 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
       .map(({ item, tags }) => ({ ...toOption(item), label: `${toOption(item).label} · ${tags.join(' & ')}` }))
   }, [isEdit, selectedIntake.data, intakeDropdownItems])
 
-  // Preselect the current intake on create as soon as it loads.
-  useEffect(() => {
-    if (isOpen && !isEdit && !intakeGuid && currentIntake.data) setIntakeGuid(currentIntake.data.intakeGuid)
-  }, [isOpen, isEdit, intakeGuid, currentIntake.data])
-
   const streamOptions = useMemo(() => {
     const arr = specializationDropdownItems.map(s => ({
       value: s.guid || s.streamGuid || '',
@@ -190,9 +187,9 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
     return arr
   }, [employeeDropdownItems, inChargeGuid, pHeadGuid, batch])
 
-  const { data: semesters = [] } = useSemestersForProgram(programGuid, !!programGuid)
+  const { data: semesters = [], isError: semestersFailed, error: semestersError } = useSemestersForProgram(programGuid, !!programGuid)
 
-  const { data: batchTimes = [], isLoading: isBatchTimesLoading } = useBatchTimesDropdown(isOpen)
+  const { data: batchTimes = [], isLoading: isBatchTimesLoading, isError: batchTimesFailed, error: batchTimesError } = useBatchTimesDropdown(isOpen)
 
   const semesterOptions  = semesters.map(s => ({ value: s.semesterGuid, label: s.semName }))
   const batchTimeOptions = batchTimes.map(b => ({ value: b.batchTimeGuid, label: b.batchTime }))
@@ -238,6 +235,13 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
       setStartDate(''); setEndDate(''); setActive(1); setErrors({})
     }
   }, [isOpen, isEdit, batch])
+
+  // Preselect the current intake on create as soon as it loads. Must stay after
+  // the effect above: when the intakes are already loaded both run on opening,
+  // and its reset would otherwise empty the box again.
+  useEffect(() => {
+    if (isOpen && !isEdit && !intakeGuid && currentIntake.data) setIntakeGuid(currentIntake.data.intakeGuid)
+  }, [isOpen, isEdit, intakeGuid, currentIntake.data])
 
   // put-batch.md "ended-batch" rule: once the current end date is before
   // today (UTC), the only accepted edit is extending bEndDate past today with
@@ -480,6 +484,9 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
             {errors.intakeGuid
               ? <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.intakeGuid}</p>
               : !isEdit && <p className="text-xs text-g500 mt-1">Batches can be created for the current, next or admission intake.</p>}
+            {!errors.intakeGuid && <FieldError msg={isEdit
+              ? optionsLoadError('the intake', selectedIntake.isError, selectedIntake.error)
+              : optionsLoadError('intakes', currentIntake.isError, currentIntake.error)} />}
           </div>
           <div className="fg">
             <div className="lbl">Programme <span className="req">*</span></div>
@@ -492,11 +499,13 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
               onChange={isEdit ? undefined : (val => { setProgramGuid(val); setSemesterGuid(''); if (errors.programGuid) setErrors(p => ({ ...p, programGuid: '' })) })}
             />
             {errors.programGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.programGuid}</p>}
+            {!errors.programGuid && <FieldError msg={optionsLoadError('programmes', programsFailed, programsError)} />}
           </div>
           <div className="fg">
             <div className="lbl">Semester <span className="req">*</span></div>
             <SearchSelect placeholder={programGuid ? '— Select semester —' : 'Select a programme first'} options={semesterOptions} value={semesterGuid} disabled={isEdit} onChange={isEdit ? undefined : (val => { setSemesterGuid(val); if (errors.semesterGuid) setErrors(p => ({ ...p, semesterGuid: '' })) })} />
             {errors.semesterGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.semesterGuid}</p>}
+            {!errors.semesterGuid && <FieldError msg={optionsLoadError('semesters', semestersFailed, semestersError)} />}
           </div>
           <div className="fg">
             <div className="lbl">Specialization <span className="req">*</span></div>
@@ -509,11 +518,13 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
               onChange={isEnded ? undefined : (val => { setStreamGuid(val); clearError('streamGuid') })}
             />
             {errors.streamGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.streamGuid}</p>}
+            {!errors.streamGuid && <FieldError msg={optionsLoadError('specializations', streamsFailed, streamsError)} />}
           </div>
           <div className="fg">
             <div className="lbl">Batch Time <span className="req">*</span></div>
             <SearchSelect placeholder="— Select batch time —" options={batchTimeOptions} value={batchTimeGuid} disabled={isEdit} isLoading={isBatchTimesLoading} onChange={isEdit ? undefined : (val => { setBatchTimeGuid(val); if (errors.batchTimeGuid) setErrors(p => ({ ...p, batchTimeGuid: '' })) })} />
             {errors.batchTimeGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.batchTimeGuid}</p>}
+            {!errors.batchTimeGuid && <FieldError msg={optionsLoadError('batch times', batchTimesFailed, batchTimesError)} />}
           </div>
           <div className="fg">
             <div className="lbl">Batch In-Charge <span className="req">*</span></div>
@@ -526,6 +537,7 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
               onChange={isEnded ? undefined : (val => { setInChargeGuid(val); clearError('inChargeGuid') })}
             />
             {errors.inChargeGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.inChargeGuid}</p>}
+            {!errors.inChargeGuid && <FieldError msg={optionsLoadError('staff', employeesFailed, employeesError)} />}
           </div>
           <div className="fg">
             <div className="lbl">Programme Head</div>
@@ -537,6 +549,7 @@ export function BatchFormModal({ isOpen, onClose, showToast, mode, batchGuid, cr
               isLoading={isEmployeesLoading}
               onChange={isEnded ? undefined : setPHeadGuid}
             />
+            <FieldError msg={optionsLoadError('staff', employeesFailed, employeesError)} />
           </div>
           <div className="fg">
             <div className="lbl">Start Date</div>

@@ -154,7 +154,14 @@ export default function OutstandingReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(emptyForm(currentIntakeGuid)); setErrors({}) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(emptyForm(currentIntakeGuid))
+    setErrors({})
+    columns.reset()
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({

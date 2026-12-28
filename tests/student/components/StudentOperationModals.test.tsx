@@ -1,6 +1,6 @@
 // Student Operation Modals:
 // StudentLearningModeModal, StudentRefugeeModal, StudentSponsorModal.
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthError } from '@/lib/api/client'
 import { fakeMutation, pickOptionFor, renderUi } from '../../helpers/ui'
@@ -60,11 +60,11 @@ function resetAll() {
     error: null,
   })
   lmApplyMut.succeedWith({ studentGuid: 's1' })
-  Object.assign(refugeeDetailState, { data: null, isLoading: false })
+  Object.assign(refugeeDetailState, { data: null, isLoading: false, isError: false, error: null, isFetching: false, refetch: vi.fn() })
   refugeeAssignMut.succeedWith({ studentGuid: 's1' })
   refugeeUpdateMut.succeedWith({ studentGuid: 's1' })
   refugeeRemoveMut.succeedWith(undefined)
-  Object.assign(sponsorDetailState, { data: null, isLoading: false, error: null })
+  Object.assign(sponsorDetailState, { data: null, isLoading: false, error: null, isFetching: false, refetch: vi.fn() })
   sponsorAssignMut.succeedWith({})
 }
 
@@ -135,6 +135,30 @@ describe('StudentLearningModeModal', () => {
   })
 })
 
+describe('StudentLearningModeModal: a student with no mode yet', () => {
+  it('shows "Not set", counts the remarks, needs a mode, and asks before input is lost', async () => {
+    lmDetailState.data = { studentGuid: 's1', studentName: 'Kato', programName: 'BIT', semesterName: 'Sem 1', learningMode: null, learningModeLabel: null }
+    const onClose = vi.fn()
+    const { user } = renderUi(<StudentLearningModeModal isOpen onClose={onClose} showToast={vi.fn()} studentGuid="s1" />)
+    for (const v of ['Kato', 'BIT', 'Sem 1', 'Not set']) expect(screen.getByDisplayValue(v)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Submit for Approval/ }))
+    expect(screen.getByText('Please select a learning mode.')).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Reason for changing the learning mode…'), 'Moved')
+    expect(screen.getByText('5/500')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Discard & close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('still shows the form when the current mode can’t be loaded', () => {
+    Object.assign(lmDetailState, { data: undefined, isError: true, error: new Error('x') })
+    renderUi(<StudentLearningModeModal isOpen onClose={vi.fn()} showToast={vi.fn()} studentGuid="s1" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('This student’s learning mode couldn’t be loaded.')
+    expect(screen.getByRole('button', { name: /Submit for Approval/ })).toBeInTheDocument()
+  })
+})
+
 describe('StudentRefugeeModal', () => {
   it('validates and assigns new refugee status, routing to refugee-approval notice=submitted', async () => {
     const onClose = vi.fn()
@@ -192,9 +216,76 @@ describe('StudentRefugeeModal', () => {
     expect(pushMock).toHaveBeenCalledWith('/student/refugee-approval?studentGuid=s1&notice=updated')
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Discard & close' }))
     await user.click(screen.getByRole('button', { name: /Remove Status/ }))
+    const confirm = () => screen.getByRole('alertdialog', { name: 'Remove refugee status for this student?' })
+    await user.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    expect(refugeeRemoveMut.mutate).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Remove Status/ }))
+    await user.click(within(confirm()).getByRole('button', { name: /Remove Status/ }))
     expect(refugeeRemoveMut.mutate).toHaveBeenCalledWith('s1', expect.any(Object))
     expect(pushMock).toHaveBeenCalledWith('/student/fee-structure-transfer?studentGuid=s1&notice=refugee-removed')
+  })
+})
+
+describe('StudentRefugeeModal: states and failures', () => {
+  const saved = { studentGuid: 's1', studentName: 'Achol', countryGuid: 'cg1', countryName: 'South Sudan', refugeeId: 'UN-12', remarks: 'Card', refugeeAssignmentStatus: 2, documentUrl: 'https://cdn.example.com/refugee.pdf' }
+  const open = () => renderUi(<StudentRefugeeModal isOpen onClose={vi.fn()} showToast={vi.fn()} studentGuid="s1" studentName="Achol" />)
+
+  it('says when a request is waiting, and shows a document that is not an image in a viewer', async () => {
+    refugeeDetailState.data = { ...saved, refugeeAssignmentStatus: 1 }
+    const { user } = open()
+    expect(screen.getByText('A refugee status request for this student is pending approval.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /View Document/ }))
+    expect(screen.getByTitle('Refugee supporting document')).toHaveAttribute('src', saved.documentUrl)
+  })
+
+  it('offers Retry, and no form, when the status can’t be loaded', async () => {
+    Object.assign(refugeeDetailState, { data: undefined, isError: true, error: new Error('Timeout') })
+    const { user } = open()
+    expect(screen.getByText("Couldn't load this student's refugee status")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Grant Status/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(refugeeDetailState.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides Grant, Edit and Remove without their permissions', () => {
+    permissionsByPath['/finance/refugee-status'] = {}
+    const { unmount } = open()
+    expect(screen.queryByRole('button', { name: /Grant Status/ })).not.toBeInTheDocument()
+    unmount()
+    refugeeDetailState.data = saved
+    open()
+    expect(screen.queryByRole('button', { name: /Edit|Remove Status/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['grant', "Couldn't Grant Refugee Status"],
+    ['update', "Couldn't Update Refugee Status"],
+    ['remove', "Couldn't Remove Refugee Status"],
+  ])('shows the server’s message when it refuses to %s', async (what, title) => {
+    refugeeDetailState.data = what === 'grant' ? null : saved
+    for (const m of [refugeeAssignMut, refugeeUpdateMut, refugeeRemoveMut]) m.failWith('Not possible now')
+    const { user, container } = open()
+    if (what === 'remove') {
+      await user.click(screen.getByRole('button', { name: /Remove Status/ }))
+      const dialog = screen.getByRole('alertdialog', { name: 'Remove refugee status for Achol?' })
+      await user.click(within(dialog).getByRole('button', { name: /Remove Status/ }))
+    } else {
+      if (what === 'update') await user.click(screen.getByRole('button', { name: /Edit/ }))
+      else {
+        await pickOptionFor(user, 'Country', 'South Sudan')
+        await user.type(screen.getByPlaceholderText('Refugee document/registration number'), 'R1')
+        await user.type(screen.getByPlaceholderText('e.g. UNHCR verified'), 'ok')
+      }
+      fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'd.pdf')] } })
+      await user.click(screen.getByRole('button', { name: what === 'update' ? /Save Changes/ : /Grant Status/ }))
+    }
+    expect(screen.getByText(title)).toBeInTheDocument()
+    expect(screen.getByText('Not possible now')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Try Again' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })
 
@@ -223,9 +314,9 @@ describe('StudentSponsorModal', () => {
     expect(screen.getByText('Sponsor Category Updated!')).toBeInTheDocument()
   })
 
-  it('locks form on unauthorized/forbidden error and falls back to Unassigned on server errors', () => {
+  it('locks the form on an access error, and offers Retry instead of "Unassigned" on any other load error', async () => {
     sponsorDetailState.error = new AuthError('unauthorized', 'Not allowed for this campus')
-    const { rerender } = renderUi(
+    const { user, rerender } = renderUi(
       <StudentSponsorModal isOpen onClose={vi.fn()} showToast={vi.fn()} studentGuid="s1" />,
     )
     expect(screen.getByText('Not allowed for this campus')).toBeInTheDocument()
@@ -233,6 +324,30 @@ describe('StudentSponsorModal', () => {
 
     sponsorDetailState.error = new Error('Timeout')
     rerender(<StudentSponsorModal isOpen onClose={vi.fn()} showToast={vi.fn()} studentGuid="s1" />)
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load this student's sponsorTimeout")
+    expect(screen.queryByDisplayValue('Unassigned')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Assign Sponsor/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(sponsorDetailState.refetch).toHaveBeenCalledTimes(1)
+
+    sponsorDetailState.error = null
+    rerender(<StudentSponsorModal isOpen onClose={vi.fn()} showToast={vi.fn()} studentGuid="s1" />)
+    expect(screen.getByDisplayValue('Unassigned')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Assign Sponsor/ })).toBeInTheDocument()
+  })
+
+  it('shows the server’s message when the save is refused, and asks before a changed category is lost', async () => {
+    sponsorAssignMut.failWith('Category is inactive')
+    const onClose = vi.fn()
+    const { user } = renderUi(<StudentSponsorModal isOpen onClose={onClose} showToast={vi.fn()} studentGuid="s1" />)
+    await pickOptionFor(user, 'Sponsor Category', 'NGO')
+    await user.click(screen.getByRole('button', { name: /Assign Sponsor/ }))
+    expect(screen.getByText("Couldn't Save Sponsor Category")).toBeInTheDocument()
+    expect(screen.getByText('Category is inactive')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try Again' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Discard & close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

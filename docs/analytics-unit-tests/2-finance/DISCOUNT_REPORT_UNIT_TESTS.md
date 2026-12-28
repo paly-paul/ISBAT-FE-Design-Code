@@ -39,7 +39,7 @@ how the result is shown.*
 | More than 50 programmes | "Select at most 50 programmes (now {n})", nothing sent |
 | Student box | Stops at 100 characters |
 | Press Enter in the Student box | Same as Process |
-| Reset | Clears every filter and message |
+| Reset | Clears every filter and message, and the loaded report |
 
 ### Process
 

@@ -50,7 +50,7 @@ export function ConfirmMovementModal({ isOpen, onClose, showToast, target, onCon
       <div className="modal modal-sm" id="confirm-movement-modal" onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
           <div className="modal-title"><i className="lni lni-warning"></i> Confirm Session Movement</div>
-          <button className="modal-close" onClick={onClose}><i className="lni lni-close"></i></button>
+          <button className="modal-close" onClick={onClose} disabled={isSubmitting} aria-label="Close"><i className="lni lni-close"></i></button>
         </div>
 
         <div className="p-[7px_10px] bg-[var(--b50)] border border-[var(--b200)] rounded-md mb-4" style={{ fontSize: 'var(--fs-sm)' }}>

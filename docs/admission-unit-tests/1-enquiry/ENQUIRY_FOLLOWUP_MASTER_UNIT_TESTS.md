@@ -32,6 +32,10 @@ types, picks or clicks?*
 | Test | What should happen |
 |---|---|
 | Open "Add Follow-up" | An empty form opens; Follow-up Date shows today and can't be changed |
+| Search for the enquiry in "Add Follow-up" | "Type at least 3 characters to search", then "Loading results…", then matches as "{ref} — {name}" (first 100), once typing pauses |
+| Nothing matches | "No matches" |
+| The enquiry search fails | "Could not load enquiries" |
+| Pick an enquiry and save | The follow-up is saved against that enquiry |
 | Open "Log follow-up" from a row | The enquiry is filled in and locked ("Enquiry cannot be changed") |
 | Click Save with nothing picked | "Please select a valid Enquiry", "Please select a Follow-up Status", "Please select a Follow-up Mode", "Please select an Enquiry Status", "Remarks are required" |
 | Next follow-up date before today | "Next follow-up date can’t be before the follow-up date ({today})" |
@@ -52,7 +56,7 @@ types, picks or clicks?*
 | Test | What should happen |
 |---|---|
 | Open the page | Title, the subtitle "Follow-up status & next contact date across all enquiries", the "Enquiries in Follow-up" card and the "Follow-up Register" table are shown |
-| Search by name, ref or status | Only matching rows are listed |
+| Search by name, ref, mobile or email | Only matching rows are listed |
 | Use the Programme Interest filter | One programme can be picked; only its rows are listed |
 | Use the Enquiry Status, Follow-up Status or Source filter | Several values can be picked; rows matching any of them are listed |
 | Filters match nothing | The empty message with a "clear filters" option |
@@ -79,6 +83,7 @@ types, picks or clicks?*
 | Test | What should happen |
 |---|---|
 | Asking for the list (`getEnquiryFollowUps` / `getAllEnquiryFollowUps`) | GET `/api/v1/admissions/enquiry-followup-master` with page, search and programme |
+| Searching enquiries (`getEnquiryDropdown`) | GET `/api/v1/admissions/enquiries/dropdown?search=…`; an empty list if the server sends nothing |
 | Logging a follow-up (`createEnquiryFollowUp`) | POST to `/api/v1/admissions/{scope}` for the page it came from |
 | Mock mode is on | Returns a new fake follow-up and sends nothing |
 | The server sends back nothing | The page shows an empty list instead of crashing |

@@ -7,7 +7,8 @@ import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { AuthError } from '@/lib/api/client'
 import { CreateIntakeInput } from '@/lib/api/academic/intake'
-import { useIntake } from '@/hooks/academic/useIntakes'
+import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake } from '@/hooks/academic/useIntakes'
+import { formatDate } from '@/lib/date'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 
@@ -202,6 +203,12 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
   const isEdit = mode === 'edit'
   const { data: intake, isLoading, isError, error } = useIntake(intakeGuid, isOpen && isEdit)
 
+  // Which intakes are current now. The server lets a second one be marked
+  // current, and leaves warning about it to this form
+  // (intake-management-page.md).
+  const { data: academicNow }  = useCurrentAcademicIntake(isOpen)
+  const { data: admissionNow } = useCurrentAdmissionIntake(isOpen)
+
   const [step, setStep]     = useState(1)
   const [saved, setSaved]   = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -395,6 +402,18 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
         if (d && d < earliest && !out[field]) out[field] = `Semester ${idx + 1} ${label} can't be before ${earliestLabel}`
       })
     }
+
+    // Both terms sit inside the semester. Bulk Intake Edit already refuses a
+    // row that breaks this, since semStart / term2End are also term 1's start
+    // and term 2's end.
+    const term1End   = parseDate(entry.term1EndDate)
+    const term2Start = parseDate(entry.term2StartDate)
+    if (startDate && term1End && term1End < startDate && !out.term1EndDate) {
+      out.term1EndDate = `Semester ${idx + 1} term 1 end date must be on or after the semester start date`
+    }
+    if (endDate && term2Start && term2Start > endDate && !out.term2StartDate) {
+      out.term2StartDate = `Semester ${idx + 1} term 2 start date must be on or before the semester end date`
+    }
     // No "can't run longer than the 1st semester" check any more (removed
     // per request, 2026-10-15) — durationInWeeks now follows the longest
     // semester (maxSemesterWeeks()), so every semester fits the backend cap.
@@ -487,11 +506,10 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
   }
 
   function updateEntry(id: number, field: CalendarField, value: string) {
-    let nextEntries: CalendarEntryForm[] = []
-    setCalendarEntries(prev => {
-      nextEntries = prev.map(en => (en.id === id ? { ...en, [field]: value } : en))
-      return nextEntries
-    })
+    // Worked out here, not inside the state updater: React may run that after
+    // the check below, which then saw no entries and missed the error.
+    const nextEntries = calendarEntries.map(en => (en.id === id ? { ...en, [field]: value } : en))
+    setCalendarEntries(nextEntries)
 
     // Clear the just-edited field's own error (required or otherwise), then
     // live-recompute the date-order rules for EVERY entry — same rules
@@ -814,6 +832,12 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
                     Admission Intake
                   </label>
                 </div>
+                {([['academic', currentIntake, academicNow], ['admission', currentAdmissionIntake, admissionNow]] as const).map(([which, ticked, now]) =>
+                  ticked && now && now.intakeGuid !== intakeGuid && (
+                    <div key={which} className="warn-box mt-2" role="alert">
+                      <i className="lni lni-warning"></i> <span><strong>{now.description} ({now.intakeCode})</strong> is already the current {which} intake. Untick it there too, so only one intake is current.</span>
+                    </div>
+                  ))}
               </div>
               <div className="fg">
                 <div className="lbl">Last Date for Re-registration <span className="req">*</span></div>
@@ -883,7 +907,7 @@ export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, 
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 13, lineHeight: 1.3 }}>Semester {i + 1}</div>
-                        <div style={{ fontSize: 11, opacity: .65, lineHeight: 1.3 }}>{entry.semStart ? `Starts ${entry.semStart}` : 'No dates set'}</div>
+                        <div style={{ fontSize: 11, opacity: .65, lineHeight: 1.3 }}>{entry.semStart ? `Starts ${formatDate(`${entry.semStart}T00:00:00`)}` : 'No dates set'}</div>
                       </div>
                       {calendarEntries.length > 1 && (
                         <button

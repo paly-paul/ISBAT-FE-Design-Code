@@ -135,6 +135,19 @@ describe('transfer hooks (batch, programme, fee)', () => {
 })
 
 describe('dropout rejoin & passout confirmation hooks', () => {
+  it('keeps the dropout rows until the next page arrives', async () => {
+    const page1 = { items: [{ studentGuid: 'd1' }], totalCount: 11 }
+    let finish = (_: unknown) => {}
+    vi.mocked(rejoinApi.getDropoutStudents).mockResolvedValueOnce(page1 as never)
+      .mockImplementationOnce(() => new Promise(r => { finish = r as typeof finish }))
+    const view = renderHook(({ page }) => useDropoutStudents({ page, pageSize: 10 }, true), { initialProps: { page: 1 }, wrapper: withQueryClient(client) })
+    await waitFor(() => expect(view.result.current.data).toEqual(page1))
+    view.rerender({ page: 2 })
+    expect(view.result.current).toMatchObject({ data: page1, isPlaceholderData: true })
+    await act(async () => finish({ items: [], totalCount: 11 }))
+    await waitFor(() => expect(view.result.current.data).toEqual({ items: [], totalCount: 11 }))
+  })
+
   it('enforces cascading guards and removes stale candidate detail after rejoin/confirm', async () => {
     hook(() => useDropoutStudents({ page: 1, pageSize: 10 }, false))
     hook(() => useRejoinCandidate('s1', false))

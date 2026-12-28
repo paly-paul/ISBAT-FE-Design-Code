@@ -75,7 +75,8 @@ describe('Vetting Desk page', () => {
   ])('sends the queue search "%s" to the right field', async (term, expected) => {
     const { user } = renderUi(<VettingPage />)
     await user.type(screen.getByPlaceholderText('Search Application Ref No. / Student…'), term)
-    expect(last('queue')).toEqual([1, 10, { ...expected, programName: undefined, type: undefined }])
+    // Sent once typing pauses.
+    await waitFor(() => expect(last('queue')).toEqual([1, 10, { ...expected, programName: undefined, type: undefined }]))
   })
 
   it('filters the queue by programme name and type', async () => {
@@ -190,5 +191,17 @@ describe('Vetting Desk page', () => {
     await user.click(screen.getByRole('button', { name: /Clear filters/ }))
     expect(screen.getByPlaceholderText('Search Application Ref No. / Student…')).toHaveValue('')
     expect(last('queue')).toEqual([1, 10, { programName: undefined, type: undefined }])
+  })
+
+  it('shows the programme as "code — name" on all three tabs', async () => {
+    const programme = { programCode: 'BBA22', programName: 'BBA' }
+    Object.assign(queue, { data: { items: [{ ...qRow, ...programme }], totalCount: 1, summary: { pendingCount: 1, oldestSubmittedDate: null } } })
+    Object.assign(waiting, { data: { items: [{ ...wRow, ...programme }], totalCount: 1 } })
+    Object.assign(rejections, { data: { items: [{ ...rRow, ...programme }], totalCount: 1 } })
+    const { user } = renderUi(<VettingPage />)
+    for (const [tab, ref] of [[/Vetting Queue/, 'APP20261/1'], [/Waiting List/, 'APP20261/2'], [/Rejections/, 'APP20261/3']] as const) {
+      await user.click(screen.getByRole('tab', { name: tab }))
+      expect(screen.getByText(ref).closest('tr')).toHaveTextContent('BBA22 — BBA')
+    }
   })
 })

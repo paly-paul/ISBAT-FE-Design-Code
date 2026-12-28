@@ -4,6 +4,7 @@ import { ModalProps } from '../types'
 import { FailurePopup } from '../shared/FailurePopup'
 import { AuthError } from '@/lib/api/client'
 import { useIntake } from '@/hooks/academic/useIntakes'
+import { formatDate } from '@/lib/date'
 
 // Default duration used until the calendar dates are available.
 const DEFAULT_SEMESTER_WEEKS = 15
@@ -48,6 +49,9 @@ interface CalendarEntryForm {
 }
 
 let nextCalendarEntryId = 1
+
+// "2026-02-01" → "01/02/2026", as on the page. The time makes it a local date.
+const showDate = (ymd: string) => formatDate(ymd ? `${ymd}T00:00:00` : '')
 
 interface ViewIntakeModalProps extends ModalProps {
   intakeGuid: string | null
@@ -252,15 +256,15 @@ export function ViewIntakeModal({ isOpen, onClose, showToast, intakeGuid, onEdit
               </div>
               <div>
                 <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Last Date for Re-registration</div>
-                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{lastDateForReRegistration || '—'}</div>
+                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(lastDateForReRegistration)}</div>
               </div>
               <div>
                 <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Grievance Start Date</div>
-                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{grievanceStartDate || '—'}</div>
+                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(grievanceStartDate)}</div>
               </div>
               <div>
                 <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Grievance End Date</div>
-                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{grievanceEndDate || '—'}</div>
+                <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(grievanceEndDate)}</div>
               </div>
             </div>
           )}
@@ -281,54 +285,54 @@ export function ViewIntakeModal({ isOpen, onClose, showToast, intakeGuid, onEdit
                     >
                       <span className="badge badge-blue" style={{ flexShrink: 0 }}>Sem {si + 1}</span>
                       <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--b700)' }}>Planning Calendar</span>
-                      <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--g400)', marginRight: 8 }}>{active.semStart ? `Starts ${active.semStart}` : 'No dates set'}</span>
+                      <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--g400)', marginRight: 8 }}>{active.semStart ? `Starts ${showDate(active.semStart)}` : 'No dates set'}</span>
                       <i className="lni lni-chevron-down" style={{ fontSize: 11, color: 'var(--g400)', flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.25s ease' }} />
                     </button>
                     <div style={{ overflow: 'hidden', maxHeight: isOpen ? 1200 : 0, transition: 'max-height 0.3s ease' }}>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', rowGap: '20px', columnGap: '24px', padding: 'clamp(14px, 3vw, 20px)' }}>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Admission Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.admissionStartDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.admissionStartDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Admission Late Fee Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.admissionLateFeeDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.admissionLateFeeDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Admission End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.admissionEndDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.admissionEndDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Re-entry Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.reentryStartDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.reentryStartDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Re-entry Late Fee Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.reentryLateFeeDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.reentryLateFeeDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Re-entry End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.reentryEndDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.reentryEndDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Semester/Term 1 Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.semStart || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.semStart)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Lump Sum Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.lumpsumDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.lumpsumDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Term 1 End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.term1EndDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.term1EndDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Term 2 Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.term2StartDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.term2StartDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Semester/Term 2 End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.term2End || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.term2End)}</div>
                         </div>
                         {si === 0 && (
                           <div>
@@ -338,23 +342,23 @@ export function ViewIntakeModal({ isOpen, onClose, showToast, intakeGuid, onEdit
                         )}
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Resit Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.resitStartDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.resitStartDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Resit End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.resitEndDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.resitEndDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Final Exam Start Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.finalExamStartDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.finalExamStartDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Final Exam End Date</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.finalExamEndDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.finalExamEndDate)}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--g500)', letterSpacing: '0.04em', marginBottom: '4px' }}>Clearance Date (80%)</div>
-                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{active.clearanceDate || '—'}</div>
+                          <div style={{ fontSize: '14px', color: 'var(--g900)', fontWeight: 500 }}>{showDate(active.clearanceDate)}</div>
                         </div>
                       </div>
                     </div>

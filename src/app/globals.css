@@ -1562,7 +1562,20 @@ body {
   padding: 16px 14px 5px;
 }
 
-/* Collapsible group */
+/* Collapsible group. The second row animates between its content's height and
+   0, so a section is never cut off however many pages it has. */
+.sb-collapse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  flex-shrink: 0;
+  transition: grid-template-rows .28s ease;
+}
+
+.sb-collapse.closed {
+  grid-template-rows: auto 0fr
+}
+
 .sb-group-hdr {
   display: flex;
   align-items: center;
@@ -1605,13 +1618,12 @@ body {
 
 .sb-collapse-body {
   overflow: hidden;
-  max-height: 600px;
+  min-height: 0;
   opacity: 1;
-  transition: max-height .28s ease, opacity .2s ease;
+  transition: opacity .2s ease;
 }
 
 .sb-collapse.closed .sb-collapse-body {
-  max-height: 0;
   opacity: 0
 }
 

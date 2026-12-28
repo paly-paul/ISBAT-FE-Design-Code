@@ -120,7 +120,13 @@ export default function BatchLifecycleReportPage() {
     tableTopRef.current?.closest('.tbl-wrap')?.scrollTo({ top: 0 })
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setIntakeError('') }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setIntakeError('')
+    setSaved(null)
+    setRecap([])
+  }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({

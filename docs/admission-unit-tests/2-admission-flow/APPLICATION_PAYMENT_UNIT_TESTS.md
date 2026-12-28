@@ -91,7 +91,7 @@ types, picks or clicks?*
 
 | Test | What should happen |
 |---|---|
-| Open the page | Title "Stage 1 · Application Payment", the stage bar (App. Payment, App. Filing, Vetting, Reg. Payment, Registration) and the rate bar are shown |
+| Open the page | Title "Stage 1 · Application Payment" and the rate bar are shown |
 | Open with `?enquiryGuid=` (from Convert) | The enquiry is picked and the form is filled from it |
 | Save succeeds | The receipt panel appears and the form is cleared for the next applicant |
 | The receipt panel | Shows ref no, receipt no, name, programme, campus, intake, amount, rate, method and date |
@@ -99,8 +99,9 @@ types, picks or clicks?*
 | The receipt service is down | A message with a Retry button: "… The receipt service may be temporarily unavailable." |
 | User can file applications | "Proceed to Filing" opens Application Filing on this applicant |
 | User can't file applications | "Proceed to Filing" is hidden |
-| Leave the page with unsaved changes | "You have unsaved changes on this payment. If you leave now, they won't be saved. Continue?" |
-| Click Clear | The form, receipt and messages are reset |
+| Leave the page with unsaved changes | "Discard changes?" pop-up. "Keep editing" stays and loses nothing; "Discard & leave" leaves |
+| Leave the page with nothing entered | Leaves straight away |
+| Click Clear | The form, receipt and messages are reset, and Country goes back to Uganda even if it was emptied |
 | Saving is in progress | Submit can't be clicked again |
 
 ## 4. Data loading (Custom hooks: `hooks/admission/useApplicationPayments.ts`)
