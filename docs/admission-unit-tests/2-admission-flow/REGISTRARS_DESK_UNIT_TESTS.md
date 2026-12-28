@@ -72,13 +72,14 @@ types, picks or clicks?*
 
 | Test | What should happen |
 |---|---|
-| Open the page | Title "Registrar's Desk — Stage 4–5", the stage bar, three count cards and the "Provisionally Admitted — Awaiting Final Registration" table are shown |
+| Open the page | Title "Registrar's Desk — Stage 4–5", three count cards and the "Provisionally Admitted — Awaiting Final Registration" table are shown |
 | The count cards | Ready to Register (reg. fee paid), Awaiting Reg. Payment (fee outstanding), Registered This Intake |
 | Current intake badge | Shows "Intake: {code} — {description}" |
 | No current admission intake | "No current admission intake is configured, so there's nothing to register. Set one in Academic › Intake Master." |
 | The list loads | Each row shows App. Ref, Student Name, Programme and Reg. Fee (Paid / Not Paid) |
 | Reg. fee not paid | Register is still offered (the fee is information only) |
-| Search by App. Ref or student | Only matching rows are listed; picking a suggestion opens that registration |
+| Search by App. Ref or student | Only matching rows are listed, shortly after the user stops typing; picking a suggestion opens that registration |
+| Programme column | "{code} — {name}"; just the one it has if the other is missing; "—" if both are |
 | Use the Programme or Reg. Fee filter | Only matching rows are listed |
 | Nobody to register | "No one waiting to register" — "Applicants approved at vetting for this intake will show here." |
 | User has register permission | Register and the clickable name are shown |

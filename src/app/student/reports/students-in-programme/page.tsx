@@ -92,7 +92,13 @@ export default function StudentsInProgrammeReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setErrors({})
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   // ── Preview: infinite scroll ────────────────────────────────────────────
   const preview = useInfiniteQuery({

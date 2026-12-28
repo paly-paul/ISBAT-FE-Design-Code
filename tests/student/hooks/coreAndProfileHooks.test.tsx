@@ -32,6 +32,7 @@ vi.mock('@/lib/api/student/idCards', async o => ({
   getIdCardDetails: vi.fn(async () => null),
   issueOrRenewIdCard: vi.fn(async () => ({})),
   updateIdCardDates: vi.fn(async () => ({})),
+  scanIdCardQr: vi.fn(async () => null),
 }))
 
 import * as academicApi from '@/lib/api/student/academicRecord'
@@ -40,7 +41,7 @@ import * as studentApi from '@/lib/api/student/student'
 import * as searchApi from '@/lib/api/student/studentSearch'
 import * as statementApi from '@/lib/api/student/studentStatement'
 import { useCreditAccumulation, useProgramUnits } from '@/hooks/student/useAcademicRecord'
-import { useIdCard, useIssueOrRenewIdCard, useUpdateIdCardDates } from '@/hooks/student/useIdCards'
+import { useIdCard, useIssueOrRenewIdCard, useScanIdCardQr, useUpdateIdCardDates } from '@/hooks/student/useIdCards'
 import { useStudent, useStudents, useStudentsByGuids, useStudentsFilter, useStudentsFilterMulti, useStudentsInfinite, useStudentTimeline, useUpdateStudentPhoto } from '@/hooks/student/useStudents'
 import { useStudentSearchAdvanced, useStudentSearchAdvancedInfinite } from '@/hooks/student/useStudentSearch'
 import { useStudentFeeSummary, useStudentStatement, useStudentStatementSearch } from '@/hooks/student/useStudentStatement'
@@ -153,6 +154,14 @@ describe('useStudentSearch, useAcademicRecord, useStudentStatement & useIdCards'
       expect(statementApi.getStudentFeeSummary).toHaveBeenCalledWith('s1', 'dropout-rejoin')
       expect(statementApi.searchStudentStatement).toHaveBeenCalledWith({ email: 'aisha@x.com' }, 1, 15)
     })
+  })
+
+  it('useScanIdCardQr asks the server only when called', async () => {
+    const { result } = hook(() => useScanIdCardQr())
+    await settle()
+    expect(idCardApi.scanIdCardQr).not.toHaveBeenCalled()
+    await act(async () => { await result.current.mutateAsync('s1') })
+    expect(idCardApi.scanIdCardQr).toHaveBeenCalledWith('s1')
   })
 
   it('useIdCard gates on enabled + guid and invalidates matching student id-card on issue or date update', async () => {

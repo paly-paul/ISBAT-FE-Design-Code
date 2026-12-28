@@ -12,6 +12,7 @@ vi.mock('@/lib/api/admission/enquiry', async o => ({
   getEnquiryCounts: vi.fn(async () => ({ totalCount: 0 })),
   getEnquiryById: vi.fn(async () => ({ enquiryGuid: 'g1' })),
   getEnquiryGenders: vi.fn(async () => []),
+  getEnquiryDropdown: vi.fn(async () => []),
   createEnquiry: vi.fn(async () => ({})),
   updateEnquiry: vi.fn(async () => ({})),
   requestEnquiryEmailOtp: vi.fn(async () => ({})),
@@ -70,6 +71,8 @@ vi.mock('@/lib/api/admission/paidStudents', async o => ({
   getPaidStudents: vi.fn(async () => ({ items: [], totalCount: 0 })),
 }))
 
+vi.mock('@/lib/api/admission/dashboard', () => ({ getAdmissionDashboard: vi.fn(async (guid?: string) => ({ intakeGuid: guid ?? 'current' })) }))
+
 import * as enquiryApi from '@/lib/api/admission/enquiry'
 import * as followUpApi from '@/lib/api/admission/enquiryFollowUp'
 import * as paymentApi from '@/lib/api/admission/applicationPayment'
@@ -77,13 +80,15 @@ import * as filingApi from '@/lib/api/admission/applicationFiling'
 import * as vettingApi from '@/lib/api/admission/vetting'
 import * as registrarApi from '@/lib/api/admission/registrarDesk'
 import * as paidApi from '@/lib/api/admission/paidStudents'
-import { useCreateEnquiry, useEnquiries, useEnquiry, useEnquiryCounts, useEnquiryGenders, useReloadEnquiryDropdowns, useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
+import { useCreateEnquiry, useEnquiries, useEnquiry, useEnquiryCounts, useEnquiryDropdown, useEnquiryGenders, useReloadEnquiryDropdowns, useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
 import { useAllEnquiryFollowUps, useCreateEnquiryFollowUp, useEnquiryFollowUps, useEnquiryFollowUpsByAdvisor } from '@/hooks/admission/useEnquiryFollowUps'
 import { useApplicationPaymentExemptionTypes, useApplicationPaymentTypes, useCreateApplicationPayment, usePaymentEnquiry, useUnconvertedEnquiriesInfinite } from '@/hooks/admission/useApplicationPayments'
 import { useApplicants, useApplicationAllDetail, useApplicationByPaymentGuid, useApplicationPhoto, useDeleteQualification, useExportApplicationsCsv, useSaveGeneral, useSaveQualification, useSearchApplicationsForFilingInfinite } from '@/hooks/admission/useApplicationFiling'
 import { useRevertApplicationRejection, useVetApplication, useVettingApplicationDetail, useVettingQueue, useVettingRejections, useVettingWaitingList, useWaitApplication } from '@/hooks/admission/useVetting'
 import { useRegisterStudent, useRegistrarDeskApplications, useRegistrarDeskCounts, useRegistrationDetail, useRegistrationTypes, useSendProvisionalLetter } from '@/hooks/admission/useRegistrarDesk'
 import * as regTypeApi from '@/lib/api/admission/registrationType'
+import { getAdmissionDashboard } from '@/lib/api/admission/dashboard'
+import { useAdmissionDashboard } from '@/hooks/admission/useAdmissionDashboard'
 import { usePaidStudents } from '@/hooks/admission/usePaidStudents'
 
 let client: ReturnType<typeof makeQueryClient>
@@ -102,6 +107,18 @@ const settle = () => act(() => new Promise(r => setTimeout(r, 0)))
 async function runMutation(result: { current: { mutateAsync: (v: never) => Promise<unknown> } }, vars: unknown) {
   await act(async () => { await result.current.mutateAsync(vars as never) })
 }
+
+describe('Dashboard hook (useAdmissionDashboard.ts)', () => {
+  it('loads the current admission intake, and keeps a chosen intake separate', async () => {
+    const current = hook(() => useAdmissionDashboard())
+    await waitFor(() => expect(current.result.current.data).toEqual({ intakeGuid: 'current' }))
+    expect(getAdmissionDashboard).toHaveBeenLastCalledWith(undefined)
+    const chosen = hook(() => useAdmissionDashboard('in1'))
+    await waitFor(() => expect(chosen.result.current.data).toEqual({ intakeGuid: 'in1' }))
+    expect(getAdmissionDashboard).toHaveBeenLastCalledWith('in1')
+    expect(current.result.current.data).toEqual({ intakeGuid: 'current' })
+  })
+})
 
 describe('Enquiry hooks (useEnquiries.ts)', () => {
   it('useEnquiries asks for the right page and filters', async () => {
@@ -126,6 +143,13 @@ describe('Enquiry hooks (useEnquiries.ts)', () => {
     expect(enquiryApi.getEnquiryById).not.toHaveBeenCalled()
     hook(() => useEnquiry('g1', true, 'enquiry-followups'))
     await waitFor(() => expect(enquiryApi.getEnquiryById).toHaveBeenCalledWith('g1', 'enquiry-followups'))
+  })
+  it('useEnquiryDropdown searches only when allowed to', async () => {
+    hook(() => useEnquiryDropdown('EQ', false))
+    await settle()
+    expect(enquiryApi.getEnquiryDropdown).not.toHaveBeenCalled()
+    hook(() => useEnquiryDropdown('EQ2', true))
+    await waitFor(() => expect(enquiryApi.getEnquiryDropdown).toHaveBeenCalledWith('EQ2'))
   })
   it('useCreateEnquiry refreshes the list and the counts', async () => {
     const { result } = hook(() => useCreateEnquiry())

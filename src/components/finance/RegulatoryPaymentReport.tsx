@@ -84,7 +84,12 @@ export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(emptyForm) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(emptyForm)
+    setSaved(null)
+    setSavedForm(null)
+  }
 
   const preview = useInfiniteQuery({
     queryKey: ['finance', `${kind}-payment-report`, runId, saved],

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
   getSessions,
   getAllSessions,
@@ -10,6 +10,13 @@ import {
 } from '@/lib/api/academic/sessionManagement'
 
 const SESSION_MGMT_KEY = ['session-management']
+
+// After a movement: the sessions, and the batch lists, whose current semester
+// has moved on. Only the sessions are waited for, as before.
+function refreshAfterMovement(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['batches'] })
+  return queryClient.invalidateQueries({ queryKey: [...SESSION_MGMT_KEY, 'list'] })
+}
 
 // Real server-side pagination, params (intake/campus/page) as part of the
 // query key so each combination is cached independently — same convention
@@ -53,7 +60,7 @@ export function useExecuteSessionMove() {
     // The moved session (and the newly-created next-semester one) change
     // this list's sessionMoved flags — refetch every cached list page
     // regardless of the exact intake/campus/page params used to fetch it.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...SESSION_MGMT_KEY, 'list'] }),
+    onSuccess: () => refreshAfterMovement(queryClient),
   })
 }
 
@@ -61,7 +68,7 @@ export function useMoveAllSessions() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (intakeGuid: string) => moveAllSessions(intakeGuid),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...SESSION_MGMT_KEY, 'list'] }),
+    onSuccess: () => refreshAfterMovement(queryClient),
   })
 }
 

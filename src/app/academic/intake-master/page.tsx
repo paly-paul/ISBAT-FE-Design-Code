@@ -10,12 +10,13 @@ import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { FilterTh } from '@/components/FilterTh'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useIntakesPaged, useIntakeFinancialYears, useCreateIntake, useUpdateIntake, useDeleteIntake, useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake, Intake } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { formatDate } from '@/lib/date'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 
 const PAGE_SIZE = 10
 // Don't hit the search endpoint (or open the results dropdown) until the
@@ -33,6 +34,15 @@ function formatFinancialYear(startYear: number): string {
 // }
 function displayIntakeCode(intake: Intake): string {
   return String(intake.intakeCode)
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
 }
 
 export default function Page() {
@@ -88,7 +98,10 @@ export default function Page() {
   // and IntakeCode) is real server-side too — only actually queried once the
   // term clears MIN_SEARCH_CHARS, same gate TableSearch's own dropdown uses.
   const searchTrimmed = search.trim()
-  const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+  // Sent once the typing pauses; clearing the box applies at once.
+  const typedSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+  const debouncedSearch = useDebounced(typedSearch, 300)
+  const activeSearch = typedSearch ? debouncedSearch : ''
   // Academic / Admission column filters go to the API as ?currentIntake=true /
   // ?currentAdmissionIntake=true (get-intakes.md), so they cover every intake,
   // not just this page. The API only filters for "Current" (there's no
@@ -101,7 +114,7 @@ export default function Page() {
   // Fin. Year → ?financialYear= (one start year per request, so the filter is
   // single-choice). Options come from GET /intakes/financial-years.
   const finYear = filters.finYear?.[0] ? Number(filters.finYear[0]) : null
-  const { data, isLoading, isFetching, isPlaceholderData } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent, financialYear: finYear })
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent, financialYear: finYear })
   const intakes = data?.items ?? []
   const baseRows = bothFlags ? intakes.filter(i => i.currentIntake && i.currentAdmissionIntake) : intakes
   const totalCount = bothFlags ? baseRows.length : data?.totalCount ?? 0
@@ -113,7 +126,7 @@ export default function Page() {
   }, [data, isPlaceholderData, page, totalPages])
   // A filter change keeps the old rows as placeholder data until the new
   // page arrives — show the loading row instead of the stale result.
-  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
+  const searchPending = typedSearch !== activeSearch || (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
   const finYearQuery = useIntakeFinancialYears(openFilter === 'finYear' || finYear !== null)
   const finYearOptions = (finYearQuery.data ?? []).map(y => ({ value: String(y), label: formatFinancialYear(y) }))
 
@@ -179,12 +192,18 @@ export default function Page() {
   // dropdown, which has no dates (every date null, calendar []). The cards'
   // dates come from each intake's full record (GET /intakes/{guid}); the
   // summary shows until it loads, so the name/code never flash blank.
-  const { data: currentAcademicSummary } = useCurrentAcademicIntake()
+  const { data: currentAcademicSummary, isLoading: currentLoading, isError: currentFailed, error: currentError } = useCurrentAcademicIntake()
   const { data: currentAdmissionSummary } = useCurrentAdmissionIntake()
   const { data: currentAcademicDetail } = useIntake(currentAcademicSummary?.intakeGuid ?? null, !!currentAcademicSummary)
   const { data: currentAdmissionDetail } = useIntake(currentAdmissionSummary?.intakeGuid ?? null, !!currentAdmissionSummary)
   const currentAcademicIntake = currentAcademicDetail ?? currentAcademicSummary
   const currentAdmissionIntake = currentAdmissionDetail ?? currentAdmissionSummary
+  // Both summaries come from the same request, so they load and fail together.
+  function noCurrentIntakeText(which: 'academic' | 'admission') {
+    if (currentLoading) return 'Loading…'
+    return optionsLoadError(`the current ${which} intake`, currentFailed, currentError)
+      ?? `No intake is currently flagged as the active ${which} intake.`
+  }
 
   return (
     <>
@@ -233,7 +252,7 @@ export default function Page() {
                 </div>
               </>
             ) : (
-              <div className="text-[var(--fs-sm)] opacity-[.8] mt-[6px]">No intake is currently flagged as the active academic intake.</div>
+              <div className="text-[var(--fs-sm)] opacity-[.8] mt-[6px]">{noCurrentIntakeText('academic')}</div>
             )}
           </div>
           <div className="bg-[linear-gradient(135deg,#047857,var(--green))] rounded-xl p-5 text-white shadow-[var(--neu-out)]">
@@ -251,7 +270,7 @@ export default function Page() {
                 </div>
               </>
             ) : (
-              <div className="text-[var(--fs-sm)] opacity-[.8] mt-[6px]">No intake is currently flagged as the active admission intake.</div>
+              <div className="text-[var(--fs-sm)] opacity-[.8] mt-[6px]">{noCurrentIntakeText('admission')}</div>
             )}
           </div>
         </div>
@@ -287,6 +306,8 @@ export default function Page() {
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={8} />
+                  : canView && isError && !data
+                    ? <TableErrorState colSpan={8} title="Couldn't load intakes" error={readableError(error) ? error : undefined} />
                   : filteredRows.length === 0
                     ? <EmptyState colSpan={8} hasFilters={!!search || Object.values(filters).some(v => v.length > 0)} onClearFilters={() => { setSearch(''); setFilters({}); setPage(1) }} />
                     : null}

@@ -77,6 +77,8 @@ export function useReportColumnFilters(
     filters: toFilters(values),
     isActive: activeKeys.length > 0,
     clear: () => apply({ sources: [], payTypes: [], currencyGuids: [] }),
+    // For the page's Reset, which drops the report too: no onChange.
+    reset: () => { setOpenKey(null); setValues({ sources: [], payTypes: [], currencyGuids: [] }) },
     chips: activeKeys.map(k => ({ label: LABEL[k], value: reportChipValue(options[k], values[k], 'selected') })),
     header,
   }

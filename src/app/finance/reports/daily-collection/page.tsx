@@ -27,7 +27,7 @@ const PAY_TYPE_OPTIONS = [
   { value: '0', label: 'All' },
   { value: '1', label: 'Cash' },
   { value: '2', label: 'Bank' },
-  { value: '3', label: 'Demand draft' },
+  { value: '3', label: 'DD' },
 ]
 
 const BOOK_CATEGORY_OPTIONS = [

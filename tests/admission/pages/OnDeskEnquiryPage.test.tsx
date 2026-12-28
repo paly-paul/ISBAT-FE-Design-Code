@@ -364,6 +364,11 @@ describe('On-Desk Enquiry page', () => {
     await user.click(save())
     expect(screen.getByText('Please select a Campus')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear' }))
+    // It asks first; "Keep editing" loses nothing.
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Discard changes?' })).getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByPlaceholderText('e.g. Brian')).toHaveValue('Brian')
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await user.click(screen.getByRole('button', { name: 'Discard & clear' }))
     expect(screen.getByPlaceholderText('e.g. Brian')).toHaveValue('')
     expect(screen.getByPlaceholderText('e.g. Kamya')).toHaveValue('')
     expect(phoneBox()).toHaveValue('')

@@ -94,6 +94,9 @@ export interface ProgramTransferResult {
   newStudentRegNo: string | null
   newStudentNum: string | null
   regNoRegenerated: boolean
+  // The envelope's message (apiPost copies it here). Says so when the transfer
+  // was saved but the finance rebuild failed.
+  message?: string | null
 }
 
 const mockBatches: ProgramTransferBatchOption[] = [

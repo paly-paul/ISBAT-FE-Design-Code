@@ -48,9 +48,12 @@ export default function ApplicationPaymentReportPage() {
     setRunId(r => r + 1)
     setFiltersOpen(false)
   }
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setForm(EMPTY_FORM)
     setResetKey(k => k + 1)
+    setSaved(null)
+    setSavedCampusChip('')
   }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────

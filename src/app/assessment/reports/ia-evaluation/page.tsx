@@ -365,10 +365,14 @@ export default function IaEvaluationReportPage() {
     setFiltersOpen(false)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setForm(emptyForm(currentIntakeGuid))
     setUnitSearch('')
     setErrors({})
+    setSaved(null)
+    setSavedForm(null)
+    setSavedUnitLabel(null)
   }
 
   // Next page as the sentinel nears the bottom — never while a request is

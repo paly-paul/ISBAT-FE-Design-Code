@@ -9,18 +9,24 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import { useTimetableIntakes, useTimetableBySlot, useTimetableDownload, useTimeSlots, SlotAuditParams } from '@/hooks/academic/useTimetable'
+import type { TimetableEntry } from '@/lib/api/academic/timetable'
 import {
-  TERM_OPTIONS, useTeachingDays, intakeOptionLabel, allowedDayCodes, capacityState, entryUnits, entryBatches,
+  BOTH_TERMS, TERM_OPTIONS_WITH_BOTH, useTeachingDays, intakeOptionLabel, allowedDayCodes, capacityState, entryUnits, entryBatches,
   slotName, slotRange,
 } from '@/components/timetable/ttShared'
 
 // Time Slot Audit (timetable-page.md §4) — every room in use at one batch
 // time, weekday and slot across the campus, from GET /timetables/by-slot.
+// With Both terms each row shows its term; the tiles are the API's own counts.
 const STATUS = {
   ok: { badge: 'badge-green', label: 'OK' },
   near: { badge: 'badge-amber', label: 'Near Cap' },
   over: { badge: 'badge-red', label: 'Over Cap' },
 } as const
+
+// Utilisation and status are per room per term: classes sharing a room in the
+// same term count together, but the two terms are never added up.
+const roomTermKey = (e: TimetableEntry) => `${e.term}|${e.roomGuid || e.roomCode}`
 
 export default function SlotAuditPage() {
   const permissions = usePagePermissions()
@@ -56,6 +62,12 @@ export default function SlotAuditPage() {
   const ready = !!intakeGuid && !!batchTimeGuid && !!weekDayGuid && !!timeSlotGuid
   const audit = useTimetableBySlot(params)
   const data = audit.data
+
+  const bothTerms = params?.term === BOTH_TERMS
+  const cols = bothTerms ? 9 : 8
+  // From every entry, so the search box doesn't change a room's figures.
+  const roomTotals = new Map<string, number>()
+  for (const e of data?.entries ?? []) roomTotals.set(roomTermKey(e), (roomTotals.get(roomTermKey(e)) ?? 0) + e.headCount)
 
   const q = search.trim().toLowerCase()
   const rows = (data?.entries ?? []).filter(e => !q || [e.lecturerName, e.roomCode, entryBatches(e), entryUnits(e).code].join(' ').toLowerCase().includes(q))
@@ -115,7 +127,7 @@ export default function SlotAuditPage() {
         </div>
         <div className="fg" style={{ minWidth: 110 }}>
           <label className="lbl">Term</label>
-          <SearchSelect options={TERM_OPTIONS} value={term} onChange={setTerm} />
+          <SearchSelect options={TERM_OPTIONS_WITH_BOTH} value={term} onChange={setTerm} />
         </div>
         <button type="button" className="btn btn-primary btn-sm" disabled={!ready} onClick={() => setParams({ batchTimeGuid, weekDayGuid, timeSlotGuid, intakeGuid, term: +term })}>Search</button>
         <button type="button" className="btn btn-neu btn-sm" onClick={cancel}>Cancel</button>
@@ -155,26 +167,28 @@ export default function SlotAuditPage() {
         <div className="tbl-wrap" style={{ border: 'none', borderRadius: 0, boxShadow: 'none' }}>
           <table>
             <thead>
-              <tr><th style={{ width: 48 }}>#</th><th>Faculty</th><th>Course Unit</th><th>Batch</th><th>Room</th><th>Head Count</th><th>Utilisation</th><th>Status</th></tr>
+              <tr><th style={{ width: 48 }}>#</th>{bothTerms && <th>Term</th>}<th>Faculty</th><th>Course Unit</th><th>Batch</th><th>Room</th><th>Head Count</th><th>Utilisation</th><th>Status</th></tr>
             </thead>
             <tbody>
               {!params ? (
-                <tr><td colSpan={8} className="text-center text-g400" style={{ padding: 28 }}>Choose a shift, day and time slot to audit room use.</td></tr>
+                <tr><td colSpan={cols} className="text-center text-g400" style={{ padding: 28 }}>Choose a shift, day and time slot to audit room use.</td></tr>
               ) : audit.isLoading ? (
-                <TableLoadingState colSpan={8} />
+                <TableLoadingState colSpan={cols} />
               ) : audit.isError ? (
-                <tr><td colSpan={8} className="text-center" style={{ padding: 28, color: 'var(--red)' }}>{(audit.error as Error)?.message || 'Could not load this slot.'}</td></tr>
+                <tr><td colSpan={cols} className="text-center" style={{ padding: 28, color: 'var(--red)' }}>{(audit.error as Error)?.message || 'Could not load this slot.'}</td></tr>
               ) : rows.length === 0 ? (
                 q
-                  ? <EmptyState colSpan={8} hasFilters onClearFilters={() => setSearch('')} />
-                  : <tr><td colSpan={8} className="text-center text-g400" style={{ padding: 28 }}>Nothing is scheduled at this slot — all {data?.totalRooms ?? 0} rooms are free.</td></tr>
+                  ? <EmptyState colSpan={cols} hasFilters onClearFilters={() => setSearch('')} />
+                  : <tr><td colSpan={cols} className="text-center text-g400" style={{ padding: 28 }}>Nothing is scheduled at this slot — all {data?.totalRooms ?? 0} rooms are free.</td></tr>
               ) : rows.map((e, i) => {
-                const st = capacityState(e.headCount, e.roomCapacity)
-                const pct = e.roomCapacity ? Math.min(100, Math.round((e.headCount / e.roomCapacity) * 100)) : 0
+                const inRoom = roomTotals.get(roomTermKey(e)) ?? e.headCount
+                const st = capacityState(inRoom, e.roomCapacity)
+                const pct = e.roomCapacity ? Math.min(100, Math.round((inRoom / e.roomCapacity) * 100)) : 0
                 const colour = st === 'over' ? 'var(--red)' : st === 'near' ? 'var(--amber)' : 'var(--green)'
                 return (
                   <tr key={e.timetableGuid}>
                     <td className="text-g400" style={{ fontWeight: 700 }}>{i + 1}</td>
+                    {bothTerms && <td style={{ whiteSpace: 'nowrap' }}>Term {e.term}</td>}
                     <td style={{ fontWeight: 600 }}>{e.lecturerName ?? '—'}</td>
                     <td><strong className="text-b700">{entryUnits(e).code}</strong></td>
                     <td>{entryBatches(e)}</td>
@@ -184,7 +198,7 @@ export default function SlotAuditPage() {
                       {e.roomCapacity ? (
                         <div className="tt-util">
                           <div className="tt-util-track"><div className={`tt-util-fill${st === 'ok' ? '' : ` ${st}`}`} style={{ width: `${pct}%` }}></div></div>
-                          <span className="tt-util-txt" style={{ color: colour }}>{e.headCount}/{e.roomCapacity}</span>
+                          <span className="tt-util-txt" style={{ color: colour }}>{inRoom}/{e.roomCapacity}</span>
                         </div>
                       ) : <span className="text-g400" style={{ fontSize: 'var(--fs-xs)' }}>No capacity recorded</span>}
                     </td>

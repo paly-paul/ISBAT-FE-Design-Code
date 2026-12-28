@@ -13,6 +13,8 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { AdmissionIntakeReminderModal } from '@/components/modals/academic/AdmissionIntakeReminderModal'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 import { usePagination } from '@/hooks/usePagination'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
@@ -121,8 +123,8 @@ export default function SessionMovementPage() {
   const [filters, setFilters] = useState<SessionFilters>(EMPTY_FILTERS)
   const [openFilter, setOpenFilter] = useState<SessionFilterKey | null>(null)
   const closeFilter = useCallback(() => setOpenFilter(null), [])
-  const { data: intakeDropdownItems = [], isLoading: isIntakesLoading } = useIntakesDropdown()
-  const { data: campuses = [], isLoading: isCampusesLoading } = useCampusDropdown()
+  const { data: intakeDropdownItems = [], isLoading: isIntakesLoading, isError: intakesFailed, error: intakesError } = useIntakesDropdown()
+  const { data: campuses = [], isLoading: isCampusesLoading, isError: campusesFailed, error: campusesError } = useCampusDropdown()
   const { data: currentIntake } = useCurrentAcademicIntake()
   const { data: currentAdmissionIntake } = useCurrentAdmissionIntake()
   // Reminder shown once on entering the page: advance the admission intake
@@ -155,7 +157,7 @@ export default function SessionMovementPage() {
     }
   }, [currentIntake, intakeGuid, intakes])
 
-  const { data: allRows = [], isLoading, isFetching, isPlaceholderData, isError } = useAllSessions(
+  const { data: allRows = [], isLoading, isFetching, isPlaceholderData, isError, error } = useAllSessions(
     intakeGuid,
     campusGuid || null,
     !!intakeGuid,
@@ -271,6 +273,9 @@ export default function SessionMovementPage() {
   const [outcome, setOutcome] = useState<{ ok: boolean; title: string; subtitle: string } | null>(null)
 
   async function handleMoveClick(row: SessionListItemDto) {
+    // One check at a time: a second row's answer arriving later would swap the
+    // programme in a confirm pop-up that's already open.
+    if (checkingGuid) return
     setCheckingGuid(row.sessionGuid)
     try {
       const status = await getMovementStatus(row.sessionGuid)
@@ -304,7 +309,7 @@ export default function SessionMovementPage() {
     executeMove.mutate(confirmSessionGuid, {
       onSuccess: () => {
         closeConfirm()
-        setOutcome({ ok: true, title: 'Session Moved!', subtitle: row ? `${row.programName}, Semester ${row.semesterCode} has been moved to the next semester.` : 'Session movement completed.' })
+        setOutcome({ ok: true, title: 'Session Moved!', subtitle: row ? `${row.programName?.trim() || programmeLabel(row)}, Semester ${row.semesterCode} has been moved to the next semester.` : 'Session movement completed.' })
       },
       // Confirm modal stays open underneath, so Try Again goes straight back to it.
       onError: (err: Error) => setOutcome({ ok: false, title: "Couldn't Move Session", subtitle: err.message || 'Failed to execute session movement.' }),
@@ -384,6 +389,7 @@ export default function SessionMovementPage() {
                 isLoading={isIntakesLoading}
                 onChange={handleIntakeChange}
               />
+              <FieldError msg={optionsLoadError('academic sessions', intakesFailed, intakesError)} />
             </div>
             <div className="fg">
               <div className="lbl">Campus</div>
@@ -394,6 +400,7 @@ export default function SessionMovementPage() {
                 isLoading={isCampusesLoading}
                 onChange={handleCampusChange}
               />
+              <FieldError msg={optionsLoadError('campuses', campusesFailed, campusesError)} />
             </div>
           </div>
         </div>
@@ -430,7 +437,7 @@ export default function SessionMovementPage() {
                     {showTableLoading
                       ? <TableLoadingState colSpan={999} title="Loading sessions…" subtitle="Fetching the latest sessions, just a moment." />
                       : isError
-                        ? <EmptyState colSpan={999} title="Couldn't load sessions" subtitle="Something went wrong fetching this list. Please try again." />
+                        ? <EmptyState colSpan={999} title="Couldn't load sessions" subtitle={readableError(error) ?? 'Something went wrong fetching this list. Please try again.'} />
                         : filteredRows.length === 0
                           ? (
                             <EmptyState
@@ -477,7 +484,7 @@ export default function SessionMovementPage() {
                               <button
                                 className="btn btn-primary btn-sm"
                                 style={{ width: '100%', justifyContent: 'center', borderRadius: 999 }}
-                                disabled={isChecking || ineligible}
+                                disabled={checkingGuid !== null || ineligible}
                                 title={ineligible ? reason || 'Not eligible for session movement' : undefined}
                                 onClick={() => handleMoveClick(r)}
                               >

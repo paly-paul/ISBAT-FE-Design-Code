@@ -143,7 +143,14 @@ export default function DiscountReportPage() {
     setFiltersOpen(false)
   }
 
-  function handleReset() { setForm(EMPTY_FORM); setErrors({}); setResetKey(k => k + 1) }
+  // Back to how the page opened: default filters and no report.
+  function handleReset() {
+    setForm(EMPTY_FORM)
+    setErrors({})
+    setResetKey(k => k + 1)
+    columns.reset()
+    setSaved(null)
+  }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────
   const preview = useInfiniteQuery({

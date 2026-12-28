@@ -11,7 +11,7 @@ vi.mock('@/lib/api/client', async importOriginal => ({
 
 import { apiGet, apiPost, apiPut, apiPutForm, AuthError } from '@/lib/api/client'
 import { getCreditAccumulation, getProgramUnits } from '@/lib/api/student/academicRecord'
-import { getIdCardDetails, getIdCardQrImageUrl, issueOrRenewIdCard, updateIdCardDates } from '@/lib/api/student/idCards'
+import { getIdCardDetails, getIdCardQrImageUrl, issueOrRenewIdCard, scanIdCardQr, updateIdCardDates } from '@/lib/api/student/idCards'
 import { getStudentByGuid, getStudents, getStudentsFilter, getStudentTimeline, updateStudentPhoto } from '@/lib/api/student/student'
 import { searchStudentsAdvanced } from '@/lib/api/student/studentSearch'
 import { getStudentFeeSummary, getStudentStatement, getStudentStatementPdfUrl, searchStudentStatement } from '@/lib/api/student/studentStatement'
@@ -115,6 +115,10 @@ describe('academicRecord.ts', () => {
     await getCreditAccumulation('s1', 'profile')
     expect(get).toHaveBeenCalledWith('/api/v1/students/s1/academic-record/credit-accumulation')
 
+    get.mockResolvedValueOnce({ semesters: [] })
+    await getProgramUnits('s1', 'profile')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/students/s1/academic-record')
+
     get.mockResolvedValueOnce({ studentName: 'Aisha', studentRegNo: '1', programGroupName: 'BIT', totalProgramCredit: 120, autoExpandSemesterIndex: -1, semesters: null })
     const units = await getProgramUnits('s1', 'dropout-rejoin')
     expect(get).toHaveBeenLastCalledWith('/api/v1/students/dropout-rejoin/s1/program-units')
@@ -172,6 +176,10 @@ describe('idCards.ts', () => {
     put.mockResolvedValueOnce({})
     await updateIdCardDates('card-1', { joiningDate: '2026-02-01', expiryDate: '2027-02-01' })
     expect(put).toHaveBeenCalledWith('/api/v1/students/id-cards/card-1', { joiningDate: '2026-02-01', expiryDate: '2027-02-01' })
+
+    get.mockResolvedValueOnce(null)
+    await scanIdCardQr('s1')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/students/id-cards/qr/s1')
 
     expect(getIdCardQrImageUrl('s1')).toBe('/api/v1/students/id-cards/s1/qr-image')
   })

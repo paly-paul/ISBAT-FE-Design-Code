@@ -23,6 +23,9 @@ import {
   usePostProgramTransfer,
 } from '@/hooks/student/useProgramTransfer'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { FieldError } from '@/components/FieldError'
+import { formatDate } from '@/lib/date'
+import { optionsLoadError, studentLoadErrorMessage, transferWarning } from '@/lib/loadError'
 import { codeName } from '@/lib/codeName'
 
 // Ported from isbat_student_module.html's Programme Transfer page, then
@@ -90,7 +93,7 @@ function ProgTransferContent() {
   // Once student is loaded via StudentLookup, student is already present and
   // studentGuidParam is null, so this hook remains disabled, avoiding a
   // redundant GET /api/v1/students/{guid} on top of program-transfer/detail.
-  const { data: detail } = useStudent(studentGuidParam, !student && !!studentGuidParam)
+  const { data: detail, isError: linkFailed, error: linkError } = useStudent(studentGuidParam, !student && !!studentGuidParam)
   // Once the deep-linked guid's detail resolves, seed `student` from it —
   // same effect Profile itself uses for its own ?studentGuid= param.
   useEffect(() => {
@@ -100,7 +103,7 @@ function ProgTransferContent() {
   const { data: history = [], isLoading: historyLoading, isError: historyError, error: historyErrorObj, refetch: refetchHistory } = useProgramTransferHistory(student?.studentGuid ?? null)
   const postProgramTransfer = usePostProgramTransfer()
 
-  const { data: programmes = [] } = useProgramDropdown(undefined, !!student)
+  const { data: programmes = [], isError: programmesFailed, error: programmesError } = useProgramDropdown(undefined, !!student)
   const programOptions = programmes.length > 0
     ? programmes.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
     : TARGET_PROGRAMMES_FALLBACK
@@ -112,9 +115,9 @@ function ProgTransferContent() {
   const [remarks, setRemarks] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const { data: semesters = [] } = useSemestersForProgram(targetProg || null, !!targetProg)
-  const { data: batches = [] } = useProgramTransferBatches(targetProg || null, targetSemester || null)
-  const { data: feeStructures = [] } = useProgramTransferFeeStructures(targetProg || null)
+  const { data: semesters = [], isError: semestersFailed, error: semestersError } = useSemestersForProgram(targetProg || null, !!targetProg)
+  const { data: batches = [], isError: batchesFailed, error: batchesError } = useProgramTransferBatches(targetProg || null, targetSemester || null)
+  const { data: feeStructures = [], isError: feesFailed, error: feesError } = useProgramTransferFeeStructures(targetProg || null)
 
   // Each dropdown resets once whatever it cascades from changes — a
   // semester/batch/fee guid picked for the old target programme means
@@ -124,6 +127,10 @@ function ProgTransferContent() {
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   const [result, setResult] = useState<ActionResult | null>(null)
+  // What staff must act on after a transfer: a new registration number (another
+  // campus), or a finance update that failed. Stays on the page (the success
+  // popup closes by itself) until another student is loaded.
+  const [notice, setNotice] = useState<{ regNo: string | null; studentNum: string | null; warning: string | null } | null>(null)
   // "Discard changes?" on the browser Back button, Clear and the app's links.
   const guard = useUnsavedChangesGuard({
     isOpen: !!student,
@@ -131,9 +138,11 @@ function ProgTransferContent() {
     snapshot: JSON.stringify({ targetProg, targetSemester, targetBatch, targetFeeStructure, remarks }),
   })
 
-  function handleLoad(s: StudentDto) { setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
+  // Each student starts from an empty form; nothing picked for the last one stays.
+  function resetForm() { setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks(''); setNotice(null) }
+  function handleLoad(s: StudentDto) { resetForm(); setStudent(s); showToast(`${s.studentName} loaded`, 'ok') }
   function handleClear() {
-    setStudent(null); setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks('')
+    setStudent(null); resetForm()
     // Drop ?studentGuid= so the effect above doesn't immediately reload the
     // same student right back in — same reasoning as Profile's own clear.
     if (studentGuidParam) router.replace('/student/prog-transfer')
@@ -153,6 +162,8 @@ function ProgTransferContent() {
         // show the new programme. Only the transfer form itself resets.
         onSuccess: result => {
           setResult({ ok: true, title: 'Programme Transfer Done!', msg: `Transfer ${result.programTransferCode} has been recorded.` })
+          const warning = transferWarning(result.message)
+          setNotice(result.regNoRegenerated || warning ? { regNo: result.regNoRegenerated ? result.newStudentRegNo : null, studentNum: result.regNoRegenerated ? result.newStudentNum : null, warning } : null)
           setConfirmOpen(false)
           setTargetProg(''); setTargetSemester(''); setTargetBatch(''); setTargetFeeStructure(''); setRemarks('')
         },
@@ -169,7 +180,14 @@ function ProgTransferContent() {
           <PageHelpButton />
         </div>
 
-        <StudentLookup onLoad={handleLoad} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+        <StudentLookup onLoad={s => guard.confirmThen(() => handleLoad(s))} onClear={() => guard.confirmThen(handleClear, 'clear')} loaded={!!student} />
+
+        {!student && studentGuidParam && linkFailed && (
+          <div className="danger-box" role="alert" style={{ marginBottom: 16 }}>
+            <i className="lni lni-warning" aria-hidden="true"></i>
+            <span>Couldn&apos;t load this student. {studentLoadErrorMessage(linkError)}</span>
+          </div>
+        )}
 
         {!student && (
           <div className="empty">
@@ -185,6 +203,22 @@ function ProgTransferContent() {
               <i className="lni lni-information" style={{ color: 'var(--b700)', fontSize: 16, flexShrink: 0, marginTop: 1 }}></i>
               <div><strong>Academic Registrar Access.</strong> The previous programme track is archived as read-only — no history is deleted.</div>
             </div>
+
+            {notice?.warning && (
+              <div className="warn-box" role="alert" style={{ marginBottom: 16 }}>
+                <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 16, flexShrink: 0, marginTop: 1 }} aria-hidden="true"></i>
+                <div><strong>The transfer was saved, but the server reported a problem.</strong> {notice.warning} Check it in the finance module; don&apos;t transfer the student again.</div>
+              </div>
+            )}
+            {(notice?.regNo || notice?.studentNum) && (
+              <div className="success-box" role="status" style={{ marginBottom: 16 }}>
+                <i className="lni lni-checkmark-circle" style={{ color: 'var(--green)', fontSize: 16, flexShrink: 0, marginTop: 1 }} aria-hidden="true"></i>
+                <div>
+                  <strong>This student has a new registration number.</strong> The new programme is at another campus.
+                  <div>Registration No. <strong className="font-mono">{notice.regNo || '—'}</strong> · Student No. <strong className="font-mono">{notice.studentNum || '—'}</strong></div>
+                </div>
+              </div>
+            )}
 
             <BaselinePanel
               label="Current Programme (Read-Only)"
@@ -209,15 +243,19 @@ function ProgTransferContent() {
                     value={targetProg}
                     onChange={setTargetProg}
                   />
+                  <FieldError msg={optionsLoadError('programmes', programmesFailed, programmesError)} />
                 </div>
                 <div className="fg"><label className="lbl">New Semester <span className="req">*</span></label>
                   <SearchSelect placeholder="— Select new semester —" disabled={!targetProg} options={semesters.map(s => ({ value: s.semesterGuid, label: s.semName }))} value={targetSemester} onChange={setTargetSemester} />
+                  <FieldError msg={optionsLoadError('semesters', semestersFailed, semestersError)} />
                 </div>
                 <div className="fg"><label className="lbl">New Batch <span className="req">*</span></label>
                   <SearchSelect placeholder="— Select new batch —" disabled={!targetSemester} options={batches.map(b => ({ value: b.batchGuid, label: b.batchCode }))} value={targetBatch} onChange={setTargetBatch} />
+                  <FieldError msg={optionsLoadError('batches', batchesFailed, batchesError)} />
                 </div>
                 <div className="fg"><label className="lbl">New Fee Structure <span className="req">*</span></label>
                   <SearchSelect placeholder="— Select new fee structure —" disabled={!targetProg} options={feeStructures.map(f => ({ value: f.feeHdGuid, label: f.feeDesc }))} value={targetFeeStructure} onChange={setTargetFeeStructure} />
+                  <FieldError msg={optionsLoadError('fee structures', feesFailed, feesError)} />
                 </div>
                 {/* Discount — display only, not editable here (per request); real
                     value from the student's own discount assignment, same field
@@ -250,7 +288,7 @@ function ProgTransferContent() {
                         : history.map(r => (
                           <tr key={r.programTransferId}>
                             <td className="font-mono text-blue">{r.programTransferCode}</td>
-                            <td>{r.programTransferDate.slice(0, 10)}</td>
+                            <td>{formatDate(r.programTransferDate)}</td>
                             <td>{r.oldProgramName ?? '—'}</td>
                             <td>{r.newProgramName ?? '—'}</td>
                             <td>{r.newBatchCode ?? '—'}</td>

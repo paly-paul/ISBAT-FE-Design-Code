@@ -48,11 +48,6 @@ type ColFilterKey = `${'queue' | 'wait' | 'rej'}-${'program' | 'type'}`
 // past that — same fix as enquiry-list/applicants' own page.tsx.
 const DISPLAY_PAGE_SIZE = 10
 
-const PIPELINE_STEPS = [
-  { num: 1, label: 'Enquiry' }, { num: 2, label: 'Filing' }, { num: 3, label: 'Vetting' },
-  { num: 4, label: 'Approval' }, { num: 5, label: 'Registration' },
-]
-
 type Tab = 'queue' | 'waiting' | 'rejections'
 
 // "—" for null, blank, or the literal string "null" some admission endpoints
@@ -313,18 +308,6 @@ export default function VettingPage() {
           <p className="text-sm text-g500 mt-1">Assistant Registrar reviews documents &amp; minimum standards</p>
         </div>
         <PageHelpButton />
-      </div>
-
-      <div className="pipeline">
-        {PIPELINE_STEPS.map((s, i) => {
-          const cls = s.num < 3 ? 'done' : s.num === 3 ? 'active' : ''
-          return (
-            <span key={s.num} className="contents">
-              {i > 0 && <span className={`pip-line ${s.num <= 3 ? 'done' : ''}`} />}
-              <div className={`pip-step ${cls}`}><span className="pip-circle">{s.num}</span><span className="text-sm font-medium">{s.label}</span></div>
-            </span>
-          )
-        })}
       </div>
 
       <div className="card p-0 overflow-hidden">

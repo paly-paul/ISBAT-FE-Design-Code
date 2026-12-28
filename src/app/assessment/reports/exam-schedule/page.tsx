@@ -356,11 +356,13 @@ export default function ExamScheduleReportPage() {
     setFiltersOpen(false)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setForm(EMPTY_FORM)
     setErrors({})
     setUnitSearch('')
     setResetKey(k => k + 1)
+    setSaved(null)
   }
 
   // ── Infinite Query (Preview) ───────────────────────────────────────────────

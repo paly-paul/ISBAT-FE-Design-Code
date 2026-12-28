@@ -21,6 +21,7 @@ import { createEvent, deleteEvent, getEventById, getEvents, updateEvent } from '
 import { addExitSurveyQuestion, copyPreviousExitSurvey, deleteExitSurveyQuestion, getCurrentExitSurvey, saveExitSurvey, updateExitSurveyQuestion } from '@/lib/api/student/exitSurveyMaster'
 import { addFeedbackQuestion, createFeedback, deleteFeedback, deleteFeedbackQuestion, getFeedback, getFeedbackQuestions, getFeedbacksByIntake, getFeedbackTypes, updateFeedback, updateFeedbackQuestion } from '@/lib/api/student/feedbackMaster'
 import { getHallTicketSearch } from '@/lib/api/student/hallTicketSearch'
+import { exportLearningModeReport } from '@/lib/api/student/learningMode'
 import { exportStudentsInProgrammeReport, getStudentsInProgrammePreview } from '@/lib/api/student/studentsInProgrammeReport'
 
 const get = vi.mocked(apiGet)
@@ -147,11 +148,33 @@ describe('bulkEmail.ts', () => {
     })
 
     post.mockResolvedValueOnce({
-      items: [{ studentGuid: 's1', studentRegNo: '011', studentNum: 'N1', studentName: 'Aisha', programName: 'BIT', semesterName: 'Sem 1', batchCode: 'B1', emailId: '' }],
+      items: [{ studentGuid: 's1', studentRegNo: '011', studentNum: 'N1', studentName: 'Aisha', programCode: 'BIT22', programName: 'BIT', semesterName: 'Sem 1', batchCode: 'B1', emailId: '' }],
       totalCount: 1, pageNumber: 1, pageSize: 25,
     })
     const searched = await searchBulkEmailStudents({ campusGuid: 'c1' })
-    expect(searched.items[0]).toMatchObject({ programCode: 'BIT', semName: 'Sem 1', emailId: null })
+    expect(searched.items[0]).toMatchObject({ programCode: 'BIT22', programName: 'BIT', semName: 'Sem 1', emailId: null })
+  })
+})
+
+describe('bulkEmail.ts: gaps in the answer', () => {
+  it('sends only the filters set, and reads an empty answer as an empty list', async () => {
+    get.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+    await expect(getBulkEmails({ page: 2, size: 20, status: null, search: ' ', from: null, to: null })).resolves.toEqual({ items: [], totalCount: 0, pageNumber: 2, pageSize: 20 })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/notifications/bulk-email?page=2&size=20')
+    await expect(getBulkEmailRecipients('j1', { page: 1, size: 50 })).resolves.toMatchObject({ items: [], totalCount: 0 })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/notifications/bulk-email/j1/recipients?page=1&size=50')
+  })
+
+  it('reads missing counts as 0 and works out how many are waiting', async () => {
+    get.mockResolvedValueOnce({ jobGuid: 'j1', status: 'Draft' }).mockResolvedValueOnce({ jobGuid: 'j1', status: 'Processing', totalRecipients: 10, sentCount: 4 })
+    await expect(getBulkEmail('j1')).resolves.toMatchObject({ subject: '', totalRecipients: 0, sentCount: 0, failedCount: 0, suppressedCount: 0, pendingCount: 0 })
+    await expect(getBulkEmail('j1')).resolves.toMatchObject({ pendingCount: 6 })
+  })
+
+  it('leaves the file out when there is none', async () => {
+    postForm.mockResolvedValueOnce({ jobGuid: 'j2', selectedRecipients: 1 })
+    await sendBulkEmail({ subject: 'Hi', body: '<p>x</p>', studentGuids: ['s1'], file: null })
+    expect((postForm.mock.lastCall![1] as FormData).has('file')).toBe(false)
   })
 })
 
@@ -201,6 +224,18 @@ describe('feedbackMaster.ts & exitSurveyMaster.ts', () => {
     del.mockResolvedValueOnce(undefined)
     await deleteExitSurveyQuestion('q/1')
     expect(del).toHaveBeenCalledWith('/api/v1/students/exit-survey-master/questions/q%2F1')
+  })
+})
+
+describe('learningMode.ts: report export', () => {
+  it('sends the report filters, and queues the job when the 202 sends its status as text', async () => {
+    postMsg.mockResolvedValueOnce({ data: { reportJobGuid: 'rj9', status: 'Pending' }, message: 'Export started.' })
+    const res = await exportLearningModeReport({ campusGuid: null, learningMode: 3, learningModeChangeStatus: 1, search: ' Kato ' })
+    expect(postMsg).toHaveBeenCalledWith('/api/v1/students/learning-mode/report/export', {
+      campusGuid: null, learningMode: 3, intakeGuid: null, learningModeChangeStatus: 1, search: 'Kato',
+    })
+    expect(res.job).toMatchObject({ reportJobGuid: 'rj9', status: { value: 1, name: 'Queued' }, reportName: 'Learning Mode Report' })
+    expect(res.message).toBe('Export started.')
   })
 })
 

@@ -52,8 +52,8 @@ types, picks or clicks?*
 
 | Test | What should happen |
 |---|---|
-| Open the page | The title "Enquiry List", five count cards and the "Enquiry Register" table are shown |
-| The count cards | Total Enquiries, Converted, Pending Follow-up, ODL Specific and Closed |
+| Open the page | The title "Enquiry List", four count cards and the "Enquiry Register" table are shown |
+| The count cards | Total Enquiries, Converted, Pending Follow-up and Closed |
 | Pick an intake, campus, programme or source, or search | The cards and the table both update |
 | Pick a status | Only the table updates; the cards stay the same |
 | The list loads | Each row shows Enq. Ref, Name, Phone, Email, Programme, Channel, Date and Status, and the "N total" count |

@@ -23,6 +23,7 @@ import {
   ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_RECIPIENTS,
+  MAX_RECIPIENTS_WITH_ATTACHMENT,
   MAX_SUBJECT_LENGTH,
   StudentSearchResultDto,
   searchBulkEmailStudents,
@@ -31,6 +32,7 @@ import {
 } from '@/hooks/student/useBulkEmail'
 import { StudentSearchFilters } from '@/lib/api/student/studentSearch'
 import { codeName } from '@/lib/codeName'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 
 // Campus, Intake and Nationality read their dropdown APIs (GET /campus,
 // /intakes, /countries .../dropdown) — one call per search, no paging.
@@ -123,12 +125,12 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   // searched on the server as the user types (InfiniteSearchSelect). School,
   // Semester and Batch are scoped lookup endpoints that return their whole
   // (short) list in one response, so they stay plain dropdowns.
-  const { data: schools = [], isFetching: schoolsLoading } = useFacultyDropdown(form.campusGuid || null)
+  const { data: schools = [], isFetching: schoolsLoading, isError: schoolsFailed, error: schoolsErr } = useFacultyDropdown(form.campusGuid || null)
   // A school narrows programmes through the faculty-scoped dropdown endpoint,
   // which isn't paginated.
-  const { data: schoolPrograms = [], isFetching: programsLoading } = useProgramDropdown(form.schoolGuid || undefined, !!form.schoolGuid)
-  const { data: semesters = [], isFetching: semestersLoading } = useSemestersForProgram(form.programGuid || null, !!form.programGuid)
-  const { data: batches = [], isFetching: batchesLoading } = useBatchDropdown(form.programGuid || null, form.semesterGuid || null)
+  const { data: schoolPrograms = [], isFetching: programsLoading, isError: programsFailed, error: programsErr } = useProgramDropdown(form.schoolGuid || undefined, !!form.schoolGuid)
+  const { data: semesters = [], isFetching: semestersLoading, isError: semestersFailed, error: semestersErr } = useSemestersForProgram(form.programGuid || null, !!form.programGuid)
+  const { data: batches = [], isFetching: batchesLoading, isError: batchesFailed, error: batchesErr } = useBatchDropdown(form.programGuid || null, form.semesterGuid || null)
 
   // Cascade: changing a parent clears every child below it.
   function setCampus(v: string) { setForm(f => ({ ...f, campusGuid: v, schoolGuid: '', programGuid: '', semesterGuid: '', batchGuid: '' })) }
@@ -156,17 +158,27 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
   const students = useBulkEmailStudentSearch(query, filtersApplied)
   const rows = students.data?.items ?? []
   const matchCount = students.data?.totalCount ?? 0
+  // The rows are still the previous filters' (or page's) until the new ones
+  // arrive, so none of them can be picked meanwhile.
+  const outdatedRows = !!students.isPlaceholderData
 
   // Selection persists across filter changes and pages, so one audience can
   // be built from several filters. Keyed by studentGuid (no duplicates).
   const [selected, setSelected] = useState<Map<string, SelectedStudent>>(new Map())
-  const selectable = rows.filter(s => !!s.emailId)
+  // The latest selection, and who was unpicked while "Select all" runs, so
+  // its result can be added without undoing either.
+  const selectedRef = useRef(selected)
+  useEffect(() => { selectedRef.current = selected }, [selected])
+  const unpickedDuringRun = useRef<Set<string>>(new Set())
+  const selectable = outdatedRows ? [] : rows.filter(s => !!s.emailId)
   const pageAllSelected = selectable.length > 0 && selectable.every(s => selected.has(s.studentGuid))
 
   function toSelected(s: StudentSearchResultDto): SelectedStudent { return { regNo: s.studentRegNo, name: s.studentName, email: s.emailId ?? '' } }
 
   function toggleStudent(s: StudentSearchResultDto) {
-    if (!s.emailId) return
+    if (!s.emailId || outdatedRows) return
+    if (selected.has(s.studentGuid)) unpickedDuringRun.current.add(s.studentGuid)
+    else unpickedDuringRun.current.delete(s.studentGuid)
     setSelected(prev => {
       const next = new Map(prev)
       if (next.has(s.studentGuid)) next.delete(s.studentGuid)
@@ -174,6 +186,14 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
       return next
     })
   }
+
+  function removeStudent(guid: string) {
+    unpickedDuringRun.current.add(guid)
+    setSelected(prev => { const next = new Map(prev); next.delete(guid); return next })
+  }
+
+  // Also stops a running "Select all", which would fill the list again.
+  function clearSelection() { cancelSelectAll(); setSelected(new Map()) }
 
   function togglePage() {
     setSelected(prev => {
@@ -195,7 +215,13 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
 
   async function selectAllMatching() {
     const run = ++selectAllRun.current
-    const merged = new Map(selected)
+    const found = new Map<string, SelectedStudent>()
+    unpickedDuringRun.current = new Set()
+    const withFound = () => {
+      const next = new Map(selectedRef.current)
+      found.forEach((s, guid) => { if (!unpickedDuringRun.current.has(guid)) next.set(guid, s) })
+      return next
+    }
     let fetched = 0
     let pageNumber = 1
     setSelectAllError(null)
@@ -204,8 +230,8 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
       while (true) {
         const res = await searchBulkEmailStudents({ ...applied, pageNumber, pageSize: SELECT_ALL_PAGE_SIZE })
         if (run !== selectAllRun.current) return
-        res.items.forEach(s => { if (s.emailId) merged.set(s.studentGuid, toSelected(s)) })
-        if (merged.size > MAX_RECIPIENTS) {
+        res.items.forEach(s => { if (s.emailId) found.set(s.studentGuid, toSelected(s)) })
+        if (withFound().size > MAX_RECIPIENTS) {
           setSelectAll(null)
           setSelectAllError(`A single email can go to at most ${MAX_RECIPIENTS.toLocaleString()} students. Narrow the filters and try again.`)
           return
@@ -215,10 +241,11 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
         if (res.items.length < SELECT_ALL_PAGE_SIZE || fetched >= res.totalCount) break
         pageNumber += 1
       }
+      const merged = withFound()
       setSelected(merged)
       showToast(`${merged.size.toLocaleString()} students selected`, 'ok')
     } catch (err) {
-      if (run === selectAllRun.current) setSelectAllError((err as Error).message || 'Could not select all matching students')
+      if (run === selectAllRun.current) setSelectAllError(readableError(err) ?? 'Could not select all matching students')
     } finally {
       if (run === selectAllRun.current) setSelectAll(null)
     }
@@ -245,9 +272,10 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
 
   const recipientCount = selected.size
   const overLimit = recipientCount > MAX_RECIPIENTS
+  const overFileLimit = !!file && recipientCount > MAX_RECIPIENTS_WITH_ATTACHMENT
   const subjectMissing = !subject.trim()
   const bodyMissing = isHtmlEmpty(body)
-  const canSend = recipientCount >= 1 && !overLimit && !subjectMissing && !bodyMissing && subject.length <= MAX_SUBJECT_LENGTH && !send.isPending
+  const canSend = recipientCount >= 1 && !overLimit && !overFileLimit && !subjectMissing && !bodyMissing && subject.length <= MAX_SUBJECT_LENGTH && !send.isPending
   const dirty = recipientCount > 0 || !subjectMissing || !bodyMissing
 
   // "Discard changes?" with unsent input: Back to list / Cancel, the browser
@@ -265,7 +293,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           setConfirmOpen(false)
           const code = err instanceof AuthError ? err.code : ''
           if (code === 'bad_request' || code === 'unauthorized') setSendError('Your session has expired. Please log in again.')
-          else setSendError(err.message || 'Could not queue the email.')
+          else setSendError(readableError(err) ?? 'Could not queue the email.')
         },
       },
     )
@@ -304,6 +332,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           </div>
           <div className="fg"><label className="lbl">School</label>
             <SearchSelect options={[...opt('All schools'), ...schools.map(s => ({ value: s.facultyGuid, label: s.facultyName }))]} value={form.schoolGuid} onChange={setSchool} isLoading={schoolsLoading} />
+            <FieldError msg={optionsLoadError('schools', !!schoolsFailed, schoolsErr)} />
           </div>
           <div className="fg"><label className="lbl">Programme</label>
             {form.schoolGuid ? (
@@ -322,12 +351,15 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
                 onChange={setProgram}
               />
             )}
+            <FieldError msg={optionsLoadError('programmes', !!form.schoolGuid && !!programsFailed, programsErr)} />
           </div>
           <div className="fg"><label className="lbl">Semester</label>
             <SearchSelect options={[...opt(form.programGuid ? 'All semesters' : 'Pick a programme first'), ...semesters.map(s => ({ value: s.semesterGuid, label: s.semName }))]} value={form.semesterGuid} onChange={setSemester} disabled={!form.programGuid} isLoading={semestersLoading} />
+            <FieldError msg={optionsLoadError('semesters', !!semestersFailed, semestersErr)} />
           </div>
           <div className="fg"><label className="lbl">Batch</label>
             <SearchSelect options={[...opt(form.programGuid ? 'All batches' : 'Pick a programme first'), ...batches.map(b => ({ value: b.batchGuid, label: b.batchCode }))]} value={form.batchGuid} onChange={v => setField('batchGuid', v)} disabled={!form.programGuid || !form.semesterGuid} isLoading={batchesLoading} />
+            <FieldError msg={optionsLoadError('batches', !!batchesFailed, batchesErr)} />
           </div>
           <div className="fg"><label className="lbl">Intake</label>
             <InfiniteSearchSelect
@@ -394,7 +426,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
               <input type="checkbox" checked={pageAllSelected} disabled={selectable.length === 0 || !!selectAll} onChange={togglePage} />
               Select page
             </label>
-            <span className="cm-stu-count">{students.isLoading ? 'Loading…' : `${matchCount.toLocaleString()} students match`}</span>
+            <span className="cm-stu-count">{students.isLoading || outdatedRows ? 'Loading…' : `${matchCount.toLocaleString()} students match`}</span>
             {selectAll ? (
               <span className="cm-select-all">
                 <i className="lni lni-spinner-arrow cm-spin"></i> Selecting… {selectAll.done.toLocaleString()} / {selectAll.total.toLocaleString()}
@@ -406,13 +438,14 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           </div>
           <FieldError msg={selectAllError} />
 
-          <div className="cm-stu-list">
+          <div className="cm-stu-list" style={{ opacity: outdatedRows ? 0.6 : 1 }}>
             {students.isLoading ? (
               <div className="empty" style={{ padding: 40 }}><div className="empty-icon"><i className="lni lni-spinner-arrow cm-spin"></i></div><div className="empty-title">Loading students…</div></div>
             ) : students.isError && !students.data ? (
               <div className="empty" style={{ padding: 40 }}>
                 <div className="empty-icon"><i className="lni lni-warning"></i></div>
                 <div className="empty-title">Could not load students</div>
+                {readableError(students.error) && <div className="empty-sub">{readableError(students.error)}</div>}
                 <button className="btn btn-neu btn-sm" style={{ marginTop: 10 }} onClick={() => students.refetch()}><i className="lni lni-reload"></i> Retry</button>
               </div>
             ) : rows.length === 0 ? (
@@ -421,7 +454,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
               // Students without an email can't be picked — the backend drops
               // them anyway, and the recipient count would be wrong.
               <label key={s.studentGuid} className={`cm-stu-row${s.emailId ? '' : ' disabled'}${selected.has(s.studentGuid) ? ' checked' : ''}`}>
-                <input type="checkbox" checked={selected.has(s.studentGuid)} disabled={!s.emailId} onChange={() => toggleStudent(s)} />
+                <input type="checkbox" checked={selected.has(s.studentGuid)} disabled={!s.emailId || outdatedRows} onChange={() => toggleStudent(s)} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="cm-stu-name"><span className="cm-stu-reg">{s.studentRegNo}</span>{s.studentName}</div>
                   <div className="cm-stu-meta">
@@ -447,6 +480,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
             <button className="cm-link" disabled={recipientCount === 0} onClick={() => setDrawerOpen(true)}>View</button>
           </div>
           {overLimit && <div className="field-hint err" style={{ marginTop: 6 }}>A single email can go to at most {MAX_RECIPIENTS.toLocaleString()} students.</div>}
+          {!overLimit && overFileLimit && <div className="field-hint err" style={{ marginTop: 6 }}>An email with an attachment can go to at most {MAX_RECIPIENTS_WITH_ATTACHMENT.toLocaleString()} students. Remove the attachment or send in smaller batches.</div>}
 
           <div className="fg" style={{ marginTop: 14 }}><label className="lbl">Subject <span className="req">*</span></label>
             <input className="ctrl" maxLength={MAX_SUBJECT_LENGTH} placeholder="e.g. Reminder: Outstanding Fee Balance — Spring 2026" value={subject} onChange={e => setSubject(e.target.value)} />
@@ -467,7 +501,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
             )}
             <input ref={fileInput} type="file" accept={ATTACHMENT_ACCEPT} style={{ display: 'none' }} onChange={e => pickFile(e.target.files?.[0] ?? null)} />
             <div className={fileError ? 'field-hint err' : 'cm-hint'} style={{ marginTop: 6 }}>
-              {fileError ?? 'PDF, JPEG, PNG or DOCX, up to 8 MB. Attachments are stored but not yet included in the email.'}
+              {fileError ?? 'PDF, JPEG, PNG or DOCX, up to 8 MB.'}
             </div>
           </div>
 
@@ -497,7 +531,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
             <div className="perm-delete-icon"><i className="lni lni-warning"></i></div>
             <div className="perm-delete-title">Send &quot;{subject.trim()}&quot; to {recipientCount.toLocaleString()} student{recipientCount === 1 ? '' : 's'}?</div>
             <div className="perm-delete-sub">
-              This cannot be cancelled once started.{file && <> The attachment <strong>{file.name}</strong> is stored but not yet included in the email.</>}
+              This cannot be cancelled once started.{file && <> The attachment <strong>{file.name}</strong> is sent with every email.</>}
             </div>
             <div className="perm-delete-actions">
               <button className="btn btn-neu" onClick={() => setConfirmOpen(false)} disabled={send.isPending}>Cancel</button>
@@ -525,12 +559,12 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
                     <div className="cm-stu-name"><span className="cm-stu-reg">{s.regNo}</span>{s.name}</div>
                     <div className="cm-stu-meta">{s.email}</div>
                   </div>
-                  <button className="cm-icon-btn cm-icon-btn-sm" title="Remove" onClick={() => setSelected(prev => { const next = new Map(prev); next.delete(guid); return next })}><i className="lni lni-close"></i></button>
+                  <button className="cm-icon-btn cm-icon-btn-sm" title="Remove" onClick={() => removeStudent(guid)}><i className="lni lni-close"></i></button>
                 </div>
               ))}
             </div>
             <div className="modal-footer">
-              <button className="btn btn-neu" disabled={recipientCount === 0} onClick={() => setSelected(new Map())}>Clear all</button>
+              <button className="btn btn-neu" disabled={recipientCount === 0} onClick={clearSelection}>Clear all</button>
               <button className="btn btn-primary" onClick={() => setDrawerOpen(false)}>Done</button>
             </div>
           </div>

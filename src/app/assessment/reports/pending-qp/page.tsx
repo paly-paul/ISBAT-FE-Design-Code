@@ -1,6 +1,6 @@
 'use client'
 import { useMemo, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Pagination } from '@/components/Pagination'
@@ -44,6 +44,8 @@ export default function PendingQpReportPage() {
   })
   const [page, setPage] = useState(1)
   const [runId, setRunId] = useState(0)
+  // The run Reset cleared: its rows aren't shown again while the next one loads.
+  const [clearedRun, setClearedRun] = useState(-1)
 
   function handleProcess() {
     if (!category) return
@@ -62,17 +64,21 @@ export default function PendingQpReportPage() {
     setRunId(r => r + 1)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setCategory('')
     setCampusGuid('')
     setTerm('0')
+    setSaved(null)
+    setPage(1)
+    setClearedRun(runId)
   }
 
   const preview = useQuery({
     queryKey: ['assessment', 'pending-qp-report', runId, saved, page],
     queryFn: () => getPendingQpReportPreview(saved as PendingQpReportFilters, page, PENDING_QP_PAGE_SIZE),
     enabled: saved !== null,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => (Number(prevQuery?.queryKey[2] ?? -1) > clearedRun ? prev : undefined),
     gcTime: 0,
   })
 

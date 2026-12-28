@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Toast } from '@/components/Toast'
@@ -8,14 +8,21 @@ import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useTimetableIntakes, useTimetableByBatch, useTimetableDownload, useTimeSlots } from '@/hooks/academic/useTimetable'
 import { getBatchDropdown } from '@/lib/api/academic/batch'
+import type { TimetableEntry } from '@/lib/api/academic/timetable'
 import {
-  TERM_OPTIONS, useTeachingDays, intakeOptionLabel, entryUnits, isOverCapacity, allowedDayCodes,
+  BOTH_TERMS, TERM_OPTIONS_WITH_BOTH, useTeachingDays, intakeOptionLabel, entryUnits, isOverCapacity, allowedDayCodes,
   shiftBadge, shiftHint, TimetableMatrix, TtCard,
 } from '@/components/timetable/ttShared'
 
 // Batch View (timetable-page.md §3) — one batch's week, from
 // GET /timetables/by-batch. Columns are the time slots of the batch time(s)
-// its entries use. Any intake can be viewed.
+// its entries use. Any intake can be viewed. With Both terms the entries are
+// split by term into one grid each: the same day and slot can be filled in
+// both terms, and that isn't a clash.
+function shiftsOf(entries: TimetableEntry[]) {
+  return Array.from(new Map(entries.map(e => [e.batchTimeGuid, e.batchTimeName])).entries())
+}
+
 export default function BatchViewPage() {
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
@@ -50,11 +57,32 @@ export default function BatchViewPage() {
   const tt = useTimetableByBatch(shown?.batchGuid ?? null, shown?.intakeGuid ?? null, shown?.term ?? 1)
   const data = tt.data
 
-  const shifts = useMemo(() => Array.from(new Map((data?.entries ?? []).map(e => [e.batchTimeGuid, e.batchTimeName])).entries()), [data])
-  const slots = allSlots.filter(s => shifts.some(([g]) => g === s.batchTimeGuid))
-  // Apply the shift's day rule only when the batch keeps to one shift.
-  const allowedDays = shifts.length === 1 ? allowedDayCodes(shifts[0][1]) : null
+  const entries = data?.entries ?? []
+  const shifts = shiftsOf(entries)
+  const bothTerms = shown?.term === BOTH_TERMS
+  // A term with no entries is left out.
+  const grids = bothTerms
+    ? [1, 2].map(t => ({ term: t, entries: entries.filter(e => e.term === t) })).filter(g => g.entries.length > 0)
+    : [{ term: shown?.term ?? 1, entries }]
   const intakeLabel = intakes.find(i => i.intakeGuid === shown?.intakeGuid)
+
+  function renderGrid(gridEntries: TimetableEntry[]) {
+    const gridShifts = shiftsOf(gridEntries)
+    return (
+      <TimetableMatrix
+        days={days}
+        slots={allSlots.filter(s => gridShifts.some(([g]) => g === s.batchTimeGuid))}
+        entries={gridEntries}
+        // Apply the shift's day rule only when the batch keeps to one shift.
+        allowedDays={gridShifts.length === 1 ? allowedDayCodes(gridShifts[0][1]) : null}
+        offLabel={d => `${d.dayName} — not applicable (${gridShifts[0]?.[1]} programme)`}
+        renderEntry={e => {
+          const u = entryUnits(e)
+          return <TtCard code={u.code} name={u.name} over={isOverCapacity(e)} metaLeft={e.lecturerName ?? '—'} metaRight={e.roomCode} />
+        }}
+      />
+    )
+  }
 
   return (
     <>
@@ -86,7 +114,7 @@ export default function BatchViewPage() {
         </div>
         <div className="fg" style={{ minWidth: 110 }}>
           <label className="lbl">Term</label>
-          <SearchSelect options={TERM_OPTIONS} value={term} onChange={setTerm} />
+          <SearchSelect options={TERM_OPTIONS_WITH_BOTH} value={term} onChange={setTerm} />
         </div>
         <div className="fg" style={{ minWidth: 240 }}>
           <label className="lbl">Batch <span className="req">*</span></label>
@@ -122,7 +150,7 @@ export default function BatchViewPage() {
           <>
             <div className="tt-matrix-card-hdr">
               <div>
-                <div className="card-title">{data.batchCode} — {intakeLabel ? intakeOptionLabel(intakeLabel) : 'Session'} · Term {shown.term}</div>
+                <div className="card-title">{data.batchCode} — {intakeLabel ? intakeOptionLabel(intakeLabel) : 'Session'} · {bothTerms ? 'Both terms' : `Term ${shown.term}`}</div>
                 <div className="text-g500" style={{ fontSize: 'var(--fs-sm)', marginTop: 2 }}>{data.studentCount} students enrolled</div>
               </div>
               <div className="flex gap-2 flex-wrap">
@@ -131,20 +159,17 @@ export default function BatchViewPage() {
               </div>
             </div>
             <div style={{ padding: 14 }}>
-              {data.entries.length === 0 ? (
-                <div className="tt-cal-placeholder" style={{ minHeight: 200 }}><i className="lni lni-calendar" aria-hidden="true"></i>No classes scheduled for {data.batchCode} this term.</div>
+              {entries.length === 0 ? (
+                <div className="tt-cal-placeholder" style={{ minHeight: 200 }}><i className="lni lni-calendar" aria-hidden="true"></i>No classes scheduled for {data.batchCode} {bothTerms ? 'in either term' : 'this term'}.</div>
               ) : (
-                <TimetableMatrix
-                  days={days}
-                  slots={slots}
-                  entries={data.entries}
-                  allowedDays={allowedDays}
-                  offLabel={d => `${d.dayName} — not applicable (${shifts[0]?.[1]} programme)`}
-                  renderEntry={e => {
-                    const u = entryUnits(e)
-                    return <TtCard code={u.code} name={u.name} over={isOverCapacity(e)} metaLeft={e.lecturerName ?? '—'} metaRight={e.roomCode} />
-                  }}
-                />
+                <div className="flex flex-col gap-5">
+                  {grids.map(g => (
+                    <section key={g.term} aria-label={`Term ${g.term}`}>
+                      {bothTerms && <h2 className="card-title" style={{ marginBottom: 8 }}>Term {g.term}</h2>}
+                      {renderGrid(g.entries)}
+                    </section>
+                  ))}
+                </div>
               )}
             </div>
           </>

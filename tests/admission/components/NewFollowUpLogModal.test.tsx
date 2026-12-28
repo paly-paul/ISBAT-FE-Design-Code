@@ -1,7 +1,7 @@
 // Enquiry Followup Master / Enquiry Followup: part 2 — Log Follow-up form
 // (docs/admission-unit-tests/1-enquiry).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { fakeMutation, fieldOf, pickOptionFor, renderUi } from '../../helpers/ui'
 import { AuthError } from '@/lib/api/client'
 
@@ -20,6 +20,12 @@ vi.mock('@/hooks/admission/useInterestLevels', () => ({
   useInterestLevelsDropdown: () => ({ data: [{ interestLevelGuid: 'il1', interestLevelName: 'High' }] }),
 }))
 
+const enquiryCalls: [string, boolean][] = []
+const enquiries: { data: unknown; isLoading: boolean; isError: boolean } = { data: undefined, isLoading: false, isError: false }
+vi.mock('@/hooks/admission/useEnquiries', () => ({
+  useEnquiryDropdown: (search: string, enabled: boolean) => { enquiryCalls.push([search, enabled]); return enabled ? enquiries : { data: undefined, isLoading: false, isError: false } },
+}))
+
 import { NewFollowUpLogModal } from '@/components/modals/admission/NewFollowUpLogModal'
 
 const ENQ = '351de06e-11db-4a01-9634-11d647348b7d'
@@ -31,6 +37,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
   profile.data = { employeeGuid: 'adv-1' }
   profile.isLoading = false
+  enquiryCalls.length = 0
+  Object.assign(enquiries, { data: [{ enquiryGuid: ENQ, enquiryCode: 'EQ20261/7', studentName: 'Atim Connie' }], isLoading: false, isError: false })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -181,5 +189,65 @@ describe('Log Follow-up form (NewFollowUpLogModal)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(create.mutate).not.toHaveBeenCalled()
+  })
+})
+
+describe('Log Follow-up form: finding the enquiry (Add Follow-up)', () => {
+  type User = ReturnType<typeof open>['user']
+  const drop = () => within(document.querySelector('.ss-drop') as HTMLElement)
+  const asked = () => enquiryCalls.filter(([, enabled]) => enabled).map(([search]) => search)
+  async function search(user: User, term: string) {
+    await user.click(within(fieldOf('Enquiry')).getAllByRole('button')[0])
+    await user.type(drop().getByPlaceholderText('Search…'), term)
+  }
+
+  it('waits for 3 characters', async () => {
+    const { user } = open(null)
+    await search(user, 'EQ')
+    expect(drop().getByText('Type at least 3 characters to search')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 450))
+    expect(asked()).toEqual([])
+  })
+
+  it('searches once typing pauses, not on every letter', async () => {
+    const { user } = open(null)
+    await search(user, 'Atim')
+    expect(drop().getByText(/Loading results/)).toBeInTheDocument()
+    expect(await drop().findByTitle('EQ20261/7 — Atim Connie')).toBeInTheDocument()
+    expect([...new Set(asked())]).toEqual(['Atim'])
+  })
+
+  it('saves the follow-up against the enquiry picked', async () => {
+    const { user, create } = open(null)
+    await search(user, 'Atim')
+    await user.click(await drop().findByTitle('EQ20261/7 — Atim Connie'))
+    expect(fieldOf('Enquiry')).toHaveTextContent('EQ20261/7 — Atim Connie')
+    await fillRequired(user)
+    await user.click(screen.getByRole('button', { name: /Save Follow-up/ }))
+    expect(create.mutate.mock.calls[0][0]).toMatchObject({ enquiryGuid: ENQ })
+    expect(screen.getByText('Follow-up Logged!')).toBeInTheDocument()
+  })
+
+  it('says so when nothing matches, or when the search fails', async () => {
+    enquiries.data = []
+    const { user } = open(null)
+    await search(user, 'zzz')
+    expect(await drop().findByText('No matches')).toBeInTheDocument()
+    Object.assign(enquiries, { data: undefined, isError: true })
+    await user.type(drop().getByPlaceholderText('Search…'), 'z')
+    expect(await drop().findByText('Could not load enquiries')).toBeInTheDocument()
+  })
+
+  it('lists only the first 100 matches', async () => {
+    enquiries.data = Array.from({ length: 130 }, (_, i) => ({ enquiryGuid: `g${i}`, enquiryCode: `EQ20261/${i}`, studentName: 'Atim' }))
+    const { user } = open(null)
+    await search(user, 'EQ2')
+    await waitFor(() => expect(drop().getAllByTitle(/^EQ20261/)).toHaveLength(100))
+  })
+
+  it('doesn’t search when opened from a row', async () => {
+    open()
+    await new Promise(r => setTimeout(r, 450))
+    expect(asked()).toEqual([])
   })
 })

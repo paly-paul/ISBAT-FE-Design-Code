@@ -102,9 +102,12 @@ export default function EnquiryReportPage() {
     setFiltersOpen(false)
   }
 
+  // Back to how the page opened: default filters and no report.
   function handleReset() {
     setForm({ ...EMPTY_FORM, intakeGuids: currentIntakeGuid ? [currentIntakeGuid] : [] })
     setErrors({})
+    setSaved(null)
+    setSavedForm(null)
   }
 
   // ── Preview: page 1 with summary, then infinite scroll ──────────────────

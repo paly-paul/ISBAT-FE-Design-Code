@@ -11,6 +11,11 @@ export const TERM_OPTIONS = [
   { value: '2', label: 'Term 2' },
 ]
 
+// Batch View and Time Slot Audit only: their endpoints also take term=3 for
+// both terms. The other timetable screens keep Term 1 and 2.
+export const BOTH_TERMS = 3
+export const TERM_OPTIONS_WITH_BOTH = [...TERM_OPTIONS, { value: String(BOTH_TERMS), label: 'Both' }]
+
 const DAY_ORDER = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
 // Teaching weekdays, Monday to Saturday. There is no Sunday weekday on the

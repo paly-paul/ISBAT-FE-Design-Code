@@ -216,4 +216,11 @@ describe('All Applicants page', () => {
       programName: 'BBA', intakeCode: '20261', createdDate: '2026-11-02T10:00:00', actionLabel: 'Registered',
     })
   })
+
+  it('shows the programme as "code — name", or "—" when there is neither', () => {
+    Object.assign(list, { data: { items: [{ ...registered, programCode: 'BBA22' }, { ...filling, programName: null }], totalCount: 2 } })
+    renderUi(<ApplicantsPage />)
+    expect(screen.getByRole('cell', { name: 'BBA22 — BBA' })).toBeInTheDocument()
+    expect(document.querySelectorAll('tbody tr')[1]).not.toHaveTextContent('BBA')
+  })
 })

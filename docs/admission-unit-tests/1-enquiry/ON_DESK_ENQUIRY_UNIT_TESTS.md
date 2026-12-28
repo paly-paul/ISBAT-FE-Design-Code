@@ -98,7 +98,7 @@ types, picks or clicks?*
 | Open the page | The enquiry form is shown, with the current admission intake filled in |
 | Fill everything correctly, verify the email and Save | The enquiry is sent once and "Enquiry Saved!" is shown |
 | Saving is in progress | The Save button can't be clicked again |
-| Click Clear | Every field and message is reset, including the verified email |
+| Click Clear with details entered | "Discard changes?" pop-up. "Keep editing" loses nothing; "Discard & clear" resets every field and message, including the verified email |
 | Campus, programme, gender and country lists | Each is filled from the server |
 
 ## 4. Data loading (Custom hooks: `hooks/admission/useEnquiries.ts`)

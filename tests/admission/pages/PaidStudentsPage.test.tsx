@@ -245,4 +245,10 @@ describe('Paid Students page', () => {
     await user.click(screen.getByText('Programme · Campus'))
     expect(programListOn.at(-1)).toBe(true)
   })
+
+  it('shows the programme as "code — name", ignoring stray spaces', () => {
+    Object.assign(paid, { data: { items: [{ ...row, programCode: ' BBA22 ', programName: ' BBA ' }], totalCount: 1 } })
+    renderUi(<PaidStudentsPage />)
+    expect(screen.getByText('BBA22 — BBA')).toBeInTheDocument()
+  })
 })

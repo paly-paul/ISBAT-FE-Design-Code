@@ -47,7 +47,7 @@ checked through the page in part 3.*
 | Campus, Batches or Sponsor picked | The note changes to "Campus, Batches and Sponsor use the student’s current record…" |
 | Show cancelled | Ticked to begin with |
 | Over a limit | "Select at most 50 receipt books", "20 fee ledgers", "20 other ledgers", "20 semesters" or "50 batches", each with "(now {n})"; nothing sent |
-| Reset | Clears every filter, the student and its search; Show cancelled ticked again |
+| Reset | Clears every filter, the student and its search, and the loaded report; Show cancelled ticked again |
 
 ### Process
 

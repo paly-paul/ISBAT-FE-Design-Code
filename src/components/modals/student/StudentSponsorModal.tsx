@@ -24,7 +24,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
   // An error from useSponsorDetails is a real 401
   // ("not authorized to view sponsor details for students in this campus",
   // seen live 2026-08-25), not "no assignment" (that resolves to null).
-  const { data: sponsorDetail, isLoading, error } = useSponsorDetails(studentGuid, isOpen)
+  const { data: sponsorDetail, isLoading, error, refetch, isFetching } = useSponsorDetails(studentGuid, isOpen)
   const { data: categories = [], isLoading: isCategoriesLoading } = useSponsorCategoriesDropdown(isOpen)
   const categoryOptions = categories.map(c => ({ value: c.sponsorCategoryGuid, label: c.category }))
   const assignSponsorCategory = useAssignSponsorCategory()
@@ -75,11 +75,12 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
     )
   }
 
-  // Only a real access denial blocks the form. Any other failure (500,
-  // validation, etc.) is ignored silently and falls back to "Unassigned" —
-  // the POST is a separate endpoint and may still succeed.
+  // An access denial hides the form for good. Any other failure hides it
+  // until Retry works: showing "Unassigned" would invite overwriting a
+  // sponsor the page simply couldn't load.
   const errorCode = error instanceof AuthError ? error.code : null
   const restricted = errorCode === 'unauthorized' || errorCode === 'forbidden'
+  const loadFailed = !!error && !restricted
   const errorMessage = error instanceof Error ? error.message : null
   // Assigned = the response names a category (it may come back with nulls).
   const assigned = !!sponsorDetail?.sponsorCategoryGuid
@@ -108,6 +109,14 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
             <div className="text-g400 text-center" style={{ padding: 16, fontSize: 12.5 }}>Loading sponsor details…</div>
           ) : restricted ? (
             <div className="info-box"><i className="lni lni-lock-alt" style={{ color: 'var(--b700)', fontSize: 15, flexShrink: 0 }}></i><div style={{ fontSize: 12.5 }}>{errorMessage || 'You are not authorized to view or change sponsor details for students in this campus.'}</div></div>
+          ) : loadFailed ? (
+            <div className="text-center" style={{ padding: 16, fontSize: 12.5 }} role="alert">
+              <div style={{ color: 'var(--red)', fontWeight: 600, marginBottom: 4 }}><i className="lni lni-warning"></i> Couldn&apos;t load this student&apos;s sponsor</div>
+              <div className="text-g500" style={{ marginBottom: 12 }}>{errorMessage || 'Something went wrong. Please try again.'}</div>
+              <button className="btn btn-neu btn-sm" onClick={() => refetch()} disabled={isFetching}>
+                <i className={`lni ${isFetching ? 'lni-spinner-arrow spin' : 'lni-reload'}`}></i> Retry
+              </button>
+            </div>
           ) : (
             <>
               <div className="fg"><label className="lbl">Current Sponsor</label><input className="ctrl" readOnly value={sponsorDetail?.sponsorCategory || 'Unassigned'} /></div>
@@ -126,7 +135,7 @@ export function StudentSponsorModal({ isOpen, onClose, studentGuid, studentName 
         </div>
         <div className="modal-footer">
           <button className="btn btn-neu" onClick={guard.requestClose}>Close</button>
-          {!isLoading && !restricted && (
+          {!isLoading && !restricted && !loadFailed && (
             <button className="btn btn-primary" onClick={handleSave} disabled={assignSponsorCategory.isPending || unchanged}>
               <i className="lni lni-checkmark"></i> {assignSponsorCategory.isPending ? 'Saving…' : assigned ? 'Update Sponsor' : 'Assign Sponsor'}
             </button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -10,6 +10,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 import { useServiceCategoryDropdown } from '@/hooks/student/useServiceCategories'
 import {
   useServiceTicket,
@@ -63,7 +64,7 @@ function fmtDateTime(iso: string | null | undefined) {
 }
 
 function errCode(err: unknown) { return (err as { code?: string } | null)?.code }
-function errMsg(err: unknown, fallback: string) { return (err as { message?: string } | null)?.message || fallback }
+function errMsg(err: unknown, fallback: string) { return readableError(err) ?? fallback }
 
 export default function ServiceTicketsPage() {
   const [result, setResult] = useState<ActionResult | null>(null)
@@ -74,8 +75,10 @@ export default function ServiceTicketsPage() {
   const [categoryGuid, setCategoryGuid] = useState('')
   const [page, setPage] = useState(1)
 
-  const { data: statuses = [], isLoading: statusesLoading } = useTicketStatuses()
-  const { data: categories = [], isLoading: categoriesLoading } = useServiceCategoryDropdown()
+  const { data: statuses = [], isLoading: statusesLoading, isError: statusesFailed, error: statusesErr } = useTicketStatuses()
+  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesFailed, error: categoriesErr } = useServiceCategoryDropdown()
+  const statusesError = optionsLoadError('statuses', !!statusesFailed, statusesErr)
+  const categoriesError = optionsLoadError('categories', !!categoriesFailed, categoriesErr)
 
   const statusOptions = [{ value: '', label: 'All statuses' }, ...statuses.map(s => ({ value: String(s.value), label: statusLabel(s.name) }))]
   const categoryOptions = [{ value: '', label: 'All categories' }, ...categories.map(c => ({ value: c.serviceCategoryGuid, label: c.categoryName ?? '—' }))]
@@ -120,10 +123,12 @@ export default function ServiceTicketsPage() {
             <div className="fg mb-0">
               <label className="lbl">Status</label>
               <SearchSelect options={statusOptions} value={status} onChange={changeStatus} disabled={statusesLoading} />
+              <FieldError msg={statusesError} />
             </div>
             <div className="fg mb-0">
               <label className="lbl">Category</label>
               <SearchSelect options={categoryOptions} value={categoryGuid} onChange={changeCategory} disabled={categoriesLoading} />
+              <FieldError msg={categoriesError} />
             </div>
             <button className="btn btn-neu" onClick={clearFilters} disabled={!hasFilters}>
               <i className="lni lni-close"></i> Clear
@@ -206,6 +211,8 @@ export default function ServiceTicketsPage() {
           ticketGuid={openGuid}
           statuses={statuses}
           categoryOptions={categoryOptions.slice(1)}
+          statusesError={statusesError}
+          categoriesError={categoriesError}
           onClose={() => setOpenGuid(null)}
           onSaved={code => {
             setOpenGuid(null)
@@ -230,12 +237,15 @@ interface TriagePanelProps {
   ticketGuid: string
   statuses: TicketStatusOption[]
   categoryOptions: { value: string; label: string }[]
+  // Why a dropdown's list didn't load, or null.
+  statusesError: string | null
+  categoriesError: string | null
   onClose: () => void
   onSaved: (ticketCode: string) => void
   onStale: (message: string) => void
 }
 
-function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, onStale }: TriagePanelProps) {
+function TriagePanel({ ticketGuid, statuses, categoryOptions, statusesError, categoriesError, onClose, onSaved, onStale }: TriagePanelProps) {
   // Field checks show under their field; save failures that keep the panel
   // open show in a failure popup above it.
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -249,12 +259,17 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
   const [status, setStatus] = useState('')
   const [responseText, setResponseText] = useState('')
 
-  // Pre-fill once the detail arrives.
+  // Pre-fill when the detail arrives. It loads again after a refused save, so
+  // later arrivals only update the fields the user hasn't changed.
+  const prefilled = useRef<{ category: string; status: string; response: string } | null>(null)
   useEffect(() => {
     if (!ticket) return
-    setCategoryGuid(ticket.serviceCategoryGuid)
-    setStatus(String(ticket.status))
-    setResponseText(ticket.responseText ?? '')
+    const last = prefilled.current
+    const next = { category: ticket.serviceCategoryGuid ?? '', status: String(ticket.status ?? ''), response: ticket.responseText ?? '' }
+    prefilled.current = next
+    setCategoryGuid(v => (!last || v === last.category ? next.category : v))
+    setStatus(v => (!last || v === last.status ? next.status : v))
+    setResponseText(v => (!last || v === last.response ? next.response : v))
   }, [ticket])
 
   // 404 on open: the ticket is gone — stale queue.
@@ -263,28 +278,44 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailQuery.isError, detailQuery.error])
 
-  const selectedStatus = statuses.find(s => String(s.value) === status)
-  const statusOptions = statuses.map(s => ({ value: String(s.value), label: statusLabel(s.name) }))
+  // The ticket's own status and category are always offered, even when the
+  // list didn't load or no longer has them; otherwise the dropdown would show
+  // its first option instead.
+  const ticketStatus = ticket && ticket.status != null && ticket.statusName ? { value: ticket.status, name: ticket.statusName } : null
+  const allStatuses = ticketStatus && !statuses.some(s => s.value === ticketStatus.value) ? [ticketStatus, ...statuses] : statuses
+  const selectedStatus = allStatuses.find(s => String(s.value) === status)
+  const statusOptions = allStatuses.map(s => ({ value: String(s.value), label: statusLabel(s.name) }))
+  const ticketCategory = ticket?.serviceCategoryGuid ?? ''
+  const allCategoryOptions = ticket && !categoryOptions.some(c => c.value === ticketCategory)
+    ? [{ value: ticketCategory, label: ticket.categoryName ?? '—' }, ...categoryOptions]
+    : categoryOptions
   const dirty = !!ticket && (
-    categoryGuid !== ticket.serviceCategoryGuid ||
-    status !== String(ticket.status) ||
+    categoryGuid !== ticketCategory ||
+    status !== String(ticket.status ?? '') ||
     responseText !== (ticket.responseText ?? '')
   )
   // Ask before ✕ / Cancel / the browser Back button / the app's links throw
   // away a changed category, status or response.
   const guard = useUnsavedChangesGuard({ changed: dirty, saved: updateMut.isSuccess, onDiscard: () => onClose() })
 
+  // A failed reload after a refused save must not take the form (and what was
+  // typed in it) off the screen.
+  const [saveTried, setSaveTried] = useState(false)
+  const keepForm = !!ticket && (dirty || saveTried)
+
   // Reopening clears closedDate server-side, so hide it as soon as the
   // status moves away from Closed in the panel (doc, Notes).
   const showClosedDate = !!ticket?.closedDate && selectedStatus?.name === 'Closed'
 
   function handleSave() {
-    if (!ticket || !dirty || !selectedStatus) return
+    if (!ticket || !dirty) return
     const e: Record<string, string> = {}
+    if (!selectedStatus) e.status = 'Select a status.'
     if (!categoryGuid) e.category = 'Select a category.'
     if (responseText.length > MAX_RESPONSE) e.response = `The response can be at most ${MAX_RESPONSE} characters.`
     setErrors(e)
-    if (Object.keys(e).length) return
+    if (Object.keys(e).length || !selectedStatus) return
+    setSaveTried(true)
     updateMut.mutate(
       { ticketGuid, payload: { serviceCategoryGuid: categoryGuid, status: selectedStatus.name, responseText } },
       {
@@ -326,7 +357,7 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
             <div className="flex items-center justify-center text-g400" style={{ minHeight: 180 }}>
               <i className="lni lni-spinner-solid animate-spin text-xl mr-2"></i> Loading ticket…
             </div>
-          ) : detailQuery.isError ? (
+          ) : detailQuery.isError && !keepForm ? (
             <div className="empty">
               <div className="empty-icon"><i className="lni lni-warning"></i></div>
               <div className="empty-sub">{errMsg(detailQuery.error, 'Could not load the ticket.')}</div>
@@ -365,12 +396,13 @@ function TriagePanel({ ticketGuid, statuses, categoryOptions, onClose, onSaved, 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="lbl">Category <span className="text-red-500">*</span></label>
-                  <SearchSelect options={categoryOptions} value={categoryGuid} onChange={v => { setCategoryGuid(v); setErrors(p => ({ ...p, category: '' })) }} className="w-full mt-1" disabled={saving} />
-                  <FieldError msg={errors.category} />
+                  <SearchSelect options={allCategoryOptions} value={categoryGuid} onChange={v => { setCategoryGuid(v); setErrors(p => ({ ...p, category: '' })) }} className="w-full mt-1" disabled={saving} />
+                  <FieldError msg={errors.category || categoriesError} />
                 </div>
                 <div>
                   <label className="lbl">Status <span className="text-red-500">*</span></label>
-                  <SearchSelect options={statusOptions} value={status} onChange={setStatus} className="w-full mt-1" disabled={saving} />
+                  <SearchSelect options={statusOptions} value={status} onChange={v => { setStatus(v); setErrors(p => ({ ...p, status: '' })) }} className="w-full mt-1" disabled={saving} />
+                  <FieldError msg={errors.status || statusesError} />
                 </div>
 
                 <div className="md:col-span-2">
