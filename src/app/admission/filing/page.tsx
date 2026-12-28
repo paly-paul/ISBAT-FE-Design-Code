@@ -333,17 +333,11 @@ function DocRow({ label, file, savedName, emptyText = 'Missing', onView, onAdd, 
   )
 }
 
-const PIPELINE = [
-  { label: 'Payment', done: true }, { label: 'Filing', active: true },
-  { label: 'Vetting', done: false }, { label: 'Registration', done: false }, { label: 'Onboarding', done: false },
-]
-
 export default function FilingPage() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  // Hand-offs to the neighbouring stages, offered only when the user's menu
-  // lets them open those pages (docs/CROSS_PAGE_ACTION_PERMISSIONS.md).
-  const canOpenPayment = !!useMenuPagePermissions('/admission/payment')?.get
+  // Hand-off to the next stage, offered only when the user's menu lets
+  // them open that page (docs/CROSS_PAGE_ACTION_PERMISSIONS.md).
   const canOpenVetting = !!useMenuPagePermissions('/admission/vetting')?.get
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('personal')
@@ -424,7 +418,7 @@ export default function FilingPage() {
 
   // Once an application is picked, ask before leaving until it's actually
   // been submitted for vetting ("Discard changes?"): the browser Back button
-  // and the "Stage 1" button below. After a submit nothing asks, so the
+  // and the sidebar/header links. After a submit nothing asks, so the
   // Submitted popup's links go straight on.
   const hasUnsavedWork = !!selectedApplication && !submitted
   const guard = useUnsavedChangesGuard({ changed: hasUnsavedWork })
@@ -1248,7 +1242,7 @@ export default function FilingPage() {
   const isPhotoReady = hasPhoto || (!!photoFile && !photoError)
   const qualifiedCount = qualRows.filter(r => r.savedId != null).length
   const canSubmit = generalSaved && intApplication != null && qualifiedCount > 0 && isPhotoReady
-  // Drives the progress strip under the pipeline — same three checkpoints as
+  // Drives the progress strip under the header — same three checkpoints as
   // the Documents tab's own "Application Status" checklist, so the two
   // never disagree about what "done" means. Was four checkpoints including
   // a declaration/consent checkbox, removed 2026-09-15 per request.
@@ -1425,17 +1419,7 @@ export default function FilingPage() {
         </div>
         <div className="flex items-center gap-[10px] flex-wrap">
           <PageHelpButton />
-          {canOpenPayment && <button className="btn" onClick={() => guard.confirmThen(() => router.push('/admission/payment'))}><i className="lni lni-arrow-left" /> Stage 1</button>}
         </div>
-      </div>
-
-      <div className="pipeline">
-        {PIPELINE.map((s, i) => (
-          <div key={i} className={`pip-step${s.done ? ' done' : ''}${(s as any).active ? ' active' : ''}`}>
-            <div className="pip-circle">{s.done ? <i className="lni lni-checkmark" /> : i + 1}</div>
-            <span className="text-sm font-semibold text-g700">{s.label}</span>
-          </div>
-        ))}
       </div>
 
       {selectedApplication && (

@@ -46,14 +46,6 @@ import type { NewPaymentHandoff } from '@/lib/api/admission/applicationFiling'
 import { flattenUniquePages } from '@/lib/pagination'
 import { FIELD_ERROR_CLASS, scrollToFirstError } from '@/lib/scrollToFirstError'
 
-const PIPELINE = [
-  { label: 'App. Payment',  desc: 'Current step', status: 'active' },
-  { label: 'App. Filing',   desc: 'Next step',    status: '' },
-  { label: 'Vetting',       desc: '',              status: '' },
-  { label: 'Reg. Payment',  desc: '',              status: '' },
-  { label: 'Registration',  desc: '',              status: '' },
-]
-
 // Application Source and Receipt Type/No. dropdowns removed per
 // Application_Payment_Change_Requests_Final_Updated.md #3/#6 — Application
 // Source had no counterpart on POST /api/v1/admissions/application-payments
@@ -244,7 +236,11 @@ function PaymentPageContent() {
   function resetForm(extra: Partial<FormData> = {}) {
     const today = getTodayYmd()
     setPayDateDefault(today)
-    setForm({ ...initialForm, paymentDate: today, ...extra })
+    // Country goes back to its default here, even if it was cleared with its
+    // ✕: the effect that fills it in only runs when Country changes, and an
+    // already empty Country wouldn't.
+    countryClearedRef.current = false
+    setForm({ ...initialForm, paymentDate: today, countryGuid: defaultCountryGuid, phoneCode: defaultPhoneCode, ...extra })
   }
   // Coming back to a form left open past midnight: if its Payment Date was
   // never touched, move it on to the new today.
@@ -290,30 +286,6 @@ function PaymentPageContent() {
   // Receipt Upload drag-and-drop highlight — same treatment as Filing's own
   // file zones.
   const [payProofDragActive, setPayProofDragActive] = useState(false)
-
-  const pipelineRef = useRef<HTMLDivElement>(null)
-  const [canPipLeft, setCanPipLeft]   = useState(false)
-  const [canPipRight, setCanPipRight] = useState(false)
-
-  function checkPipelineScroll() {
-    const el = pipelineRef.current
-    if (!el) return
-    setCanPipLeft(el.scrollLeft > 4)
-    setCanPipRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-  }
-
-  useEffect(() => {
-    checkPipelineScroll()
-    const el = pipelineRef.current
-    const ro = new ResizeObserver(checkPipelineScroll)
-    if (el) ro.observe(el)
-    window.addEventListener('resize', checkPipelineScroll)
-    return () => { ro.disconnect(); window.removeEventListener('resize', checkPipelineScroll) }
-  }, [])
-
-  function scrollPipeline(dir: 'left' | 'right') {
-    pipelineRef.current?.scrollBy({ left: dir === 'right' ? 200 : -200, behavior: 'smooth' })
-  }
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
@@ -997,7 +969,7 @@ function PaymentPageContent() {
   return (
     <div id="page-payment" className="flex flex-col gap-0">
 
-      {/* ── Sticky top: exchange bar + header + pipeline ── */}
+      {/* ── Sticky top: exchange bar + header ── */}
       <div className="pmt-sticky-top">
 
         {/* Exchange rate bar */}
@@ -1075,34 +1047,6 @@ function PaymentPageContent() {
             )}
             */}
           </div>
-        </div>
-
-        {/* Pipeline */}
-        <div className="pip-scroll-host">
-          {canPipLeft && (
-            <button className="tbl-arrow tbl-arrow-l" onClick={() => scrollPipeline('left')} aria-label="Scroll left">
-              <i className="lni lni-chevron-left" />
-            </button>
-          )}
-          <div className="pipeline" ref={pipelineRef} onScroll={checkPipelineScroll}>
-            {PIPELINE.map((step, i) => (
-              <React.Fragment key={step.label}>
-                <div className={`pip-step${step.status ? ` ${step.status}` : ''}`}>
-                  <div className="pip-circle">{i + 1}</div>
-                  <div className="flex flex-col gap-0.5">
-                    <span className="pip-label">{step.label}</span>
-                    {step.desc && <span className="pip-desc">{step.desc}</span>}
-                  </div>
-                </div>
-                {i < PIPELINE.length - 1 && <div className="pip-line" />}
-              </React.Fragment>
-            ))}
-          </div>
-          {canPipRight && (
-            <button className="tbl-arrow tbl-arrow-r" onClick={() => scrollPipeline('right')} aria-label="Scroll right">
-              <i className="lni lni-chevron-right" />
-            </button>
-          )}
         </div>
       </div>
 
