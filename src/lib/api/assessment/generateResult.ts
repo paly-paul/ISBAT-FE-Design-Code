@@ -789,7 +789,17 @@ export function generateResultsScope(body: GenerateResultsScopeBody): Promise<Ge
   if (body.programGuid) payload.programGuid = body.programGuid
   if (body.semesterGuid) payload.semesterGuid = body.semesterGuid
   if (body.batchGuid) payload.batchGuid = body.batchGuid
-  return apiPost<GenerateBatchResponse>('/api/v1/assessment/generate-results', payload)
+  return apiPost<GenerateBatchResponse | null>('/api/v1/assessment/generate-results', payload).then(res => ({
+    intakeGuid: res?.intakeGuid ?? body.intakeGuid,
+    studentCount: res?.studentCount ?? 0,
+    unitCount: res?.unitCount ?? 0,
+    rowsGenerated: res?.rowsGenerated ?? 0,
+    batchesChanged: res?.batchesChanged ?? 0,
+    batchesSkipped: res?.batchesSkipped ?? 0,
+    skipped: res?.skipped ?? [],
+    warnings: res?.warnings ?? [],
+    message: res?.message ?? null,
+  }))
 }
 
 // PUT /api/v1/assessment/generate-results/publish
@@ -827,7 +837,12 @@ export function publishResultsScope(params: ScopeQueryParams): Promise<BatchActi
     return delay({ batchesChanged: changed, batchesSkipped: skipped, rowsAffected, skipped: skippedItems }, 300)
   }
   const qs = buildScopeQs(params)
-  return apiPut<BatchActionResponse>(`/api/v1/assessment/generate-results/publish?${qs}`, {})
+  return apiPut<BatchActionResponse | null>(`/api/v1/assessment/generate-results/publish?${qs}`, {}).then(res => ({
+    batchesChanged: res?.batchesChanged ?? 0,
+    batchesSkipped: res?.batchesSkipped ?? 0,
+    rowsAffected: res?.rowsAffected ?? 0,
+    skipped: res?.skipped ?? [],
+  }))
 }
 
 // PUT /api/v1/assessment/generate-results/withdraw
@@ -865,7 +880,12 @@ export function withdrawResultsScope(params: ScopeQueryParams): Promise<BatchAct
     return delay({ batchesChanged: changed, batchesSkipped: skipped, rowsAffected, skipped: skippedItems }, 300)
   }
   const qs = buildScopeQs(params)
-  return apiPut<BatchActionResponse>(`/api/v1/assessment/generate-results/withdraw?${qs}`, {})
+  return apiPut<BatchActionResponse | null>(`/api/v1/assessment/generate-results/withdraw?${qs}`, {}).then(res => ({
+    batchesChanged: res?.batchesChanged ?? 0,
+    batchesSkipped: res?.batchesSkipped ?? 0,
+    rowsAffected: res?.rowsAffected ?? 0,
+    skipped: res?.skipped ?? [],
+  }))
 }
 
 // DELETE /api/v1/assessment/generate-results
@@ -903,5 +923,10 @@ export function deleteResultsScope(params: ScopeQueryParams): Promise<BatchActio
     return delay({ batchesChanged: changed, batchesSkipped: skipped, rowsAffected, skipped: skippedItems }, 300)
   }
   const qs = buildScopeQs(params)
-  return apiDelete<BatchActionResponse>(`/api/v1/assessment/generate-results?${qs}`)
+  return apiDelete<BatchActionResponse | null>(`/api/v1/assessment/generate-results?${qs}`).then(res => ({
+    batchesChanged: res?.batchesChanged ?? 0,
+    batchesSkipped: res?.batchesSkipped ?? 0,
+    rowsAffected: res?.rowsAffected ?? 0,
+    skipped: res?.skipped ?? [],
+  }))
 }

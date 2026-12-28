@@ -112,6 +112,182 @@ function Icon({ name, size = 15 }: { name: keyof typeof PATHS; size?: number }) 
   )
 }
 
+function formatWarningText(w: GenerateWarning): string {
+  if (!w) return ''
+  if (typeof w === 'string') return w
+  const unitPart = [w.unitCode, w.unitName].filter(Boolean).join(' ')
+  return `${unitPart ? `${unitPart}: ` : ''}${w.message ?? ''}${w.rowCount != null ? ` (${w.rowCount} rows)` : ''}`
+}
+
+function ActionOutcomeModal({ outcome, onClose }: { outcome: ActionOutcome; onClose: () => void }) {
+  const skippedItems = useMemo(() => outcome.skipped ?? [], [outcome.skipped])
+  const warningItems = useMemo(() => outcome.warnings ?? [], [outcome.warnings])
+  const hasSkipped = skippedItems.length > 0
+  const hasWarnings = warningItems.length > 0
+  const hasDetails = hasSkipped || hasWarnings
+  const hasGeneratedRows = outcome.action === 'gen' && (outcome.rowsGenerated ?? 0) > 0
+
+  const [tab, setTab] = useState<'skipped' | 'warnings'>(() => (hasSkipped ? 'skipped' : 'warnings'))
+  const [query, setQuery] = useState('')
+  const activeTab: 'skipped' | 'warnings' =
+    tab === 'skipped' && !hasSkipped && hasWarnings ? 'warnings' :
+      tab === 'warnings' && !hasWarnings && hasSkipped ? 'skipped' : tab
+
+  const q = query.trim().toLowerCase()
+
+  const filteredSkipped = useMemo(() => {
+    if (!q) return skippedItems
+    return skippedItems.filter(s => {
+      const label = [s.programCode, s.semesterName, s.batchCode].filter(Boolean).join(' ').toLowerCase()
+      return label.includes(q) || (s.reason ?? '').toLowerCase().includes(q)
+    })
+  }, [skippedItems, q])
+
+  const formattedWarnings = useMemo(
+    () => warningItems.map(formatWarningText).filter(Boolean),
+    [warningItems],
+  )
+
+  const filteredWarnings = useMemo(() => {
+    if (!q) return formattedWarnings
+    return formattedWarnings.filter(t => t.toLowerCase().includes(q))
+  }, [formattedWarnings, q])
+
+  const showSearch = skippedItems.length > 5 || warningItems.length > 5
+  const totalInTab = activeTab === 'skipped' ? skippedItems.length : formattedWarnings.length
+  const shownInTab = activeTab === 'skipped' ? filteredSkipped.length : filteredWarnings.length
+
+  return (
+    <div className="gr-modal">
+      <div className="gr-dlg gr-dlg-outcome" role="dialog" aria-modal="true" aria-labelledby="gr-om-t" onClick={e => e.stopPropagation()}>
+        <div className="gr-outcome-hdr">
+          <div className={`gr-outcome-ico ${hasGeneratedRows ? 'ok' : 'warn'}`} aria-hidden="true">
+            <Icon name={hasGeneratedRows ? 'ok' : 'gen'} size={18} />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h3 id="gr-om-t">Action Results</h3>
+            {outcome.action === 'gen' && (
+              <p role="status" aria-live="polite" style={{ margin: '2px 0 0', fontSize: 13.5, fontWeight: 500, color: 'var(--gr-ink2)' }}>
+                {outcome.rowsGenerated === 0
+                  ? outcome.message || 'No results were generated.'
+                  : `${outcome.rowsGenerated?.toLocaleString()} result rows generated.`}
+              </p>
+            )}
+            <div className="gr-outcome-stats">
+              <span className={`gr-outcome-stat ${outcome.changed > 0 ? 'ok' : ''}`}>
+                {plural(outcome.changed, 'batch', 'batches')} changed
+              </span>
+              <span className={`gr-outcome-stat ${outcome.skippedCount > 0 ? 'skip' : ''}`}>
+                {plural(outcome.skippedCount, 'batch', 'batches')} skipped
+              </span>
+              {warningItems.length > 0 && (
+                <span className="gr-outcome-stat warn">
+                  {plural(warningItems.length, 'warning')}
+                </span>
+              )}
+            </div>
+          </div>
+          <button type="button" className="gr-outcome-close" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        {hasDetails && (
+          <>
+            <div className="gr-outcome-toolbar">
+              <div className="gr-tabs" role="tablist" aria-label="Action outcome details">
+                {hasSkipped && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'skipped'}
+                    className="gr-btn gr-tab"
+                    onClick={() => setTab('skipped')}
+                  >
+                    Skipped Batches ({skippedItems.length.toLocaleString()})
+                  </button>
+                )}
+                {hasWarnings && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'warnings'}
+                    className="gr-btn gr-tab"
+                    onClick={() => setTab('warnings')}
+                  >
+                    Warnings ({warningItems.length.toLocaleString()})
+                  </button>
+                )}
+              </div>
+
+              {showSearch && (
+                <div className="gr-outcome-search">
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder={activeTab === 'skipped' ? 'Filter batches or reason…' : 'Filter warnings…'}
+                    aria-label={activeTab === 'skipped' ? 'Filter skipped batches' : 'Filter warnings'}
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery('')} aria-label="Clear filter">
+                      ×
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div key={activeTab} className="gr-outcome-scroll" role="tabpanel">
+              {shownInTab === 0 ? (
+                <div className="gr-outcome-empty">
+                  No matching items for “{query.trim()}”.
+                </div>
+              ) : activeTab === 'skipped' ? (
+                <ul className="gr-outcome-cards">
+                  {filteredSkipped.map((s, idx) => {
+                    const batchLabel = [s.programCode, s.semesterName, s.batchCode].filter(Boolean).join(' · ') || 'Batch'
+                    const reasonText = s.reason?.trim() || '—'
+                    return (
+                      <li key={s.batchGuid ? `${s.batchGuid}-${idx}` : idx} className="gr-outcome-card">
+                        <div className="gr-outcome-batch">{batchLabel}</div>
+                        <div className="gr-outcome-reason" title={reasonText}>
+                          {reasonText}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <ul className="gr-outcome-cards">
+                  {filteredWarnings.map((text, idx) => (
+                    <li key={idx} className="gr-outcome-warn-card" title={text}>
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="gr-outcome-foot">
+          <span className="gr-outcome-foot-info">
+            {hasDetails
+              ? q
+                ? `Showing ${shownInTab.toLocaleString()} of ${totalInTab.toLocaleString()}`
+                : `${totalInTab.toLocaleString()} ${activeTab === 'skipped' ? (totalInTab === 1 ? 'skipped batch' : 'skipped batches') : (totalInTab === 1 ? 'warning' : 'warnings')}`
+              : ''}
+          </span>
+          <button type="button" className="gr-btn gr-primary" onClick={onClose} autoFocus>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Page Component ──────────────────────────────────────────────────────────
 
 export default function GenerateResultPage() {
@@ -492,11 +668,11 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        if (res.rowsGenerated === 0 || res.batchesSkipped > 0 || res.warnings.length > 0) {
+        if (res.rowsGenerated === 0 || res.batchesSkipped > 0 || res.skipped.length > 0 || res.warnings.length > 0) {
           setActionOutcomeModal({
             action: 'gen',
             changed: res.batchesChanged,
-            skippedCount: res.batchesSkipped,
+            skippedCount: res.batchesSkipped || res.skipped.length,
             skipped: res.skipped,
             warnings: res.warnings,
             rowsGenerated: res.rowsGenerated,
@@ -518,11 +694,11 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        if (res.batchesSkipped > 0) {
+        if (res.batchesSkipped > 0 || res.skipped.length > 0) {
           setActionOutcomeModal({
             action: 'pub',
             changed: res.batchesChanged,
-            skippedCount: res.batchesSkipped,
+            skippedCount: res.batchesSkipped || res.skipped.length,
             skipped: res.skipped,
           })
         } else {
@@ -539,11 +715,11 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        if (res.batchesSkipped > 0) {
+        if (res.batchesSkipped > 0 || res.skipped.length > 0) {
           setActionOutcomeModal({
             action: 'wd',
             changed: res.batchesChanged,
-            skippedCount: res.batchesSkipped,
+            skippedCount: res.batchesSkipped || res.skipped.length,
             skipped: res.skipped,
           })
         } else {
@@ -560,11 +736,11 @@ export default function GenerateResultPage() {
           batchGuid: confirmScope.batchGuid,
         })
         closeConfirm()
-        if (res.batchesSkipped > 0) {
+        if (res.batchesSkipped > 0 || res.skipped.length > 0) {
           setActionOutcomeModal({
             action: 'del',
             changed: res.batchesChanged,
-            skippedCount: res.batchesSkipped,
+            skippedCount: res.batchesSkipped || res.skipped.length,
             skipped: res.skipped,
           })
         } else {
@@ -575,6 +751,7 @@ export default function GenerateResultPage() {
         }
       }
     } catch (err: unknown) {
+      closeConfirm()
       const msg = (err as { message?: string })?.message || 'Action failed. Please try again.'
       setFailurePopup({ title: 'Action Failed', subtitle: msg })
     } finally {
@@ -582,13 +759,17 @@ export default function GenerateResultPage() {
     }
   }
 
-  // Escape to close confirm dialog
+  // Escape to close confirm or outcome dialogs
   useEffect(() => {
-    if (!confirmScope) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeConfirm() }
+    if (!confirmScope && !actionOutcomeModal) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (actionOutcomeModal) setActionOutcomeModal(null)
+      else if (confirmScope && !isSubmitting) closeConfirm()
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [confirmScope])
+  }, [confirmScope, actionOutcomeModal, isSubmitting])
 
   // ── Render Pieces ──
 
@@ -629,8 +810,14 @@ export default function GenerateResultPage() {
       if (!canGenerate) return null
       return (
         <div className="gr-acts">
-          <button type="button" className="gr-btn gr-sm gr-primary" onClick={() => ask('gen', scopeKind, payload)} aria-label={`Generate result ${lab}`}>
-            <Icon name="gen" />Generate result
+          <button
+            type="button"
+            className="gr-btn gr-sm gr-primary gr-icon-btn"
+            onClick={() => ask('gen', scopeKind, payload)}
+            aria-label={`Generate result ${lab}`}
+            title="Generate result"
+          >
+            <Icon name="gen" />
           </button>
         </div>
       )
@@ -639,13 +826,25 @@ export default function GenerateResultPage() {
       return (
         <div className="gr-acts">
           {canDelete && (
-            <button type="button" className="gr-btn gr-sm gr-del" onClick={() => ask('del', scopeKind, payload)} aria-label={`Delete result ${lab}`}>
-              <Icon name="del" />Delete result
+            <button
+              type="button"
+              className="gr-btn gr-sm gr-del gr-icon-btn"
+              onClick={() => ask('del', scopeKind, payload)}
+              aria-label={`Delete result ${lab}`}
+              title="Delete result"
+            >
+              <Icon name="del" />
             </button>
           )}
           {canPublish && (
-            <button type="button" className="gr-btn gr-sm gr-primary" onClick={() => ask('pub', scopeKind, payload)} aria-label={`Publish ${lab}`}>
-              <Icon name="pub" />Publish
+            <button
+              type="button"
+              className="gr-btn gr-sm gr-primary gr-icon-btn"
+              onClick={() => ask('pub', scopeKind, payload)}
+              aria-label={`Publish ${lab}`}
+              title="Publish"
+            >
+              <Icon name="pub" />
             </button>
           )}
         </div>
@@ -655,8 +854,14 @@ export default function GenerateResultPage() {
       if (!canWithdraw) return null
       return (
         <div className="gr-acts">
-          <button type="button" className="gr-btn gr-sm" onClick={() => ask('wd', scopeKind, payload)} aria-label={`Withdraw ${lab}`}>
-            <Icon name="wd" />Withdraw
+          <button
+            type="button"
+            className="gr-btn gr-sm gr-icon-btn"
+            onClick={() => ask('wd', scopeKind, payload)}
+            aria-label={`Withdraw ${lab}`}
+            title="Withdraw"
+          >
+            <Icon name="wd" />
           </button>
         </div>
       )
@@ -733,6 +938,7 @@ export default function GenerateResultPage() {
           const sKey = `s:${p.programGuid}|${s.semesterGuid}`
           const sOpen = open.has(sKey)
           const totalSemesterBatches = s.batches.notGenerated + s.batches.generated + s.batches.published
+          const hideSingleBatchDup = sOpen && totalSemesterBatches <= 1 && s.batchItems.length === 1
 
           return (
             <Fragment key={sKey}>
@@ -748,11 +954,11 @@ export default function GenerateResultPage() {
                     </div>
                   </div>
                 </td>
-                <td className="gr-stu gr-num">{s.studentCount}</td>
-                <td style={{ minWidth: 200 }}>{renderStatusCell(s.status, s.batches, totalSemesterBatches)}</td>
+                <td className="gr-stu gr-num">{hideSingleBatchDup ? null : s.studentCount}</td>
+                <td style={{ minWidth: 200 }}>{hideSingleBatchDup ? null : renderStatusCell(s.status, s.batches, totalSemesterBatches)}</td>
                 {!readOnly && (
                   <td className="text-right">
-                    {!(sOpen && totalSemesterBatches <= 1) &&
+                    {!sOpen &&
                       renderRowActions(s.status, 'semester', `${p.programCode} ${s.semesterName}`, { program: p, semester: s })}
                   </td>
                 )}
@@ -765,7 +971,7 @@ export default function GenerateResultPage() {
                     <div className="gr-name ml-4 pl-4 border-l-2 border-indigo-200">
                       <div className="gr-tt ml-4 pl-4 border-l-2 border-slate-300">
                         <div className="gr-t1">{b.batchCode}</div>
-                        <div className="gr-t2">
+                        <div className="gr-t2 gr-row-batch-sub">
                           {STATUS_LABELS[b.status]} · {plural(b.studentCount, 'student')}
                         </div>
                       </div>
@@ -839,12 +1045,25 @@ export default function GenerateResultPage() {
 
     confirmDialog = (
       <div className="gr-modal">
-        <div className="gr-dlg" role="dialog" aria-modal="true" aria-labelledby="gr-mt">
-          <div className={`gr-ico${danger ? ' gr-d' : ''}`}>
-            <Icon name={T.icon} size={20} />
+        <div className="gr-dlg" role="dialog" aria-modal="true" aria-labelledby="gr-mt" onClick={e => e.stopPropagation()}>
+          <div className="gr-confirm-hdr">
+            <div className={`gr-ico${danger ? ' gr-d' : ''}`} aria-hidden="true">
+              <Icon name={T.icon} size={18} />
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <h3 id="gr-mt">{T.title}</h3>
+              <p>{T.body}</p>
+            </div>
+            <button
+              type="button"
+              className="gr-outcome-close"
+              onClick={closeConfirm}
+              disabled={isSubmitting}
+              aria-label="Close"
+            >
+              ×
+            </button>
           </div>
-          <h3 id="gr-mt">{T.title}</h3>
-          <p>{T.body}</p>
 
           <div className="gr-box">
             <div className="gr-bh">
@@ -918,16 +1137,6 @@ export default function GenerateResultPage() {
           </div>
           <PageHelpButton />
         </div>
-      </div>
-
-      <div className="gr-note" role="note" style={{ margin: '0 0 16px' }}>
-        <p style={{ margin: 0 }}>
-          <strong>Publishing:</strong> Units whose university exam is not held or has no marks are not published.
-        </p>
-        <p style={{ margin: '6px 0 0' }}>
-          <strong>Generation:</strong> Generate after all university exams of the batch are held and marked.
-          If a unit becomes ready later, running Generate again will not add it; delete and regenerate the batch to include it.
-        </p>
       </div>
 
       {isInitialLoading ? (
@@ -1184,77 +1393,10 @@ export default function GenerateResultPage() {
 
       {/* Action Outcome (Skipped Batches / Warnings) Modal */}
       {actionOutcomeModal && (
-        <div className="gr-modal">
-          <div className="gr-dlg" role="dialog" aria-modal="true" aria-labelledby="gr-om-t" style={{ maxWidth: '540px' }}>
-            <h3 id="gr-om-t">Action Results</h3>
-            {actionOutcomeModal.action === 'gen' && (
-              <p role="status" aria-live="polite">
-                {actionOutcomeModal.rowsGenerated === 0
-                  ? actionOutcomeModal.message || 'No results were generated.'
-                  : `${actionOutcomeModal.rowsGenerated?.toLocaleString()} result rows generated.`}
-              </p>
-            )}
-            <p>
-              {plural(actionOutcomeModal.changed, 'batch', 'batches')} changed,{' '}
-              {plural(actionOutcomeModal.skippedCount, 'batch', 'batches')} skipped.
-            </p>
-
-            {actionOutcomeModal.skipped.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, color: '#344054' }}>
-                  Skipped Batches:
-                </div>
-                <div className="gr-box" style={{ maxHeight: 200, overflow: 'auto' }}>
-                  <ul>
-                    {actionOutcomeModal.skipped.map((s, idx) => (
-                      <li key={idx} style={{ padding: '8px 12px', borderBottom: '1px solid var(--gr-line)' }}>
-                        <div style={{ fontWeight: 500, color: '#101828' }}>
-                          {s.programCode ? `${s.programCode} · ` : ''}{s.semesterName ? `${s.semesterName} · ` : ''}{s.batchCode}
-                        </div>
-                        <div style={{ fontSize: 12, color: '#d92d20', marginTop: 2 }}>
-                          {s.reason}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {actionOutcomeModal.warnings && actionOutcomeModal.warnings.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, color: '#b54708' }}>
-                  Warnings:
-                </div>
-                <div className="gr-box" style={{ maxHeight: 160, overflow: 'auto' }}>
-                  <ul>
-                    {actionOutcomeModal.warnings.map((w, idx) => {
-                      const text = typeof w === 'string'
-                        ? w
-                        : `${w.unitCode ? w.unitCode + ': ' : ''}${w.message}${w.rowCount ? ` (${w.rowCount} rows)` : ''}`
-                      return (
-                        <li key={idx} style={{ padding: '6px 12px', fontSize: 12, color: '#b54708' }}>
-                          {text}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            <div className="gr-dfoot">
-              <button
-                type="button"
-                className="gr-btn gr-primary"
-                onClick={() => setActionOutcomeModal(null)}
-                autoFocus
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
+        <ActionOutcomeModal
+          outcome={actionOutcomeModal}
+          onClose={() => setActionOutcomeModal(null)}
+        />
       )}
 
       {successPopup && (
@@ -1268,7 +1410,7 @@ export default function GenerateResultPage() {
         <FailurePopupModal
           title={failurePopup.title}
           subtitle={failurePopup.subtitle}
-          zIndex={900}
+          zIndex={1100}
           onClose={() => setFailurePopup(null)}
         />
       )}
