@@ -11,6 +11,45 @@ import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 const MAX_CONSOLIDATED_RANGE_DAYS = 90
 
+const DELETE_VERBS = new Set([
+  'delete', 'deleted', 'remove', 'removed', 'cancel', 'cancelled', 'canceled',
+  'reject', 'rejected', 'revoke', 'revoked', 'terminate', 'terminated',
+  'deactivate', 'deactivated', 'withdraw', 'withdrawn', 'void', 'voided',
+  'archive', 'archived',
+])
+const CREATE_VERBS = new Set([
+  'create', 'created', 'add', 'added', 'insert', 'inserted', 'register', 'registered',
+  'issue', 'issued', 'approve', 'approved', 'activate', 'activated', 'restore', 'restored',
+  'rejoin', 'rejoined', 'submit', 'submitted', 'upload', 'uploaded', 'import', 'imported',
+  'generate', 'generated', 'publish', 'published', 'admit', 'admitted', 'grant', 'granted',
+  'assign', 'assigned', 'record', 'recorded',
+])
+const UPDATE_VERBS = new Set([
+  'update', 'updated', 'edit', 'edited', 'modify', 'modified', 'change', 'changed',
+  'patch', 'patched', 'reschedule', 'rescheduled', 'transfer', 'transferred',
+  'toggle', 'toggled', 'reset', 'verify', 'verified', 'lock', 'locked',
+  'unlock', 'unlocked', 'set', 'rectify', 'rectified', 'moderate', 'moderated',
+])
+
+type AuditActionVariant = 'create' | 'update' | 'delete' | 'default'
+
+function getAuditActionVariant(action: string | null | undefined): AuditActionVariant {
+  if (!action) return 'default'
+  const tokens = action
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+
+  for (const token of tokens) {
+    if (DELETE_VERBS.has(token)) return 'delete'
+    if (CREATE_VERBS.has(token)) return 'create'
+    if (UPDATE_VERBS.has(token)) return 'update'
+  }
+  return 'default'
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 // Backend audit timestamps are UTC without a trailing `Z` (get-audit-log.md);
@@ -187,7 +226,27 @@ export default function ActivityLogPage() {
           font-weight: 700;
           letter-spacing: 0.6px;
           white-space: nowrap;
-          background: #e0f2fe; color: #0369a1;
+          border: 1px solid transparent;
+        }
+        .al-action--create {
+          background: var(--green-bg);
+          color: #065f46;
+          border-color: var(--green-bd);
+        }
+        .al-action--update {
+          background: var(--amber-bg);
+          color: #92400e;
+          border-color: var(--amber-bd);
+        }
+        .al-action--delete {
+          background: var(--red-bg);
+          color: #991b1b;
+          border-color: var(--red-bd);
+        }
+        .al-action--default {
+          background: #e0f2fe;
+          color: #0369a1;
+          border-color: #bae6fd;
         }
       `}</style>
 
@@ -377,7 +436,11 @@ export default function ActivityLogPage() {
                     </td>
                     <td className="whitespace-nowrap text-g700">{row.entityType}</td>
                     <td>
-                      <span className="al-action">{row.action}</span>
+                      {row.action ? (
+                        <span className={`al-action al-action--${getAuditActionVariant(row.action)}`}>
+                          {row.action}
+                        </span>
+                      ) : '—'}
                     </td>
                     <td className="text-g700 text-xs">
                       {row.summary}
