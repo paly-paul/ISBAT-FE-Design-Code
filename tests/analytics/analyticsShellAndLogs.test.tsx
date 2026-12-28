@@ -156,14 +156,15 @@ describe('Analytics Shell & Activity Log Phase 1 Fixes', () => {
 
     const { user } = renderUi(<ActivityLogPage />)
 
-    // Select Employee + >90 day range: validation warning disables Apply Filters before hitting backend
+    // Select Employee + >90 day range: validation warning prevents Apply Filters from hitting backend
     await pickOptionFor(user, 'Employee (User)', 'Jane Auditor')
     const dateInputs = screen.getAllByPlaceholderText('dd/mm/yyyy')
     await user.type(dateInputs[0], '01/01/2026')
     await user.type(dateInputs[1], '01/05/2026')
 
     expect(screen.getByText('Employee audit log searches cannot exceed 90 days.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Apply Filters' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }))
+    expect(shellState.lastAuditFilters).toBeNull()
 
     // Now shrink to valid <=90 day range and apply
     await user.clear(dateInputs[1])
@@ -213,5 +214,83 @@ describe('Analytics Shell & Activity Log Phase 1 Fixes', () => {
 
     await user.click(screen.getByRole('button', { name: 'Apply Filters' }))
     expect(screen.getByText(expectedFormatted)).toBeInTheDocument()
+  })
+
+  it('styles Action column chips semantically by Create, Update, Delete, and default actions', async () => {
+    shellState.auditResult.data = {
+      pages: [
+        {
+          items: [
+            {
+              module: 'Finance',
+              userName: 'Administrator',
+              action: 'DeleteDiscount',
+              entityType: 'Discount',
+              summary: 'Discount deleted successfully.',
+              changes: null,
+              ipAddress: '10.0.0.5',
+              timestamp: '2026-12-28T10:32:00',
+              cursor: 'c-del',
+            },
+            {
+              module: 'Finance',
+              userName: 'Administrator',
+              action: 'CreateDiscount',
+              entityType: 'Discount',
+              summary: 'Discount created successfully.',
+              changes: null,
+              ipAddress: '10.0.0.5',
+              timestamp: '2026-12-28T10:29:00',
+              cursor: 'c-add',
+            },
+            {
+              module: 'Finance',
+              userName: 'Administrator',
+              action: 'UpdateDiscount',
+              entityType: 'Discount',
+              summary: 'Discount updated successfully.',
+              changes: null,
+              ipAddress: '10.0.0.5',
+              timestamp: '2026-12-28T10:28:00',
+              cursor: 'c-upd',
+            },
+            {
+              module: 'Users & Roles',
+              userName: 'Administrator',
+              action: 'BulkRemoveUsers',
+              entityType: 'User',
+              summary: 'Removed users.',
+              changes: null,
+              ipAddress: '10.0.0.5',
+              timestamp: '2026-12-28T10:20:00',
+              cursor: 'c-bulk-del',
+            },
+            {
+              module: 'Identity',
+              userName: 'Administrator',
+              action: 'Login',
+              entityType: 'Session',
+              summary: 'Signed in.',
+              changes: null,
+              ipAddress: '10.0.0.5',
+              timestamp: '2026-12-28T10:10:00',
+              cursor: 'c-login',
+            },
+          ],
+          hasMore: false,
+          nextCursor: null,
+        },
+      ],
+    }
+
+    const { user } = renderUi(<ActivityLogPage />)
+    await pickOptionFor(user, 'Module Entity', 'Finance — Payment')
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }))
+
+    expect(screen.getByText('DeleteDiscount')).toHaveClass('al-action', 'al-action--delete')
+    expect(screen.getByText('CreateDiscount')).toHaveClass('al-action', 'al-action--create')
+    expect(screen.getByText('UpdateDiscount')).toHaveClass('al-action', 'al-action--update')
+    expect(screen.getByText('BulkRemoveUsers')).toHaveClass('al-action', 'al-action--delete')
+    expect(screen.getByText('Login')).toHaveClass('al-action', 'al-action--default')
   })
 })
