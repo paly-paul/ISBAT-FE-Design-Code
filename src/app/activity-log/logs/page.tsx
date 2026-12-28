@@ -92,6 +92,7 @@ export default function ActivityLogPage() {
   const [resetKey,          setResetKey]          = useState(0)
 
   // ── Active filter state (passed to React Query) ──────────────
+  const [showValidation, setShowValidation] = useState(false)
   const [activeFilters, setActiveFilters] = useState<{
     userGuid?: string
     from?: string
@@ -122,7 +123,11 @@ export default function ActivityLogPage() {
   )
 
   function applyFilters() {
-    if (!isValid) return
+    if (!isValid) {
+      setShowValidation(true)
+      return
+    }
+    setShowValidation(false)
 
     let auditPath = ''
     let entityType = ''
@@ -143,6 +148,7 @@ export default function ActivityLogPage() {
   }
 
   function clearFilters() {
+    setShowValidation(false)
     setSelectedEntityVal('')
     setSelectedUserGuid('')
     setFromDate('')
@@ -265,8 +271,8 @@ export default function ActivityLogPage() {
           </div>
         )}
 
-        {hasUser && !hasBothDates && (
-          <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5">
+        {showValidation && hasUser && !hasBothDates && (
+          <div className="mt-3 text-xs text-red-600 flex items-center gap-1.5" role="alert">
             <i className="lni lni-warning" />
             Please select both From Date and To Date when filtering by an Employee.
           </div>
@@ -297,7 +303,7 @@ export default function ActivityLogPage() {
           <button
             className="btn btn-primary"
             onClick={applyFilters}
-            disabled={!isValid || isInitialLoad}
+            disabled={isInitialLoad || (!hasEntity && !hasUser)}
           >
             <i className={`lni ${isInitialLoad ? 'lni-reload lni-spin' : 'lni-search-alt'}`} />
             {isInitialLoad ? 'Searching…' : 'Apply Filters'}

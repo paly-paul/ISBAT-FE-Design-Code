@@ -357,6 +357,6 @@ export function deleteBatch(guid: string): Promise<boolean> {
 export function getStudentCountsByBatch(batchGuids: string[]): Promise<Record<string, number>> {
   if (batchGuids.length === 0) return Promise.resolve({})
   if (MOCK_AUTH) return Promise.resolve({})
-  return apiPost<Record<string, number> | null>('/api/v1/students/counts-by-batch', batchGuids)
+  return apiPost<Record<string, number> | null>('/api/v1/students/counts-by-batch', { batchGuids })
     .then(data => data ?? {})
 }
