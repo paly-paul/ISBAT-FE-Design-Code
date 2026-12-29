@@ -416,6 +416,7 @@ describe('E2E Report Audit Regressions & Coverage', () => {
         batchGuid: 'b-1',
         batchCode: 'BBAF26',
         activeStudents: 40,
+        passedOut: 0,
         yetToRegister: 5,
         dropOut: 1,
         programmeTransfer: 0,

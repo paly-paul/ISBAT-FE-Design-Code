@@ -11,11 +11,12 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 const BASE = '/api/v1/admissions/reports/batchwise-intake-history'
 
 // One batch in one semester. The counts don't add up to a total: transfer,
-// lateral entry and credit exemption students are also in activeStudents.
+// lateral entry and credit exemption students are also in activeStudents or passedOut.
 export interface BatchwiseIntakeHistoryRow {
   batchGuid: string
   batchCode: string | null
   activeStudents: number
+  passedOut: number
   yetToRegister: number
   dropOut: number
   programmeTransfer: number
@@ -46,6 +47,7 @@ const MOCK_ROWS: BatchwiseIntakeHistoryRow[] = ['BBAS24DA', 'BSCCSS24DA', 'BSCIT
     batchGuid: `mock-bih-${b}`,
     batchCode,
     activeStudents: 38 - b * 6 - i * 2,
+    passedOut: i * 4,
     yetToRegister: i,
     dropOut: i === 0 ? 0 : i + b,
     programmeTransfer: b === 1 && i === 1 ? 1 : 0,
