@@ -9,13 +9,14 @@ import { ViewRepTagModal } from '@/components/modals/academic/ViewRepTagModal'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useRepetitionTagsPaged, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
+import { readableError } from '@/lib/loadError'
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -86,8 +87,16 @@ export default function Page() {
   // Only actually queried once the term clears MIN_SEARCH_CHARS, same gate
   // TableSearch's own dropdown uses, so a 1-character keystroke doesn't fire
   // a request.
-  const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching, isPlaceholderData } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids)
+  // It waits for the typing to stop (as on Course Units), then goes to page 1.
+  const [activeSearch, setActiveSearch] = useState('')
+  useEffect(() => {
+    const next = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+    const apply = () => { setActiveSearch(next); setPage(1) }
+    if (!next) { apply(); return }
+    const t = setTimeout(apply, 400)
+    return () => clearTimeout(t)
+  }, [searchTrimmed])
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids)
   const rows = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -98,7 +107,7 @@ export default function Page() {
   }, [data, isPlaceholderData, page, totalPages])
   // A filter change keeps the old rows as placeholder data until the new
   // page arrives — show the loading row instead of the stale result.
-  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && (activeSearch !== searchTrimmed || isFetching)) || (isFetching && isPlaceholderData)
 
   // Filter options from GET /program-levels/dropdown, loaded once the filter opens.
   const { data: levels = [], isLoading: levelsLoading } = useProgramLevelsDropdown(levelFilterOpen || levelGuids.length > 0)
@@ -147,7 +156,7 @@ export default function Page() {
               className="w-56"
               placeholder="Search by code or description…"
               value={search}
-              onChange={v => { setSearch(v); setPage(1) }}
+              onChange={setSearch}
               results={searchMatches.map(r => ({ id: r.courseUnitRepetitionGuid, primary: r.tagCode, secondary: r.tagName }))}
               loading={searchPending}
               minChars={MIN_SEARCH_CHARS}
@@ -177,6 +186,8 @@ export default function Page() {
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
+                  : isError && !data
+                  ? <TableErrorState colSpan={999} title="Couldn't load repetition tags" error={readableError(error) ? error : undefined} onRetry={() => { void refetch() }} />
                   : filteredRows.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!search || levelGuids.length > 0} onClearFilters={() => { setSearch(''); applyLevels([]) }} />
                     : null}

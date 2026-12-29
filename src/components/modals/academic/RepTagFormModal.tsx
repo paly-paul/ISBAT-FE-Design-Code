@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
@@ -11,6 +11,8 @@ import { AuthError } from '@/lib/api/client'
 import { flattenUniquePages } from '@/lib/pagination'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 
 // post-/put-course-unit-repetition.md (CreateCourseUnitRepetitionCommandValidator):
 // tagCode required ≤ 50 (uppercased server-side, unique → duplicate_tag_code),
@@ -44,7 +46,9 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
   const [saved, setSaved]     = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [errors, setErrors]   = useState<Record<string, string>>({})
-
+  // Goes up each time the form closes, so a save that finishes after that
+  // doesn't put its result into the next form opened.
+  const sessionRef = useRef(0)
 
   // Fill the form when the tag loads on edit; blank on fresh create. Runs
   // only when the modal opens or the tag arrives — NOT when the level list
@@ -91,6 +95,7 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
   }
 
   function handleClose() {
+    sessionRef.current += 1
     setSaved(false); setFailure(null)
     setTagCode(''); setTagName(''); setProgramLevelGuid(''); setErrors({})
     onClose()
@@ -131,8 +136,13 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
     if (!validate()) return
     // Trimmed — the API stores what it's sent (tagCode is only uppercased).
     const input: RepetitionTagInput = { tagCode: tagCode.trim(), tagName: tagName.trim(), programLevelGuid }
-    const onSuccess = () => setSaved(true)
+    const session = sessionRef.current
+    const onSuccess = () => { if (session === sessionRef.current) setSaved(true) }
     const onError = (error: Error) => {
+      if (session !== sessionRef.current) {
+        showToast(error.message || 'Failed to save the repetition tag. Please try again.', 'error')
+        return
+      }
       const code = error instanceof AuthError ? error.code : undefined
       const fieldErr = serverFieldError(code, error.message || '')
       if (fieldErr) {
@@ -243,6 +253,7 @@ export function RepTagFormModal({ isOpen, onClose, showToast, mode, courseUnitRe
               options={programLevelOptions}
             />
             {errors.programLevelGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.programLevelGuid}</p>}
+            <FieldError msg={optionsLoadError('programme levels', levelQuery.isError, levelQuery.error)} />
           </div>
           <div className="fg span2">
             <div className="lbl">Description <span className="req">*</span></div>

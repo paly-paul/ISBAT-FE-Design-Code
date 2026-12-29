@@ -40,6 +40,10 @@ tests/
                       outside the Finance menus (NCHE & Guild, Ledger Adjustments)
   academic/core/      Academic → Academic Core: one file per page, run with its real hooks and requests
                       against a fake server (helpers.tsx); academicCoreData covers the rest of parts 4-5
+  academic/course-unit-master/  Academic → Course Unit Master: one file per page, in the same way
+                      (uses academic/core/helpers.tsx); requests are at the end of each file
+  academic/programme-master/    Academic → Programme Master: one file per page, plus ProgrammeForm for the
+                      three-step Add / Edit form
 ```
 
 Part 1 (utility functions) has no folder of its own. Exported helpers, such as

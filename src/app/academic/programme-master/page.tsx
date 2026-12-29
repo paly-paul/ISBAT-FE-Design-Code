@@ -12,7 +12,8 @@ import { SpecializationModal } from '@/components/modals/academic/Specialization
 import { CurriculumModal } from '@/components/modals/academic/CurriculumModal'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { readableError } from '@/lib/loadError'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useCreateProgramMaster, useDeleteProgramMasterComplete, useProgramMastersPaged, useUpdateProgramMasterComplete } from '@/hooks/academic/useProgramMaster'
@@ -108,8 +109,16 @@ export default function Page() {
   // real server-side pagination (see the same note there), so stays a
   // full-list fetch rather than a batched-by-guid lookup.
   const searchTrimmed = search.trim()
-  const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching, isPlaceholderData } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, {
+  // It waits for the typing to stop, then goes to page 1.
+  const [activeSearch, setActiveSearch] = useState('')
+  useEffect(() => {
+    const next = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+    const apply = () => { setActiveSearch(next); setPage(1) }
+    if (!next) { apply(); return }
+    const t = setTimeout(apply, 400)
+    return () => clearTimeout(t)
+  }, [searchTrimmed])
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, {
     programLevelGuid: colFilters.level || undefined,
     programGroupGuid: colFilters.group || undefined,
     facultyGuid: colFilters.faculty || undefined,
@@ -119,6 +128,7 @@ export default function Page() {
   // keepPreviousData holds the old page on screen while the next one loads;
   // show the loader then instead of stale rows.
   const pagePending = isFetching && isPlaceholderData
+  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (activeSearch !== searchTrimmed || isFetching)
 
   const rows = programs.map(p => {
     const specializationNames = (p.streams ?? []).map(stream => stream.streamName).filter(Boolean)
@@ -213,9 +223,9 @@ export default function Page() {
                 className="w-56"
                 placeholder="Search by code or name…"
                 value={search}
-                onChange={v => { setSearch(v); setPage(1) }}
+                onChange={setSearch}
                 results={searchMatches.map(r => ({ id: r.programGuid, primary: r.progCode, secondary: r.progName }))}
-                loading={!!activeSearch && isFetching}
+                loading={searchPending}
                 minChars={MIN_SEARCH_CHARS}
                 onSelect={(r) => openViewModal(r.id)}
               />
@@ -233,6 +243,8 @@ export default function Page() {
               <tbody>
                 {(isLoading || pagePending)
                   ? <TableLoadingState colSpan={999} />
+                  : isError && !data
+                  ? <TableErrorState colSpan={999} title="Couldn't load programmes" error={readableError(error) ? error : undefined} onRetry={() => { void refetch() }} />
                   : rows.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!activeSearch || hasColFilters} onClearFilters={() => { setSearch(''); setColFilters(NO_COL_FILTERS); setPage(1) }} />
                     : null}

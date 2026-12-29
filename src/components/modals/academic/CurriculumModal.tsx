@@ -1,6 +1,8 @@
 'use client'
 import { ModalProps } from '../types'
 import { useProgramCourseUnits } from '@/hooks/academic/useProgramCourseUnits'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 
 // Backs Programme Master's Home Page "Curriculum" three-dot action (see
 // Program_Master_Change_Requests_Final.md) — replaces the old behaviour of
@@ -16,7 +18,7 @@ interface CurriculumModalProps extends ModalProps {
 }
 
 export function CurriculumModal({ isOpen, onClose, programGuid, programName }: CurriculumModalProps) {
-  const { data: rows = [], isLoading } = useProgramCourseUnits(programGuid, isOpen && !!programGuid)
+  const { data: rows = [], isLoading, isError, error } = useProgramCourseUnits(programGuid, isOpen && !!programGuid)
 
   if (!isOpen) return null
 
@@ -42,7 +44,9 @@ export function CurriculumModal({ isOpen, onClose, programGuid, programName }: C
             </div>
           )}
 
-          {!isLoading && semesters.length === 0 && (
+          <FieldError msg={optionsLoadError('the curriculum', isError, error)} />
+
+          {!isLoading && !isError && semesters.length === 0 && (
             <div className="text-g400 italic" style={{ fontSize: 12.5, padding: '18px 0' }}>
               No course units assigned to this programme yet.
             </div>

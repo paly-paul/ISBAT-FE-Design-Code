@@ -11,7 +11,8 @@ import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { readableError } from '@/lib/loadError'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useProgramApprovals, useUpdateProgramApproval } from '@/hooks/academic/useProgramApproval'
@@ -61,7 +62,7 @@ export default function Page() {
   const [page, setPage] = useState(1)
   // levelFilter is a programLevelGuid, filtered server-side (programLevelGuid
   // param, 2026-10-15) so it spans every page, not just the one on screen.
-  const { data: approvalsData, isLoading, isFetching, isPlaceholderData } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter, groupFilter)
+  const { data: approvalsData, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter, groupFilter)
   const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown()
   const levelDropdownOpts = programLevels.map(l => ({ value: l.guid, label: l.name }))
   // Group options (GET /program-groups/dropdown), loaded once the filter opens.
@@ -228,6 +229,8 @@ export default function Page() {
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
+                  : isError && !approvalsData
+                  ? <TableErrorState colSpan={999} title="Couldn't load pending programmes" error={readableError(error) ? error : undefined} onRetry={() => { void refetch() }} />
                   : filteredRows.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!search || !!levelFilter || !!groupFilter} onClearFilters={() => { setSearch(''); setLevelFilter(''); setGroupFilter('') }} />
                     : null}

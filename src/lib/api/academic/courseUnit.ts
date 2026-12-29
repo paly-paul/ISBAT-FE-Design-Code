@@ -28,7 +28,7 @@ export interface CourseUnit {
   courseUnitCode: string
   courseUnitName: string
   maxCredits: number
-  chapterCount: number
+  chapterCount: number | null
   courseUnitRepetitionGuid: string | null
   mid: number
   cw: number
@@ -227,7 +227,7 @@ export interface CourseUnitInput {
   courseUnitCode: string
   courseUnitName: string
   maxCredits: number
-  chapterCount: number
+  chapterCount: number | null
   courseUnitRepetitionGuid: string | null
   mid: number
   cw: number
@@ -279,7 +279,8 @@ export async function createCourseUnit(input: CourseUnitInput): Promise<CourseUn
   formData.append('courseUnitCode', input.courseUnitCode)
   formData.append('courseUnitName', input.courseUnitName)
   formData.append('maxCredits', String(input.maxCredits))
-  formData.append('chapterCount', String(input.chapterCount))
+  // int? in the API: left out when blank (a 0 is refused, it must be 1 to 100).
+  if (input.chapterCount != null) formData.append('chapterCount', String(input.chapterCount))
   if (input.courseUnitRepetitionGuid) formData.append('courseUnitRepetitionGuid', input.courseUnitRepetitionGuid)
   formData.append('mid', String(input.mid))
   formData.append('cw', String(input.cw))
@@ -368,7 +369,7 @@ export interface CourseUnitDetailFields {
   courseUnitCode: string
   courseUnitName: string
   maxCredits: number
-  chapterCount: number
+  chapterCount: number | null
   courseUnitRepetitionGuid: string | null
   courseUnitRepetitionName: string | null
   mid: number
@@ -464,7 +465,8 @@ export async function updateCourseUnit(guid: string, input: CourseUnitInput): Pr
   formData.append('courseUnitCode', input.courseUnitCode)
   formData.append('courseUnitName', input.courseUnitName)
   formData.append('maxCredits', String(input.maxCredits))
-  formData.append('chapterCount', String(input.chapterCount))
+  // int? in the API: left out when blank (a 0 is refused, it must be 1 to 100).
+  if (input.chapterCount != null) formData.append('chapterCount', String(input.chapterCount))
   if (input.courseUnitRepetitionGuid) formData.append('courseUnitRepetitionGuid', input.courseUnitRepetitionGuid)
   formData.append('mid', String(input.mid))
   formData.append('cw', String(input.cw))
