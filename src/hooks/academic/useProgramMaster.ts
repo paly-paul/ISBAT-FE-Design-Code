@@ -217,8 +217,11 @@ export function useCreateProgramMaster() {
 // single shot; this one creates only the bare programme record so Steps
 // 2/3 can follow with their own calls using the semesterGuids it returns.
 export function useCreateProgramMasterStep1() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: ProgramMasterCreateInput) => createProgramMasterStep1(input),
+    // A new programme waits on the Programme Approval page.
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: PROGRAM_APPROVALS_KEY }) },
   })
 }
 

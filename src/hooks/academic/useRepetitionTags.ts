@@ -33,8 +33,10 @@ export function useRepetitionTagDropdown(enabled = true) {
 }
 
 export function useCreateRepetitionTag() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: RepetitionTagInput) => createRepetitionTag(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: REPETITION_TAGS_KEY }),
   })
 }
 

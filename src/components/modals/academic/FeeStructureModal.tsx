@@ -5,6 +5,8 @@ import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 import { stripLeadingZeros } from '@/lib/errorMessages'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
@@ -101,9 +103,9 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false)
   const saveFeeStructureComplete   = useSaveProgramFeeStructureComplete()
   const updateFeeStructureComplete = useUpdateProgramFeeStructureComplete()
-  const { data: programDropdownItems = [], isLoading: isProgramLoading } = useProgramDropdown(undefined, isOpen)
+  const { data: programDropdownItems = [], isLoading: isProgramLoading, isError: programsFailed, error: programsError } = useProgramDropdown(undefined, isOpen)
   const copyQuery = useSearchProgramFeeStructuresInfinite(committedCopySearch, 20, isOpen && copyPickerOpen)
-  const { data: currencyDropdownItems = [] } = useCurrenciesDropdown(isOpen)
+  const { data: currencyDropdownItems = [], isError: currenciesFailed, error: currenciesError } = useCurrenciesDropdown(isOpen)
   // Real fetch-by-guid now — GET fee-lines/:feeHdGuid, same convention as
   // the rest of the app's real Edit modals. Header fields (feeCode,
   // calcType, lef/cef/ace, intakeGuid, etc.) come from editData itself (the
@@ -117,7 +119,7 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   // lines themselves (see programFeeStructure.ts's ProgramFeeStructureHeader
   // note). Only enabled once something's actually been picked.
   const [copySourceId, setCopySourceId] = useState('')
-  const { data: copySourceLines, isLoading: copyLinesLoading } = useProgramFeeLines(copySourceId || null, !!copySourceId)
+  const { data: copySourceLines, isLoading: copyLinesLoading, isError: copyLinesFailed, error: copyLinesError } = useProgramFeeLines(copySourceId || null, !!copySourceId)
   // Per Fee_Structure_Change_Requests.md #4 — Create no longer offers an
   // Intake dropdown at all, it's forced to whatever intake is currently
   // flagged current (the same "Current Academic Intake" hero-card filter
@@ -144,6 +146,12 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   const [saved, setSaved]           = useState(false)
   const [failure, setFailure]       = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Set once the form closes: a save that fails after that is reported on the page.
+  const closedRef = useRef(false)
+  useEffect(() => { if (isOpen) closedRef.current = false }, [isOpen])
+  // Structures already created by a save that then failed on a later one, so
+  // trying again doesn't send them a second time.
+  const createdRef = useRef<Map<number, { feeHdGuid: string; sent: string }>>(new Map())
   const [structures, setStructures] = useState<Structure[]>(() => makeDefaultStructures())
   const [activeIdx, setActiveIdx]   = useState(0)
   const [activeAcc, setActiveAcc]   = useState(0)
@@ -239,8 +247,8 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   // semesters) are dropped and the toast says so.
   const copySource = allFeeStructures.find(item => item.feeHdGuid === copySourceId)
   const isCrossProgrammeCopy = !!copySource && copySource.programGuid !== active.programme
-  const { data: semesters = [], isSuccess: semestersLoaded, isLoading: semestersLoading } = useSemestersForProgram(active.programme, !!active.programme)
-  const { data: sourceSemesters = [], isSuccess: sourceSemestersLoaded, isLoading: sourceSemestersLoading } = useSemestersForProgram(copySource?.programGuid ?? null, isCrossProgrammeCopy)
+  const { data: semesters = [], isSuccess: semestersLoaded, isLoading: semestersLoading, isError: semestersFailed, error: semestersError } = useSemestersForProgram(active.programme, !!active.programme)
+  const { data: sourceSemesters = [], isSuccess: sourceSemestersLoaded, isLoading: sourceSemestersLoading, isError: sourceSemestersFailed, error: sourceSemestersError } = useSemestersForProgram(copySource?.programGuid ?? null, isCrossProgrammeCopy)
   // True from picking a Copy Fee Code until its fees are filled in below.
   const isCopyLoading = !!copySourceId && (copyLinesLoading || (isCrossProgrammeCopy && sourceSemestersLoading))
 
@@ -390,12 +398,16 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   function structHasLedgerGaps(s: Structure) {
     return Object.values(s.semFees).some(items => items.some(item => !item.ledgerGuid))
   }
+  function structHasNegativeAmounts(s: Structure) {
+    return Object.values(s.semFees).some(items => items.some(item => +item.amount < 0))
+  }
   const activeComplete   = structureComplete(active)
   const anyCurrencyGaps  = structures.some(structHasCurrencyGaps)
   const anyLedgerGaps    = structures.some(structHasLedgerGaps)
-  const allComplete      = structures.every(structureComplete) && !anyCurrencyGaps && !anyLedgerGaps
+  const anyNegative      = structures.some(structHasNegativeAmounts)
+  const allComplete      = structures.every(structureComplete) && !anyCurrencyGaps && !anyLedgerGaps && !anyNegative
 
-  function handleClose() { setSaved(false); setFailure(null); setStructures(makeDefaultStructures()); setActiveIdx(0); setActiveAcc(0); setCopySourceId(''); appliedCopyRef.current = null; prefilledForRef.current = null; onClose() }
+  function handleClose() { closedRef.current = true; createdRef.current.clear(); setSaved(false); setFailure(null); setStructures(makeDefaultStructures()); setActiveIdx(0); setActiveAcc(0); setCopySourceId(''); appliedCopyRef.current = null; prefilledForRef.current = null; onClose() }
 
   // ── Structure management ─────────────────────────────────
   function addStructure() {
@@ -417,6 +429,12 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
 
   function updateStructureMeta(field: 'programme' | 'feeCode' | 'description' | 'currency' | 'intake' | 'discountType' | 'amtPer' | 'lef' | 'cef' | 'ace', val: string) {
     setStructures(prev => prev.map((s, i) => i === activeIdx ? { ...s, [field]: val } : s))
+  }
+
+  // Fee items belong to a programme's own semesters, so another programme
+  // starts without them (they'd stay hidden, and the save would be refused).
+  function changeProgramme(val: string) {
+    setStructures(prev => prev.map((s, i) => i !== activeIdx || s.programme === val ? s : { ...s, programme: val, semFees: {} }))
   }
 
   // Base Currency drives every fee line's default currency. Changing it moves
@@ -468,14 +486,21 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
     ))
   }
 
+  // A priority left empty counts as the row's position in the list.
+  function priorityOf(item: FeeItem, idx: number): string {
+    return item.ledgerPriority.trim() || String(idx + 1)
+  }
+
   function moveItem(semesterGuid: string, idx: number, dir: -1 | 1) {
     const to = idx + dir
     setStructures(prev => prev.map((s, i) => {
       if (i !== activeIdx) return s
       const items = s.semFees[semesterGuid] ?? []
       if (to < 0 || to >= items.length) return s
+      // The two rows swap places and priorities, so the priority follows the move.
       const next = [...items]
-      ;[next[idx], next[to]] = [next[to], next[idx]]
+      next[to] = { ...items[idx], ledgerPriority: priorityOf(items[to], to) }
+      next[idx] = { ...items[to], ledgerPriority: priorityOf(items[idx], idx) }
       return { ...s, semFees: { ...s.semFees, [semesterGuid]: next } }
     }))
   }
@@ -488,11 +513,11 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   // sourced from the item's own real, user-editable ledgerPriority input.
   function buildFeeLines(s: Structure): ProgramFeeLineSaveInput[] {
     return Object.entries(s.semFees).flatMap(([semesterGuid, items]) =>
-      items.map(item => ({
+      items.map((item, idx) => ({
         semesterGuid,
         ledgerGuid: item.ledgerGuid,
         currencyGuid: item.currencyGuid,
-        ledgerNum: +item.ledgerPriority || 0,
+        ledgerNum: +priorityOf(item, idx) || 0,
         amount: +item.amount || 0,
       }))
     )
@@ -533,7 +558,7 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
         })
       } else {
         for (const s of structures) {
-          await saveFeeStructureComplete.mutateAsync({
+          const input = {
             feeCode: s.feeCode,
             feeDesc: s.description,
             status: s.status,
@@ -549,12 +574,22 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
             amtPer: s.amtPer ? +s.amtPer : null,
             intakeGuid: s.intake || null,
             feeLines: buildFeeLines(s),
-          })
+          }
+          const sent = JSON.stringify(input)
+          const created = createdRef.current.get(s.id)
+          if (created?.sent === sent) continue
+          // Created by an earlier try and changed since: update that one.
+          const result = created?.feeHdGuid
+            ? await updateFeeStructureComplete.mutateAsync({ feeHdGuid: created.feeHdGuid, input: { ...input, feeHdGuid: created.feeHdGuid } })
+            : await saveFeeStructureComplete.mutateAsync(input)
+          createdRef.current.set(s.id, { feeHdGuid: created?.feeHdGuid || (result?.feeHdGuid ?? ''), sent })
         }
       }
       setSaved(true)
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Failed to save fee structure(s). Please try again.')
+      const message = error instanceof Error ? error.message : 'Failed to save fee structure(s). Please try again.'
+      if (closedRef.current) showToast(message, 'error')
+      else setFailure(message)
     } finally {
       setSubmitting(false)
     }
@@ -664,11 +699,12 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
               <SearchSelect
                 placeholder="— Select a programme to begin —"
                 value={active.programme}
-                onChange={val => { updateStructureMeta('programme', val); setCopySourceId(''); appliedCopyRef.current = null }}
+                onChange={val => { changeProgramme(val); setCopySourceId(''); appliedCopyRef.current = null }}
                 options={programOptions}
                 disabled={mode === 'edit'}
                 isLoading={isProgramLoading}
               />
+              <FieldError msg={optionsLoadError('programmes', programsFailed, programsError)} />
             </div>
 
             {/* Locked until a programme is chosen */}
@@ -693,11 +729,11 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
             <div className="g3 mb-[14px]">
               <div className="fg m-0">
                 <div className="lbl">Fee Code <span className="req">*</span></div>
-                <input className="ctrl font-mono uppercase" type="text" value={active.feeCode} onChange={e => updateStructureMeta('feeCode', e.target.value)} />
+                <input className="ctrl font-mono uppercase" type="text" maxLength={50} value={active.feeCode} onChange={e => updateStructureMeta('feeCode', e.target.value)} />
               </div>
               <div className="fg m-0">
                 <div className="lbl">Fee Description <span className="req">*</span></div>
-                <input className="ctrl" type="text" placeholder="e.g. Local undergraduate fee structure" value={active.description} onChange={e => updateStructureMeta('description', e.target.value)} />
+                <input className="ctrl" type="text" maxLength={100} placeholder="e.g. Local undergraduate fee structure" value={active.description} onChange={e => updateStructureMeta('description', e.target.value)} />
               </div>
               <div className="fg m-0">
                 <div className="lbl">Base Currency</div>
@@ -710,6 +746,7 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
                   value={active.currency}
                   onChange={updateBaseCurrency}
                 />
+                <FieldError msg={optionsLoadError('currencies', currenciesFailed, currenciesError)} />
               </div>
               <div className="fg m-0">
                 <div className="lbl">Copy Fee Code</div>
@@ -725,6 +762,7 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
                   isFetchingNextPage={copyQuery.isFetchingNextPage}
                   onLoadMore={() => copyQuery.fetchNextPage()}
                 />
+                <FieldError msg={optionsLoadError('fee codes', copyQuery.isError, copyQuery.error) ?? optionsLoadError('that code’s fees', copyLinesFailed || sourceSemestersFailed, copyLinesError ?? sourceSemestersError)} />
               </div>
               {/* Was always read-only (Fee_Structure_Change_Requests.md #3/#4)
                   — commented out per request, disabled removed below so
@@ -791,7 +829,8 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
                   <i className="lni lni-spinner-arrow spin text-b500" aria-hidden="true" /> Loading semesters…
                 </div>
               )}
-              {active.programme && !semestersLoading && semesters.length === 0 && (
+              {active.programme && <FieldError msg={optionsLoadError('semesters', semestersFailed, semestersError)} />}
+              {active.programme && !semestersLoading && !semestersFailed && semesters.length === 0 && (
                 <div className="text-g400 italic" style={{ fontSize: 12.5 }}>No semesters found for this programme.</div>
               )}
               {semesters.map((sem, si) => {
@@ -850,6 +889,7 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
               {(anyCurrencyGaps || anyLedgerGaps) && (
                 <p className="field-err" style={{ color: 'var(--red)', fontSize: 12 }}>Select a currency and ledger for every fee item before saving.</p>
               )}
+              {anyNegative && <FieldError msg="A fee amount can't be negative." />}
               <div className="flex justify-end mt-2">
                 <button className="btn btn-primary" onClick={handleSubmitAll} disabled={!allComplete || submitting}>
                   <i className="lni lni-checkmark"></i> {submitting ? 'Saving…' : 'Save Fee Structure'}

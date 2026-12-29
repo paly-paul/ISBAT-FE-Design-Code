@@ -11,7 +11,9 @@ import { ViewCourseUnitModal } from '@/components/modals/academic/ViewCourseUnit
 import { ElectiveSelectModal } from '@/components/modals/academic/ElectiveSelectModal'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useCourseUnits, useCreateCourseUnit, useUpdateCourseUnit, useDeleteCourseUnit, CourseUnit } from '@/hooks/academic/useCourseUnits'
@@ -127,7 +129,7 @@ export default function Page() {
   }
   if (programFilter) listFilters.programGuid = programFilter
   const hasListFilters = Object.keys(listFilters).length > 0
-  const { data, isLoading, isFetching, isPlaceholderData } = useCourseUnits(page, PAGE_SIZE, debouncedSearch, listFilters)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useCourseUnits(page, PAGE_SIZE, debouncedSearch, listFilters)
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
 
@@ -179,6 +181,11 @@ export default function Page() {
   const pageItems = rows
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  // Deleting the last row of the last page leaves `page` past the end — step
+  // back to the new last page instead of showing an empty table.
+  useEffect(() => {
+    if (data && !isPlaceholderData && page > totalPages) setPage(totalPages)
+  }, [data, isPlaceholderData, page, totalPages])
 
   const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? rows.slice(0, 8) : []
 
@@ -220,15 +227,18 @@ export default function Page() {
         <div className="card">
           <div className="card-hdr">
             <div className="card-title"><span className="ctitle-icon"><i className="lni lni-book"></i></span> Course Unit Master</div>
-            <SearchSelect
-              className="w-64 text-[var(--fs-sm)]"
-              placeholder="All Programmes"
-              options={programOptions}
-              value={programFilter}
-              onOpenChange={setProgramPickerOpen}
-              isLoading={programQuery.isLoading}
-              onChange={setProgramFilter}
-            />
+            <div>
+              <SearchSelect
+                className="w-64 text-[var(--fs-sm)]"
+                placeholder="All Programmes"
+                options={programOptions}
+                value={programFilter}
+                onOpenChange={setProgramPickerOpen}
+                isLoading={programQuery.isLoading}
+                onChange={setProgramFilter}
+              />
+              <FieldError msg={optionsLoadError('programmes', programQuery.isError, programQuery.error)} />
+            </div>
             {/* Semester / Type filters and Export hidden per request (2026-10-15).
             <div className="flex gap-2">
               <SearchSelect
@@ -262,6 +272,8 @@ export default function Page() {
               <tbody>
                 {loading
                   ? <TableLoadingState colSpan={999} />
+                  : isError && !data
+                  ? <TableErrorState colSpan={999} title="Couldn't load course units" error={readableError(error) ? error : undefined} onRetry={() => { void refetch() }} />
                   : pageItems.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!debouncedSearch || hasListFilters} onClearFilters={() => { setSearch(''); clearListFilters() }} />
                     : null}
@@ -283,7 +295,7 @@ export default function Page() {
                     <td className="font-mono text-b700" style={{ fontSize: 'var(--fs-xs)' }}>{r.courseUnitCode}</td>
                     <td><strong>{r.courseUnitName}</strong></td>
                     <td>{r.maxCredits}</td>
-                    <td>{r.chapterCount}</td>
+                    <td>{r.chapterCount ?? '—'}</td>
                     <td>{flagBadge(r.mid)}</td>
                     <td>{flagBadge(r.cw)}</td>
                     <td>{flagBadge(r.ca)}</td>

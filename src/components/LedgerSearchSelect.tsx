@@ -1,6 +1,8 @@
 'use client'
 import { useQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 import { getLedgerDropdown } from '@/lib/api/finance/ledger'
 
 interface Props {
@@ -22,12 +24,15 @@ export function LedgerSearchSelect({ value, onChange, fallbackOptions = [] }: Pr
   const loadedGuids = new Set(loaded.map(o => o.value))
 
   return (
-    <SearchSelect
-      placeholder="— Select Ledger —"
-      options={[...loaded, ...fallbackOptions.filter(o => !loadedGuids.has(o.value))]}
-      value={value}
-      onChange={onChange}
-      isLoading={query.isLoading}
-    />
+    <div style={{ minWidth: 0 }}>
+      <SearchSelect
+        placeholder="— Select Ledger —"
+        options={[...loaded, ...fallbackOptions.filter(o => !loadedGuids.has(o.value))]}
+        value={value}
+        onChange={onChange}
+        isLoading={query.isLoading}
+      />
+      <FieldError msg={optionsLoadError('ledgers', query.isError, query.error)} />
+    </div>
   )
 }

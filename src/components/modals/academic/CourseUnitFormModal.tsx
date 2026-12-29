@@ -14,6 +14,8 @@ import { AuthError } from '@/lib/api/client'
 import { checkCourseUnitAvailability } from '@/lib/api/academic/courseUnit'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError } from '@/lib/loadError'
 
 // Add and Edit share this form — differ in prefill, whether Step 1 POSTs or
 // PUTs the unit details, and whether there's an existing-syllabus panel to show.
@@ -34,6 +36,9 @@ type Chapter = { title: string; topics: Topic[]; courseUnitOutlineGuid?: string 
 // the user can override it to any value (e.g. to reorder without dragging,
 // or to leave gaps) rather than it always being silently forced back to
 // array position on submit.
+// A number the record may not have: blank in its box, not "null".
+const numText = (v: number | null | undefined) => (v == null ? '' : String(v))
+const MAX_CHAPTERS = 100
 function blankTopic(order: number): Topic { return { name: '', taughtBy: '', studySequence: String(order) } }
 function blankChapter(startOrder = 1): Chapter { return { title: '', topics: [blankTopic(startOrder)] } }
 
@@ -91,7 +96,11 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // is required; omitting it on any topic 400s the whole outline save, not
   // just that one topic, so this has to be caught client-side before submit
   // rather than left to surface as an opaque failure popup.
+  // The same set also holds "chapterIdx-topicIdx-name" for a topic with no text.
   const [topicTaughtByErrors, setTopicTaughtByErrors] = useState<Set<string>>(new Set())
+  // Goes up each time the form closes, so a save that finishes after that
+  // doesn't put its result into the next form opened.
+  const sessionRef = useRef(0)
   const [includeCW, setIncludeCW]       = useState(true)
   const [includeCBT, setIncludeCBT]     = useState(true)
   const [includeMid, setIncludeMid]     = useState(true)
@@ -103,7 +112,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   const [ueFinal, setUeFinal]           = useState('70')
 
   // GET /course-unit-repetitions/dropdown — one cached call, filtered in the browser.
-  const { data: repetitionTags = [], isLoading: repetitionTagsLoading } = useRepetitionTagDropdown(isOpen)
+  const { data: repetitionTags = [], isLoading: repetitionTagsLoading, isError: repetitionTagsFailed, error: repetitionTagsError } = useRepetitionTagDropdown(isOpen)
 
   const finalTotal = (includeCW ? (+cwFinal || 0) : 0) + (includeCBT ? (+cbtFinal || 0) : 0) + (+ueFinal || 0)
   const totalOk    = finalTotal === 100
@@ -188,8 +197,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       prefilledForRef.current = courseUnitGuid
       setUnitCode(courseUnit.courseUnitCode)
       setUnitName(courseUnit.courseUnitName)
-      setNumChapters(String(courseUnit.chapterCount))
-      setCredits(String(courseUnit.maxCredits))
+      setNumChapters(numText(courseUnit.chapterCount))
+      setCredits(numText(courseUnit.maxCredits))
       setIncludeMid(!!courseUnit.mid)
       setIncludeCW(!!courseUnit.cw)
       // `mid` is the authoritative CBT (Class Test) tick per backend contract.
@@ -200,22 +209,22 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       // real stored weightages with those defaults unless they happened to
       // already match. courseUnit.cbtWeightage/cwWeightage/ueWeightage are
       // real fields on the GET .../details response (CourseUnitDetailFields).
-      setCwFinal(String(courseUnit.cwWeightage))
-      setCbtFinal(String(courseUnit.cbtWeightage))
-      setUeFinal(String(courseUnit.ueWeightage))
+      setCwFinal(numText(courseUnit.cwWeightage))
+      setCbtFinal(numText(courseUnit.cbtWeightage))
+      setUeFinal(numText(courseUnit.ueWeightage))
       setRepetitionTagGuid(courseUnit.courseUnitRepetitionGuid ?? '')
       step1SnapshotRef.current = {
         unitCode: courseUnit.courseUnitCode,
         unitName: courseUnit.courseUnitName,
-        numChapters: String(courseUnit.chapterCount),
-        credits: String(courseUnit.maxCredits),
+        numChapters: numText(courseUnit.chapterCount),
+        credits: numText(courseUnit.maxCredits),
         repetitionTagGuid: courseUnit.courseUnitRepetitionGuid ?? '',
         includeMid: !!courseUnit.mid,
         includeCW: !!courseUnit.cw,
         includeCBT: !!courseUnit.mid,
-        cwFinal: String(courseUnit.cwWeightage),
-        cbtFinal: String(courseUnit.cbtWeightage),
-        ueFinal: String(courseUnit.ueWeightage),
+        cwFinal: numText(courseUnit.cwWeightage),
+        cbtFinal: numText(courseUnit.cbtWeightage),
+        ueFinal: numText(courseUnit.ueWeightage),
       }
       setChapters(
         courseUnit.outlines?.length
@@ -229,7 +238,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
               // just a recomputed 1-based position.
               topics: [...o.topics]
                 .sort((a, b) => a.studySequence - b.studySequence)
-                .map(t => ({ name: t.courseUnitTopicDetails, taughtBy: String(t.taughtBy), studySequence: String(t.studySequence), courseUnitTopicGuid: t.courseUnitTopicGuid })),
+                .map(t => ({ name: t.courseUnitTopicDetails, taughtBy: numText(t.taughtBy), studySequence: numText(t.studySequence), courseUnitTopicGuid: t.courseUnitTopicGuid })),
             }))
           : [blankChapter()]
       )
@@ -269,6 +278,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     else if (name.length > nameMax)  e.unitName = `Unit Name must not exceed ${nameMax} characters`
     // ChapterCount is optional, but must be > 0 when given (PUT validator).
     if (numChapters.trim() && !(Number.isInteger(+numChapters) && +numChapters > 0)) e.numChapters = 'No. of Chapters must be at least 1'
+    else if (+numChapters > MAX_CHAPTERS) e.numChapters = `No. of Chapters must not exceed ${MAX_CHAPTERS}`
     // MaxCredits > 0.
     if (!credits.trim())                                     e.credits = 'Credits is required'
     else if (!(Number.isInteger(+credits) && +credits > 0))  e.credits = 'Credits must be at least 1'
@@ -361,12 +371,14 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     const missingTaughtBy = new Set<string>()
     chapters.forEach((ch, ci) => {
       ch.topics.forEach((t, ti) => {
-        if (!t.taughtBy) missingTaughtBy.add(`${ci}-${ti}`)
+        // Both are required by the API: some text, and a whole number above 0.
+        if (!(Number.isInteger(+t.taughtBy) && +t.taughtBy > 0)) missingTaughtBy.add(`${ci}-${ti}`)
+        if (!t.name.trim()) missingTaughtBy.add(`${ci}-${ti}-name`)
       })
     })
     setTopicTaughtByErrors(missingTaughtBy)
 
-    // Jump to the first chapter with a missing title or No of Classes value
+    // Jump to the first chapter with a missing title, topic or No of Classes value
     // so the error is actually visible — it could otherwise be sitting in a
     // chapter the user isn't currently looking at — then scroll to it.
     const firstBadChapter = chapters.findIndex((_, ci) =>
@@ -418,6 +430,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   const repetitionTagOptions = repetitionTags.map(t => ({ value: t.courseUnitRepetitionGuid, label: `${t.tagCode} — ${t.tagName}` }))
 
   function handleClose() {
+    sessionRef.current += 1
     prefilledForRef.current = null
     setSaved(false); setFailure(null); setStep(1); setChapters([blankChapter()]); setActiveChapterIdx(0); setErrors({}); setChapterErrors([])
     setTopicTaughtByErrors(new Set())
@@ -464,16 +477,26 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       }
     })
 
+    const session = sessionRef.current
     upsertOutlines.mutate(
       { courseUnitGuid: activeGuid, outlines },
       {
-        onSuccess: () => setSaved(true),
+        onSuccess: () => { if (session === sessionRef.current) setSaved(true) },
         onError: (error: Error) => {
+          if (closedSince(session, error)) return
           const code = error instanceof AuthError ? error.code : undefined
           setFailure(error.message || `Failed to save the course outline${code ? ` (${code})` : ''}. Please try again.`)
         },
       },
     )
+  }
+
+  // The form was closed while this save was running: a failure is still
+  // reported, but as a toast.
+  function closedSince(session: number, error: Error) {
+    if (session === sessionRef.current) return false
+    showToast(error.message || 'Failed to save the course unit. Please try again.', 'error')
+    return true
   }
 
   // chapter cap — Step 2 can never hold more chapters than Step 1's "No. of Chapters" (when set)
@@ -525,6 +548,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // the signal.
   function goToStep2() {
     if (!validateStep1()) return
+    const session = sessionRef.current
+    const chapterCount = numChapters.trim() ? +numChapters : null
 
     if (isEdit) {
       if (!courseUnitGuid || !courseUnit) return
@@ -552,7 +577,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
             courseUnitCode: unitCode.trim(),
             courseUnitName: unitName.trim(),
             maxCredits: +credits || 0,
-            chapterCount: +numChapters || 0,
+            chapterCount,
             courseUnitRepetitionGuid: repetitionTagGuid || null,
             mid: (includeCW || includeCBT || includeMid) ? 1 : 0,
             cw: includeCW ? 1 : 0,
@@ -568,7 +593,16 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
             removeSyllabus,
           },
         },
-        { onSuccess: advanceToStep2, onError: handleStep1Error },
+        {
+          onSuccess: () => {
+            if (session !== sessionRef.current) return
+            // Later edits are compared with what is saved now, so putting an
+            // old value back counts as a change.
+            step1SnapshotRef.current = { unitCode, unitName, numChapters, credits, repetitionTagGuid, includeMid, includeCW, includeCBT, cwFinal, cbtFinal, ueFinal }
+            advanceToStep2()
+          },
+          onError: error => { if (!closedSince(session, error)) handleStep1Error(error) },
+        },
       )
       return
     }
@@ -585,7 +619,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         // The real final chapter count isn't known yet at this point (Step
         // 2 hasn't been built out) — this is Step 1's own "No. of Chapters"
         // declaration, which the outlines upsert later enforces as a cap.
-        chapterCount: +numChapters || 0,
+        chapterCount,
         courseUnitRepetitionGuid: repetitionTagGuid || null,
         mid: (includeCW || includeCBT || includeMid) ? 1 : 0,
         cw: includeCW ? 1 : 0,
@@ -599,8 +633,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         syllabus: syllabusFile,
       },
       {
-        onSuccess: (unit: CourseUnit) => { setCreatedCourseUnitGuid(unit.courseUnitGuid); setStep1Saves(n => n + 1); showToast('Unit details saved'); setStep(2) },
-        onError: handleStep1Error,
+        onSuccess: (unit: CourseUnit) => { if (session !== sessionRef.current) return; setCreatedCourseUnitGuid(unit.courseUnitGuid); setStep1Saves(n => n + 1); showToast('Unit details saved'); setStep(2) },
+        onError: error => { if (!closedSince(session, error)) handleStep1Error(error) },
       },
     )
   }
@@ -658,11 +692,12 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       ? { ...c, topics: c.topics.map((t, j) => j === ti ? { ...t, [field]: v } : t) }
       : c
     ))
-    if (field === 'taughtBy' && v) {
+    if ((field === 'taughtBy' || field === 'name') && v) {
+      const key = field === 'name' ? `${ci}-${ti}-name` : `${ci}-${ti}`
       setTopicTaughtByErrors(prev => {
-        if (!prev.has(`${ci}-${ti}`)) return prev
+        if (!prev.has(key)) return prev
         const next = new Set(prev)
-        next.delete(`${ci}-${ti}`)
+        next.delete(key)
         return next
       })
     }
@@ -823,6 +858,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                 options={repetitionTagOptions}
               />
               {errors.repetitionTag && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.repetitionTag}</p>}
+              <FieldError msg={optionsLoadError('repetition tags', repetitionTagsFailed, repetitionTagsError)} />
             </div>
             <div className="fg span3">
               <div className="lbl">Include In</div>
@@ -1212,7 +1248,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                         return (
                         <div key={ti} style={{ display: 'grid', gridTemplateColumns: '20px 1fr 150px 130px 30px', gap: 6, alignItems: 'center' }}>
                           <span style={{ fontSize: 11, color: 'var(--g400)', textAlign: 'center' }}>{ti + 1}.</span>
-                          <input className="ctrl" value={t.name} onChange={e => setTopic(activeChapterIdx, ti, 'name', e.target.value)} placeholder="e.g. Introduction to Arrays" />
+                          <input className="ctrl" style={topicTaughtByErrors.has(`${activeChapterIdx}-${ti}-name`) ? { borderColor: 'var(--red)' } : undefined} value={t.name} onChange={e => setTopic(activeChapterIdx, ti, 'name', e.target.value)} placeholder="e.g. Introduction to Arrays" />
                           {/* Auto-fills to the topic's 1-based position when added, but editable — the user can reorder/renumber without dragging. */}
                           <input
                             className="ctrl no-spinner"
@@ -1249,8 +1285,14 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
                         </div>
                         )
                       })}
-                      {activeChapter.topics.some((_, ti) => topicTaughtByErrors.has(`${activeChapterIdx}-${ti}`)) && (
+                      {activeChapter.topics.some((_, ti) => topicTaughtByErrors.has(`${activeChapterIdx}-${ti}-name`)) && (
+                        <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 2 }}>Topic is required in every row</p>
+                      )}
+                      {activeChapter.topics.some((t, ti) => !t.taughtBy && topicTaughtByErrors.has(`${activeChapterIdx}-${ti}`)) && (
                         <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 2 }}>No of Classes is required for every topic</p>
+                      )}
+                      {activeChapter.topics.some((t, ti) => t.taughtBy && topicTaughtByErrors.has(`${activeChapterIdx}-${ti}`)) && (
+                        <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 2 }}>No of Classes must be a whole number of at least 1</p>
                       )}
                       <button className="btn btn-neu btn-sm mt-1" style={{ alignSelf: 'flex-start', fontSize: 11 }} onClick={() => addTopic(activeChapterIdx)}>
                         <i className="lni lni-plus"></i> Add Topic

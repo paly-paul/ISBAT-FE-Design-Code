@@ -3,25 +3,27 @@
 **Page:** Academic → Timetable → Time Slot Audit
 
 The Time Slot Audit page ("Time Slot-wise Audit") shows every room in use across the campus at one
-shift, day and time slot, with how full each room is.
+batch time, day and time slot, and how full each room is. It can be downloaded as a PDF or Excel
+file. Nothing can be changed here.
 
 The tests are grouped into five parts, from the smallest piece of code to the whole page.
+
+**†** = the app doesn't do this yet. The row describes what should happen once it is fixed.
 
 ---
 
 ## 1. Small calculations (Utility functions)
 
-*The little helper functions the page uses to work out and format values. Each test gives one input
-and checks the output.*
+*How full each room is, tested one input at a time.*
 
 | Test | What should happen |
 |---|---|
-| 40 students in a room for 50 | Utilisation **40/50**, 80%, status **Near Cap** (amber) |
-| 51 students in a room for 50 | Bar capped at 100%, status **Over Cap** (red) |
-| 20 students in a room for 50 | Status **OK** (green) |
+| 20 students in a room for 50 | **20/50**, status **OK** (green) |
+| 40 students in a room for 50 | **40/50**, status **Near Cap** (amber) |
+| 51 students in a room for 50 | **51/50** with a full bar, status **Over Cap** (red) |
 | Room has no capacity recorded | "No capacity recorded" and status **—** |
-| Day list for a Weekend shift | Only Saturday |
-| Day list for a Day or Evening shift | Monday to Friday |
+| Two classes share a room in the same term | Their students are added together |
+| The same room is used in both terms | The two terms are never added together |
 
 ## 2. The forms and pop-ups (Components)
 
@@ -33,19 +35,27 @@ and checks the output.*
 
 | Test | What should happen |
 |---|---|
-| Open the page | The title "Time Slot-wise Audit", the stat cards showing **—**, and "Choose a shift, day and time slot to audit room use." |
-| No shift picked | Day and Time Slot are disabled and say "Pick a shift" |
-| Change the shift | The picked day and time slot are cleared |
-| No slots for the shift | "No slots for this shift" |
-| Any of session, shift, day or slot missing | "Search" is disabled |
-| Click Search | The stat cards fill in (Rooms In Use "of N total", Near Capacity, Over Capacity, Available Rooms) and the table lists each room |
+| Open the page | The title "Time Slot-wise Audit", the current session and Term 1 picked, tiles showing **—**, and "Choose a shift, day and time slot to audit room use." |
+| No batch time picked | Day and Time Slot are disabled and say "Pick a shift" |
+| Pick a batch time | Weekend offers Saturday only; Day and Evening offer Monday to Friday |
+| Change the batch time | The picked day and time slot are cleared |
+| The batch time has no time slots | "No slots for this shift" |
+| The time slots or another list can't be loaded † | Says so with the reason, not "No slots for this shift" |
+| Session, batch time, day or time slot missing | "Search" is disabled |
+| Click Search | The tiles fill in (Rooms In Use "of N total", Near Capacity, Over Capacity, Available Rooms), and each class is listed with its lecturer, unit, batches, room and students |
+| Pick "Both" terms | Each row also shows its term; the tiles show the server's own counts |
 | Nothing is booked at that slot | "Nothing is scheduled at this slot — all N rooms are free." |
-| Search the table for "RM-FCT" | Only rows whose lecturer, room, batch or unit match are listed |
-| Table search has no match | An empty message with a "Clear filters" option |
-| Loading fails | "Could not load this slot." (or the server's message) |
-| Click Cancel | Everything except the session is cleared |
-
-> Note: the menu gives this page an Export permission, but the page has no Export button yet.
+| Change a filter after Search | The table and its heading stay as they were until Search is clicked again |
+| Change the batch time after Search † | The heading keeps the time slot that was searched |
+| Type in the table's search box | Only rows whose lecturer, room, batch or unit match are listed; the room figures don't change |
+| Nothing matches | "No results found" and a Clear filters button |
+| Loading fails | The server's reason shows in red |
+| Click Search again with the same choices, or after it failed † | The audit is loaded again |
+| Click Cancel | The batch time, day, time slot, table and search text are cleared; the session and term stay |
+| The user is allowed to export | "Export PDF" and "Export Excel" are shown, and disabled until a search is done |
+| Click Export PDF or Export Excel | Downloads every class at the searched slot; the table's search box doesn't narrow the file |
+| The download fails, or there is nothing to download | The server's reason shows, and no file is saved |
+| The user isn't allowed to export | No export buttons |
 
 ## 4. Data loading (Custom hooks: `useTimetable.ts`)
 
@@ -53,8 +63,8 @@ and checks the output.*
 
 | Test | What should happen |
 |---|---|
-| Loading time slots | Only asks once a shift is picked |
-| Loading the audit | Only asks after Search, with the shift, day, slot, session and term |
+| Loading time slots | Only asks once a batch time is picked; "Unknown" or "Not Set" slots are left out |
+| Loading the audit | Only asks after Search, with the batch time, day, time slot, session and term |
 
 ## 5. Server requests (API calls: `lib/api/academic/timetable.ts`)
 
@@ -62,6 +72,6 @@ and checks the output.*
 
 | Test | What should happen |
 |---|---|
-| Asking for a slot's room use | The request includes the shift, day, slot, session and term |
-| The server sends back nothing | The table shows empty instead of crashing |
+| Asking for the audit | Includes the batch time, day, time slot, session and term; both terms are sent as 3 |
+| Downloading | Includes the same choices and the format |
 | The server returns an error | The message is passed back to the page |

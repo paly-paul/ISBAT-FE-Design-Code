@@ -19,7 +19,7 @@ interface SpecializationModalProps extends ModalProps {
 
 export function SpecializationModal({ isOpen, onClose, programGuid, programName }: SpecializationModalProps) {
   const { data: program, isLoading, isError } = useProgramMasterFullDetails(programGuid, isOpen)
-  const specializations = (program?.streamGuids ?? []).map((guid, i) => ({ guid, name: program?.streamNames?.[i] || 'â€”' }))
+  const specializations = (program?.streamGuids ?? []).map((guid, i) => ({ guid, name: program?.streamNames?.[i] || '—' }))
 
   if (!isOpen) return null
 
@@ -34,13 +34,13 @@ export function SpecializationModal({ isOpen, onClose, programGuid, programName 
           <button className="modal-close" onClick={onClose} aria-label="Close"><i className="lni lni-close" aria-hidden="true"></i></button>
         </div>
 
-        {/* Which programme this is, and how many â€” so a long programme name
+        {/* Which programme this is, and how many — so a long programme name
             wraps here instead of being cut off in the header. */}
         <div className="flex items-start justify-between gap-3" style={{ marginBottom: 14 }}>
           <div style={{ minWidth: 0 }}>
             <div className="text-g500" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Programme</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--g900)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
-              {programName || 'â€”'}
+              {programName || '—'}
             </div>
             {program?.programCode && <div className="font-mono text-g500" style={{ fontSize: 12, marginTop: 2 }}>{program.programCode}</div>}
           </div>
@@ -71,7 +71,7 @@ export function SpecializationModal({ isOpen, onClose, programGuid, programName 
             <div className="text-center" style={{ padding: '28px 16px' }}>
               <i className="lni lni-target" aria-hidden="true" style={{ fontSize: 24, color: 'var(--g400)' }}></i>
               <div style={{ fontWeight: 700, color: 'var(--g900)', marginTop: 8 }}>No specializations yet</div>
-              <div className="text-g500" style={{ fontSize: 13, marginTop: 2 }}>Add them from Edit â†’ Programme Details.</div>
+              <div className="text-g500" style={{ fontSize: 13, marginTop: 2 }}>Add them from Edit → Programme Details.</div>
             </div>
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 320, overflowY: 'auto' }}>

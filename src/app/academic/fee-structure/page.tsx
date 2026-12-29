@@ -8,7 +8,8 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { TableSearch } from '@/components/TableSearch'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { readableError } from '@/lib/loadError'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
@@ -66,16 +67,24 @@ export default function Page() {
   if (colFilters.status) listFilters.status = colFilters.status === 'true'
 
   const searchTrimmed = search.trim()
-  const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+  // It waits for the typing to stop, then goes to page 1.
+  const [activeSearch, setActiveSearch] = useState('')
+  useEffect(() => {
+    const next = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
+    const apply = () => { setActiveSearch(next); setPage(1) }
+    if (!next) { apply(); return }
+    const t = setTimeout(apply, 400)
+    return () => clearTimeout(t)
+  }, [searchTrimmed])
   // Real server-side pagination (2026-09-10) — only PAGE_SIZE rows are ever
   // requested for the page on screen (see useProgramFeeStructuresPaged),
   // not the whole table in one 1000-row shot, same conversion Programme
   // Master's own table already went through.
-  const { data, isLoading, isFetching, isPlaceholderData } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, listFilters)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, listFilters)
   const records = data?.items ?? []
   // A filter change keeps the old rows as placeholder data until the new
   // page arrives — show the loading row instead of the stale result.
-  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching) || (isFetching && isPlaceholderData)
+  const searchPending = (searchTrimmed.length >= MIN_SEARCH_CHARS && (activeSearch !== searchTrimmed || isFetching)) || (isFetching && isPlaceholderData)
 
   // Programme column — one by-guids request for the programmes on this page.
   const programsByGuid = useProgramsByGuids(records.map(r => r.programGuid))
@@ -239,7 +248,7 @@ export default function Page() {
             className="w-72"
             placeholder={programFilter.length ? 'Search this programme’s fee structures…' : 'Search by fee code, description or programme…'}
             value={search}
-            onChange={v => { setSearch(v); setPage(1) }}
+            onChange={setSearch}
             results={suggestions}
             loading={searchPending && programMatches.length === 0}
             minChars={MIN_SEARCH_CHARS}
@@ -272,6 +281,8 @@ export default function Page() {
             <tbody>
               {(isLoading || searchPending)
                 ? <TableLoadingState colSpan={999} />
+                : isError && !data
+                ? <TableErrorState colSpan={999} title="Couldn't load fee structures" error={readableError(error) ? error : undefined} onRetry={() => { void refetch() }} />
                 : pageItems.length === 0
                   ? <EmptyState colSpan={999} hasFilters={!!search || hasColFilters} onClearFilters={() => { setSearch(''); clearColFilters() }} />
                   : null}

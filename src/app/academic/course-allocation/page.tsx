@@ -9,7 +9,9 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { SearchSelect } from '@/components/SearchSelect'
 import { MultiSelect } from '@/components/MultiSelect'
-import { EmptyState } from '@/components/EmptyState'
+import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { CourseUnitSearchPicker, CourseUnitPickOption } from '@/components/CourseUnitSearchPicker'
@@ -60,9 +62,9 @@ export default function CourseAllocationPage() {
   const [load, setLoad] = useState('')
   const [units, setUnits] = useState<PickedUnit[]>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const { data: intakeDropdownItems = [], isLoading: isIntakesLoading } = useIntakesDropdown()
-  const { data: facultyDropdownItems = [], isLoading: isFacultiesLoading } = useFacultyDropdown(null)
-  const { data: employeeDropdownItems = [], isLoading: isLecturersLoading } = useEmployeeDropdown()
+  const { data: intakeDropdownItems = [], isLoading: isIntakesLoading, isError: intakesFailed, error: intakesError } = useIntakesDropdown()
+  const { data: facultyDropdownItems = [], isLoading: isFacultiesLoading, isError: facultiesFailed, error: facultiesError } = useFacultyDropdown(null)
+  const { data: employeeDropdownItems = [], isLoading: isLecturersLoading, isError: lecturersFailed, error: lecturersError } = useEmployeeDropdown()
 
   // While editing, the row's own session / school are kept in their lists
   // (labelled from the row) — the pickers only load options once opened.
@@ -447,6 +449,7 @@ export default function CourseAllocationPage() {
               onChange={val => { if (val !== intakeGuid) clearPickedUnits(); setIntakeGuid(val); setErrors(p => ({ ...p, intakeGuid: '', courseUnit: '' })) }}
             />
             {errors.intakeGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.intakeGuid}</p>}
+            <FieldError msg={optionsLoadError('academic sessions', intakesFailed, intakesError)} />
           </div>
           <div className="fg">
             <div className="lbl">{editingRow ? <>Term <span className="req">*</span></> : 'Default Term'}</div>
@@ -479,6 +482,7 @@ export default function CourseAllocationPage() {
               onChange={val => { setSchoolGuid(val); if (errors.schoolGuid) setErrors(p => ({ ...p, schoolGuid: '' })) }}
             />
             {errors.schoolGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.schoolGuid}</p>}
+            <FieldError msg={optionsLoadError('schools', facultiesFailed, facultiesError)} />
           </div>
           <div className="fg">
             <div className="lbl">Lecturer Name <span className="req">*</span></div>
@@ -490,6 +494,7 @@ export default function CourseAllocationPage() {
               onChange={val => { if (val !== lecturerGuid) clearPickedUnits(); setPickedLecturer(lecturerOptions.find(o => o.value === val) ?? null); setLecturerGuid(val); setErrors(p => ({ ...p, lecturerGuid: '', courseUnit: '' })) }}
             />
             {errors.lecturerGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.lecturerGuid}</p>}
+            <FieldError msg={optionsLoadError('lecturers', lecturersFailed, lecturersError)} />
           </div>
           {editingRow && (
           <>
@@ -651,6 +656,8 @@ export default function CourseAllocationPage() {
             <tbody>
               {isLoading
                 ? <TableLoadingState colSpan={999} />
+                : list.isError && !list.data
+                ? <TableErrorState colSpan={999} title="Couldn't load allocations" error={readableError(list.error) ? list.error : undefined} onRetry={() => { void list.refetch() }} />
                 : rows.length === 0
                   ? <EmptyState colSpan={999} hasFilters={hasListFilters} onClearFilters={clearListFilters} />
                   : null}

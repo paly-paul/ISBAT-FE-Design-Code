@@ -17,11 +17,15 @@ Each file follows the same five parts: small calculations (utility functions), f
 
 ## 2. Course Unit Master
 
+*Approved on 2026-12-28; the tests are in `tests/academic/course-unit-master/`.*
+
 - [Repetition Tag](2-course-unit-master/REPETITION_TAG_UNIT_TESTS.md)
 - [Course Units](2-course-unit-master/COURSE_UNITS_UNIT_TESTS.md)
 - [Course Allocation](2-course-unit-master/COURSE_ALLOCATION_UNIT_TESTS.md)
 
 ## 3. Programme Master
+
+*Approved on 2026-12-28; the tests are in `tests/academic/programme-master/`.*
 
 - [Programme Master](3-programme-master/PROGRAMME_MASTER_UNIT_TESTS.md)
 - [Fee Structure](3-programme-master/FEE_STRUCTURE_UNIT_TESTS.md)

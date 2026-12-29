@@ -40,13 +40,14 @@ import {
   useSaveProgramFeeStructureComplete,
   useUpdateProgramFeeStructureComplete,
   ProgramFeeStructureSaveCompleteInput,
-  ProgramFeeStructureUpdateInput,
 } from '@/hooks/academic/useProgramFeeStructure'
 import { AuthError } from '@/lib/api/client'
 import { flattenUniquePages } from '@/lib/pagination'
 import { useSearchProgramFeeStructuresInfinite, useProgramFeeLines } from '@/hooks/academic/useProgramFeeStructure'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+import { FieldError } from '@/components/FieldError'
+import { optionsLoadError, readableError } from '@/lib/loadError'
 
 // Toggle between UGX and USD.
 const LOCAL_OR_FOREIGN_OPTS = [
@@ -100,6 +101,8 @@ type SemUnits    = CUItem[][]
 type FeeStructure = {
   id: number
   feeHdGuid?: string
+  // No input for it: a saved structure keeps its own status.
+  status: boolean
   feeCode: string
   description: string
   localOrForeign: string
@@ -141,6 +144,7 @@ function blankFeeStructure(id: number, semCount: number): FeeStructure {
   return {
     id,
     feeHdGuid: '',
+    status: true,
     feeCode: '',
     description: '',
     localOrForeign: 'false',
@@ -310,6 +314,15 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   // empty) data — so Save then submits nothing for either, even though they
   // looked filled in on screen a moment earlier.
   const prefilledForRef = useRef<string | null>(null)
+  // Goes up each time the form closes, so a save that finishes after that
+  // doesn't put its result into the next form opened.
+  const sessionRef = useRef(0)
+  // Fee structures already sent by a save that then failed on a later one, as
+  // they were sent, so trying again doesn't send them a second time.
+  const sentFeesRef = useRef<Map<number, string>>(new Map())
+  const [savingFees, setSavingFees] = useState(false)
+  // A step with changes that weren't saved, found when finishing on step 3.
+  const [unsavedNotice, setUnsavedNotice] = useState<{ step: number; msg: string } | null>(null)
   // Set by the Edit prefill; see editBaselineRef below.
   const [baselinePending, setBaselinePending] = useState(false)
   // Semester count isn't fixed — it varies per programme. Starts at 1 and
@@ -382,8 +395,10 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   }, [levelInfoOpen])
 
   useEffect(() => {
-    if (isOpen && mode === 'edit') setCurrencyGuid(initialCurrencyGuid ?? '')
-  }, [isOpen, mode, initialCurrencyGuid])
+    // Only until the programme's own details are in the form: the list row can
+    // change (or drop out of a search) after a save.
+    if (isOpen && mode === 'edit' && prefilledForRef.current !== programGuid) setCurrencyGuid(initialCurrencyGuid ?? '')
+  }, [isOpen, mode, initialCurrencyGuid, programGuid])
   const [unitCount, setUnitCount] = useState('')
   const [dateAcc, setDateAcc] = useState('')
   // Multiple specializations can be offered by a programme (GetFullDetails
@@ -453,7 +468,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
 
   // Both Create and Update require the real currencyGuid, so use the Finance
   // currency dropdown endpoint rather than loading the full paginated list.
-  const { data: financeCurrencies = [] } = useCurrenciesDropdown(isOpen)
+  const { data: financeCurrencies = [], isError: currenciesFailed, error: currenciesError } = useCurrenciesDropdown(isOpen)
   // Merged with a fallback for any currencyGuid already on a loaded fee item
   // that's missing from the Finance Currency master list — see
   // withFallbackOptions below (a hoisted function declaration, safe to call
@@ -477,8 +492,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   const savedFeeStructures = useMemo(() => flattenUniquePages(savedFeeQuery.data?.pages ?? [], f => f.feeHdGuid), [savedFeeQuery.data])
   const savedCopyGuid = copySourceId.startsWith('saved:') ? copySourceId.slice(6) : ''
   const savedCopySource = savedFeeStructures.find(f => f.feeHdGuid === savedCopyGuid)
-  const { data: savedCopyLines, isLoading: savedCopyLinesLoading } = useProgramFeeLines(savedCopyGuid || null, !!savedCopyGuid, 'programme-master')
-  const { data: savedCopySemesters, isLoading: savedCopySemestersLoading } = useSemestersForProgram(savedCopySource?.programGuid ?? null, !!savedCopySource)
+  const { data: savedCopyLines, isLoading: savedCopyLinesLoading, isError: savedCopyLinesFailed, error: savedCopyLinesError } = useProgramFeeLines(savedCopyGuid || null, !!savedCopyGuid, 'programme-master')
+  const { data: savedCopySemesters, isLoading: savedCopySemestersLoading, isError: savedCopySemestersFailed, error: savedCopySemestersError } = useSemestersForProgram(savedCopySource?.programGuid ?? null, !!savedCopySource)
   const isCopyLoading = !!savedCopyGuid && (savedCopyLinesLoading || savedCopySemestersLoading)
 
   useEffect(() => {
@@ -586,10 +601,10 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   // unitType/unitCat send the guid directly (unitTypeGuid/unitCatGuid), the
   // same guid-based convention used elsewhere in this backend (e.g.
   // programLevelGuid, courseUnitRepetitionGuid).
-  const { data: unitTypes = [] } = useUnitTypesDropdown(isOpen && step === 2)
+  const { data: unitTypes = [], isError: unitTypesFailed, error: unitTypesError } = useUnitTypesDropdown(isOpen && step === 2)
   const unitTypeOptions = unitTypes.map(t => ({ value: t.guid, label: t.name }))
 
-  const { data: unitCategories = [] } = useUnitCategoriesDropdown(isOpen && step === 2)
+  const { data: unitCategories = [], isError: unitCategoriesFailed, error: unitCategoriesError } = useUnitCategoriesDropdown(isOpen && step === 2)
   const unitCategoryOptions = unitCategories.map(c => ({ value: c.guid, label: c.name }))
   // The per-unit specialization picker only makes sense for a unit whose
   // category is literally named "Specialization" in the real master — there's
@@ -597,6 +612,13 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   function isSpecializationCategory(unitCatGuid: string) {
     const cat = unitCategories.find(c => c.guid === unitCatGuid)
     return !!cat && cat.name.trim().toLowerCase() === 'specialization'
+  }
+
+  // The specialization a saved unit opens with. The category list only loads on
+  // step 2, so the unit's own category name is checked first.
+  function savedUnitStream(u: { unitCatGuid: string | null; unitCatName?: string | null; streamGuid: string | null }): string {
+    const isSpec = u.unitCatName?.trim().toLowerCase() === 'specialization' || isSpecializationCategory(u.unitCatGuid ?? '')
+    return isSpec ? (u.streamGuid ?? '') : ''
   }
 
   // Base options from a master list, PLUS a synthesized option for any
@@ -645,7 +667,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   // update-complete fully replaces both collections, so this is required to
   // prefill Steps 2/3 before saving, not just a nicety. See the note on
   // ProgramMasterFullDetails in lib/api/academic/programMaster.ts.
-  const { data: fullDetails } = useProgramMasterFullDetails(programGuid ?? null, isOpen && mode === 'edit' && !!programGuid)
+  const { data: fullDetails, isError: detailsFailed, error: detailsError } = useProgramMasterFullDetails(programGuid ?? null, isOpen && mode === 'edit' && !!programGuid)
 
   // Semesters (with semesterGuid, since 2026-08-17) and units both come from
   // full-details, so GET /program-course-units is no longer called here: it
@@ -702,9 +724,9 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     // effect above set from the (often-null) list row the moment this
     // richer fetch resolves.
     setCurrencyGuid(fullDetails.currencyGuid ?? '')
-    // Same as the level prefill: 0 or null shows as an empty box.
-    setAppFee(fullDetails.appFee ? String(fullDetails.appFee) : '')
-    setLateFee(fullDetails.lateFee ? String(fullDetails.lateFee) : '')
+    // Same as the level prefill: 0 is a real fee, only null shows as an empty box.
+    setAppFee(fullDetails.appFee != null ? String(fullDetails.appFee) : '')
+    setLateFee(fullDetails.lateFee != null ? String(fullDetails.lateFee) : '')
     setUnitCount(fullDetails.unitCount ? String(fullDetails.unitCount) : '')
     setDateAcc(fullDetails.dateAcc ? fullDetails.dateAcc.slice(0, 10) : '')
     // full-details returns streamGuids (plural) — Create/Update's top-level
@@ -752,7 +774,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           // category was last changed), and showing that in a field the user
           // never picked it from (even disabled) is misleading. A unit that
           // isn't a Specialization unit always opens with this field blank.
-          streamGuid: isSpecializationCategory(u.unitCatGuid ?? '') ? (u.streamGuid ?? '') : '',
+          streamGuid: savedUnitStream(u),
         })
       })
     } else {
@@ -773,7 +795,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
             unitType: u.unitTypeGuid ?? '',
             unitCat: u.unitCatGuid ?? '',
             // Same "only for a real Specialization category" guard as the primary path above.
-            streamGuid: isSpecializationCategory(u.unitCatGuid ?? '') ? (u.streamGuid ?? '') : '',
+            streamGuid: savedUnitStream(u),
           })
         })
     }
@@ -799,6 +821,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           return {
             id: nextFeeStructId++,
             feeHdGuid: s.feeHdGuid,
+            status: s.status !== false,
             feeCode: s.feeCode,
             description: s.feeDesc,
             localOrForeign: String(s.localOrForeign),
@@ -981,6 +1004,65 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     // return true
   }
 
+  // True (and reported on the page, if it failed) when the form was closed
+  // while this save was running.
+  function closedSince(session: number, error?: string): boolean {
+    if (session === sessionRef.current) return false
+    if (error) showToast(error, 'error')
+    return true
+  }
+
+  function goToUnsaved(unsavedStep: number, msg: string) {
+    setUnsavedNotice({ step: unsavedStep, msg })
+    setStep(unsavedStep)
+  }
+
+  // Sends the filled-in fee structures one by one: a saved one is updated, a
+  // new one created. `sentFeesRef` skips those an earlier, partly failed try
+  // already sent, unless they were changed since.
+  async function sendFeeStructures(targetProgramGuid: string, semesterGuidAt: (si: number) => string, session: number) {
+    for (const s of feeStructures) {
+      if (feeStructureIsBlank(s) || sentFeesRef.current.get(s.id) === JSON.stringify(s)) continue
+      const input: ProgramFeeStructureSaveCompleteInput = {
+        programGuid: targetProgramGuid,
+        feeCode: s.feeCode,
+        feeDesc: s.description,
+        status: s.status,
+        localOrForeign: s.localOrForeign === 'true',
+        lef: s.lateralEntryFee ? +s.lateralEntryFee : null,
+        cef: s.creditExemptionFee ? +s.creditExemptionFee : null,
+        ace: s.aptechCreditExemptionFee ? +s.aptechCreditExemptionFee : null,
+        lec: s.lec,
+        cec: s.cec,
+        acec: s.acec,
+        calcType: +s.discountType || 1,
+        amtPer: s.discountAmount ? +s.discountAmount : null,
+        intakeGuid: s.intakeGuid || null,
+        // LedgerNum is the fee line's 1-based position within its semester.
+        feeLines: s.semFees.flatMap((items, si) =>
+          items.map((item, idx) => ({
+            semesterGuid: semesterGuidAt(si),
+            ledgerGuid: item.ledger,
+            currencyGuid: item.currencyGuid,
+            ledgerNum: idx + 1,
+            amount: +item.amount || 0,
+          }))
+        ),
+      }
+      // Only a structure the server already has carries a feeHdGuid.
+      let saved = s
+      if (s.feeHdGuid) {
+        await updateFeeStructureComplete.mutateAsync({ feeHdGuid: s.feeHdGuid, input: { ...input, feeHdGuid: s.feeHdGuid } })
+      } else {
+        const created = await saveFeeStructureComplete.mutateAsync(input)
+        saved = { ...s, feeHdGuid: created?.feeHdGuid ?? '' }
+      }
+      if (session !== sessionRef.current) continue
+      sentFeesRef.current.set(s.id, JSON.stringify(saved))
+      if (saved !== s) setFeeStructures(prev => prev.map(x => x.id === s.id ? { ...x, feeHdGuid: saved.feeHdGuid } : x))
+    }
+  }
+
   // Step 1's Update Basic Details in Edit mode — calls PUT /api/v1/academic/program-master/{programGuid}
   async function handleStep1Update() {
     if (!validateStep1()) return
@@ -988,7 +1070,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       setFailure('Programme GUID is missing.')
       return
     }
-    if (step1Unchanged) { setStep(2); return }
+    if (step1Unchanged) { setUnsavedNotice(null); setStep(2); return }
 
     const input: ProgramMasterUpdateStep1Input = {
       programCode: programCode.trim(),
@@ -1009,19 +1091,23 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       dateAcc: dateAcc ? `${dateAcc}T00:00:00` : null,
     }
 
+    const session = sessionRef.current
     try {
       await updateProgramStep1.mutateAsync({ programGuid, input })
+      if (closedSince(session)) return
       if (editBaselineRef.current) editBaselineRef.current.s1 = step1Snapshot
       showToast('Basic details updated successfully', 'success')
+      setUnsavedNotice(null)
       setStepSaves(n => n + 1)
       setStep(2)
     } catch (err) {
-      if (applyStep1ServerError(err)) return
       const code = err instanceof AuthError ? err.code : undefined
       const msg =
         err instanceof Error
           ? (err.message || `Failed to update basic details${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update basic details. Please try again.'
+      if (closedSince(session, msg)) return
+      if (applyStep1ServerError(err)) return
       setFailure(msg)
     }
   }
@@ -1033,7 +1119,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       setFailure('Programme GUID is missing.')
       return
     }
-    if (step2Unchanged) { setStep(3); return }
+    if (step2Unchanged) { setUnsavedNotice(null); setStep(3); return }
 
     const unitsPayload = semUnits.flatMap((units, si) =>
       units.map(u => {
@@ -1061,10 +1147,13 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       units: unitsPayload,
     }
 
+    const session = sessionRef.current
     try {
       await updateProgramCourseUnits.mutateAsync({ programGuid, input })
+      if (closedSince(session)) return
       if (editBaselineRef.current) editBaselineRef.current.s2 = step2Snapshot
       showToast('Course units updated successfully', 'success')
+      setUnsavedNotice(null)
       setStepSaves(n => n + 1)
       setStep(3)
     } catch (err) {
@@ -1073,6 +1162,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
         err instanceof Error
           ? (err.message || `Failed to update course units${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update course units. Please try again.'
+      if (closedSince(session, msg)) return
       setFailure(msg)
     }
   }
@@ -1085,6 +1175,9 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     }
     // The Update button is disabled until this holds; this is just a guard.
     if (!allFeeComplete) return
+    // Next and the step tabs move on without saving, so say so before finishing.
+    if (!step1Unchanged) { goToUnsaved(1, 'Programme Details has changes that aren’t saved yet. Click Update Basic Details to save them.'); return }
+    if (!step2Unchanged) { goToUnsaved(2, 'Course Unit Allocation has changes that aren’t saved yet. Click Update Course Units to save them.'); return }
     if (step3Unchanged) {
       handleClose()
       router.push('/academic/programme-master')
@@ -1098,70 +1191,17 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       return
     }
 
+    if (nonBlankStructures.some(s => s.semFees.some((items, si) => items.length > 0 && !getSemesterGuid(si)))) {
+      const msg = 'Some fee lines could not resolve their semester ID. Please ensure each semester is configured.'
+      setFailure(msg)
+      return
+    }
+
+    const session = sessionRef.current
+    setSavingFees(true)
     try {
-      for (const s of nonBlankStructures) {
-        const feeLines = s.semFees.flatMap((items, si) =>
-          items.map((item, idx) => ({
-            semesterGuid: getSemesterGuid(si),
-            ledgerGuid: item.ledger,
-            currencyGuid: item.currencyGuid,
-            ledgerNum: idx + 1,
-            amount: +item.amount || 0,
-          }))
-        )
-
-        if (feeLines.some(l => !l.semesterGuid)) {
-          const msg = 'Some fee lines could not resolve their semester ID. Please ensure each semester is configured.'
-          setFailure(msg)
-          return
-        }
-
-        // Only a structure loaded from the server carries a feeHdGuid, so only
-        // that one is updated. A structure added in this session has none and
-        // must be created; falling back to the first saved structure's guid
-        // sent it as an update to that one, overwriting it.
-        const feeHdGuid = s.feeHdGuid
-        if (feeHdGuid) {
-          const input: ProgramFeeStructureUpdateInput = {
-            feeHdGuid,
-            programGuid,
-            feeCode: s.feeCode,
-            feeDesc: s.description,
-            status: true,
-            localOrForeign: s.localOrForeign === 'true',
-            calcType: +s.discountType || 1,
-            amtPer: s.discountAmount ? +s.discountAmount : null,
-            lef: s.lateralEntryFee ? +s.lateralEntryFee : null,
-            cef: s.creditExemptionFee ? +s.creditExemptionFee : null,
-            ace: s.aptechCreditExemptionFee ? +s.aptechCreditExemptionFee : null,
-            lec: s.lec,
-            cec: s.cec,
-            acec: s.acec,
-            intakeGuid: s.intakeGuid || null,
-            feeLines,
-          }
-          await updateFeeStructureComplete.mutateAsync({ feeHdGuid, input })
-        } else {
-          const input: ProgramFeeStructureSaveCompleteInput = {
-            feeCode: s.feeCode,
-            feeDesc: s.description,
-            status: true,
-            localOrForeign: s.localOrForeign === 'true',
-            programGuid,
-            lef: s.lateralEntryFee ? +s.lateralEntryFee : null,
-            cef: s.creditExemptionFee ? +s.creditExemptionFee : null,
-            ace: s.aptechCreditExemptionFee ? +s.aptechCreditExemptionFee : null,
-            lec: s.lec,
-            cec: s.cec,
-            acec: s.acec,
-            calcType: +s.discountType || 1,
-            amtPer: s.discountAmount ? +s.discountAmount : null,
-            intakeGuid: s.intakeGuid || null,
-            feeLines,
-          }
-          await saveFeeStructureComplete.mutateAsync(input)
-        }
-      }
+      await sendFeeStructures(programGuid, getSemesterGuid, session)
+      if (closedSince(session)) return
       setSaved(true)
       router.push('/academic/programme-master')
     } catch (err) {
@@ -1170,7 +1210,10 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
         err instanceof Error
           ? (err.message || `Failed to update fee structure${code ? ` (${code})` : ''}. Please try again.`)
           : 'Failed to update fee structure. Please try again.'
+      if (closedSince(session, msg)) return
       setFailure(msg)
+    } finally {
+      if (session === sessionRef.current) setSavingFees(false)
     }
   }
 
@@ -1191,17 +1234,20 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       facultyGuid, currencyGuid, dateAcc: dateAcc ? `${dateAcc}T00:00:00` : null,
       streamGuids, intakeGuid, accLetterFile,
     }
+    const session = sessionRef.current
     try {
       const created = await createProgramStep1.mutateAsync(input)
+      if (closedSince(session)) return
       setCreatedProgramGuid(created.programGuid)
       setCreatedSemesters(created.semesters)
       showToast('Programme details saved', 'success')
       setStepSaves(n => n + 1)
       setStep(2)
     } catch (err) {
-      if (applyStep1ServerError(err)) return
       const code = err instanceof AuthError ? err.code : undefined
       const msg = err instanceof Error ? (err.message || `Failed to save programme details${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save programme details. Please try again.'
+      if (closedSince(session, msg)) return
+      if (applyStep1ServerError(err)) return
       setFailure(msg)
     }
   }
@@ -1230,7 +1276,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       }))
     )
 
-    if (units.length === 0) { setUnitsSubmitted(true); setStep(3); return }
+    // Nothing to save, and units added later still can be.
+    if (units.length === 0) { setUnsavedNotice(null); setStep(3); return }
 
     // See the CONFIRMED GAP note on semesterGuidForIndex above — refuse to
     // submit rather than send a unit with semesterGuid: '' and get back a
@@ -1241,15 +1288,19 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       return
     }
 
+    const session = sessionRef.current
     try {
       await addProgramCourseUnits.mutateAsync({ programGuid: createdProgramGuid, programName, units })
+      if (closedSince(session)) return
       setUnitsSubmitted(true)
       showToast('Course units saved', 'success')
+      setUnsavedNotice(null)
       setStepSaves(n => n + 1)
       setStep(3)
     } catch (err) {
       const code = err instanceof AuthError ? err.code : undefined
       const msg = err instanceof Error ? (err.message || `Failed to save course units${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save course units. Please try again.'
+      if (closedSince(session, msg)) return
       setFailure(msg)
     }
   }
@@ -1293,12 +1344,16 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
   const activeFeeComplete = feeStructComplete(activeFeeStruct)
   const anyCurrencyGaps   = feeStructures.some(feeStructHasCurrencyGaps)
   const anyLedgerGaps     = feeStructures.some(feeStructHasLedgerGaps)
-  const allFeeComplete    = feeStructures.every(feeStructComplete) && !anyCurrencyGaps && !anyLedgerGaps
-  const isSaving = mode === 'edit'
+  const anyNegativeFees   = feeStructures.some(s => s.semFees.some(items => items.some(item => +item.amount < 0)))
+  const allFeeComplete    = feeStructures.every(feeStructComplete) && !anyCurrencyGaps && !anyLedgerGaps && !anyNegativeFees
+  const isSaving = savingFees || (mode === 'edit'
     ? (!!updateProgramMasterComplete?.isPending || updateProgramStep1.isPending || updateProgramCourseUnits.isPending || updateFeeStructureComplete.isPending)
-    : createProgramStep1.isPending || addProgramCourseUnits.isPending || saveFeeStructureComplete.isPending
+    : createProgramStep1.isPending || addProgramCourseUnits.isPending || saveFeeStructureComplete.isPending)
 
   function handleClose() {
+    sessionRef.current += 1
+    sentFeesRef.current.clear()
+    setSavingFees(false); setUnsavedNotice(null)
     prefilledForRef.current = null
     editBaselineRef.current = null
     setStep(1); setSaved(false); setFailure(null)
@@ -1346,7 +1401,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       const feeStructuresPayload: FeeStructureUpdateInput[] = feeStructures.filter(s => !feeStructureIsBlank(s)).map(s => ({
         feeCode: s.feeCode,
         feeDesc: s.description,
-        status: true,
+        status: s.status,
         localOrForeign: s.localOrForeign === 'true',
         lef: s.lateralEntryFee ? +s.lateralEntryFee : null,
         cef: s.creditExemptionFee ? +s.creditExemptionFee : null,
@@ -1419,59 +1474,36 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
       return
     }
 
-    // Fee Structure is optional — an untouched structure is never sent, not
-    // even as an empty shell (see feeStructureIsBlank above).
-    const feeStructuresPayload: ProgramFeeStructureSaveCompleteInput[] = feeStructures.filter(s => !feeStructureIsBlank(s)).map(s => ({
-      programGuid: createdProgramGuid,
-      feeCode: s.feeCode,
-      feeDesc: s.description,
-      // No UI toggle for this yet — every structure created here defaults
-      // to active.
-      status: true,
-      localOrForeign: s.localOrForeign === 'true',
-      lef: s.lateralEntryFee ? +s.lateralEntryFee : null,
-      cef: s.creditExemptionFee ? +s.creditExemptionFee : null,
-      ace: s.aptechCreditExemptionFee ? +s.aptechCreditExemptionFee : null,
-      lec: s.lec,
-      cec: s.cec,
-      acec: s.acec,
-      calcType: +s.discountType || 1,
-      amtPer: s.discountAmount ? +s.discountAmount : null,
-      intakeGuid: s.intakeGuid || null,
-      // Real semesterGuid from Step 1's response, not the semCode-keyed
-      // convention the old combined endpoint used — see semesterGuidForIndex.
-      // LedgerNum is still auto-generated from each item's 1-based position,
-      // same "position IS the sequence" convention as before.
-      feeLines: s.semFees.flatMap((items, si) =>
-        items.map((item, idx) => ({
-          semesterGuid: semesterGuidForIndex(si),
-          ledgerGuid: item.ledger,
-          currencyGuid: item.currencyGuid,
-          ledgerNum: idx + 1,
-          amount: +item.amount || 0,
-        }))
-      ),
-    }))
+    // Step 2 can be skipped with the step tabs, so units may still be unsaved.
+    if (!unitsSubmitted && semUnits.some(units => units.length > 0)) {
+      goToUnsaved(2, 'These course units aren’t saved yet. Click Save & Continue to save them.')
+      return
+    }
 
     // See the CONFIRMED GAP note on semesterGuidForIndex above — refuse to
     // submit rather than send a fee line with semesterGuid: '' and get back
     // a not_found that doesn't explain why.
-    if (feeStructuresPayload.some(s => s.feeLines.some(l => !l.semesterGuid))) {
+    // Fee Structure is optional — an untouched structure is never sent.
+    if (feeStructures.some(s => !feeStructureIsBlank(s) && s.semFees.some((items, si) => items.length > 0 && !semesterGuidForIndex(si)))) {
       const msg = 'Fee structure can\'t be saved yet — the server hasn\'t provided a semester ID for this programme. This is a known backend gap, not something fixable from this form.'
       setFailure(msg)
       return
     }
 
+    const session = sessionRef.current
+    setSavingFees(true)
     ;(async () => {
       try {
-        for (const payload of feeStructuresPayload) {
-          await saveFeeStructureComplete.mutateAsync(payload)
-        }
+        await sendFeeStructures(createdProgramGuid, semesterGuidForIndex, session)
+        if (closedSince(session)) return
         setSaved(true)
       } catch (err) {
         const code = err instanceof AuthError ? err.code : undefined
         const msg = err instanceof Error ? (err.message || `Failed to save fee structure${code ? ` (${code})` : ''}. Please try again.`) : 'Failed to save fee structure. Please try again.'
+        if (closedSince(session, msg)) return
         setFailure(msg)
+      } finally {
+        if (session === sessionRef.current) setSavingFees(false)
       }
     })()
   }
@@ -1528,7 +1560,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     showToast(`Copied fees from ${source.feeCode || 'New Fee Structure'}`, 'info')
   }
 
-  function updateFeeStructureMeta(field: Exclude<keyof FeeStructure, 'id' | 'semFees' | 'lec' | 'cec' | 'acec'>, val: string) {
+  function updateFeeStructureMeta(field: Exclude<keyof FeeStructure, 'id' | 'status' | 'semFees' | 'lec' | 'cec' | 'acec'>, val: string) {
     setFeeStructures(prev => prev.map((s, i) => i === activeFeeIdx ? { ...s, [field]: val } : s))
   }
 
@@ -1755,6 +1787,28 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
     )
   }
 
+  if (mode === 'edit' && !fullDetails) {
+    return detailsFailed ? (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 400 }}>
+          <FailurePopup title="Couldn't Load Programme" subtitle={readableError(detailsError) ?? 'Failed to load details.'} onClose={handleClose} />
+        </div>
+      </div>
+    ) : (
+      <div className="modal-overlay open" id="new-prog-modal">
+        <div className="modal modal-80 modal-flex">
+          <div className="modal-hdr modal-hdr-blue">
+            <div className="modal-title"><i className="lni lni-graduation"></i> Edit Programme Version</div>
+            <button className="modal-close" onClick={handleClose} aria-label="Close"><i className="lni lni-close"></i></button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }} role="status">
+            <span style={{ color: 'var(--g400)' }}>Loading programme details…</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
     <div className="modal-overlay open" id="new-prog-modal">
@@ -1786,6 +1840,13 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
             <span className="prog-step-num">3</span><span>Semester-wise Fee Structure</span>
           </div>
         </div>
+
+        {unsavedNotice && unsavedNotice.step === step && (
+          <div className="warn-box" role="alert" style={{ marginBottom: 12 }}>
+            <i className="lni lni-warning" style={{ color: 'var(--amber)', fontSize: 15, flexShrink: 0 }} />
+            <div style={{ fontSize: 12.5 }}>{unsavedNotice.msg}</div>
+          </div>
+        )}
 
         {step !== 2 && (
         <div className="modal-scroll">
@@ -1835,6 +1896,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                     options={programGroupOptions}
                     isLoading={programGroupQuery.isLoading}
                   />
+                  <FieldError msg={optionsLoadError('programme groups', programGroupQuery.isError, programGroupQuery.error)} />
                   {step1Errors.programGroupGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{step1Errors.programGroupGuid}</p>}
                 </div>
                 <div className="fg span2">
@@ -1862,6 +1924,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                     options={programLevelOptions}
                     isLoading={programLevelQuery.isLoading}
                   />
+                  <FieldError msg={optionsLoadError('programme levels', programLevelQuery.isError, programLevelQuery.error)} />
                   {step1Errors.programLevelGuid && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{step1Errors.programLevelGuid}</p>}
                   <div className="flex gap-2 flex-wrap mt-2">
                     <span className="lvl-chip"><span className="lvl-chip-lbl">No. of Years</span><span className="lvl-chip-val">{selectedProgramLevel?.yearCount ?? '—'}</span></span>
@@ -1943,6 +2006,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                       ? (currencyGuid ? 'Pre-filled from the existing programme — override if needed.' : 'Not available on the existing programme record — please select it.')
                       : 'Please select the programme\'s base currency.'}
                   </div>
+                  <FieldError msg={optionsLoadError('currencies', currenciesFailed, currenciesError)} />
                   {(step1Errors.appFee || step1Errors.lateFee || step1Errors.currencyCode) && (
                     <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{step1Errors.appFee || step1Errors.lateFee || step1Errors.currencyCode}</p>
                   )}
@@ -2094,7 +2158,8 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                         <div style={{ fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Structure {i + 1}</div>
                         <div style={{ fontSize: 11, opacity: .65, lineHeight: 1.3 }}>{s.localOrForeign === 'true' ? 'Foreign' : 'Local'}</div>
                       </div>
-                      {feeStructures.length > 1 && (
+                      {/* A saved structure is deleted on the Fee Structure page: removing it here never deleted it. */}
+                      {feeStructures.length > 1 && !s.feeHdGuid && (
                         <button
                           onClick={e => { e.stopPropagation(); removeFeeStructure(i) }}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: activeFeeIdx === i ? 'rgba(255,255,255,.65)' : 'var(--g300)', display: 'flex', alignItems: 'center', borderRadius: 'var(--rxs)', flexShrink: 0 }}
@@ -2132,11 +2197,11 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                 <div className="g3 mb-[14px]">
                   <div className="fg m-0">
                     <div className="lbl">Fee Code</div>
-                    <input className="ctrl font-mono uppercase" type="text" value={activeFeeStruct.feeCode} onChange={e => updateFeeStructureMeta('feeCode', e.target.value)} />
+                    <input className="ctrl font-mono uppercase" type="text" maxLength={50} value={activeFeeStruct.feeCode} onChange={e => updateFeeStructureMeta('feeCode', e.target.value)} />
                   </div>
                   <div className="fg m-0">
                     <div className="lbl">Fee Description</div>
-                    <input className="ctrl" type="text" placeholder="e.g. Local undergraduate fee structure" value={activeFeeStruct.description} onChange={e => updateFeeStructureMeta('description', e.target.value)} />
+                    <input className="ctrl" type="text" maxLength={100} placeholder="e.g. Local undergraduate fee structure" value={activeFeeStruct.description} onChange={e => updateFeeStructureMeta('description', e.target.value)} />
                   </div>
                   <div className="fg m-0">
                     <div className="lbl">Copy Fee Code</div>
@@ -2152,6 +2217,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                       isFetchingNextPage={savedFeeQuery.isFetchingNextPage}
                       onLoadMore={() => savedFeeQuery.fetchNextPage()}
                     />
+                    <FieldError msg={optionsLoadError('fee codes', savedFeeQuery.isError, savedFeeQuery.error) ?? optionsLoadError('that code’s fees', savedCopyLinesFailed || savedCopySemestersFailed, savedCopyLinesError ?? savedCopySemestersError)} />
                   </div>
                   <div className="fg m-0">
                     <div className="lbl">Base Currency</div>
@@ -2479,10 +2545,12 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
                           <div>
                             <div className="lbl" style={{ fontSize: 11 }}>Unit Type</div>
                             <SearchSelect placeholder="— Unit Type —" value={u.unitType} onChange={val => setUnitField(si, u.id, 'unitType', val)} options={unitTypeOptions} />
+                            <FieldError msg={optionsLoadError('unit types', unitTypesFailed, unitTypesError)} />
                           </div>
                           <div>
                             <div className="lbl" style={{ fontSize: 11 }}>Unit Category</div>
                             <SearchSelect placeholder="— Unit Category —" value={u.unitCat} onChange={val => setUnitField(si, u.id, 'unitCat', val)} options={unitCategoryOptions} />
+                            <FieldError msg={optionsLoadError('unit categories', unitCategoriesFailed, unitCategoriesError)} />
                           </div>
                           <div>
                             <div className="lbl" style={{ fontSize: 11 }}>Specialization</div>
@@ -2573,6 +2641,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
           {step === 3 && (anyCurrencyGaps || anyLedgerGaps) && (
             <span style={{ color: 'var(--red)', fontSize: 12 }}>Select a currency and ledger for every fee item before saving</span>
           )}
+          {step === 3 && anyNegativeFees && <span role="alert" style={{ color: 'var(--red)', fontSize: 12 }}>A fee amount can&apos;t be negative</span>}
           {step === 3 && (
             <button
               className="btn btn-primary"
@@ -2581,7 +2650,7 @@ export function ProgrammeModal({ isOpen, onClose, showToast, mode, programGuid, 
             >
               <i className="lni lni-checkmark"></i>{' '}
               {mode === 'edit'
-                ? (updateFeeStructureComplete.isPending ? 'Updating…' : 'Update Fee Structure')
+                ? (savingFees ? 'Updating…' : 'Update Fee Structure')
                 : (isSaving ? 'Saving…' : 'Save Programme')}
             </button>
           )}
