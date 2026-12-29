@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { FilterPanel } from '@/components/FilterPanel'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ScrollTable } from '@/components/ScrollTable'
 import { EmptyState } from '@/components/EmptyState'
@@ -131,6 +132,8 @@ export default function ActivityLogPage() {
   const [resetKey,          setResetKey]          = useState(0)
 
   // ── Active filter state (passed to React Query) ──────────────
+  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [appliedChips, setAppliedChips] = useState<{ label: string; value: string }[]>([])
   const [showValidation, setShowValidation] = useState(false)
   const [activeFilters, setActiveFilters] = useState<{
     userGuid?: string
@@ -184,6 +187,20 @@ export default function ActivityLogPage() {
       auditPath: auditPath || undefined,
       ready: true
     })
+
+    const nextChips: { label: string; value: string }[] = []
+    if (selectedUserGuid) {
+      const emp = userOptions.find(u => u.value === selectedUserGuid)
+      nextChips.push({ label: 'Employee', value: emp?.label ?? selectedUserGuid })
+    }
+    if (selectedEntityVal) {
+      const ent = entityOptions.find(e => e.value === selectedEntityVal)
+      nextChips.push({ label: 'Module Entity', value: ent?.label ?? selectedEntityVal })
+    }
+    if (fromDate) nextChips.push({ label: 'From', value: fromDate })
+    if (toDate) nextChips.push({ label: 'To', value: toDate })
+    setAppliedChips(nextChips)
+    setFiltersOpen(false)
   }
 
   function clearFilters() {
@@ -193,6 +210,7 @@ export default function ActivityLogPage() {
     setFromDate('')
     setToDate('')
     setResetKey(k => k + 1)
+    setAppliedChips([])
     setActiveFilters({ ready: false })
   }
 
@@ -260,10 +278,49 @@ export default function ActivityLogPage() {
         </div>
       </div>
 
-      {/* ── Filters Card ── */}
-      <div className="card mb-4">
-        <h2 className="text-base font-semibold text-g800 mb-4">Filter Audit Logs</h2>
-
+      {/* ── Filters (Report-style collapsible overlay) ── */}
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={activeFilters.ready ? appliedChips.length : 0}
+        leading={
+          activeFilters.ready && appliedChips.length > 0 ? (
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+              <div className="rpt-recap" style={{ flex: 1 }}>
+                {appliedChips.map(c => (
+                  <span key={c.label} className="rpt-chip">
+                    <span className="rpt-chip-lbl">{c.label}</span>{c.value}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>
+              Choose an Employee or Module Entity in Filters, then Apply Filters
+            </span>
+          )
+        }
+        footer={
+          <>
+            {hasAnyPendingFilter && (
+              <button type="button" className="btn btn-neu btn-sm" onClick={clearFilters}>
+                <i className="lni lni-close" />
+                Clear Filters
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={applyFilters}
+              disabled={isInitialLoad || (!hasEntity && !hasUser)}
+            >
+              <i className={`lni ${isInitialLoad ? 'lni-reload lni-spin' : 'lni-search-alt'}`} />
+              {isInitialLoad ? 'Searching…' : 'Apply Filters'}
+            </button>
+          </>
+        }
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
           {/* User */}
@@ -350,25 +407,7 @@ export default function ActivityLogPage() {
             Employee audit log searches cannot exceed {MAX_CONSOLIDATED_RANGE_DAYS} days.
           </div>
         )}
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap gap-2 mt-4 justify-end">
-          {hasAnyPendingFilter && (
-            <button className="btn btn-neu" onClick={clearFilters}>
-              <i className="lni lni-close" />
-              Clear Filters
-            </button>
-          )}
-          <button
-            className="btn btn-primary"
-            onClick={applyFilters}
-            disabled={isInitialLoad || (!hasEntity && !hasUser)}
-          >
-            <i className={`lni ${isInitialLoad ? 'lni-reload lni-spin' : 'lni-search-alt'}`} />
-            {isInitialLoad ? 'Searching…' : 'Apply Filters'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       {/* ── Table Card ── */}
       {activeFilters.ready && (

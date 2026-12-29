@@ -202,6 +202,7 @@ export default function UeMarkImportPage() {
       return
     }
 
+    setPreviewRows(null)
     previewMut.mutate({
       file,
       sheetName: selectedSheet || undefined,
@@ -453,17 +454,6 @@ export default function UeMarkImportPage() {
                 </button>
               )}
 
-              {canImport && (
-                <button
-                  type="button"
-                  className="btn btn-success"
-                  onClick={handleImport}
-                  disabled={!previewRows || previewRows.length === 0 || previewMut.isPending || importMut.isPending}
-                >
-                  {importMut.isPending ? 'Saving...' : 'Save & Import'}
-                </button>
-              )}
-
               {(canPreview || canImport) && (
                 <button
                   type="button"
@@ -575,6 +565,18 @@ export default function UeMarkImportPage() {
               </tbody>
             </table>
           </div>
+          {canImport && (
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={handleImport}
+                disabled={previewMut.isPending || importMut.isPending}
+              >
+                {importMut.isPending ? 'Saving...' : 'Save & Import'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
