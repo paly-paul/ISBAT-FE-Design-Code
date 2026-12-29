@@ -1058,3 +1058,130 @@ export function exportTimeSlotSnapshotReport(filters: TimeSlotSnapshotFilters): 
     term: filters.term ?? null,
   })
 }
+
+// ── Attendance Register (RPT-012) ───────────────────────────────────────
+// get-attendance-register-preview.md: one row per student, one column per
+// session date. The Excel endpoint is named /pdf but returns .xlsx.
+
+export interface AttendanceRegisterFilters {
+  intakeGuid: string
+  term: number
+  lecturerEmployeeGuid: string | null
+  courseUnitGuid: string | null
+}
+
+export interface AttendanceRegisterRow {
+  studentGuid: string
+  studentRegNo: string | null
+  studentName: string | null
+  slots: (boolean | null)[]    // aligned to `dates` by index; null = no record
+  presentCount: number
+  totalCount: number
+  attendancePct: number        // server-computed
+}
+
+export interface AttendanceRegisterPreview {
+  dates: string[]
+  items: AttendanceRegisterRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+// 202 body of both exports below.
+export interface AttendanceExportJob { jobId: string }
+
+// A 404 (no sessions for the filters) comes back as an empty preview.
+export async function getAttendanceRegisterPreview(filters: AttendanceRegisterFilters, pageNumber = 1, pageSize = 50): Promise<AttendanceRegisterPreview> {
+  if (MOCK_AUTH) {
+    const dates = Array.from({ length: 14 }, (_, i) => shift('2026-09-01', i * 7))
+    const rows: AttendanceRegisterRow[] = studentPctRows(filters).map(r => {
+      const slots = dates.map(d => {
+        const h = hash(`${r.studentGuid}|${d}`) % 100
+        return h < 5 ? null : h < 5 + r.attendancePct * 0.95
+      })
+      const totalCount = slots.filter(v => v !== null).length
+      const presentCount = slots.filter(v => v === true).length
+      return {
+        studentGuid: r.studentGuid, studentRegNo: r.studentNumber, studentName: r.fullName, slots, presentCount, totalCount,
+        attendancePct: totalCount ? Math.round((presentCount / totalCount) * 1000) / 10 : 0,
+      }
+    })
+    return delay({ dates, items: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), totalCount: rows.length, pageNumber, pageSize })
+  }
+  try {
+    const d = await apiGet<AttendanceRegisterPreview>(`/api/v1/attendance/reports/student-pct/register/preview?${query({ ...filters, pageNumber, pageSize })}`)
+    return { ...d, dates: d.dates ?? [], items: d.items ?? [] }
+  } catch (err) {
+    if (err instanceof AuthError && err.status === 404) return { dates: [], items: [], totalCount: 0, pageNumber, pageSize }
+    throw err
+  }
+}
+
+export function downloadAttendanceRegisterExcel(filters: AttendanceRegisterFilters): Promise<{ mock: boolean }> {
+  return downloadPdf(`/api/v1/attendance/reports/student-pct/register/pdf?${query({ ...filters })}`, 'attendance-register.xlsx')
+}
+
+export function exportAttendanceRegister(filters: AttendanceRegisterFilters): Promise<AttendanceExportJob> {
+  if (MOCK_AUTH) return delay({ jobId: 'mock-attendance-register-job' }, 400)
+  return apiPost<AttendanceExportJob>('/api/v1/attendance/reports/student-pct/register/export', filters)
+}
+
+// ── Session Student List (RPT-014) ──────────────────────────────────────
+// get-session-student-list-preview.md: every student of one timetable
+// session on one date. The Excel endpoint is named /pdf but returns .xlsx.
+
+export interface SessionStudentListFilters {
+  timetableGuid: string
+  date: string                 // yyyy-MM-dd
+}
+
+export interface SessionStudentListRow {
+  studentGuid: string
+  studentRegNo: string | null
+  studentName: string | null
+  regStatusName: string | null
+  category: string             // server-derived: Regular / Online
+  isPresent: boolean | null    // null = no record, not absent
+}
+
+export interface SessionStudentListPreview {
+  items: SessionStudentListRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+// A 404 (no session that day) comes back as an empty preview.
+export async function getSessionStudentListPreview(filters: SessionStudentListFilters, pageNumber = 1, pageSize = 50): Promise<SessionStudentListPreview> {
+  if (MOCK_AUTH) {
+    const rows: SessionStudentListRow[] = Array.from({ length: 58 }, (_, i) => {
+      const h = hash(`${filters.timetableGuid}|${filters.date}|${i}`) % 20
+      return {
+        studentGuid: `st-${i + 1}`,
+        studentRegNo: `2024/BIT/${String(i + 1).padStart(3, '0')}`,
+        studentName: `${FIRST[i % FIRST.length]} ${LAST[(i * 7) % LAST.length]}`,
+        regStatusName: i % 11 === 0 ? 'Yet to Register' : 'Registered',
+        category: i % 6 === 0 ? 'Online' : 'Regular',
+        isPresent: h === 0 ? null : h > 3,
+      }
+    })
+    return delay({ items: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), totalCount: rows.length, pageNumber, pageSize })
+  }
+  try {
+    const d = await apiGet<SessionStudentListPreview>(`/api/v1/attendance/reports/by-date/session-detail/preview?${query({ ...filters, pageNumber, pageSize })}`)
+    return { ...d, items: d.items ?? [] }
+  } catch (err) {
+    if (err instanceof AuthError && err.status === 404) return { items: [], totalCount: 0, pageNumber, pageSize }
+    throw err
+  }
+}
+
+export function downloadSessionStudentListExcel(filters: SessionStudentListFilters): Promise<{ mock: boolean }> {
+  return downloadPdf(`/api/v1/attendance/reports/by-date/session-detail/pdf?${query({ ...filters })}`, 'session-student-list.xlsx')
+}
+
+export function exportSessionStudentList(filters: SessionStudentListFilters): Promise<AttendanceExportJob> {
+  if (MOCK_AUTH) return delay({ jobId: 'mock-session-student-list-job' }, 400)
+  return apiPost<AttendanceExportJob>('/api/v1/attendance/reports/by-date/session-detail/export', filters)
+}

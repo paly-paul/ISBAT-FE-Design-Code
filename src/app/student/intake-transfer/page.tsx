@@ -1,6 +1,6 @@
 'use client'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import { Suspense, useEffect, useState } from 'react'
+import { ReactNode, Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
@@ -52,26 +52,35 @@ function IntakeTransferContent() {
 
   const [mode, setMode] = useState<Mode>('dropout')
 
+  // Rendered by the panels, so the open student's Back button can sit in the
+  // page header, as on Student Profile and Passout Confirmation.
+  const renderHeader = (back?: ReactNode) => (
+    <>
+      <div className="pg-hdr">
+        <div><div className="pg-title">Dropout Rejoin</div><div className="pg-sub">Move a dropped-out student back into an active intake cohort</div></div>
+        <div className="flex items-center gap-[10px] flex-wrap">
+          <PageHelpButton />
+          {back}
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <button className={`btn ${mode === 'dropout' ? 'btn-primary' : 'btn-neu'}`} onClick={() => setMode('dropout')}>
+          <i className="lni lni-reload"></i> Dropout Rejoin
+        </button>
+        {/* Deferment / Period Shift — commented out per request, 2026-09-03.
+        <button className={`btn ${mode === 'deferment' ? 'btn-primary' : 'btn-neu'}`} onClick={() => setMode('deferment')}>
+          <i className="lni lni-calendar"></i> Deferment / Period Shift
+        </button>
+        */}
+      </div>
+    </>
+  )
+
   return (
     <>
       <div className="page active">
-        <div className="pg-hdr">
-          <div><div className="pg-title">Dropout Rejoin</div><div className="pg-sub">Move a dropped-out student back into an active intake cohort</div></div>
-          <PageHelpButton />
-        </div>
-
-        <div className="flex gap-2 mb-4">
-          <button className={`btn ${mode === 'dropout' ? 'btn-primary' : 'btn-neu'}`} onClick={() => setMode('dropout')}>
-            <i className="lni lni-reload"></i> Dropout Rejoin
-          </button>
-          {/* Deferment / Period Shift — commented out per request, 2026-09-03.
-          <button className={`btn ${mode === 'deferment' ? 'btn-primary' : 'btn-neu'}`} onClick={() => setMode('deferment')}>
-            <i className="lni lni-calendar"></i> Deferment / Period Shift
-          </button>
-          */}
-        </div>
-
-        {mode === 'dropout' ? <DropoutRejoinPanel showToast={showToast} onResult={setResult} /> : <DefermentPanel showToast={showToast} />}
+        {mode === 'dropout' ? <DropoutRejoinPanel renderHeader={renderHeader} onResult={setResult} /> : <>{renderHeader()}<DefermentPanel showToast={showToast} /></>}
       </div>
       <Toast toast={toast} />
       <ResultPopup result={result} onClose={() => setResult(null)} />
@@ -101,7 +110,7 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase()
 }
 
-function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, type?: string) => void; onResult: (r: ActionResult) => void }) {
+function DropoutRejoinPanel({ renderHeader, onResult }: { renderHeader: (back?: ReactNode) => ReactNode; onResult: (r: ActionResult) => void }) {
   const permissions = usePagePermissions()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -241,6 +250,8 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
 
   if (!selectedGuid) {
     return (
+      <>
+      {renderHeader()}
       <div className="card">
         <div className="card-hdr flex justify-between items-center">
           <div className="card-title"><i className="lni lni-reload"></i> Dropout Students</div>
@@ -301,12 +312,13 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
           </>
         )}
       </div>
+      </>
     )
   }
 
   return (
     <>
-      <button className="btn btn-neu btn-sm mb-4" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Dropout List</button>
+      {renderHeader(<button className="btn btn-neu btn-sm" onClick={guard.requestClose}><i className="lni lni-arrow-left"></i> Back to Dropout List</button>)}
 
       {candidateLoading && <div className="empty"><div className="empty-title">Loading candidate…</div></div>}
 
@@ -353,28 +365,13 @@ function DropoutRejoinPanel({ showToast, onResult }: { showToast: (msg: string, 
                 <div className="mp-meta-item"><dt><i className="lni lni-flag"></i> Status</dt><dd style={{ color: 'var(--red)' }}>Dropped Out</dd></div>
               </dl>
             </section>
-          </div>
 
-          {/* Tabs — same horizontal tab strip as Programme Master's View
-              modal: review the student's academic and financial record
-              before running the rejoin itself. */}
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', background: '#fafafa' }}>
+            {/* Same tab strip as Student Profile. */}
+            <div className="ptabs" role="tablist">
               {REJOIN_TABS.map(t => (
-                <div
-                  key={t.id}
-                  onClick={() => setActiveTab(t.id)}
-                  style={{
-                    flex: 1, justifyContent: 'center', display: 'flex', alignItems: 'center', gap: 8, padding: '14px 0',
-                    background: activeTab === t.id ? 'var(--b50)' : 'transparent',
-                    borderBottom: activeTab === t.id ? '2px solid var(--b500)' : '2px solid transparent',
-                    color: activeTab === t.id ? 'var(--b700)' : 'var(--g600)',
-                    fontWeight: 600, fontSize: 13, cursor: 'pointer', transition: 'all .15s',
-                  }}
-                >
-                  <i className={`lni lni-${t.icon}`} style={{ fontSize: 16 }}></i>
-                  {t.label}
-                </div>
+                <button key={t.id} type="button" role="tab" aria-selected={activeTab === t.id} className={`ptab${activeTab === t.id ? ' active' : ''}`} onClick={() => setActiveTab(t.id)}>
+                  <i className={`lni lni-${t.icon}`}></i> {t.label}
+                </button>
               ))}
             </div>
           </div>

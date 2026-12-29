@@ -97,7 +97,7 @@ describe('Intake Transfer / Dropout Rejoin page', () => {
     await user.click(screen.getByText('Financial Record'))
     expect(screen.getByTestId('rejoin-financial')).toHaveTextContent('d1')
 
-    await user.click(screen.getByText('Rejoin', { selector: 'div' }))
+    await user.click(screen.getByRole('tab', { name: 'Rejoin' }))
     const rejoinBtn = screen.getByRole('button', { name: /Rejoin Student/ })
     expect(rejoinBtn).toBeDisabled()
 
@@ -132,7 +132,7 @@ const setRows = (items: Record<string, unknown>[], totalCount = items.length) =>
 async function openRejoin() {
   const r = renderUi(<IntakeTransferPage />)
   await r.user.click(screen.getByRole('button', { name: 'Rejoin' }))
-  await r.user.click(screen.getByText('Rejoin', { selector: 'div' }))
+  await r.user.click(screen.getByRole('tab', { name: 'Rejoin' }))
   return r
 }
 async function toConfirm() {
@@ -205,7 +205,7 @@ describe('reviewing a student', () => {
     setRows([])
     rowLookup = { isFetching: true }
     const { user, rerender } = renderUi(<IntakeTransferPage />)
-    await user.click(screen.getByText('Rejoin', { selector: 'div' }))
+    await user.click(screen.getByRole('tab', { name: 'Rejoin' }))
     expect(screen.getByRole('status')).toHaveTextContent('Checking the student’s fee status…')
     rowLookup = { isFetching: false, isError: true }
     rerender(<IntakeTransferPage />)
@@ -309,7 +309,7 @@ describe('the rejoin form', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
     expect(await screen.findByText('Dropout Students')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Rejoin' }))
-    await user.click(screen.getByText('Rejoin', { selector: 'div' }))
+    await user.click(screen.getByRole('tab', { name: 'Rejoin' }))
     await user.click(screen.getByRole('button', { name }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByText('Dropout Students')).toBeInTheDocument()
