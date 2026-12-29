@@ -149,7 +149,17 @@ export async function getAllSessions(params: { intakeGuid: string; campusGuid?: 
 
 // Every value the pre-flight check can return — 200 in all cases, this is
 // the machine-readable signal, not the HTTP status.
-export type MovementResult = 'MovementAllowed' | 'AlreadyMoved' | 'NotPossible' | 'FinalSemester' | 'NoStudents' | 'ResultsNotPublished'
+// Unknown is ours: a value we can't identify, which never allows a move.
+const MOVEMENT_RESULTS = ['MovementAllowed', 'AlreadyMoved', 'NotPossible', 'FinalSemester', 'NoStudents', 'ResultsNotPublished'] as const
+export type MovementResult = (typeof MOVEMENT_RESULTS)[number] | 'Unknown'
+
+// The doc gives `result` as a name, but the live API sends the enum's number.
+// Only 5 is confirmed ("Session movement is allowed."); the other numbers are
+// undocumented, so they stay Unknown and the description says why.
+function toMovementResult(raw: unknown): MovementResult {
+  if (raw === 5) return 'MovementAllowed'
+  return MOVEMENT_RESULTS.find(r => r === raw) ?? 'Unknown'
+}
 
 export interface MovementStatusDto {
   sessionGuid: string
@@ -162,9 +172,10 @@ export interface MovementStatusDto {
 // be a final semester, have no linked students, or belong to an intake whose
 // results aren't published yet, none of which the list response itself
 // distinguishes.
-export function getMovementStatus(sessionGuid: string): Promise<MovementStatusDto> {
-  if (MOCK_AUTH) return Promise.resolve({ sessionGuid, result: 'MovementAllowed', description: 'Session movement is possible.' })
-  return apiGet<MovementStatusDto>(`/api/v1/academic/session-management/${sessionGuid}/movement-status`)
+export async function getMovementStatus(sessionGuid: string): Promise<MovementStatusDto> {
+  if (MOCK_AUTH) return { sessionGuid, result: 'MovementAllowed', description: 'Session movement is possible.' }
+  const raw = await apiGet<Omit<MovementStatusDto, 'result'> & { result: unknown }>(`/api/v1/academic/session-management/${sessionGuid}/movement-status`)
+  return { ...raw, result: toMovementResult(raw.result) }
 }
 
 export interface MoveSessionResult {
