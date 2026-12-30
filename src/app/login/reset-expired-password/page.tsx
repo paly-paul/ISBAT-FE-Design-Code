@@ -41,10 +41,6 @@ export default function ResetExpiredPasswordPage() {
     } else if (urlUser) {
       setUsername(urlUser)
     }
-
-    if (flow.currentPassword) {
-      setCurrentPassword(flow.currentPassword)
-    }
   }, [])
 
   const strength = computeStrength(newPassword)

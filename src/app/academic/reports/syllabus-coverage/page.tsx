@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { FilterPanel } from '@/components/FilterPanel'
@@ -17,8 +18,10 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 // Intake (defaults to the current one, which is sent as no intakeGuid),
 // Term * and Lecturer * (reloaded and cleared when Term or Intake changes).
 // Process → the whole report in one call → Export with the saved filters.
+// The API isn't paged, so the table pages through the loaded rows here.
 
 const TERM_OPTIONS = SYLLABUS_TERMS.map(t => ({ value: String(t.value), label: t.label }))
+const PAGE_SIZE = 15
 const termText = (n: number) => (n === 3 ? 'Both terms' : `Term ${n}`)
 
 export default function SyllabusCoverageReportPage() {
@@ -72,6 +75,7 @@ export default function SyllabusCoverageReportPage() {
   const [saved, setSaved] = useState<SyllabusCoverageFilters | null>(null)
   const [savedLabels, setSavedLabels] = useState<{ intake: string; term: string; lecturer: string } | null>(null)
   const [runId, setRunId] = useState(0)
+  const [page, setPage] = useState(1)
 
   function handleProcess() {
     if (!term || !lecturerGuid) return
@@ -82,6 +86,7 @@ export default function SyllabusCoverageReportPage() {
       lecturer: lecturerLabel,
     })
     setRunId(r => r + 1)
+    setPage(1)
     setFiltersOpen(false)
   }
   // Back to how the page opened: default filters and no report.
@@ -103,6 +108,9 @@ export default function SyllabusCoverageReportPage() {
   const processing = preview.isFetching
   const errorCode = preview.error instanceof AuthError ? preview.error.code : undefined
   const isEmpty = !!data && data.rows.length === 0
+  const totalCount = data?.rows.length ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const pageRows = data?.rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? []
 
   return (
     <div className="page active">
@@ -213,7 +221,8 @@ export default function SyllabusCoverageReportPage() {
                 <div className="rpt-empty-title">This lecturer has no planned course units in this term</div>
               </div>
             ) : (
-              <ScrollTable key={runId} className="rpt-scroll">
+              <>
+              <ScrollTable key={`${runId}-${page}`} className="rpt-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -222,7 +231,7 @@ export default function SyllabusCoverageReportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((r, i) => (
+                    {pageRows.map((r, i) => (
                       <tr key={`${r.term}-${r.unitGuid}-${i}`}>
                         <td>{r.term}</td>
                         <td className="rpt-mono">{r.unitCode}</td>
@@ -235,6 +244,8 @@ export default function SyllabusCoverageReportPage() {
                   </tbody>
                 </table>
               </ScrollTable>
+              <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel={totalCount === 1 ? 'row' : 'rows'} onPageChange={setPage} />
+              </>
             )}
           </>
         )}

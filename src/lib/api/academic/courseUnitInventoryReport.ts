@@ -92,20 +92,23 @@ const MOCK_ROWS: CourseUnitInventoryRow[] = [
   eligibleStudents: eligible as number,
 }))
 
-function buildMockFilterOptions(rows: CourseUnitInventoryRow[]): CourseUnitInventoryFilterOptions {
+// Narrowed as the API does: semesters by programme, lecturers by programme and semester.
+function buildMockFilterOptions(rows: CourseUnitInventoryRow[], filters: CourseUnitInventoryFilters): CourseUnitInventoryFilterOptions {
   const progs = new Map<string, CourseUnitInventoryProgramOption>()
   const sems = new Map<string, CourseUnitInventorySemesterOption>()
   const lecs = new Map<string, CourseUnitInventoryLecturer>()
   for (const r of rows) {
     if (!progs.has(r.programGuid)) progs.set(r.programGuid, { programGuid: r.programGuid, programCode: r.programCode, programName: r.programName })
+    if (filters.programGuids?.length && !filters.programGuids.includes(r.programGuid)) continue
     if (!sems.has(r.semesterGuid)) sems.set(r.semesterGuid, { semesterGuid: r.semesterGuid, semesterName: r.semesterName, semCode: r.semCode, programGuid: r.programGuid, programCode: r.programCode })
+    if (filters.semesterGuids?.length && !filters.semesterGuids.includes(r.semesterGuid)) continue
     for (const l of r.lecturers) {
       if (!lecs.has(l.employeeGuid)) lecs.set(l.employeeGuid, l)
     }
   }
   return {
     programs: [...progs.values()],
-    semesters: [...sems.values()].sort((a, b) => a.semCode - b.semCode),
+    semesters: [...sems.values()].sort((a, b) => a.programCode.localeCompare(b.programCode) || a.semCode - b.semCode),
     lecturers: [...lecs.values()],
   }
 }
@@ -136,7 +139,7 @@ export function getCourseUnitInventoryPreview(
         pageNumber,
         pageSize,
       },
-      filterOptions: buildMockFilterOptions(base),
+      filterOptions: buildMockFilterOptions(base, filters),
     }), 500))
   }
 

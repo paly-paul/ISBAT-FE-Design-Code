@@ -6,7 +6,6 @@ export interface LoginFlowState {
   maskedTarget?: string
   returnTo?: string
   username?: string
-  currentPassword?: string
 }
 
 export function getFlowState(): LoginFlowState {

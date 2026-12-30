@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { equationHtml } from '@/components/MathTools'
 import { RichTextEditor } from '@/components/RichTextEditor'
 
 function updateSelection(editor: HTMLElement, start: Text, end: Text = start, collapsed = false) {
@@ -52,5 +53,32 @@ describe('RichTextEditor format dropdowns', () => {
 
     expect(screen.getByTitle('Font Family')).toHaveValue('Times New Roman')
     expect(screen.getByTitle('Font Size')).toHaveValue('2')
+  })
+})
+
+describe('RichTextEditor loading saved HTML', () => {
+  it('drops harmful code before it reaches the page', () => {
+    const { container } = render(<RichTextEditor value={'<p>Question</p><img src="x" onerror="alert(1)"><script>alert(1)</script>'} onChange={() => {}} />)
+    const editor = container.querySelector('[contenteditable="true"]') as HTMLElement
+
+    expect(editor).toHaveTextContent('Question')
+    expect(editor.querySelector('[onerror], script')).toBeNull()
+  })
+
+  it('keeps an equation through open, edit and save', () => {
+    const onChange = vi.fn()
+    const { container } = render(<RichTextEditor value={`<p>Solve ${equationHtml('\\frac{a}{b}', false)}&nbsp;</p>`} onChange={onChange} />)
+    const editor = container.querySelector('[contenteditable="true"]') as HTMLElement
+    const equation = editor.querySelector('.rte-math')!.outerHTML
+    expect(equation).toContain('<mfrac>')
+    expect(onChange).not.toHaveBeenCalled()
+
+    editor.querySelector('p')!.append('for a.')
+    fireEvent.input(editor)
+
+    const saved = onChange.mock.lastCall![0] as string
+    expect(saved).toContain('for a.')
+    expect(saved).toContain(equation)
+    expect(equation).toContain('data-latex="\\frac{a}{b}"')
   })
 })

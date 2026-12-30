@@ -5,6 +5,9 @@
 // Only same-site app paths — never another site ("//evil.com", "https://…")
 // and never back into the login pages themselves.
 export function safeNext(value: string | null | undefined): string | null {
+  // Browsers drop tabs and newlines from a URL, so "/<tab>/evil.com" would
+  // open as "//evil.com". A real app path never contains control characters.
+  if (value && /[\u0000-\u001f]/.test(value)) return null
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null
   const path = value.split(/[?#]/)[0]
   if (path === '/' || path.startsWith('/login')) return null

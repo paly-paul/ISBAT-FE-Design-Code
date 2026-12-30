@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -22,7 +22,8 @@ import { fmtReportCount, reportChipValue, reportErrorMessage } from '@/lib/repor
 
 // Course Unit Inventory Report — erp-docs/pages/academic/course-unit-inventory-report-page.md.
 // Required Term filter (always current intake): selecting a Term loads filterOptions
-// for Programme, Semester and Lecturer without replacing the table; Process loads page 1
+// for Programme, Semester and Lecturer without replacing the table; picking a Programme or
+// Semester reloads them, narrowed by the backend; Process loads page 1
 // (15 rows) with server-side Previous/Next button pagination; Export reuses saved filters.
 
 const TERM_OPTIONS = INVENTORY_TERMS.map(t => ({ value: String(t.value), label: t.label }))
@@ -36,6 +37,8 @@ function friendlyError(err: unknown, fallback: string): string {
   return msg === 'unknown' ? fallback : msg
 }
 
+const sameGuids = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every(g => b.includes(g))
+
 function lecturerNames(r: CourseUnitInventoryRow) {
   return r.lecturers.map(l => l.name ?? '—').join(', ')
 }
@@ -47,10 +50,17 @@ export default function CourseUnitInventoryReportPage() {
   const [lecturerGuids, setLecturerGuids] = useState<string[]>([])
   const [filtersOpen, setFiltersOpen] = useState(true)
 
-  // Step 2: Selecting a Term loads Programme/Semester/Lecturer options without changing the table.
+  // Steps 2–3: selecting a Term loads the Programme/Semester/Lecturer options, and
+  // changing Programme or Semester reloads them narrowed by the backend, without
+  // changing the table. A lecturer narrows nothing, so it isn't in the key.
   const filterOptionsQuery = useQuery({
-    queryKey: ['academic', 'course-unit-inventory-options', term],
-    queryFn: () => getCourseUnitInventoryPreview({ term: Number(term) }),
+    queryKey: ['academic', 'course-unit-inventory-options', term, [...programGuids].sort(), [...semesterGuids].sort()],
+    queryFn: () => getCourseUnitInventoryPreview({
+      term: Number(term),
+      programGuids: programGuids.length ? programGuids : undefined,
+      semesterGuids: semesterGuids.length ? semesterGuids : undefined,
+      lecturerGuids: lecturerGuids.length ? lecturerGuids : undefined,
+    }),
     enabled: !!term,
     retry: false,
     staleTime: 5 * 60_000,
@@ -85,18 +95,35 @@ export default function CourseUnitInventoryReportPage() {
   const errorCode = preview.error instanceof AuthError ? preview.error.code : undefined
   const termLabel = (n: number) => INVENTORY_TERMS.find(t => t.value === n)?.label ?? `Term ${n}`
 
-  const optionsSource =
-    term && filterOptionsQuery.data?.term === Number(term)
-      ? filterOptionsQuery.data.filterOptions
-      : term && data?.term === Number(term)
-        ? data.filterOptions
-        : null
+  // Lists for the current selections: from the options call, or from the
+  // processed report when it was run with the same selections.
+  const processedMatches = !!data && !!saved && data.term === Number(term)
+    && sameGuids(saved.programGuids, programGuids) && sameGuids(saved.semesterGuids, semesterGuids)
+  const currentOptions: CourseUnitInventoryFilterOptions | null =
+    (term ? filterOptionsQuery.data?.filterOptions ?? (processedMatches ? data.filterOptions : null) : null) ?? null
 
-  const activeFilterOptions: CourseUnitInventoryFilterOptions | null = optionsSource ?? null
+  // The term's last lists stay on screen while narrowed ones load.
+  const [lastOptions, setLastOptions] = useState<{ term: string; options: CourseUnitInventoryFilterOptions } | null>(null)
+  const activeFilterOptions = currentOptions ?? (term && lastOptions?.term === term ? lastOptions.options : null)
+
+  // Drop selections that are no longer offered. A dropped semester triggers
+  // another load, so lecturers are only checked once the semesters are settled.
+  useEffect(() => {
+    if (!currentOptions) return
+    setLastOptions({ term, options: currentOptions })
+    const semesters = new Set(currentOptions.semesters.map(s => s.semesterGuid))
+    if (semesterGuids.some(g => !semesters.has(g))) {
+      setSemesterGuids(semesterGuids.filter(g => semesters.has(g)))
+      return
+    }
+    const lecturers = new Set(currentOptions.lecturers.map(l => l.employeeGuid))
+    setLecturerGuids(prev => prev.every(g => lecturers.has(g)) ? prev : prev.filter(g => lecturers.has(g)))
+  }, [currentOptions, semesterGuids, term])
+
   const optionalLoading = !!term && filterOptionsQuery.isFetching && !activeFilterOptions
   const optionalEnabled = !!activeFilterOptions && !processing
   const optionsError =
-    term && filterOptionsQuery.isError && !activeFilterOptions
+    term && filterOptionsQuery.isError && !currentOptions
       ? filterOptionsQuery.error instanceof AuthError && filterOptionsQuery.error.code === 'not_found'
         ? 'No current academic intake is set.'
         : friendlyError(filterOptionsQuery.error, 'Could not load filter options for this term.')
@@ -107,8 +134,8 @@ export default function CourseUnitInventoryReportPage() {
     [activeFilterOptions],
   )
   const semesterOptions = useMemo(
-    () => [...(activeFilterOptions?.semesters ?? [])]
-      .sort((a, b) => a.semCode - b.semCode || a.programCode.localeCompare(b.programCode))
+    // In the order received: grouped by programme, then semester number.
+    () => (activeFilterOptions?.semesters ?? [])
       .map(s => ({ value: s.semesterGuid, label: `${s.semesterName} (${s.programCode})` })),
     [activeFilterOptions],
   )
@@ -306,7 +333,11 @@ export default function CourseUnitInventoryReportPage() {
             {isEmpty ? (
               <div className="rpt-empty">
                 <i className="lni lni-search-alt" aria-hidden="true" />
-                <div className="rpt-empty-title">No course units are running in this term</div>
+                <div className="rpt-empty-title">
+                  {saved.programGuids || saved.semesterGuids || saved.lecturerGuids
+                    ? 'No rows match these filters'
+                    : 'No course units are running in this term'}
+                </div>
               </div>
             ) : (
               <>

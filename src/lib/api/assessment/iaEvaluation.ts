@@ -529,7 +529,6 @@ export async function saveQuestionMark(
   const url = `${BASE_PATH}/${category}/${encodeURIComponent(courseworkOrTestGuid)}/students/${encodeURIComponent(studentGuid)}/questions/${encodeURIComponent(questionGuid)}/mark`
 
   try {
-    console.log(`📡 [saveQuestionMark] PUT ${url}`, payload)
     const res = await apiPut<SaveQuestionMarkResponseDto>(url, payload)
     return res ?? { questionGuid, mark }
   } catch (err: any) {
@@ -575,7 +574,6 @@ export async function finalizeStudent(
   const url = `${BASE_PATH}/${category}/${encodeURIComponent(courseworkOrTestGuid)}/students/${encodeURIComponent(studentGuid)}/finalize`
 
   try {
-    console.log(`📡 [finalizeStudent] Calling POST ${url}`, payload)
     const res = await apiPost<any>(url, payload)
     const data = res?.data ?? res
     if (data) return data

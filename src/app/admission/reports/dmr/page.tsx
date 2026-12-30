@@ -6,6 +6,7 @@ import DatePicker from '@/components/DatePicker'
 import { FieldError } from '@/components/FieldError'
 import { FilterPanel } from '@/components/FilterPanel'
 import { MultiSelect } from '@/components/MultiSelect'
+import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
@@ -13,6 +14,9 @@ import { exportDmrReport, getDmrReportPreview, type DmrReportFilters, type DmrRe
 import { optionsLoadError } from '@/lib/loadError'
 import { fmtReportCount, fmtReportDate, reportChipValue, reportErrorMessage } from '@/lib/reportFormat'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
+
+// The API isn't paged (every day comes back at once), so the table pages through the loaded rows.
+const PAGE_SIZE = 15
 
 const EMPTY_FORM: DmrReportFilters = { fromDate: '', toDate: '', campusGuids: [] }
 
@@ -44,6 +48,7 @@ export default function DmrReportPage() {
   // The filters the table was loaded with; the export sends these, not the form.
   const [saved, setSaved] = useState<DmrReportFilters | null>(null)
   const [runId, setRunId] = useState(0)
+  const [page, setPage] = useState(1)
 
   function setField<K extends keyof DmrReportFilters>(k: K, v: DmrReportFilters[K]) {
     setForm(prev => ({ ...prev, [k]: v }))
@@ -62,6 +67,7 @@ export default function DmrReportPage() {
     }
     setSaved(form)
     setRunId(r => r + 1)
+    setPage(1)
     setFiltersOpen(false)
   }
 
@@ -80,6 +86,9 @@ export default function DmrReportPage() {
     gcTime: 0,
   })
   const rows = preview.data
+  const totalCount = rows?.length ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const pageRows = rows?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? []
   const processing = preview.isFetching
 
   const recap = saved ? [
@@ -171,7 +180,7 @@ export default function DmrReportPage() {
                 startExport={() => exportDmrReport(saved)}
               />
             </div>
-            <ScrollTable key={runId} className="rpt-scroll">
+            <ScrollTable key={`${runId}-${page}`} className="rpt-scroll">
               <table>
                 <thead>
                   <tr>
@@ -180,7 +189,7 @@ export default function DmrReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(r => (
+                  {pageRows.map(r => (
                     <tr key={r.date}>
                       <td style={{ whiteSpace: 'nowrap' }}>{fmtReportDate(r.date)}</td>
                       {COUNT_COLUMNS.map(c => <td key={c.key} className="num">{fmtReportCount(r[c.key])}</td>)}
@@ -189,6 +198,7 @@ export default function DmrReportPage() {
                 </tbody>
               </table>
             </ScrollTable>
+            <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel={totalCount === 1 ? 'day' : 'days'} onPageChange={setPage} />
           </>
         )}
       </div>
