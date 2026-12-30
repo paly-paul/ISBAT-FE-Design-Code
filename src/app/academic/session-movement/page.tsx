@@ -58,6 +58,7 @@ const RESULT_LABELS: Record<Exclude<MovementResult, 'MovementAllowed'>, string> 
   FinalSemester: 'Final Semester',
   NoStudents: 'No Students',
   ResultsNotPublished: 'Results Not Published',
+  Unknown: 'Cannot Be Moved',
 }
 
 const PAGE_SIZE = 10

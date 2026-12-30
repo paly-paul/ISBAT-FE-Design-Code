@@ -181,7 +181,7 @@ export default function ClassSignInTimeReportPage() {
 
   function handleDownloadExcel() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setExcelBusy(true)
       try {
         const { mock } = await downloadClassSignInTimeExcel(report.filters)
@@ -200,7 +200,7 @@ export default function ClassSignInTimeReportPage() {
 
   function handleBackgroundExport() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setExportBusy(true)
       try {
         const job = await exportClassSignInTimeReport(report.filters)

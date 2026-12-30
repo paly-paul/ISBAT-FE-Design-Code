@@ -30,13 +30,13 @@ interface FormState {
   batchGuid: string
   intakeGuid: string
   joinedIntakeGuid: string
-  academicIntake: string
+  academicIntakeGuid: string
   campusGuid: string
   learningMode: string
   regStatus: string
   searchTerm: string
 }
-const EMPTY_FORM: FormState = { programGuid: '', semesterGuid: '', batchGuid: '', intakeGuid: '', joinedIntakeGuid: '', academicIntake: '', campusGuid: '', learningMode: '', regStatus: '', searchTerm: '' }
+const EMPTY_FORM: FormState = { programGuid: '', semesterGuid: '', batchGuid: '', intakeGuid: '', joinedIntakeGuid: '', academicIntakeGuid: '', campusGuid: '', learningMode: '', regStatus: '', searchTerm: '' }
 const REG_STATUS_OPTIONS = STUDENT_LIST_REG_STATUSES.map(s => ({ value: String(s.value), label: s.label }))
 const LEARNING_MODE_OPTIONS = STUDENT_LIST_LEARNING_MODES.map(m => ({ value: String(m.value), label: m.label }))
 
@@ -47,7 +47,7 @@ function toFilters(f: FormState): StudentListFilters {
     batchGuid: f.batchGuid || undefined,
     intakeGuid: f.intakeGuid || undefined,
     joinedIntakeGuid: f.joinedIntakeGuid || undefined,
-    academicIntake: f.academicIntake ? Number(f.academicIntake) : undefined,
+    academicIntakeGuid: f.academicIntakeGuid || undefined,
     campusGuid: f.campusGuid || undefined,
     learningMode: f.learningMode ? Number(f.learningMode) : undefined,
     regStatus: f.regStatus ? Number(f.regStatus) : undefined,
@@ -102,7 +102,7 @@ export default function StudentListReportPage() {
     if (f.batchGuid) chips.push({ label: 'Batch', value: label(batchOptions, f.batchGuid) })
     if (f.intakeGuid) chips.push({ label: 'Intake', value: label(intakeOptions, f.intakeGuid) })
     if (f.joinedIntakeGuid) chips.push({ label: 'Joined intake', value: label(intakeOptions, f.joinedIntakeGuid) })
-    if (f.academicIntake) chips.push({ label: 'Academic intake', value: f.academicIntake })
+    if (f.academicIntakeGuid) chips.push({ label: 'Academic intake', value: label(intakeOptions, f.academicIntakeGuid) })
     if (f.campusGuid) chips.push({ label: 'Campus', value: label(campusOptions, f.campusGuid) })
     if (f.learningMode) chips.push({ label: 'Learning mode', value: label(LEARNING_MODE_OPTIONS, f.learningMode) })
     if (f.regStatus) chips.push({ label: 'Reg status', value: label(REG_STATUS_OPTIONS, f.regStatus) })
@@ -215,10 +215,7 @@ export default function StudentListReportPage() {
           </div>
           <div className="fg m-0">
             <label className="lbl">Academic Intake</label>
-            <input
-              className="ctrl" type="text" inputMode="numeric" maxLength={9} placeholder="e.g. 20262"
-              value={form.academicIntake} onChange={e => setField('academicIntake', e.target.value.replace(/\D/g, ''))}
-            />
+            <SearchSelect placeholder="All intakes" options={intakeOptions} value={form.academicIntakeGuid} onChange={v => setField('academicIntakeGuid', v)} isLoading={intakesQuery.isLoading} />
           </div>
           <div className="fg m-0">
             <label className="lbl">Campus</label>

@@ -194,7 +194,7 @@ export default function Page() {
 
   function downloadPdf() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setPdfBusy(true)
       try {
         const { mock } = await downloadStudentPctPdf(report.filters)

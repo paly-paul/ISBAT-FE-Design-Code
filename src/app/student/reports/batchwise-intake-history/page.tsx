@@ -18,7 +18,7 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 // Academic Intake * → Process → every row in one call (no paging) → Excel export.
 // An intake of 20221 or earlier is refused by the API, and its message is shown.
 
-const COLS = 12
+const COLS = 13
 
 export default function BatchwiseIntakeHistoryReportPage() {
   const intakesQuery = useIntakesDropdown()
@@ -128,6 +128,7 @@ export default function BatchwiseIntakeHistoryReportPage() {
                     <th style={{ width: 64 }}>Sl No</th>
                     <th>Batch</th>
                     <th className="num">Active Students</th>
+                    <th className="num">Passed Out</th>
                     <th className="num">Yet To Register</th>
                     <th className="num">Drop Out</th>
                     <th className="num">Programme Transfer</th>
@@ -156,6 +157,7 @@ export default function BatchwiseIntakeHistoryReportPage() {
                         <td className="text-g400">{i + 1}</td>
                         <td className="rpt-mono" style={{ whiteSpace: 'nowrap' }}>{r.batchCode || '—'}</td>
                         <td className="num">{r.activeStudents}</td>
+                        <td className="num">{r.passedOut}</td>
                         <td className="num">{r.yetToRegister}</td>
                         <td className="num">{r.dropOut}</td>
                         <td className="num">{r.programmeTransfer}</td>

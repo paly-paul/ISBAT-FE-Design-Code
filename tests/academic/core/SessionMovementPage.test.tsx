@@ -176,13 +176,22 @@ describe('moving one', () => {
     expect(screen.getByText('Results changed.')).toBeInTheDocument()
     expect(document.getElementById('confirm-movement-modal')).toBeInTheDocument()
   })
-  it.each([['AlreadyMoved', 'Session Movement Completed'], ['NotPossible', 'Not Possible'], ['FinalSemester', 'Final Semester'], ['NoStudents', 'No Students'], ['ResultsNotPublished', 'Results Not Published']])('%s replaces the button', async (result, label) => {
+  it.each([['AlreadyMoved', 'Session Movement Completed'], ['NotPossible', 'Not Possible'], ['FinalSemester', 'Final Semester'], ['NoStudents', 'No Students'], ['ResultsNotPublished', 'Results Not Published'], [2, 'Cannot Be Moved']])('%s replaces the button', async (result, label) => {
     serve(u => u.endsWith('/movement-status') ? Promise.resolve({ result, description: 'Because.' }) : undefined)
     const { user } = await open(); await ready()
     await user.click(move('BIT-A, BIT-B'))
     await waitFor(() => expect(rowOf('BIT-A, BIT-B')).toHaveTextContent(label))
     expect(within(rowOf('BIT-A, BIT-B')).queryByRole('button')).toBeNull()
     expect(screen.getByText('Because.')).toBeInTheDocument()
+  })
+  it('the API’s numeric 5 means allowed: opens the pop-up and sends the move', async () => {
+    api.apiPost.mockResolvedValue({})
+    serve(u => u.endsWith('/movement-status') ? Promise.resolve({ result: 5, description: 'Session movement is allowed.' }) : undefined)
+    const { user } = await open(); await ready()
+    await user.click(move('BIT-A, BIT-B'))
+    await user.type(await screen.findByPlaceholderText('Type CONFIRM'), 'CONFIRM')
+    await user.click(screen.getByRole('button', { name: /Execute Movement/ }))
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith('/api/v1/academic/session-management/a/move', {}))
   })
   it('a failed check, a row that isn’t eligible and one already moved', async () => {
     list = [A, session('b', 'BBA', { movementEligibility: { isEligible: false, reason: 'Fees not cleared' } }), session('c', 'LLB', { sessionMoved: true })]

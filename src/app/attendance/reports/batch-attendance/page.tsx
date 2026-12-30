@@ -192,7 +192,7 @@ export default function BatchAttendanceReportPage() {
 
   function handleDownloadExcel() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setExcelBusy(true)
       try {
         const { mock } = await downloadBatchAttendanceExcel(report.filters)
@@ -211,7 +211,7 @@ export default function BatchAttendanceReportPage() {
 
   function handleBackgroundExport() {
     if (!report) return
-    guard('export', async () => {
+    guard('get', async () => {
       setExportBusy(true)
       try {
         const job = await exportBatchAttendanceReport(report.filters)

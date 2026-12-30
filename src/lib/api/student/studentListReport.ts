@@ -32,7 +32,7 @@ export interface StudentListFilters {
   batchGuid?: string
   intakeGuid?: string
   joinedIntakeGuid?: string
-  academicIntake?: number
+  academicIntakeGuid?: string
   regStatus?: number
   campusGuid?: string
   learningMode?: number
@@ -97,7 +97,7 @@ function filterBody(filters: StudentListFilters) {
     batchGuid: filters.batchGuid ?? null,
     intakeGuid: filters.intakeGuid ?? null,
     joinedIntakeGuid: filters.joinedIntakeGuid ?? null,
-    academicIntake: filters.academicIntake ?? null,
+    academicIntakeGuid: filters.academicIntakeGuid ?? null,
     semCode: null,
     regStatus: filters.regStatus ?? null,
     searchTerm: filters.searchTerm ?? null,
@@ -112,7 +112,6 @@ export function getStudentListPreview(filters: StudentListFilters, pageNumber: n
     const term = filters.searchTerm?.toLowerCase()
     const rows = MOCK_ROWS
       .filter(r => !filters.regStatus || r.regStatus === filters.regStatus)
-      .filter(r => !filters.academicIntake || r.academicIntake === filters.academicIntake)
       .filter(r => !filters.campusGuid || r.campusGuid === filters.campusGuid)
       .filter(r => !filters.learningMode || r.learningMode === filters.learningMode)
       .filter(r => !term || (r.studentName ?? '').toLowerCase().includes(term) || (r.studentRegNo ?? '').toLowerCase().includes(term))
