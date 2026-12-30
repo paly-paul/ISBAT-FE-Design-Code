@@ -2,15 +2,12 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
-import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
-import type { ProgramDropdownItem } from '@/lib/api/academic/programMaster'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { usePagePermissions, useRawPagePermissions } from '@/hooks/users/usePagePermissions'
-import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
-import { useIntakesDropdown, useCurrentAcademicIntake } from '@/hooks/academic/useIntakes'
+import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import {
-  useUeMarkImportUnits,
+  useUeMarkImportScheduledUnits,
   useUeMarkImportExam,
   useDownloadUeMarkImportTemplate,
   useUeMarkImportSheets,
@@ -21,6 +18,29 @@ import { UeMarkImportPreviewItem } from '@/lib/api/assessment/ueMarkImport'
 import { hasTheoryMarks } from '@/lib/api/assessment/ueMarks'
 import { PageHelpButton } from '@/components/HelpPanel'
 
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const apiErr = err as { errors?: unknown; message?: unknown }
+    if (Array.isArray(apiErr.errors)) {
+      const first = apiErr.errors.find((e): e is string => typeof e === 'string' && e.trim().length > 0)
+      if (first) return first
+    }
+    if (typeof apiErr.message === 'string' && apiErr.message.trim().length > 0) {
+      return apiErr.message
+    }
+  }
+  return fallback
+}
+
+function pickPartForRow(
+  row: { theoryExamGuid: string | null; practicalExamGuid: string | null },
+  preferred: '0' | '1',
+): '0' | '1' {
+  if (row.theoryExamGuid && row.practicalExamGuid) return preferred === '1' ? '1' : '0'
+  if (row.practicalExamGuid) return '1'
+  return '0'
+}
+
 export default function UeMarkImportPage() {
   const permissions = usePagePermissions()
   const rawPermissions = useRawPagePermissions()
@@ -30,10 +50,10 @@ export default function UeMarkImportPage() {
   const canPreview = hasExplicitPreview ? Boolean(rawPermissions.preview) : canImport
   const canDownloadTemplate = hasExplicitDownload ? Boolean(rawPermissions.download) : canImport
 
-  const [program, setProgram] = useState<ProgramDropdownItem | null>(null)
+  const [intakeGuid, setIntakeGuid] = useState('')
+  const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
   const [courseUnitGuid, setCourseUnitGuid] = useState('')
-  const [intakeGuid, setIntakeGuid] = useState('')
   const [ueType, setUeType] = useState<'0' | '1'>('0') // '0' = Theory, '1' = Practical
 
   const [file, setFile] = useState<File | null>(null)
@@ -48,43 +68,109 @@ export default function UeMarkImportPage() {
   const previewSectionRef = useRef<HTMLDivElement>(null)
 
   // -- Queries --
-  // Lightweight /program-master/dropdown list, not the paged full Programme
-  // Master search the old picker used.
-  const { data: programs, isLoading: isLoadingPrograms } = useProgramDropdown()
-  const { data: semesters, isLoading: isLoadingSemesters } = useSemestersForProgram(program?.programGuid || null, !!program)
-  const { data: intakes, isLoading: isLoadingIntakes } = useIntakesDropdown()
-  const { data: currentIntake } = useCurrentAcademicIntake()
+  const { data: intakes = [], isLoading: isLoadingIntakes } = useIntakesDropdown()
 
-  // Auto-select current intake
+  // Intake dropdown: only Current (currentIntake: true) + Previous (highest intakeCode < current).
+  // Do not use currentAdmissionIntake; leave empty if no entry has currentIntake: true.
+  const currentIntake = useMemo(() => intakes.find(i => Boolean(i.currentIntake)) ?? null, [intakes])
+  const intakeOptions = useMemo(() => {
+    if (!currentIntake) return []
+    const previous = intakes
+      .filter(i => !i.currentIntake && i.intakeCode < currentIntake.intakeCode)
+      .sort((a, b) => b.intakeCode - a.intakeCode)[0]
+    const list = previous ? [currentIntake, previous] : [currentIntake]
+    return list.map(i => ({
+      value: i.intakeGuid,
+      label: `${i.description || `Intake ${i.intakeCode}`}${i.currentIntake ? ' (Current)' : ''}`,
+    }))
+  }, [intakes, currentIntake])
+
+  const currentIntakeGuid = currentIntake?.intakeGuid ?? ''
   useEffect(() => {
-    if (!intakeGuid && currentIntake?.intakeGuid) {
-      setIntakeGuid(currentIntake.intakeGuid)
-    } else if (!intakeGuid && intakes && intakes.length > 0) {
-      setIntakeGuid(intakes[0].intakeGuid)
+    if (!intakeGuid && currentIntakeGuid) {
+      setIntakeGuid(currentIntakeGuid)
     }
-  }, [currentIntake, intakes, intakeGuid])
+  }, [currentIntakeGuid, intakeGuid])
 
   const {
-    data: courseUnits,
-    isLoading: isLoadingCourseUnits,
-    isFetching: isFetchingCourseUnits
-  } = useUeMarkImportUnits(program?.programGuid || '', semesterGuid, !!program && !!semesterGuid)
+    data: scheduledUnits = [],
+    isLoading: isLoadingScheduledUnits,
+    isFetching: isFetchingScheduledUnits,
+    isError: isScheduledUnitsError,
+    error: scheduledUnitsError,
+  } = useUeMarkImportScheduledUnits(intakeGuid, Boolean(intakeGuid))
 
-  // Combined unit support (unitType === 3):
-  // When selected unit is Combined, user can choose between Theory (0) and Practical (1).
-  // For any other unit, radio is hidden and ueType is strictly 0.
-  const selectedUnit = useMemo(() => {
-    if (!courseUnitGuid) return null
-    return courseUnits?.find(u => u.courseUnitGuid?.toLowerCase() === courseUnitGuid?.toLowerCase()) ?? null
-  }, [courseUnits, courseUnitGuid])
+  const noScheduledExams = Boolean(
+    intakeGuid && !isLoadingScheduledUnits && !isFetchingScheduledUnits && !isScheduledUnitsError && scheduledUnits.length === 0,
+  )
 
-  const isCombinedUnit = Number(selectedUnit?.unitType) === 3
-
-  useEffect(() => {
-    if (!isCombinedUnit && ueType !== '0') {
-      setUeType('0')
+  const programOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (!map.has(u.programGuid)) map.set(u.programGuid, u.programName)
     }
-  }, [isCombinedUnit, ueType])
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits])
+
+  const semesterOptions = useMemo(() => {
+    if (!programGuid) return []
+    const map = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (u.programGuid === programGuid && !map.has(u.semesterGuid)) {
+        map.set(u.semesterGuid, u.semesterName)
+      }
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits, programGuid])
+
+  const courseUnitOptions = useMemo(() => {
+    if (programGuid && semesterGuid) {
+      return scheduledUnits
+        .filter(u => u.programGuid === programGuid && u.semesterGuid === semesterGuid)
+        .map(u => ({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` }))
+    }
+    if (programGuid) {
+      const seen = new Set<string>()
+      const opts: { value: string; label: string }[] = []
+      for (const u of scheduledUnits) {
+        if (u.programGuid === programGuid && !seen.has(u.courseUnitGuid)) {
+          seen.add(u.courseUnitGuid)
+          opts.push({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` })
+        }
+      }
+      return opts
+    }
+    const seen = new Set<string>()
+    const opts: { value: string; label: string }[] = []
+    for (const u of scheduledUnits) {
+      if (!seen.has(u.courseUnitGuid)) {
+        seen.add(u.courseUnitGuid)
+        opts.push({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` })
+      }
+    }
+    return opts
+  }, [scheduledUnits, programGuid, semesterGuid])
+
+  const unitProgramCount = useMemo(() => {
+    if (!courseUnitGuid) return 0
+    return new Set(scheduledUnits.filter(u => u.courseUnitGuid === courseUnitGuid).map(u => u.programGuid)).size
+  }, [scheduledUnits, courseUnitGuid])
+
+  const selectedRow = useMemo(() => {
+    if (!courseUnitGuid || !programGuid || !semesterGuid) return null
+    return scheduledUnits.find(
+      u => u.courseUnitGuid === courseUnitGuid && u.programGuid === programGuid && u.semesterGuid === semesterGuid,
+    ) ?? null
+  }, [scheduledUnits, courseUnitGuid, programGuid, semesterGuid])
+
+  const hasTheoryPart = Boolean(selectedRow?.theoryExamGuid)
+  const hasPracticalPart = Boolean(selectedRow?.practicalExamGuid)
+  const isCombinedUnit = hasTheoryPart && hasPracticalPart
+  const selectedPartExamGuid = selectedRow
+    ? (ueType === '1' ? selectedRow.practicalExamGuid : selectedRow.theoryExamGuid)
+    : null
 
   const {
     data: examInfo,
@@ -92,21 +178,19 @@ export default function UeMarkImportPage() {
     isFetching: isFetchingExamInfo,
     error: examError,
   } = useUeMarkImportExam(
-    program?.programGuid || '',
+    programGuid,
     semesterGuid,
     courseUnitGuid,
     intakeGuid,
     Number(ueType),
-    !!program && !!semesterGuid && !!courseUnitGuid && !!intakeGuid
+    Boolean(programGuid && semesterGuid && courseUnitGuid && intakeGuid && selectedPartExamGuid)
   )
+
+  const targetExamGuid = selectedPartExamGuid || examInfo?.universityExamGuid || ''
 
   const examErrorMessage = useMemo(() => {
     if (!examError || !courseUnitGuid) return null
-    const err = examError as { message?: string; errors?: string[] }
-    if (Array.isArray(err?.errors) && err.errors.length > 0) {
-      return err.errors.filter(Boolean).join('\n')
-    }
-    return err?.message || null
+    return extractApiErrorMessage(examError, 'Failed to resolve exam details.')
   }, [examError, courseUnitGuid])
 
   const isTheoryExam = examInfo?.layout === 0
@@ -127,9 +211,27 @@ export default function UeMarkImportPage() {
     }
   }
 
-  // '' when the selection is cleared.
-  const handleProgramChange = (programGuid: string) => {
-    setProgram(programs?.find(p => p.programGuid === programGuid) ?? null)
+  const handleProgramChange = (nextProgramGuid: string) => {
+    if (!nextProgramGuid) {
+      setProgramGuid('')
+      setSemesterGuid('')
+      setCourseUnitGuid('')
+      setUeType('0')
+      handleClearFile()
+      return
+    }
+    // Multi-program unit: keep unit selected and take semester from that program's row.
+    if (courseUnitGuid) {
+      const match = scheduledUnits.find(u => u.courseUnitGuid === courseUnitGuid && u.programGuid === nextProgramGuid)
+      if (match) {
+        setProgramGuid(nextProgramGuid)
+        setSemesterGuid(match.semesterGuid)
+        setUeType(pickPartForRow(match, ueType))
+        handleClearFile()
+        return
+      }
+    }
+    setProgramGuid(nextProgramGuid)
     setSemesterGuid('')
     setCourseUnitGuid('')
     setUeType('0')
@@ -145,11 +247,39 @@ export default function UeMarkImportPage() {
 
   const handleIntakeChange = (val: string) => {
     setIntakeGuid(val)
+    setProgramGuid('')
+    setSemesterGuid('')
+    setCourseUnitGuid('')
+    setUeType('0')
     handleClearFile()
   }
 
   const handleCourseUnitChange = (val: string) => {
+    if (!val) {
+      setCourseUnitGuid('')
+      setUeType('0')
+      handleClearFile()
+      return
+    }
+    const row = (programGuid && semesterGuid
+      ? scheduledUnits.find(u => u.courseUnitGuid === val && u.programGuid === programGuid && u.semesterGuid === semesterGuid)
+      : undefined) ?? scheduledUnits.find(u => u.courseUnitGuid === val)
+
     setCourseUnitGuid(val)
+    if (row) {
+      if (!programGuid) setProgramGuid(row.programGuid)
+      if (!semesterGuid || !programGuid) setSemesterGuid(row.semesterGuid)
+      setUeType(pickPartForRow(row, '0'))
+    } else {
+      setUeType('0')
+    }
+    handleClearFile()
+  }
+
+  const handleClearSelection = () => {
+    setProgramGuid('')
+    setSemesterGuid('')
+    setCourseUnitGuid('')
     setUeType('0')
     handleClearFile()
   }
@@ -182,8 +312,8 @@ export default function UeMarkImportPage() {
           setSelectedSheet('')
         }
       },
-      onError: (err: any) => {
-        setFailureModal({ title: 'Sheet Load Failed', subtitle: err.message || 'Failed to inspect workbook sheets.' })
+      onError: (err: unknown) => {
+        setFailureModal({ title: 'Sheet Load Failed', subtitle: extractApiErrorMessage(err, 'Failed to inspect workbook sheets.') })
       }
     })
   }
@@ -197,7 +327,7 @@ export default function UeMarkImportPage() {
 
   const handlePreview = () => {
     if (!canPreview) return
-    if (!file || !examInfo?.universityExamGuid) {
+    if (!file || !targetExamGuid) {
       setFailureModal({ title: 'Selection Required', subtitle: 'Please select a file and ensure exam info is loaded.' })
       return
     }
@@ -206,7 +336,7 @@ export default function UeMarkImportPage() {
     previewMut.mutate({
       file,
       sheetName: selectedSheet || undefined,
-      universityExamGuid: examInfo.universityExamGuid
+      universityExamGuid: targetExamGuid
     }, {
       onSuccess: (data) => {
         setPreviewRows(data)
@@ -215,16 +345,16 @@ export default function UeMarkImportPage() {
           previewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }, 100)
       },
-      onError: (err: any) => {
+      onError: (err: unknown) => {
         setPreviewRows(null)
-        setFailureModal({ title: 'Validation Error', subtitle: err.message || 'Validation failed.' })
+        setFailureModal({ title: 'Validation Error', subtitle: extractApiErrorMessage(err, 'Validation failed.') })
       }
     })
   }
 
   const handleImport = () => {
     if (!canImport) return
-    if (!file || !examInfo?.universityExamGuid) {
+    if (!file || !targetExamGuid) {
       setFailureModal({ title: 'Selection Required', subtitle: 'Missing required fields.' })
       return
     }
@@ -232,7 +362,7 @@ export default function UeMarkImportPage() {
     importMut.mutate({
       file,
       sheetName: selectedSheet || undefined,
-      universityExamGuid: examInfo.universityExamGuid
+      universityExamGuid: targetExamGuid
     }, {
       onSuccess: (res) => {
         setSuccessModal({
@@ -241,25 +371,25 @@ export default function UeMarkImportPage() {
         })
         handleClearFile()
       },
-      onError: (err: any) => {
-        setFailureModal({ title: 'Import Failed', subtitle: err.message || 'Import failed.' })
+      onError: (err: unknown) => {
+        setFailureModal({ title: 'Import Failed', subtitle: extractApiErrorMessage(err, 'Import failed.') })
       }
     })
   }
 
   const handleDownloadTemplate = () => {
     if (!canDownloadTemplate) return
-    if (!examInfo?.universityExamGuid) {
+    if (!targetExamGuid) {
       setFailureModal({ title: 'Exam Required', subtitle: 'Please select Course Unit to resolve exam first.' })
       return
     }
 
-    downloadMut.mutate(examInfo.universityExamGuid, {
+    downloadMut.mutate(targetExamGuid, {
       onSuccess: () => {
         setSuccessModal({ title: 'Template Downloaded', subtitle: 'Template downloaded successfully.' })
       },
-      onError: (err: any) => {
-        setFailureModal({ title: 'Download Failed', subtitle: err?.message || 'Failed to download template.' })
+      onError: (err: unknown) => {
+        setFailureModal({ title: 'Download Failed', subtitle: extractApiErrorMessage(err, 'Failed to download template.') })
       }
     })
   }
@@ -283,48 +413,46 @@ export default function UeMarkImportPage() {
           <div className="fg mb-0">
             <label className="lbl">Academic Intake <span className="text-red-500">*</span></label>
             <SearchSelect
-              options={intakes?.map(i => ({ value: i.intakeGuid, label: `${i.intakeCode} — ${i.description}` })) || []}
+              options={intakeOptions}
               value={intakeGuid}
               onChange={handleIntakeChange}
-              placeholder={isLoadingIntakes ? 'Loading...' : 'Select Intake'}
+              disabled={isLoadingIntakes || intakeOptions.length === 0}
+              placeholder={isLoadingIntakes ? 'Loading...' : '— Select Intake —'}
             />
           </div>
 
           <div className="fg mb-0">
             <label className="lbl">Programme <span className="text-red-500">*</span></label>
             <SearchSelect
-              options={programs?.map(p => ({ value: p.programGuid, label: `${p.programCode} — ${p.programName}` })) || []}
-              value={program?.programGuid || ''}
+              options={programOptions}
+              value={programGuid}
               onChange={handleProgramChange}
-              disabled={isLoadingPrograms}
-              placeholder={isLoadingPrograms ? 'Loading...' : '— Select Programme —'}
+              disabled={!intakeGuid || isLoadingScheduledUnits || noScheduledExams}
+              isLoading={(isLoadingScheduledUnits || isFetchingScheduledUnits) && !!intakeGuid}
+              placeholder={noScheduledExams ? 'No scheduled exams' : isLoadingScheduledUnits ? 'Loading...' : '— Select Programme —'}
             />
           </div>
 
           <div className="fg mb-0">
             <label className="lbl">Semester <span className="text-red-500">*</span></label>
             <SearchSelect
-              options={semesters?.map(s => ({ value: s.semesterGuid, label: s.semName })) || []}
+              options={semesterOptions}
               value={semesterGuid}
               onChange={handleSemesterChange}
-              disabled={!program || isLoadingSemesters}
-              placeholder={!program ? 'Select Programme first' : isLoadingSemesters ? 'Loading...' : 'Select Semester'}
+              disabled={!programGuid || noScheduledExams}
+              placeholder={!programGuid ? 'Select Programme first' : 'Select Semester'}
             />
           </div>
 
           <div className="fg mb-0">
             <label className="lbl">Course Unit <span className="text-red-500">*</span></label>
             <SearchSelect
-              options={courseUnits?.map(u => ({
-                value: u.courseUnitGuid,
-                label: Number(u.unitType) === 3
-                  ? `${u.courseUnitCode} — ${u.courseUnitName} (Combined)`
-                  : `${u.courseUnitCode} — ${u.courseUnitName}`
-              })) || []}
+              options={courseUnitOptions}
               value={courseUnitGuid}
               onChange={handleCourseUnitChange}
-              disabled={!semesterGuid || isLoadingCourseUnits}
-              placeholder={!semesterGuid ? 'Select Semester first' : isLoadingCourseUnits ? 'Loading...' : 'Select Course Unit'}
+              disabled={!intakeGuid || isLoadingScheduledUnits || noScheduledExams}
+              isLoading={(isLoadingScheduledUnits || isFetchingScheduledUnits) && !!intakeGuid}
+              placeholder={noScheduledExams ? 'No scheduled exams' : isLoadingScheduledUnits ? 'Loading...' : '— Select Course Unit —'}
             />
           </div>
 
@@ -332,46 +460,81 @@ export default function UeMarkImportPage() {
             <div className="fg mb-0">
               <label className="lbl">Exam Component <span className="text-red-500">*</span></label>
               <div className="flex gap-4 items-center h-[38px] px-1">
-                <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
-                  <input
-                    type="radio"
-                    name="ueTypeRadio"
-                    value="0"
-                    checked={ueType === '0'}
-                    onChange={() => handleUeTypeChange('0')}
-                  />
-                  Theory
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
-                  <input
-                    type="radio"
-                    name="ueTypeRadio"
-                    value="1"
-                    checked={ueType === '1'}
-                    onChange={() => handleUeTypeChange('1')}
-                  />
-                  Practical
-                </label>
+                {hasTheoryPart && (
+                  <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
+                    <input
+                      type="radio"
+                      name="ueTypeRadio"
+                      value="0"
+                      checked={ueType === '0'}
+                      onChange={() => handleUeTypeChange('0')}
+                    />
+                    Theory
+                  </label>
+                )}
+                {hasPracticalPart && (
+                  <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
+                    <input
+                      type="radio"
+                      name="ueTypeRadio"
+                      value="1"
+                      checked={ueType === '1'}
+                      onChange={() => handleUeTypeChange('1')}
+                    />
+                    Practical
+                  </label>
+                )}
               </div>
             </div>
           )}
 
-          <div className="fg mb-0 flex flex-col justify-center">
-            <label className="lbl text-slate-400">Maximum Marks</label>
-            {isLoadingExamInfo ? (
-              <div className="text-sm text-slate-500 animate-pulse">Resolving exam...</div>
-            ) : examInfo ? (
-              <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <span>{examInfo.examRuleTotalMark}</span>
-                {examInfo.isVerified && (
-                  <span className="badge badge-green">Verified</span>
-                )}
-              </div>
-            ) : (
-              <div className="text-sm text-slate-400">---</div>
+          <div className="fg mb-0 flex items-end justify-between gap-3">
+            <div>
+              <label className="lbl text-slate-400">Maximum Marks</label>
+              {isLoadingExamInfo ? (
+                <div className="text-sm text-slate-500 animate-pulse">Resolving exam...</div>
+              ) : examInfo ? (
+                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <span>{examInfo.examRuleTotalMark}</span>
+                  {examInfo.isVerified && (
+                    <span className="badge badge-green">Verified</span>
+                  )}
+                </div>
+              ) : (
+                <div className="text-sm text-slate-400">---</div>
+              )}
+            </div>
+            {(programGuid || semesterGuid || courseUnitGuid || file || previewRows) && (
+              <button
+                type="button"
+                className="btn btn-neu btn-sm"
+                onClick={handleClearSelection}
+              >
+                <i className="lni lni-close"></i> Clear Selection
+              </button>
             )}
           </div>
         </div>
+
+        {unitProgramCount > 1 && (
+          <div className="mt-3 text-xs font-medium text-b600">
+            This unit is under {unitProgramCount} programs
+          </div>
+        )}
+
+        {noScheduledExams && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm flex items-center gap-2">
+            <i className="lni lni-warning text-base text-amber-600 flex-shrink-0" />
+            <span>No scheduled exams</span>
+          </div>
+        )}
+
+        {isScheduledUnitsError && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+            <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
+            <span>{extractApiErrorMessage(scheduledUnitsError, 'Failed to load scheduled exams.')}</span>
+          </div>
+        )}
 
         {isTheoryNoRule && (
           <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
@@ -408,7 +571,7 @@ export default function UeMarkImportPage() {
                       accept=".xlsx"
                       onChange={handleFileInputChange}
                       className="ctrl flex-1 min-w-0"
-                      disabled={!examInfo || examInfo.isVerified}
+                      disabled={!targetExamGuid || !examInfo || examInfo.isVerified}
                     />
                     {/* Same reset as Cancel: clears the file, sheet list and preview. */}
                     {file && (
@@ -470,7 +633,7 @@ export default function UeMarkImportPage() {
                   type="button"
                   className="btn btn-neu ml-auto text-blue-600 flex items-center gap-1.5"
                   onClick={handleDownloadTemplate}
-                  disabled={!examInfo || downloadMut.isPending || isTheoryNoRule}
+                  disabled={!targetExamGuid || !examInfo || downloadMut.isPending || isTheoryNoRule}
                   title={isTheoryNoRule ? 'The exam rule has no section marks configured for this exam.' : undefined}
                 >
                   <i className={`lni ${downloadMut.isPending ? 'lni-spinner animate-spin' : 'lni-download'}`} />

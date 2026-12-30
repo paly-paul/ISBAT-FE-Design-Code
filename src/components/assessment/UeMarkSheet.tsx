@@ -1,10 +1,9 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableLoadingState } from '@/components/TableLoadingState'
-import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
@@ -13,9 +12,8 @@ import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { PageHelpButton } from '@/components/HelpPanel'
 import {
   useUeDetailedMarks, useSaveUeMark, useVerifyUeMarks,
-  useUeMarkFormSemesters, useUeMarkFormUnits,
+  useScheduledUeUnits,
 } from '@/hooks/assessment/useUeMarks'
-import { getUeMarkImportExam, UeMarkImportExam } from '@/lib/api/assessment/ueMarkImport'
 import {
   ALL_UE_MARK_FIELDS, ueColumnsFor, hasTheoryMarks,
   UeDetailedMarkRowDto, UeMarkField, UeMarkValues,
@@ -33,8 +31,6 @@ import {
 // no., and studentGuid is never resolved — it's only the save key.
 
 export type UeMarkSheetMode = 'entry' | 'verify'
-
-const EXAM_NOT_FOUND = 'University Exam of this Course Unit is not scheduled for this Semester / Exam not yet commenced.'
 
 type Editing = { studentGuid: string; values: Partial<Record<UeMarkField, string>> }
 
@@ -56,11 +52,6 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const [unitGuid, setUnitGuid] = useState('')
   const [ueType, setUeType] = useState('0')
 
-  // The exam behind the current selection (ue-mark-import/exam), and the
-  // exam whose sheet is shown. The sheet loads only on "Show Mark Sheet".
-  const [exam, setExam] = useState<UeMarkImportExam | null>(null)
-  const [examLoading, setExamLoading] = useState(false)
-  const [examError, setExamError] = useState<string | null>(null)
   const [sheetGuid, setSheetGuid] = useState<string | null>(null)
 
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -70,109 +61,211 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const closeSuccessPopup = useCallback(() => setSuccessPopup(null), [])
 
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown()
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
-  const initLoading = programsLoading || intakesLoading
-  const { data: semesters = [], isLoading: semLoading } = useUeMarkFormSemesters(programGuid, intakeGuid)
-  const { data: units = [], isLoading: unitsLoading } = useUeMarkFormUnits(programGuid, semesterGuid, mode)
-  const selectedUnit = units.find(u => u.courseUnitGuid === unitGuid)
-  const isCombined = selectedUnit?.unitType === 3
+  const {
+    data: scheduledUnits = [],
+    isLoading: scheduledUnitsLoading,
+    isFetching: scheduledUnitsFetching,
+    isError: scheduledUnitsError,
+    error: scheduledUnitsErr,
+  } = useScheduledUeUnits(intakeGuid, Boolean(permissions.get && intakeGuid))
 
-  const grid = useUeDetailedMarks(sheetGuid)
-  const sheet = grid.data
-  const saveMark = useSaveUeMark(sheetGuid)
-  const verify = useVerifyUeMarks(exam?.universityExamGuid ?? null)
+  // Intake dropdown: only Current (currentIntake: true) + Previous (highest intakeCode < current).
+  // If no entry is current, leave the dropdown empty. Do not use currentAdmissionIntake.
+  const currentIntake = useMemo(() => intakes.find(i => Boolean(i.currentIntake)) ?? null, [intakes])
+  const intakeOptions = useMemo(() => {
+    if (!currentIntake) return []
+    const previous = intakes
+      .filter(i => !i.currentIntake && i.intakeCode < currentIntake.intakeCode)
+      .sort((a, b) => b.intakeCode - a.intakeCode)[0]
+    const list = previous ? [currentIntake, previous] : [currentIntake]
+    return list.map(i => ({
+      value: i.intakeGuid,
+      label: `${i.description || `Intake ${i.intakeCode}`}${i.currentIntake ? ' (Current)' : ''}`,
+    }))
+  }, [intakes, currentIntake])
 
-  // Default the intake to the current one once the list loads.
-  const currentIntakeGuid = intakes.find(i => i.currentIntake)?.intakeGuid ?? ''
+  const currentIntakeGuid = currentIntake?.intakeGuid ?? ''
   useEffect(() => {
     if (!intakeGuid && currentIntakeGuid) setIntakeGuid(currentIntakeGuid)
   }, [currentIntakeGuid, intakeGuid])
 
-  function clearExam() { setExam(null); setSheetGuid(null); setEditing(null); setInvalid(new Set()) }
+  // Program, Semester, and Course Unit options built from scheduledUnits.
+  const programOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (!map.has(u.programGuid)) map.set(u.programGuid, u.programName)
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits])
 
-  // Exam lookup on every unit or report-type change. Imperative rather than a
-  // query so a 404 can reset the unit and still re-run if the same unit is
-  // picked again. lookupSeq drops a response that a newer pick has replaced.
-  const lookupSeq = useRef(0)
-
-  function handleIntake(v: string) { setIntakeGuid(v); setSemesterGuid(''); setUnitGuid(''); setExamError(null); clearExam() }
-  function handleProgram(v: string) { setProgramGuid(v); setSemesterGuid(''); setUnitGuid(''); setExamError(null); clearExam() }
-  function handleSemester(v: string) { setSemesterGuid(v); setUnitGuid(''); setExamError(null); clearExam() }
-  function handleUnit(v: string) {
-    setUnitGuid(v)
-    // Only Combined units choose Theory/Practical; everything else is Theory.
-    const nextType = units.find(u => u.courseUnitGuid === v)?.unitType === 3 ? ueType : '0'
-    setUeType(nextType)
-    setExamError(null)
-    clearExam()
-  }
-  function handleUeType(v: string) {
-    setUeType(v)
-    setExamError(null)
-    clearExam()
-  }
-
-  async function handleShowSheet() {
-    if (!programGuid || !semesterGuid || !unitGuid || !intakeGuid) return
-    setEditing(null)
-    setInvalid(new Set())
-    setExamError(null)
-
-    if (exam) {
-      if (isTheoryNoRule) {
-        setExamError('The exam rule has no section marks configured for this exam.')
-        return
+  const semesterOptions = useMemo(() => {
+    if (!programGuid) return []
+    const map = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (u.programGuid === programGuid && !map.has(u.semesterGuid)) {
+        map.set(u.semesterGuid, u.semesterName)
       }
-      if (sheetGuid === exam.universityExamGuid) {
-        grid.refetch()
-      } else {
-        setSheetGuid(exam.universityExamGuid)
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits, programGuid])
+
+  const courseUnitOptions = useMemo(() => {
+    if (programGuid && semesterGuid) {
+      return scheduledUnits
+        .filter(u => u.programGuid === programGuid && u.semesterGuid === semesterGuid)
+        .map(u => ({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` }))
+    }
+    if (programGuid) {
+      const seen = new Set<string>()
+      const opts: { value: string; label: string }[] = []
+      for (const u of scheduledUnits) {
+        if (u.programGuid === programGuid && !seen.has(u.courseUnitGuid)) {
+          seen.add(u.courseUnitGuid)
+          opts.push({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` })
+        }
       }
+      return opts
+    }
+    // Before a program is chosen, list every unit once (distinct courseUnitGuid).
+    const seen = new Set<string>()
+    const opts: { value: string; label: string }[] = []
+    for (const u of scheduledUnits) {
+      if (!seen.has(u.courseUnitGuid)) {
+        seen.add(u.courseUnitGuid)
+        opts.push({ value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` })
+      }
+    }
+    return opts
+  }, [scheduledUnits, programGuid, semesterGuid])
+
+  const unitProgramCount = useMemo(() => {
+    if (!unitGuid) return 0
+    return new Set(scheduledUnits.filter(u => u.courseUnitGuid === unitGuid).map(u => u.programGuid)).size
+  }, [scheduledUnits, unitGuid])
+
+  const selectedRow = useMemo(() => {
+    if (!unitGuid || !programGuid || !semesterGuid) return null
+    return scheduledUnits.find(
+      u => u.courseUnitGuid === unitGuid && u.programGuid === programGuid && u.semesterGuid === semesterGuid,
+    ) ?? null
+  }, [scheduledUnits, unitGuid, programGuid, semesterGuid])
+
+  const hasTheoryPart = Boolean(selectedRow?.theoryExamGuid)
+  const hasPracticalPart = Boolean(selectedRow?.practicalExamGuid)
+  const showComponentToggle = hasTheoryPart && hasPracticalPart
+  const selectedExamGuid = selectedRow
+    ? (ueType === '1' ? selectedRow.practicalExamGuid : selectedRow.theoryExamGuid)
+    : null
+
+  const grid = useUeDetailedMarks(sheetGuid)
+  const sheet = grid.data
+  const saveMark = useSaveUeMark(sheetGuid)
+  const verify = useVerifyUeMarks(sheetGuid)
+
+  function clearSheet() { setSheetGuid(null); setEditing(null); setInvalid(new Set()) }
+
+  function pickPartForRow(row: { theoryExamGuid: string | null; practicalExamGuid: string | null }, preferred: string) {
+    if (row.theoryExamGuid && row.practicalExamGuid) return preferred === '1' ? '1' : '0'
+    if (row.practicalExamGuid) return '1'
+    return '0'
+  }
+
+  function handleIntake(v: string) {
+    setIntakeGuid(v)
+    setProgramGuid('')
+    setSemesterGuid('')
+    setUnitGuid('')
+    setUeType('0')
+    clearSheet()
+  }
+
+  function handleProgram(v: string) {
+    if (!v) {
+      setProgramGuid('')
+      setSemesterGuid('')
+      setUnitGuid('')
+      setUeType('0')
+      clearSheet()
       return
     }
-
-    const seq = ++lookupSeq.current
-    setExamLoading(true)
-    try {
-      const found = await getUeMarkImportExam(programGuid, semesterGuid, unitGuid, intakeGuid, Number(ueType))
-      if (seq !== lookupSeq.current) return
-      setExam(found)
-      setExamError(null)
-
-      const isTheoryFound = (found.layout === 0)
-      const hasNoRule = Boolean(isTheoryFound && !hasTheoryMarks(found.maxMarks))
-      if (hasNoRule) {
-        setExamError('The exam rule has no section marks configured for this exam.')
+    // Multi-program unit: keep the unit selected and take the semester from that program's row.
+    if (unitGuid) {
+      const match = scheduledUnits.find(u => u.courseUnitGuid === unitGuid && u.programGuid === v)
+      if (match) {
+        setProgramGuid(v)
+        setSemesterGuid(match.semesterGuid)
+        setUeType(pickPartForRow(match, ueType))
+        clearSheet()
         return
       }
+    }
+    setProgramGuid(v)
+    setSemesterGuid('')
+    setUnitGuid('')
+    setUeType('0')
+    clearSheet()
+  }
 
-      setSheetGuid(found.universityExamGuid)
-    } catch (err) {
-      if (seq !== lookupSeq.current) return
-      clearExam()
-      setExamError(errMessage(err, EXAM_NOT_FOUND))
-    } finally {
-      if (seq === lookupSeq.current) {
-        setExamLoading(false)
-      }
+  function handleSemester(v: string) {
+    setSemesterGuid(v)
+    setUnitGuid('')
+    setUeType('0')
+    clearSheet()
+  }
+
+  function handleUnit(v: string) {
+    if (!v) {
+      setUnitGuid('')
+      setUeType('0')
+      clearSheet()
+      return
+    }
+    const row = (programGuid && semesterGuid
+      ? scheduledUnits.find(u => u.courseUnitGuid === v && u.programGuid === programGuid && u.semesterGuid === semesterGuid)
+      : undefined) ?? scheduledUnits.find(u => u.courseUnitGuid === v)
+
+    setUnitGuid(v)
+    if (row) {
+      if (!programGuid) setProgramGuid(row.programGuid)
+      if (!semesterGuid || !programGuid) setSemesterGuid(row.semesterGuid)
+      setUeType(pickPartForRow(row, '0'))
+    }
+    clearSheet()
+  }
+
+  function handleUeType(v: string) {
+    setUeType(v)
+    clearSheet()
+  }
+
+  function handleShowSheet() {
+    if (!selectedExamGuid) return
+    setEditing(null)
+    setInvalid(new Set())
+    if (sheetGuid === selectedExamGuid) {
+      grid.refetch()
+    } else {
+      setSheetGuid(selectedExamGuid)
     }
   }
 
   function handleRefresh() {
-    lookupSeq.current++
-    setIntakeGuid(currentIntakeGuid); setProgramGuid(''); setSemesterGuid(''); setUnitGuid(''); setUeType('0'); setExamError(null)
-    setExamLoading(false)
-    clearExam()
+    setIntakeGuid(currentIntakeGuid)
+    setProgramGuid('')
+    setSemesterGuid('')
+    setUnitGuid('')
+    setUeType('0')
+    clearSheet()
   }
 
   // ── Row editing ──
   const columns = sheet ? ueColumnsFor(sheet.layout, sheet.maxMarks) : []
-  const isVerified = sheet?.isVerified ?? exam?.isVerified ?? false
-  const isTheory = (sheet?.layout === 'Theory') || (exam?.layout === 0)
-  const isTheoryNoRule = Boolean(isTheory && (
-    sheet ? !hasTheoryMarks(sheet.maxMarks) : (exam ? !hasTheoryMarks(exam.maxMarks) : false)
-  ))
+  const isVerified = sheet?.isVerified ?? false
+  const isTheory = sheet?.layout === 'Theory'
+  const isTheoryNoRule = Boolean(isTheory && sheet && !hasTheoryMarks(sheet.maxMarks))
 
   function hasMarks(row: UeDetailedMarkRowDto) {
     return columns.some(c => row[c.field] != null)
@@ -269,8 +362,11 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
       ? errMessage(gridError, 'This exam no longer exists.')
       : errMessage(gridError, 'Could not load the mark sheet.')
 
-  const unitLabel = selectedUnit ? `${selectedUnit.courseUnitCode} — ${selectedUnit.courseUnitName}` : ''
-  const canShowSheet = Boolean(programGuid && intakeGuid && semesterGuid && unitGuid)
+  const unitLabel = selectedRow ? `${selectedRow.unitCode} — ${selectedRow.unitName}` : ''
+  const canShowSheet = Boolean(selectedExamGuid)
+  const noScheduledExams = Boolean(
+    intakeGuid && !scheduledUnitsLoading && !scheduledUnitsFetching && !scheduledUnitsError && scheduledUnits.length === 0,
+  )
   const showEditColumn = (canEnterMarks || canChangeMarks) && !isVerified
   const colCount = 3 + columns.length + (showEditColumn ? 1 : 0)
 
@@ -293,7 +389,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
             <button
               className="btn btn-primary"
               onClick={() => setConfirmVerify(true)}
-              disabled={!exam || isVerified || isTheoryNoRule || verify.isPending || !!editing}
+              disabled={!sheet || isVerified || isTheoryNoRule || verify.isPending || !!editing}
               title={
                 isVerified
                   ? 'Already verified'
@@ -315,23 +411,24 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
       <div className="card mb-4">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 p-5">
           <div className="fg mb-0">
-            <label className="lbl">Programme <span className="req">*</span></label>
-            <SearchSelect
-              placeholder="— Select Programme —"
-              value={programGuid}
-              onChange={handleProgram}
-              disabled={initLoading}
-              options={programs.map(p => ({ value: p.programGuid, label: `${p.programCode} — ${p.programName}` }))}
-            />
-          </div>
-          <div className="fg mb-0">
             <label className="lbl">Intake <span className="req">*</span></label>
             <SearchSelect
               placeholder="— Select Intake —"
               value={intakeGuid}
               onChange={handleIntake}
-              disabled={initLoading}
-              options={intakes.map(i => ({ value: i.intakeGuid, label: `${i.description || `Intake ${i.intakeCode}`}${i.currentIntake ? ' (Current)' : ''}` }))}
+              disabled={intakesLoading || intakeOptions.length === 0}
+              options={intakeOptions}
+            />
+          </div>
+          <div className="fg mb-0">
+            <label className="lbl">Programme <span className="req">*</span></label>
+            <SearchSelect
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Programme —'}
+              value={programGuid}
+              onChange={handleProgram}
+              disabled={!intakeGuid || scheduledUnitsLoading || noScheduledExams}
+              isLoading={(scheduledUnitsLoading || scheduledUnitsFetching) && !!intakeGuid}
+              options={programOptions}
             />
           </div>
           <div className="fg mb-0">
@@ -341,23 +438,22 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
               value={semesterGuid}
               onChange={handleSemester}
               disabled={!programGuid}
-              isLoading={semLoading && !!programGuid}
-              options={semesters.map(s => ({ value: s.semesterGuid, label: s.semName }))}
+              options={semesterOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Course Unit <span className="req">*</span></label>
             <SearchSelect
-              placeholder={semesterGuid && !unitsLoading && units.length === 0 ? 'No course units' : '— Select Course Unit —'}
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Course Unit —'}
               value={unitGuid}
               onChange={handleUnit}
-              disabled={!semesterGuid || !intakeGuid}
-              isLoading={unitsLoading && !!semesterGuid}
-              options={units.map(u => ({ value: u.courseUnitGuid, label: `${u.courseUnitCode} — ${u.courseUnitName}` }))}
+              disabled={!intakeGuid || scheduledUnitsLoading || noScheduledExams}
+              isLoading={(scheduledUnitsLoading || scheduledUnitsFetching) && !!intakeGuid}
+              options={courseUnitOptions}
             />
           </div>
-          {/* Theory / Practical toggle — Combined units (unitType 3) only. */}
-          {isCombined && (
+          {/* Theory / Practical toggle — shown only when both exam GUIDs exist. */}
+          {showComponentToggle && (
             <div className="fg mb-0">
               <label className="lbl" id="ue-report-type">Report Type</label>
               <div className="pc-tabs" role="radiogroup" aria-labelledby="ue-report-type" style={{ marginBottom: 0, padding: 4 }}>
@@ -369,7 +465,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
                     aria-checked={ueType === o.value}
                     className={`pc-tab-btn${ueType === o.value ? ' active' : ''}`}
                     style={{ padding: '6px 14px' }}
-                    disabled={examLoading}
+                    disabled={grid.isFetching}
                     onClick={() => { if (ueType !== o.value) handleUeType(o.value) }}
                   >
                     <i className={`lni ${o.icon}`}></i> {o.label}
@@ -380,37 +476,27 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
           )}
         </div>
 
-        {/* Exam summary: Maximum Marks + status, once the exam is found. */}
-        {(exam || examLoading) && (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 pb-4 text-sm">
-            {examLoading ? (
-              <span className="text-g400">Finding the exam…</span>
-            ) : exam && (
-              <>
-                <span className="text-g500">Maximum Marks <strong className="text-g900" style={{ fontVariantNumeric: 'tabular-nums' }}>{exam.examRuleTotalMark}</strong></span>
-                {isVerified
-                  ? <span className="badge badge-green"><i className="lni lni-checkmark-circle"></i> Verified</span>
-                  : <span className="badge badge-amber">Not Verified</span>}
-              </>
-            )}
+        {unitProgramCount > 1 && (
+          <div className="px-5 pb-3 text-xs text-b600 font-medium">
+            This unit is under {unitProgramCount} programs
           </div>
         )}
 
-        {examError && !examLoading && unitGuid && (
+        {/* Exam summary: Maximum Marks + status, once the mark sheet is loaded. */}
+        {sheet && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 pb-4 text-sm">
+            <span className="text-g500">Maximum Marks <strong className="text-g900" style={{ fontVariantNumeric: 'tabular-nums' }}>{sheet.examRuleTotalMark}</strong></span>
+            {isVerified
+              ? <span className="badge badge-green"><i className="lni lni-checkmark-circle"></i> Verified</span>
+              : <span className="badge badge-amber">Not Verified</span>}
+          </div>
+        )}
+
+        {scheduledUnitsError && (
           <div className="px-5 pb-3">
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
-                <span>{examError}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExamError(null)}
-                className="text-red-400 hover:text-red-600 transition-colors p-1"
-                aria-label="Dismiss error"
-              >
-                <i className="lni lni-close text-xs" />
-              </button>
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
+              <span>{errMessage(scheduledUnitsErr, 'Could not load scheduled exams.')}</span>
             </div>
           </div>
         )}
@@ -427,11 +513,20 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
         <div className="px-5 pb-5 flex gap-2">
           <button
             className="btn btn-primary"
-            disabled={!canShowSheet || examLoading || grid.isFetching}
+            disabled={!canShowSheet || grid.isFetching}
             onClick={handleShowSheet}
           >
-            <i className="lni lni-eye"></i> {examLoading ? 'Finding Exam…' : 'Show Mark Sheet'}
+            <i className="lni lni-eye"></i> {grid.isFetching ? 'Loading…' : 'Show Mark Sheet'}
           </button>
+          {(programGuid || semesterGuid || unitGuid) && (
+            <button
+              type="button"
+              className="btn btn-neu"
+              onClick={handleRefresh}
+            >
+              Clear
+            </button>
+          )}
         </div>
       </div>
 

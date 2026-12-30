@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -27,6 +28,7 @@ export default function BatchwiseIntakeHistoryReportPage() {
     [intakesQuery.data],
   )
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [intakeGuid, setIntakeGuid] = useState('')
   // The intake the grid and the export use, set on Process.
   const [saved, setSaved] = useState<{ intakeGuid: string; label: string } | null>(null)
@@ -36,11 +38,13 @@ export default function BatchwiseIntakeHistoryReportPage() {
     if (!intakeGuid) return
     setSaved({ intakeGuid, label: intakeOptions.find(o => o.value === intakeGuid)?.label ?? '' })
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   function handleReset() {
     setIntakeGuid('')
     setSaved(null)
+    setFiltersOpen(true)
   }
 
   const preview = useQuery({
@@ -62,7 +66,34 @@ export default function BatchwiseIntakeHistoryReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved ? 1 : 0}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Intake</span>{saved.label || 'Selected'}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select Academic Intake in Filters, then click Process</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Academic Intake is required.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleProcess}
+            disabled={!intakeGuid || preview.isFetching}
+            aria-busy={preview.isFetching}
+          >
+            <i className={`lni ${preview.isFetching ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {preview.isFetching ? 'Processing…' : 'Process'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0">
             <label className="lbl">Academic Intake <span className="req">*</span></label>
@@ -80,19 +111,7 @@ export default function BatchwiseIntakeHistoryReportPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={handleProcess}
-            disabled={!intakeGuid || preview.isFetching}
-            aria-busy={preview.isFetching}
-          >
-            <i className={`lni ${preview.isFetching ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {preview.isFetching ? 'Processing…' : 'Process'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (

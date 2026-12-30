@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
@@ -14,6 +15,7 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 // Unit columns come from data.maxUnitCount, never a fixed number.
 
 export default function CourseUnitRepetitionMatrixPage() {
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [runId, setRunId] = useState(0)
   const [programLevelGuids, setProgramLevelGuids] = useState<string[]>([])
 
@@ -52,7 +54,25 @@ export default function CourseUnitRepetitionMatrixPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={programLevelGuids.length > 0 ? 1 : 0}
+        leading={programLevelGuids.length > 0 ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Programme Level</span>{programLevelGuids.length === 1 ? (levelOptions.find(o => o.value === programLevelGuids[0])?.label ?? '1 level') : `${programLevelGuids.length} levels`}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>All programme levels — open Filters to narrow</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Optional — updates matrix automatically.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={() => setProgramLevelGuids([])} disabled={programLevelGuids.length === 0 || loading}>Reset</button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0">
             <label className="lbl">Programme Level</label>
@@ -65,7 +85,7 @@ export default function CourseUnitRepetitionMatrixPage() {
             />
           </div>
         </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {preview.isError ? (

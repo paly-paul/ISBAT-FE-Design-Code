@@ -358,12 +358,12 @@ export default function TimeSlotSnapshotReportPage() {
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="abd-count" aria-live="polite"><strong className="tabular-nums">{report.totalCount}</strong> {report.totalCount === 1 ? 'session' : 'sessions'}</span>
-                  <button type="button" className="btn btn-neu btn-sm" onClick={handleDownloadExcel} disabled={!canDownload} aria-busy={excelBusy}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleDownloadExcel} disabled={!canDownload} aria-busy={excelBusy}>
                     {excelBusy
                       ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Downloading…</>
                       : <><i className="lni lni-download" aria-hidden="true"></i> Download Excel</>}
                   </button>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={handleBackgroundExport} disabled={!canExport} aria-busy={exportBusy}>
+                  <button type="button" className="btn btn-neu btn-sm" onClick={handleBackgroundExport} disabled={!canExport} aria-busy={exportBusy}>
                     {exportBusy
                       ? <><i className="lni lni-spinner-arrow abd-spin" aria-hidden="true"></i> Exporting…</>
                       : <><i className="lni lni-cloud-upload" aria-hidden="true"></i> Export</>}

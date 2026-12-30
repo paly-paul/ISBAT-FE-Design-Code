@@ -110,6 +110,25 @@ export function normalizeUeLayout(raw: unknown): UeLayout {
   return LAYOUT_BY_INDEX.find(l => l.toLowerCase() === s) ?? 'Theory'
 }
 
+export interface ScheduledUeUnitDto {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  theoryExamGuid: string | null
+  practicalExamGuid: string | null
+}
+
+export function getScheduledUeUnits(intakeGuid: string): Promise<ScheduledUeUnitDto[]> {
+  if (!intakeGuid) return Promise.resolve([])
+  const qs = new URLSearchParams({ intakeGuid })
+  return apiGet<ScheduledUeUnitDto[] | null>(`/api/v1/assessment/ue-detailed-marks/scheduled-units?${qs.toString()}`)
+    .then(data => data ?? [])
+}
+
 export function getUeDetailedMarks(universityExamGuid: string): Promise<UeDetailedMarksGridDto> {
   return apiGet<UeDetailedMarksGridDto>(`/api/v1/assessment/ue-detailed-marks/${universityExamGuid}`)
     .then(data => ({
