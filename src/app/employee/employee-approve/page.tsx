@@ -79,7 +79,7 @@ export default function Page() {
                     : pageItems.map(r => (
                       <tr key={r.employeeGuid}>
                         <td className="font-mono text-b700">{r.shortCode}</td>
-                        <td><strong>{normalizeTitle(r.title)} {r.firstName} {r.surname}</strong></td>
+                        <td><strong>{normalizeTitle(r.title)} {r.empName}</strong></td>
                         <td>{formatEmployeeGender(r.sex, r.genderLabel) || '—'}</td>
                         <td><span className="badge badge-amber"><span className="bdot"></span>Pending</span></td>
                         <td className="whitespace-nowrap text-right">
@@ -87,7 +87,7 @@ export default function Page() {
                             <i className="lni lni-eye"></i> View
                           </button>
                           {permissions.approve && (
-                            <button className="btn btn-primary btn-sm" onClick={() => setConfirmTarget({ employeeGuid: r.employeeGuid, name: `${r.firstName} ${r.surname}` })}>
+                            <button className="btn btn-primary btn-sm" onClick={() => setConfirmTarget({ employeeGuid: r.employeeGuid, name: r.empName })}>
                               <i className="lni lni-checkmark"></i> Approve
                             </button>
                           )}

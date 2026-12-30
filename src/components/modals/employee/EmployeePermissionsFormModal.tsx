@@ -50,7 +50,7 @@ export function EmployeePermissionsFormModal({ isOpen, onClose, employee }: Empl
   // of the assigned-groups query doesn't clobber in-progress edits.
   const seededForRef = useRef<string | null>(null)
 
-  const employeeName = employee ? `${normalizeTitle(employee.title)} ${employee.firstName} ${employee.surname}`.trim() : ''
+  const employeeName = employee ? `${normalizeTitle(employee.title)} ${employee.empName}`.trim() : ''
 
   // Seed from whatever the employee is already assigned, once per employee
   // per time the modal is open — not on every background refetch.

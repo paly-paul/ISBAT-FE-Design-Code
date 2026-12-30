@@ -25,14 +25,13 @@ const MIN_SEARCH_CHARS = 2
 
 // Round photo beside the name; initials when there's no photo or the signed
 // link fails to load (it expires after ~1 hour).
-function EmployeeAvatar({ photoUrl, firstName, surname }: { photoUrl?: string | null; firstName: string; surname: string }) {
+function EmployeeAvatar({ photoUrl, name, firstName, surname }: { photoUrl?: string | null; name: string; firstName: string; surname: string }) {
   const [failed, setFailed] = useState(false)
   const initials = `${firstName?.[0] ?? ''}${surname?.[0] ?? ''}`.toUpperCase() || '?'
   const size = 32
   const base: React.CSSProperties = { width: size, height: size, borderRadius: '50%', flexShrink: 0 }
   const src = sameOriginApiUrl(photoUrl)
   if (src && !failed) {
-    const name = [firstName, surname].filter(Boolean).join(' ')
     return (
       <PhotoZoom src={src} name={name || 'Employee'} style={{ ...base, display: 'inline-flex' }}>
         <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} style={{ ...base, objectFit: 'cover', objectPosition: 'center 20%', border: '1px solid var(--g200)' }} />
@@ -80,7 +79,7 @@ function EmployeeMasterContent() {
   const accessBusy = block.isPending || unblock.isPending
 
   function employeeLabel(e: EmployeeListItem) {
-    return `${normalizeTitle(e.title)} ${e.firstName} ${e.surname}`.trim()
+    return `${normalizeTitle(e.title)} ${e.empName}`.trim()
   }
 
   function confirmAccessAction() {
@@ -342,8 +341,8 @@ function EmployeeMasterContent() {
                       <td className="font-mono text-b700">{r.shortCode}</td>
                       <td>
                         <span className="inline-flex items-center gap-2.5">
-                          <EmployeeAvatar key={r.photoUrl ?? 'none'} photoUrl={r.photoUrl} firstName={r.firstName} surname={r.surname} />
-                          <strong>{normalizeTitle(r.title)} {r.firstName} {r.surname}</strong>
+                          <EmployeeAvatar key={r.photoUrl ?? 'none'} photoUrl={r.photoUrl} name={r.empName} firstName={r.firstName} surname={r.surname} />
+                          <strong>{normalizeTitle(r.title)} {r.empName}</strong>
                         </span>
                       </td>
                       <td className="whitespace-nowrap">{r.phone || '—'}</td>

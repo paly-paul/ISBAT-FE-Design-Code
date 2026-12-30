@@ -137,7 +137,7 @@ export function TtCard({ code, name, metaLeft, metaRight, over, colourKey }: {
       </div>
       {(metaLeft || metaRight) && (
         <div className="tt-card-meta">
-          <span>{metaLeft}</span>
+          <span title={typeof metaLeft === 'string' ? metaLeft : undefined}>{metaLeft}</span>
           {metaRight && <span className="tt-card-room">{metaRight}</span>}
         </div>
       )}
