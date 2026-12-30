@@ -163,7 +163,7 @@ export function TableSearch({
                     onClick={() => select(r)}
                   >
                     <span className="font-medium text-g800">{r.primary}</span>
-                    {r.secondary && <span className="text-g500 truncate">{r.secondary}</span>}
+                    {r.secondary && <span className="text-g500 truncate" title={r.secondary}>{r.secondary}</span>}
                   </button>
                 ))}
                 {loadingMore && (

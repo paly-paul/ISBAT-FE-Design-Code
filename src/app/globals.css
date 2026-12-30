@@ -15870,7 +15870,7 @@ button.mp-avatar { padding: 0; font-family: inherit; }
 .mp-hero-id { min-width: 0; padding-top: 66px; }
 .mp-hero-name {
   font-size: var(--fs-xl); font-weight: 800; color: var(--g900); letter-spacing: -0.02em; line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .mp-hero-sub { margin-top: 3px; font-size: var(--fs-sm); color: var(--g500); }
 .mp-hero-sub .font-mono { color: var(--b700); font-weight: 600; }
