@@ -1,15 +1,26 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
+  getScheduledUeUnits,
   getUeDetailedMarks,
   getUeDetailedMarksUnits,
   saveStudentUeMark,
   verifyUeMarks,
+  ScheduledUeUnitDto,
   UeDetailedMarksGridDto,
   UeMarkValues,
 } from '@/lib/api/assessment/ueMarks'
 import { getUeAttendanceInit, getUeAttendanceSemesters, getUeAttendanceUnits } from '@/lib/api/assessment/ueAttendance'
 
 const KEY = ['ue-detailed-marks']
+
+export function useScheduledUeUnits(intakeGuid: string, enabled = true) {
+  return useQuery<ScheduledUeUnitDto[]>({
+    queryKey: [...KEY, 'scheduled-units', intakeGuid],
+    queryFn: () => getScheduledUeUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    retry: false,
+  })
+}
 
 export function useUeDetailedMarks(universityExamGuid: string | null) {
   return useQuery({

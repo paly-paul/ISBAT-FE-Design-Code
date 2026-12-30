@@ -212,9 +212,6 @@ export default function ServiceTicketReportPage() {
                         </td>
                       </tr>
                     ))}
-                    <tr className="rpt-foot-row">
-                      <td colSpan={COLS}>End of report · {fmtReportCount(result.rows.length)} {result.rows.length === 1 ? 'ticket' : 'tickets'}</td>
-                    </tr>
                   </tbody>
                 </table>
               </ScrollTable>

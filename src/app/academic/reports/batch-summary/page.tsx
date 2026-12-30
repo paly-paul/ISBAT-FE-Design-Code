@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -33,12 +34,21 @@ export default function BatchSummaryReportPage() {
     [campusesQuery.data],
   )
 
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   // What the grid shows and the export sends. Any change goes back to page 1.
   const [filters, setFilters] = useState<BatchSummaryFilters>({ campusGuid: '', search: '' })
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(BATCH_SUMMARY_PAGE_SIZE)
   const [filterRun, setFilterRun] = useState(0)
+
+  function handleReset() {
+    setSearchText('')
+    setFilters({ campusGuid: '', search: '' })
+    setPage(1)
+    setPageSize(BATCH_SUMMARY_PAGE_SIZE)
+    setFilterRun(r => r + 1)
+  }
 
   function applyFilters(patch: Partial<BatchSummaryFilters>) {
     setFilters(prev => ({ ...prev, ...patch }))
@@ -74,7 +84,26 @@ export default function BatchSummaryReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={(filters.campusGuid ? 1 : 0) + (filters.search ? 1 : 0)}
+        leading={(filters.campusGuid || filters.search) ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {filters.campusGuid && <span className="rpt-chip"><span className="rpt-chip-lbl">Campus</span>{campusOptions.find(c => c.value === filters.campusGuid)?.label ?? 'Selected'}</span>}
+              {filters.search && <span className="rpt-chip"><span className="rpt-chip-lbl">Search</span>{filters.search}</span>}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Filter by campus, batch/programme code, or rows per page</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Filters apply automatically as you type or select.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={!filters.campusGuid && !searchText && pageSize === BATCH_SUMMARY_PAGE_SIZE}>Reset</button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0">
             <label className="lbl">Campus</label>
@@ -111,7 +140,7 @@ export default function BatchSummaryReportPage() {
             />
           </div>
         </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         <div className="rpt-results-hdr">

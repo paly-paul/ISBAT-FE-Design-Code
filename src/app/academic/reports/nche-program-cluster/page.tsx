@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { MultiSelect } from '@/components/MultiSelect'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -42,6 +43,7 @@ export default function NcheProgramClusterReportPage() {
     [intakesQuery.data],
   )
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [intakeGuids, setIntakeGuids] = useState<string[]>([])
   const [error, setError] = useState('')
   // The intakes the grid and the export use, set on Report.
@@ -55,12 +57,14 @@ export default function NcheProgramClusterReportPage() {
     }
     setSaved(intakeGuids)
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   function handleCancel() {
     setIntakeGuids([])
     setError('')
     setSaved(null)
+    setFiltersOpen(true)
   }
 
   const preview = useQuery({
@@ -85,7 +89,28 @@ export default function NcheProgramClusterReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved?.length ? 1 : 0}
+        leading={saved?.length ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Intake</span>{saved.length === 1 ? (intakeOptions.find(o => o.value === saved[0])?.label ?? '1 intake') : `${saved.length} intakes`}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select one or more intakes in Filters, then click Report</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Intake is required.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleCancel}>Cancel</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleReport} disabled={loading} aria-busy={loading}>
+            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Loading…' : 'Report'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0 span2">
             <label className="lbl">Intake <span className="req">*</span></label>
@@ -103,13 +128,7 @@ export default function NcheProgramClusterReportPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleCancel}>Cancel</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleReport} disabled={loading} aria-busy={loading}>
-            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Loading…' : 'Report'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (

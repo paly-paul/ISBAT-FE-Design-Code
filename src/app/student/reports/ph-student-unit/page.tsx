@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -44,6 +45,7 @@ export default function PhStudentUnitReportPage() {
   const unitsError = profileQuery.error ?? unitsQuery.error
   const noUnits = unitsQuery.data?.length === 0
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [courseUnitGuid, setCourseUnitGuid] = useState('')
   // The unit the grid and the export use, set on Search.
   const [saved, setSaved] = useState<{ courseUnitGuid: string; label: string } | null>(null)
@@ -55,6 +57,14 @@ export default function PhStudentUnitReportPage() {
     setSaved({ courseUnitGuid, label: unitOptions.find(o => o.value === courseUnitGuid)?.label ?? '' })
     setPage(1)
     setRunId(r => r + 1)
+    setFiltersOpen(false)
+  }
+
+  function handleReset() {
+    setCourseUnitGuid('')
+    setSaved(null)
+    setPage(1)
+    setFiltersOpen(true)
   }
 
   const students = useQuery({
@@ -80,7 +90,34 @@ export default function PhStudentUnitReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved ? 1 : 0}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Course Unit</span>{saved.label || 'Selected'}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select Course Unit in Filters, then click Search</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Course Unit is required.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleSearch}
+            disabled={!courseUnitGuid || students.isFetching}
+            aria-busy={students.isFetching}
+          >
+            <i className={`lni ${students.isFetching ? 'lni-spinner-arrow spin' : 'lni-search-alt'}`} aria-hidden="true" /> {students.isFetching ? 'Loading…' : 'Search'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0 span2">
             <label className="lbl">Course Unit <span className="req">*</span></label>
@@ -99,18 +136,7 @@ export default function PhStudentUnitReportPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={handleSearch}
-            disabled={!courseUnitGuid || students.isFetching}
-            aria-busy={students.isFetching}
-          >
-            <i className={`lni ${students.isFetching ? 'lni-spinner-arrow spin' : 'lni-search-alt'}`} aria-hidden="true" /> {students.isFetching ? 'Loading…' : 'Search'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (

@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Pagination } from '@/components/Pagination'
@@ -32,6 +33,7 @@ export default function PendingQpReportPage() {
     [campusesQuery.data],
   )
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [category, setCategory] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
   const [term, setTerm] = useState('0')
@@ -62,6 +64,7 @@ export default function PendingQpReportPage() {
     })
     setPage(1)
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   // Back to how the page opened: default filters and no report.
@@ -72,6 +75,7 @@ export default function PendingQpReportPage() {
     setSaved(null)
     setPage(1)
     setClearedRun(runId)
+    setFiltersOpen(true)
   }
 
   const preview = useQuery({
@@ -98,7 +102,32 @@ export default function PendingQpReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved ? 1 + (saved.campusGuid ? 1 : 0) + (saved.term ? 1 : 0) : 0}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Category</span>{savedLabels.category}</span>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Campus</span>{savedLabels.campus}</span>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Term</span>{savedLabels.term}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select Category in Filters, then click Process</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
+            Category is required. Current intake only; counts active questions.
+          </span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={loading}>Reset</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={!category || loading} aria-busy={loading}>
+            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Processing…' : 'Process'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid" id="rpt-filters">
           <div className="fg m-0">
             <label className="lbl">Category <span className="req">*</span></label>
@@ -134,27 +163,7 @@ export default function PendingQpReportPage() {
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
-            Category is required. Current intake only; counts active questions.
-          </span>
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={loading}>Reset</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={!category || loading} aria-busy={loading}>
-            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Processing…' : 'Process'}
-          </button>
-        </div>
-      </div>
-
-      {saved && (
-        <div className="flex items-center gap-3 flex-wrap mb-3">
-          <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-          <div className="rpt-recap" style={{ flex: 1 }}>
-            <span className="rpt-chip"><span className="rpt-chip-lbl">Category</span>{savedLabels.category}</span>
-            <span className="rpt-chip"><span className="rpt-chip-lbl">Campus</span>{savedLabels.campus}</span>
-            <span className="rpt-chip"><span className="rpt-chip-lbl">Term</span>{savedLabels.term}</span>
-          </div>
-        </div>
-      )}
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TableSearch } from '@/components/TableSearch'
@@ -34,6 +35,7 @@ export default function ExitSurveyReportPage() {
   )
   const defaultYear = yearsQuery.data?.currentYear != null ? String(yearsQuery.data.currentYear) : ''
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [selectedYear, setSelectedYear] = useState<string | null>(null)
   const year = selectedYear ?? defaultYear
 
@@ -61,6 +63,7 @@ export default function ExitSurveyReportPage() {
     setSavedYear(nextYear)
     setPage(1)
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   function handleCancel() {
@@ -69,6 +72,7 @@ export default function ExitSurveyReportPage() {
     setSearch('')
     setDebouncedSearch('')
     setPage(1)
+    setFiltersOpen(true)
   }
 
   const preview = useQuery({
@@ -98,7 +102,32 @@ export default function ExitSurveyReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={savedYear !== null ? 1 : 0}
+        leading={savedYear !== null ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Graduation Year</span>{savedYear}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select Graduation Year in Filters, then click Report</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
+            Graduation Year is required. Search applies on screen only; Excel exports the full year.
+          </span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleCancel} disabled={loading}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleReport} disabled={!year || loading} aria-busy={loading}>
+            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Loading…' : 'Report'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0">
             <label className="lbl">Graduation Year <span className="req">*</span></label>
@@ -116,18 +145,7 @@ export default function ExitSurveyReportPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>
-            Graduation Year is required. Search applies on screen only; Excel exports the full year.
-          </span>
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleCancel} disabled={loading}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleReport} disabled={!year || loading} aria-busy={loading}>
-            <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {loading ? 'Loading…' : 'Report'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {savedYear === null ? (

@@ -105,6 +105,25 @@ const mockPreview: UeMarkImportPreviewItem[] = [
   }
 ]
 
+export interface ScheduledUeMarkImportUnitDto {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  theoryExamGuid: string | null
+  practicalExamGuid: string | null
+}
+
+export function getUeMarkImportScheduledUnits(intakeGuid: string): Promise<ScheduledUeMarkImportUnitDto[]> {
+  if (!intakeGuid) return Promise.resolve([])
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<ScheduledUeMarkImportUnitDto[] | null>(`/api/v1/assessment/ue-mark-import/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
 export function getUeMarkImportUnits(programGuid: string, semesterGuid: string): Promise<UeMarkImportUnit[]> {
   if (MOCK_AUTH) return Promise.resolve(mockUnits)
   const params = new URLSearchParams({
@@ -160,7 +179,10 @@ export async function getUeMarkImportTemplate(universityExamGuid: string): Promi
   if (contentType.includes('application/json')) {
     const json = await res.json().catch(() => null)
     if (!res.ok || (json && json.success === false)) {
-      const errMsg = json?.message || (Array.isArray(json?.errors) ? json.errors[0] : null) || json?.title || `Error ${res.status}`
+      const firstErr = Array.isArray(json?.errors)
+        ? json.errors.find((e: unknown) => typeof e === 'string' && e.trim())
+        : null
+      const errMsg = firstErr || json?.message || json?.title || `Error ${res.status}`
       throw new Error(errMsg)
     }
     const downloadUrl = json?.data?.url || json?.url || (typeof json?.data === 'string' ? json.data : null) || json?.data?.downloadUrl
@@ -208,7 +230,10 @@ export async function getUeMarkImportTemplate(universityExamGuid: string): Promi
     let extractedMsg = errorText
     try {
       const parsed = JSON.parse(errorText)
-      extractedMsg = parsed?.message || (Array.isArray(parsed?.errors) ? parsed.errors[0] : null) || parsed?.title || errorText
+      const firstErr = Array.isArray(parsed?.errors)
+        ? parsed.errors.find((e: unknown) => typeof e === 'string' && e.trim())
+        : null
+      extractedMsg = firstErr || parsed?.message || parsed?.title || errorText
     } catch {
       // plain text error
     }

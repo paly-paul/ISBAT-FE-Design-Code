@@ -891,9 +891,7 @@ export default function ExamScheduleReportPage() {
                         <span className="inline-flex items-center gap-2">
                           <i className="lni lni-spinner-arrow spin" aria-hidden="true" /> Loading more…
                         </span>
-                      ) : (
-                        <span>End of report · {fmtCount(rows.length)} rows</span>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 </tbody>

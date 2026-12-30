@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -32,6 +33,7 @@ export default function GownCollectedReportPage() {
     [intakesQuery.data],
   )
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [intakeGuid, setIntakeGuid] = useState('')
   // The session the grid and the export use, set on Search.
   const [saved, setSaved] = useState<{ intakeGuid: string; label: string } | null>(null)
@@ -60,12 +62,14 @@ export default function GownCollectedReportPage() {
     setSaved({ intakeGuid, label: intakeOptions.find(o => o.value === intakeGuid)?.label ?? '' })
     setPage(1)
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   function handleReset() {
     setIntakeGuid('')
     setSaved(null)
     clearSearch()
+    setFiltersOpen(true)
   }
 
   const preview = useQuery({
@@ -94,7 +98,34 @@ export default function GownCollectedReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved ? 1 : 0}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              <span className="rpt-chip"><span className="rpt-chip-lbl">Session</span>{saved.label || 'Selected'}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Select Academic Session in Filters, then click Search</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Academic Session is required.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleSearch}
+            disabled={!intakeGuid || preview.isFetching}
+            aria-busy={preview.isFetching}
+          >
+            <i className={`lni ${preview.isFetching ? 'lni-spinner-arrow spin' : 'lni-search-alt'}`} aria-hidden="true" /> {preview.isFetching ? 'Loading…' : 'Search'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid">
           <div className="fg m-0">
             <label className="lbl">Academic Session <span className="req">*</span></label>
@@ -112,19 +143,7 @@ export default function GownCollectedReportPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={handleSearch}
-            disabled={!intakeGuid || preview.isFetching}
-            aria-busy={preview.isFetching}
-          >
-            <i className={`lni ${preview.isFetching ? 'lni-spinner-arrow spin' : 'lni-search-alt'}`} aria-hidden="true" /> {preview.isFetching ? 'Loading…' : 'Search'}
-          </button>
-        </div>
-      </div>
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (

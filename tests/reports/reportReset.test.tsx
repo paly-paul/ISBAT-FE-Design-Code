@@ -268,7 +268,7 @@ describe('Reset, report by report', () => {
     await pickOptionFor(user, 'Category', 'Coursework')
     await pickOptionFor(user, 'Campus', 'Main Campus')
     await user.click(runButton())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByText('No pending course units for these filters')).toBeInTheDocument())
     await reset(user)
     expect(['Category', 'Campus', 'Term'].map(shownIn)).toEqual(opened)
   })

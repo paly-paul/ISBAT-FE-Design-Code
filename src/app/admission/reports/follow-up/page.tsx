@@ -481,9 +481,7 @@ export default function FollowUpReportPage() {
                           </span>
                         ) : preview.hasNextPage ? (
                           <span className="inline-flex items-center gap-2"><i className="lni lni-spinner-arrow spin" aria-hidden="true" /> Loading more…</span>
-                        ) : (
-                          <span>End of report · {fmtReportCount(detailedRows.length)} follow-ups</span>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   </tbody>
@@ -527,9 +525,7 @@ export default function FollowUpReportPage() {
                           </span>
                         ) : preview.hasNextPage ? (
                           <span className="inline-flex items-center gap-2"><i className="lni lni-spinner-arrow spin" aria-hidden="true" /> Loading more…</span>
-                        ) : (
-                          <span>End of report · {fmtReportCount(summaryRows.length)} rows</span>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   </tbody>

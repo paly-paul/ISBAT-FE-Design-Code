@@ -1,14 +1,25 @@
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { downloadBlob } from '@/lib/downloadBlob'
 import {
+  getUeMarkImportScheduledUnits,
   getUeMarkImportUnits,
   getUeMarkImportExam,
   getUeMarkImportTemplate,
   postUeMarkImportSheets,
   postUeMarkImportPreview,
   postUeMarkImportImport,
+  ScheduledUeMarkImportUnitDto,
   UeMarkImportFileParams
 } from '@/lib/api/assessment/ueMarkImport'
+
+export function useUeMarkImportScheduledUnits(intakeGuid: string, enabled: boolean) {
+  return useQuery<ScheduledUeMarkImportUnitDto[]>({
+    queryKey: ['ue-mark-import-scheduled-units', intakeGuid],
+    queryFn: () => getUeMarkImportScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    retry: false,
+  })
+}
 
 export function useUeMarkImportUnits(programGuid: string, semesterGuid: string, enabled: boolean) {
   return useQuery({
