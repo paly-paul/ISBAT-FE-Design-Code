@@ -236,9 +236,7 @@ export default function PendingFollowUpReportPage() {
                         </span>
                       ) : hasNextPage ? (
                         <span className="inline-flex items-center gap-2"><i className="lni lni-spinner-arrow spin" aria-hidden="true" /> Loading more…</span>
-                      ) : (
-                        <span>End of report · {fmtReportCount(rows.length)} pending</span>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 </tbody>

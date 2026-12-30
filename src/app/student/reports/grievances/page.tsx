@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
@@ -37,6 +38,7 @@ export default function GrievanceReportPage() {
   )
   const currentIntakeGuid = intakesQuery.data?.find(i => i.currentIntake)?.intakeGuid ?? ''
 
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string | null>(null)
   const intakeGuid = selectedIntakeGuid ?? currentIntakeGuid
   const [status, setStatus] = useState('')
@@ -54,6 +56,7 @@ export default function GrievanceReportPage() {
     setSavedIntakeLabel(intakeGuid ? (intakeOptions.find(o => o.value === intakeGuid)?.label ?? '') : '')
     setSavedStatusLabel(status ? (GRIEVANCE_STATUS_OPTIONS.find(o => o.value === status)?.label ?? '') : '')
     setRunId(r => r + 1)
+    setFiltersOpen(false)
   }
 
   // Back to how the page opened: default filters and no report.
@@ -61,6 +64,7 @@ export default function GrievanceReportPage() {
     setSelectedIntakeGuid('')
     setStatus('')
     setSaved(null)
+    setFiltersOpen(true)
   }
 
   const preview = useInfiniteQuery({
@@ -110,7 +114,30 @@ export default function GrievanceReportPage() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4 sm:p-5">
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={saved ? (saved.academicIntakeGuid ? 1 : 0) + (saved.grievanceStatus != null ? 1 : 0) : 0}
+        leading={saved ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
+            <div className="rpt-recap" style={{ flex: 1 }}>
+              {savedIntakeLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Intake</span>{savedIntakeLabel}</span>}
+              {savedStatusLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Status</span>{savedStatusLabel}</span>}
+              {!savedIntakeLabel && !savedStatusLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Filters</span>All grievances</span>}
+            </div>
+          </div>
+        ) : (
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set your filters, then click Process</span>
+        )}
+        footer={<>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Both filters are optional — leave empty to load all grievances.</span>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={processing}>Reset</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing} aria-busy={processing}>
+            <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
+          </button>
+        </>}
+      >
         <div className="rpt-filter-grid" id="rpt-filters">
           <div className="fg m-0">
             <label className="lbl">Academic Intake</label>
@@ -132,25 +159,7 @@ export default function GrievanceReportPage() {
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 mt-4 border-t border-slate-200/70">
-          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Both filters are optional — leave empty to load all grievances.</span>
-          <button type="button" className="btn btn-neu btn-sm" onClick={handleReset} disabled={processing}>Reset</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing} aria-busy={processing}>
-            <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
-          </button>
-        </div>
-      </div>
-
-      {saved && (
-        <div className="flex items-center gap-3 flex-wrap mb-3">
-          <span className="text-g500" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Showing</span>
-          <div className="rpt-recap" style={{ flex: 1 }}>
-            {savedIntakeLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Intake</span>{savedIntakeLabel}</span>}
-            {savedStatusLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Status</span>{savedStatusLabel}</span>}
-            {!savedIntakeLabel && !savedStatusLabel && <span className="rpt-chip"><span className="rpt-chip-lbl">Filters</span>All grievances</span>}
-          </div>
-        </div>
-      )}
+      </FilterPanel>
 
       <div className="card">
         {!saved ? (
@@ -239,9 +248,7 @@ export default function GrievanceReportPage() {
                           <span className="inline-flex items-center gap-2">
                             <i className="lni lni-spinner-arrow spin" aria-hidden="true" /> Loading more…
                           </span>
-                        ) : (
-                          <span>End of report · {fmtReportCount(rows.length)} grievances</span>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   </tbody>

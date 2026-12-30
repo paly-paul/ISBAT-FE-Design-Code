@@ -334,6 +334,7 @@ describe('Assessment Reports E2E Verification', () => {
     await waitFor(() => expect(screen.getByText('No exit survey records found')).toBeInTheDocument(), { timeout: 1500 })
     expect(state.getExitSurveyReportPreview).toHaveBeenCalledWith(2026, 'NOPE', 1, 15)
 
+    await user.click(screen.getByRole('button', { name: /^Filters/ }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Select Graduation Year, then click Report')).toBeInTheDocument()
   })
