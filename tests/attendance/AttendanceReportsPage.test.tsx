@@ -108,7 +108,7 @@ describe('Attendance Reports Phase 2 Fixes (ANL-012, ANL-013, ANL-014, ANL-017)'
         totalScheduled: 10,
         totalConducted: 9,
         totalSkipped: 1,
-        conductedPct: 90,
+        attendancePct: 90,
       }],
     })
 

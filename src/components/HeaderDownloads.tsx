@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
 import { AuthError } from '@/lib/api/client'
 import { formatDateTime } from '@/lib/date'
-import { onHubReconnected, onReportStatus, ReportStatusEvent } from '@/lib/notificationsHub'
+import { onHubReconnected, onReportStatus, ReportStatusEvent, reviveNotificationsHub } from '@/lib/notificationsHub'
 import { getReportJobs, parseUtcNoZ, ReportJob, REPORT_STATUS } from '@/lib/api/finance/discountReport'
 import {
   REPORT_JOBS_KEY, downloadReportJob, getUnseen, isTrackedInline, markUnseen, setLiveLink, shouldAcceptReportStatus, subscribeUnseen, updateReportJob,
@@ -121,7 +121,7 @@ export function HeaderDownloads() {
         aria-expanded={open}
         aria-label={label}
         title="Downloads"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { if (!open) reviveNotificationsHub(); setOpen(!open) }}
       >
         <i className={`lni ${running ? 'lni-spinner-arrow spin' : 'lni-download'}`} aria-hidden="true" />
         {running > 0 && <span className="hdr-dl-count">{running}</span>}

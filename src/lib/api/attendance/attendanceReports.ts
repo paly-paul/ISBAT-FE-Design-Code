@@ -561,7 +561,7 @@ export function downloadStudentPctPdf(filters: StudentPctFilters): Promise<{ moc
 // The page resolves lecturer names from getReportLecturers, and falls back
 // to getReportCourseUnits (per lecturer) for a row sent without a unit code.
 
-// Faculty conducted-% below this is flagged (spec: Shared Design Tokens).
+// Faculty attendance-% below this is flagged (spec: Shared Design Tokens).
 export const FACULTY_CONDUCTED_TARGET = 80
 
 export interface FacultyPctFilters {
@@ -579,7 +579,9 @@ export interface FacultyPctRow {
   totalScheduled: number
   totalConducted: number
   totalSkipped: number
-  conductedPct: number
+  // Average share of students present across the conducted sessions. Until
+  // 2026-12-30 the API sent conductedPct (conducted ÷ scheduled) instead.
+  attendancePct: number | null
 }
 
 export interface FacultyPctSummary {
@@ -620,7 +622,7 @@ function facultyPctRows(f: FacultyPctFilters): FacultyPctRow[] {
         totalScheduled: scheduled,
         totalConducted: conducted,
         totalSkipped: skipped,
-        conductedPct: Math.round((conducted / scheduled) * 1000) / 10,
+        attendancePct: 65 + (hash(`${seed}|${u.guid}|a`) % 330) / 10,
       }
     })
     .sort((a, b) => (a.lecturerName ?? '').localeCompare(b.lecturerName ?? '') || (a.courseUnitCode ?? '').localeCompare(b.courseUnitCode ?? ''))
@@ -639,7 +641,7 @@ interface FacultyPctDto {
     totalScheduled: number
     totalConducted: number
     totalSkipped: number
-    conductedPct: number
+    attendancePct?: number | null
   }[] | null
   totalCount: number
   pageNumber: number
@@ -656,7 +658,7 @@ function summariseFaculty(rows: FacultyPctRow[]): FacultyPctSummary {
     totalConducted: conducted,
     totalSkipped: rows.reduce((n, r) => n + r.totalSkipped, 0),
     overallConductedPct: scheduled ? Math.round((conducted / scheduled) * 1000) / 10 : null,
-    belowTargetUnitCount: rows.filter(r => r.conductedPct < FACULTY_CONDUCTED_TARGET).length,
+    belowTargetUnitCount: rows.filter(r => (r.totalConducted / r.totalScheduled) * 100 < FACULTY_CONDUCTED_TARGET).length,
   }
 }
 
@@ -687,7 +689,7 @@ export async function getFacultyPctPreview(
       totalScheduled: r.totalScheduled,
       totalConducted: r.totalConducted,
       totalSkipped: r.totalSkipped,
-      conductedPct: r.conductedPct,
+      attendancePct: r.attendancePct ?? null,
     })),
     totalCount: d.totalCount,
     pageNumber: d.pageNumber,

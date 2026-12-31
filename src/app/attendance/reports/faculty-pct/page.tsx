@@ -12,11 +12,11 @@ import {
   FACULTY_CONDUCTED_TARGET, downloadFacultyPctPdf, getFacultyPctPreview, getReportCourseUnits, getReportIntakes,
   getReportLecturers, getReportTerms, type FacultyPctFilters, type FacultyPctRow, type FacultyPctSummary,
 } from '@/lib/api/attendance/attendanceReports'
-import { AttendancePct, ReportSkeleton, TargetMeter, isBelowTarget, reportErrorMessage, shortGuid } from '@/components/attendance/reportShared'
+import { AttendancePct, Dash, ReportSkeleton, TargetMeter, isBelowTarget, reportErrorMessage, shortGuid } from '@/components/attendance/reportShared'
 
-// Faculty Attendance % (attendance-report-pages-design.md, Page 3): how many
-// scheduled sessions each lecturer actually conducted, per course unit, for
-// an intake and term (erp-docs/pages/assessment/faculty-attendance-pct-
+// Faculty Attendance % (attendance-report-pages-design.md, Page 3): average
+// student attendance in each lecturer's conducted sessions, per course unit,
+// for an intake and term (erp-docs/pages/assessment/faculty-attendance-pct-
 // report-page.md). The preview returns each row's unit code/name; lecturer
 // names come from the term's lecturer list, and a row sent without a unit
 // code falls back to that lecturer's course units (one cached call per
@@ -200,7 +200,7 @@ export default function Page() {
         <div className="pg-hdr">
           <div>
             <div className="pg-title">Faculty Attendance %</div>
-            <div className="pg-sub">Sessions each lecturer conducted out of those scheduled, per course unit, against the {FACULTY_CONDUCTED_TARGET}% target</div>
+            <div className="pg-sub">Average student attendance in the sessions each lecturer conducted, per course unit, against the {FACULTY_CONDUCTED_TARGET}% target</div>
           </div>
           <button type="button" className="btn btn-neu abd-pdf-btn" onClick={downloadPdf} disabled={!canDownload} aria-busy={pdfBusy}>
             {pdfBusy
@@ -284,8 +284,8 @@ export default function Page() {
             <div className="att-placeholder-title">{scopeReady ? 'Select Load Report to see the lecturers' : 'Choose an intake and term to begin'}</div>
             <div className="att-placeholder-sub">
               {scopeReady
-                ? 'Each lecturer is listed with every course unit they teach, and how many of its scheduled sessions they conducted.'
-                : 'The report compares sessions conducted with sessions scheduled for every lecturer in a term. Pick an intake, then its term, then select Load Report.'}
+                ? 'Each lecturer is listed with every course unit they teach, its scheduled and conducted sessions, and average student attendance.'
+                : 'The report shows average student attendance for every lecturer in a term. Pick an intake, then its term, then select Load Report.'}
             </div>
           </div>
         )}
@@ -337,7 +337,7 @@ export default function Page() {
                         <th className="num">Scheduled</th>
                         <th className="num">Conducted</th>
                         <th className="num">Skipped</th>
-                        <th className="num">Conducted %</th>
+                        <th className="num">Attendance %</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -362,7 +362,7 @@ export default function Page() {
                           <td className="num">{r.totalScheduled}</td>
                           <td className="num">{r.totalConducted}</td>
                           <td className="num">{r.totalSkipped > 0 ? <span className="abd-skipped">{r.totalSkipped}</span> : r.totalSkipped}</td>
-                          <td className="num"><AttendancePct pct={r.conductedPct} target={FACULTY_CONDUCTED_TARGET} /></td>
+                          <td className="num">{r.attendancePct == null ? <Dash /> : <AttendancePct pct={r.attendancePct} target={FACULTY_CONDUCTED_TARGET} />}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -108,6 +108,29 @@ export function connectNotificationsHub(): void {
   connection.start().catch(err => {
     console.warn('[notifications] hub failed to connect', err)
   })
+  window.addEventListener('online', reviveNotificationsHub)
+  document.addEventListener('visibilitychange', reviveOnVisible)
+}
+
+// withAutomaticReconnect() never retries a failed first connect, and gives up
+// about 40 seconds into an outage. After either, nothing is pushed any more,
+// so a finished export stays on "Processing…" until a page reload. This makes
+// ONE new attempt, and only when something prompts it: the network or the tab
+// coming back, an export starting, or Downloads being opened. No timer, no
+// retry loop. Does nothing unless the connection is fully down.
+export function reviveNotificationsHub(): void {
+  const hub = connection
+  if (!hub || hub.state !== signalR.HubConnectionState.Disconnected) return
+  hub.start()
+    // Same healing as an automatic reconnect: reload what was missed.
+    .then(() => { if (connection === hub) reconnectHandlers.forEach(h => h()) })
+    .catch(err => {
+      console.warn('[notifications] hub failed to connect', err)
+    })
+}
+
+function reviveOnVisible() {
+  if (document.visibilityState === 'visible') reviveNotificationsHub()
 }
 
 // Per the doc: a stale connection keeps receiving pushes for the previous
@@ -119,6 +142,8 @@ export function disconnectNotificationsHub(): void {
     mockTimer = null
   }
   if (connection) {
+    window.removeEventListener('online', reviveNotificationsHub)
+    document.removeEventListener('visibilitychange', reviveOnVisible)
     connection.stop().catch(() => {})
     connection = null
   }
