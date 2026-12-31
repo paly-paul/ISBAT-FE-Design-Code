@@ -20,7 +20,7 @@ import {
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
 // Pending QP Upload Report — erp-docs/pages/assessment/pending-qp-report-page.md.
-// Category * (Question Bank / Coursework / Class Activity / University Exam),
+// Category * (Class Test / Course Work / University Exam),
 // Campus (optional), Term (optional, 0 = all terms) → Process → paged grid + Excel export.
 
 const CATEGORY_OPTIONS = PENDING_QP_CATEGORIES.map(c => ({ value: String(c.value), label: c.label }))
@@ -137,11 +137,6 @@ export default function PendingQpReportPage() {
               value={category}
               onChange={setCategory}
             />
-            {category === '3' && (
-              <p className="field-hint mt-1" style={{ fontSize: 12, color: 'var(--g500)' }}>
-                Class Activity is not in use at present — every CA unit in the current intake appears as pending.
-              </p>
-            )}
           </div>
           <div className="fg m-0">
             <label className="lbl">Campus</label>
@@ -189,9 +184,6 @@ export default function PendingQpReportPage() {
             <div className="rpt-results-hdr">
               <div className="rpt-count">
                 <strong>{fmtReportCount(totalCount)}</strong> {totalCount === 1 ? 'pending unit' : 'pending units'}
-                {saved.category === 3 && (
-                  <span className="ml-2 text-xs text-g400">(Class Activity not in use — all CA units shown)</span>
-                )}
               </div>
               {!isEmpty && (
                 <ReportExportControls
