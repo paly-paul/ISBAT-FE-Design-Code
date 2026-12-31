@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Pagination } from '@/components/Pagination'
 import { ScrollTable } from '@/components/ScrollTable'
 import { SearchSelect } from '@/components/SearchSelect'
 import { FilterPanel } from '@/components/FilterPanel'
@@ -16,7 +17,7 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 // Syllabus Coverage — erp-docs/pages/academic/syllabus-coverage-page.md.
 // Intake (defaults to the current one, which is sent as no intakeGuid),
 // Term * and Lecturer * (reloaded and cleared when Term or Intake changes).
-// Process → the whole report in one call → Export with the saved filters.
+// Process → page 1 → the pager and Export reuse the saved filters.
 
 const TERM_OPTIONS = SYLLABUS_TERMS.map(t => ({ value: String(t.value), label: t.label }))
 const termText = (n: number) => (n === 3 ? 'Both terms' : `Term ${n}`)
@@ -72,6 +73,7 @@ export default function SyllabusCoverageReportPage() {
   const [saved, setSaved] = useState<SyllabusCoverageFilters | null>(null)
   const [savedLabels, setSavedLabels] = useState<{ intake: string; term: string; lecturer: string } | null>(null)
   const [runId, setRunId] = useState(0)
+  const [page, setPage] = useState(1)
 
   function handleProcess() {
     if (!term || !lecturerGuid) return
@@ -82,6 +84,7 @@ export default function SyllabusCoverageReportPage() {
       lecturer: lecturerLabel,
     })
     setRunId(r => r + 1)
+    setPage(1)
     setFiltersOpen(false)
   }
   // Back to how the page opened: default filters and no report.
@@ -94,15 +97,18 @@ export default function SyllabusCoverageReportPage() {
   }
 
   const preview = useQuery({
-    queryKey: ['academic', 'syllabus-coverage-report', 'preview', runId, saved],
-    queryFn: () => getSyllabusCoveragePreview(saved as SyllabusCoverageFilters),
+    queryKey: ['academic', 'syllabus-coverage-report', 'preview', runId, saved, page],
+    queryFn: () => getSyllabusCoveragePreview(saved as SyllabusCoverageFilters, page),
     enabled: !!saved,
+    // The current page stays up while another page of the same report loads.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === runId ? prev : undefined),
     gcTime: 0,
   })
   const data = preview.data
-  const processing = preview.isFetching
+  const paging = preview.isFetching && preview.isPlaceholderData
+  const processing = preview.isFetching && !preview.isPlaceholderData
   const errorCode = preview.error instanceof AuthError ? preview.error.code : undefined
-  const isEmpty = !!data && data.rows.length === 0
+  const isEmpty = data?.totalCount === 0
 
   return (
     <div className="page active">
@@ -213,7 +219,9 @@ export default function SyllabusCoverageReportPage() {
                 <div className="rpt-empty-title">This lecturer has no planned course units in this term</div>
               </div>
             ) : (
-              <ScrollTable key={runId} className="rpt-scroll">
+              <>
+              <div className={`tbl-refetch-wrap${paging ? ' is-refetching' : ''}`} aria-busy={paging}>
+              <ScrollTable key={`${runId}-${page}`} className="rpt-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -235,6 +243,11 @@ export default function SyllabusCoverageReportPage() {
                   </tbody>
                 </table>
               </ScrollTable>
+              </div>
+              {data.totalCount > data.pageSize && (
+                <Pagination page={page} totalPages={Math.ceil(data.totalCount / data.pageSize)} totalCount={data.totalCount} itemLabel="rows" disabled={paging} onPageChange={setPage} />
+              )}
+              </>
             )}
           </>
         )}

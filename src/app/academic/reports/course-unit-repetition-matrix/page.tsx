@@ -1,9 +1,10 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { MultiSelect } from '@/components/MultiSelect'
+import { Toast } from '@/components/Toast'
 import { ReportExportControls } from '@/components/finance/ReportExportControls'
 import { getProgramLevelsDropdown } from '@/lib/api/academic/programLevel'
 import { exportRepetitionMatrixReport, getRepetitionMatrixPreview } from '@/lib/api/academic/courseUnitRepetitionMatrixReport'
@@ -11,13 +12,16 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
 // Course Unit Repetition Matrix — erp-docs/pages/academic/course-unit-repetition-matrix-page.md.
 // Optional multi-select Programme Level filter; loads on open and re-fetches
-// when Programme Level changes or Refresh is clicked.
+// when Programme Level changes. Refresh clears the filter and loads every level again,
+// keeping the table on screen until the new data arrives.
 // Unit columns come from data.maxUnitCount, never a fixed number.
 
 export default function CourseUnitRepetitionMatrixPage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [runId, setRunId] = useState(0)
   const [programLevelGuids, setProgramLevelGuids] = useState<string[]>([])
+  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
+  function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   const levelsQuery = useQuery({
     queryKey: ['academic', 'program-levels', 'dropdown'],
@@ -33,10 +37,27 @@ export default function CourseUnitRepetitionMatrixPage() {
   const preview = useQuery({
     queryKey: ['academic', 'course-unit-repetition-matrix-report', runId, programLevelGuids],
     queryFn: () => getRepetitionMatrixPreview(programLevelGuids),
+    // Only a Refresh keeps the old table; a filter change shows the loading state.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] !== runId ? prev : undefined),
     gcTime: 0,
   })
   const data = preview.data
   const loading = preview.isFetching
+
+  // Confirm a Refresh once its data has arrived.
+  const refreshPending = useRef(false)
+  useEffect(() => {
+    if (!refreshPending.current || preview.isFetching) return
+    refreshPending.current = false
+    if (preview.isSuccess) showToast('Report refreshed', 'success')
+  }, [preview.isFetching, preview.isSuccess, runId])
+
+  function handleRefresh() {
+    refreshPending.current = true
+    setProgramLevelGuids([])
+    setRunId(r => r + 1)
+  }
+
   const isEmpty = !!data && data.rows.length === 0
   const unitCols = Array.from({ length: data?.maxUnitCount ?? 0 }, (_, i) => i)
 
@@ -48,7 +69,7 @@ export default function CourseUnitRepetitionMatrixPage() {
           <div className="pg-sub">Every repetition tag with the course units that carry it</div>
         </div>
         <div>
-          <button type="button" className="btn btn-neu btn-sm" onClick={() => setRunId(r => r + 1)} disabled={loading} aria-busy={loading}>
+          <button type="button" className="btn btn-neu btn-sm" onClick={handleRefresh} disabled={loading} aria-busy={loading}>
             <i className={`lni ${loading ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" /> Refresh
           </button>
         </div>
@@ -121,6 +142,7 @@ export default function CourseUnitRepetitionMatrixPage() {
                 <div className="rpt-empty-title">No repetition tags found</div>
               </div>
             ) : (
+              <div className={`tbl-refetch-wrap${preview.isPlaceholderData ? ' is-refetching' : ''}`} aria-busy={preview.isPlaceholderData}>
               <ScrollTable key={runId} className="rpt-scroll">
                 <table>
                   <thead>
@@ -141,10 +163,12 @@ export default function CourseUnitRepetitionMatrixPage() {
                   </tbody>
                 </table>
               </ScrollTable>
+              </div>
             )}
           </>
         )}
       </div>
+      <Toast toast={toast} />
     </div>
   )
 }

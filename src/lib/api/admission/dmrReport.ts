@@ -13,6 +13,8 @@ export interface DmrReportFilters {
   campusGuids: string[]   // empty = all campuses
 }
 
+export const DMR_PAGE_SIZE = 10
+
 // One day. Every count, `total` included, comes from the API.
 export interface DmrReportRow {
   date: string
@@ -31,6 +33,13 @@ export interface DmrReportRow {
   registrations: number
 }
 
+export interface DmrReportPreview {
+  rows: DmrReportRow[]   // one page
+  totalCount: number     // days with activity in the whole range
+  pageNumber: number
+  pageSize: number
+}
+
 // ── Mocks (prototype mode only) ─────────────────────────────────────────────
 
 const MOCK_ROWS: DmrReportRow[] = [
@@ -41,15 +50,19 @@ const MOCK_ROWS: DmrReportRow[] = [
 
 // ── Endpoints ───────────────────────────────────────────────────────────────
 
-// Only days with activity, oldest first. All rows come back at once.
-export function getDmrReportPreview(filters: DmrReportFilters): Promise<DmrReportRow[]> {
+// Only days with activity, oldest first.
+export function getDmrReportPreview(filters: DmrReportFilters, pageNumber: number): Promise<DmrReportPreview> {
+  const pageSize = DMR_PAGE_SIZE
   if (MOCK_AUTH) {
-    return Promise.resolve(MOCK_ROWS.filter(r => r.date.slice(0, 10) >= filters.fromDate && r.date.slice(0, 10) <= filters.toDate))
+    const rows = MOCK_ROWS.filter(r => r.date.slice(0, 10) >= filters.fromDate && r.date.slice(0, 10) <= filters.toDate)
+    return Promise.resolve({ rows: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), totalCount: rows.length, pageNumber, pageSize })
   }
-  const params = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate })
+  const params = new URLSearchParams({
+    fromDate: filters.fromDate, toDate: filters.toDate,
+    pageNumber: String(pageNumber), pageSize: String(pageSize),
+  })
   filters.campusGuids.forEach(g => params.append('campusGuids', g))
-  return apiGet<{ rows: DmrReportRow[] }>(`/api/v1/admissions/reports/dmr/preview?${params.toString()}`)
-    .then(data => data.rows)
+  return apiGet<DmrReportPreview>(`/api/v1/admissions/reports/dmr/preview?${params.toString()}`)
 }
 
 export function exportDmrReport(filters: DmrReportFilters): Promise<{ job: ReportJob; message: string | null }> {

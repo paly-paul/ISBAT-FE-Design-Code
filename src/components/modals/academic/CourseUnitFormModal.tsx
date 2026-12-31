@@ -4,11 +4,14 @@ import { ModalProps } from '../types'
 import { SuccessPopup } from '../shared/SuccessPopup'
 import { FailurePopup } from '../shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
-import { CourseUnit, CourseUnitInput, getCourseUnitById } from '@/lib/api/academic/courseUnit'
+import { CourseUnit, CourseUnitInput, CourseUnitOutline, getCourseUnitById } from '@/lib/api/academic/courseUnit'
 import { UpsertCourseUnitOutlineInput } from '@/lib/api/academic/courseUnitOutlines'
 import { downloadDocument } from '@/lib/documentViewer'
+import { downloadBlob } from '@/lib/downloadBlob'
+import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog'
 import { DocumentPreviewModal } from '../shared/DocumentPreviewModal'
-import { useCourseUnit, useUpsertCourseUnitOutlines } from '@/hooks/academic/useCourseUnits'
+import { CourseOutlineImportModal } from './CourseOutlineImportModal'
+import { useCourseUnit, useDownloadOutlineTemplate, useUpsertCourseUnitOutlines } from '@/hooks/academic/useCourseUnits'
 import { useRepetitionTagDropdown } from '@/hooks/academic/useRepetitionTags'
 import { AuthError } from '@/lib/api/client'
 import { checkCourseUnitAvailability } from '@/lib/api/academic/courseUnit'
@@ -41,6 +44,31 @@ const numText = (v: number | null | undefined) => (v == null ? '' : String(v))
 const MAX_CHAPTERS = 100
 function blankTopic(order: number): Topic { return { name: '', taughtBy: '', studySequence: String(order) } }
 function blankChapter(startOrder = 1): Chapter { return { title: '', topics: [blankTopic(startOrder)] } }
+
+// A saved outline as form chapters.
+function toChapters(outlines: CourseUnitOutline[] | undefined): Chapter[] {
+  if (!outlines?.length) return [blankChapter()]
+  return outlines.map(o => ({
+    title: o.chapterName,
+    courseUnitOutlineGuid: o.courseUnitOutlineGuid,
+    // Sort by the server's real studySequence on load so on-screen
+    // order matches what's actually stored, and prefill the field
+    // itself from that same real value (not array position) — it's
+    // user-editable now, so the true stored number matters, not
+    // just a recomputed 1-based position.
+    topics: [...o.topics]
+      .sort((a, b) => a.studySequence - b.studySequence)
+      .map(t => ({ name: t.courseUnitTopicDetails, taughtBy: numText(t.taughtBy), studySequence: numText(t.studySequence), courseUnitTopicGuid: t.courseUnitTopicGuid })),
+  }))
+}
+
+// What the user entered, for telling whether anything changed. Blank
+// chapters/topics (Step 2 adds them to match the chapter count) aren't input.
+function outlineInput(chapters: Chapter[]) {
+  return chapters
+    .map(c => ({ title: c.title.trim(), topics: c.topics.filter(t => t.name.trim() || t.taughtBy).map(t => [t.name.trim(), t.taughtBy, t.studySequence]) }))
+    .filter(c => c.title || c.topics.length)
+}
 
 interface CourseUnitFormModalProps extends ModalProps {
   mode: 'new' | 'edit'
@@ -76,6 +104,12 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   const [step1Saves, setStep1Saves] = useState(0)
   const [chapters, setChapters]         = useState<Chapter[]>([blankChapter()])
   const [activeChapterIdx, setActiveChapterIdx] = useState(0)
+  // Edit only: the outline as saved on the server, to tell whether Step 2
+  // has unsaved changes when the user imports from Excel.
+  const [savedChapters, setSavedChapters] = useState<Chapter[]>([])
+  const [importOpen, setImportOpen]     = useState(false)
+  const [askDiscardForImport, setAskDiscardForImport] = useState(false)
+  const downloadTemplate = useDownloadOutlineTemplate()
   const [unitCode, setUnitCode]         = useState('')
   const [unitName, setUnitName]         = useState('')
   const [numChapters, setNumChapters]   = useState('')
@@ -226,22 +260,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         cbtFinal: numText(courseUnit.cbtWeightage),
         ueFinal: numText(courseUnit.ueWeightage),
       }
-      setChapters(
-        courseUnit.outlines?.length
-          ? courseUnit.outlines.map(o => ({
-              title: o.chapterName,
-              courseUnitOutlineGuid: o.courseUnitOutlineGuid,
-              // Sort by the server's real studySequence on load so on-screen
-              // order matches what's actually stored, and prefill the field
-              // itself from that same real value (not array position) — it's
-              // user-editable now, so the true stored number matters, not
-              // just a recomputed 1-based position.
-              topics: [...o.topics]
-                .sort((a, b) => a.studySequence - b.studySequence)
-                .map(t => ({ name: t.courseUnitTopicDetails, taughtBy: numText(t.taughtBy), studySequence: numText(t.studySequence), courseUnitTopicGuid: t.courseUnitTopicGuid })),
-            }))
-          : [blankChapter()]
-      )
+      setChapters(toChapters(courseUnit.outlines))
+      setSavedChapters(toChapters(courseUnit.outlines))
       setSyllabusFile(null)
       setRemoveSyllabus(false)
       setCodeTaken(null); setNameWarning(null)
@@ -417,10 +437,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     saved,
     ready: isEdit ? !!courseUnit : true,
     snapshot: JSON.stringify({ unitCode, unitName, numChapters, credits, repetitionTagGuid, includeCW, includeCBT, includeMid, cwAssessed, cbtAssessed, ueAssessed, cwFinal, cbtFinal, ueFinal, removeSyllabus, syllabus: syllabusFile ? `${syllabusFile.name}:${syllabusFile.size}` : null,
-      // Blank chapters/topics (Step 2 adds them to match the chapter count) aren't input.
-      chapters: chapters
-        .map(c => ({ title: c.title.trim(), topics: c.topics.filter(t => t.name.trim() || t.taughtBy).map(t => [t.name.trim(), t.taughtBy, t.studySequence]) }))
-        .filter(c => c.title || c.topics.length) }),
+      chapters: outlineInput(chapters) }),
     onDiscard: () => handleClose(),
     resetKey: step1Saves,
   })
@@ -489,6 +506,31 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         },
       },
     )
+  }
+
+  // Puts a saved outline on screen, with nothing unsaved.
+  function showSavedOutline(next: Chapter[]) {
+    setChapters(next)
+    setSavedChapters(next)
+    setActiveChapterIdx(0)
+    setChapterErrors([])
+    setTopicTaughtByErrors(new Set())
+    setStep1Saves(n => n + 1)
+  }
+
+  function handleDownloadTemplate() {
+    if (!courseUnitGuid) return
+    downloadTemplate.mutate(courseUnitGuid, {
+      onSuccess: ({ blob, filename }) => downloadBlob(blob, filename ?? `${unitCode}_outline.xlsx`),
+      onError: (error: Error) => showToast(error.message || 'Failed to download the template. Please try again.', 'error'),
+    })
+  }
+
+  // The import works on the saved outline, so unsaved changes have to be
+  // saved or discarded first.
+  function handleImportClick() {
+    if (JSON.stringify(outlineInput(chapters)) !== JSON.stringify(outlineInput(savedChapters))) setAskDiscardForImport(true)
+    else setImportOpen(true)
   }
 
   // The form was closed while this save was running: a failure is still
@@ -1220,6 +1262,16 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
 
               {/* Right panel — active chapter's title + topics */}
               <div className="fsm-main">
+                {isEdit && (
+                  <div className="flex flex-wrap justify-end gap-2" style={{ marginBottom: 14 }}>
+                    <button type="button" className="btn btn-neu btn-sm" onClick={handleDownloadTemplate} disabled={downloadTemplate.isPending}>
+                      <i className="lni lni-download"></i> {downloadTemplate.isPending ? 'Downloading…' : 'Download Template'}
+                    </button>
+                    <button type="button" className="btn btn-neu btn-sm" onClick={handleImportClick} disabled={upsertOutlines.isPending}>
+                      <i className="lni lni-upload"></i> Import Excel
+                    </button>
+                  </div>
+                )}
                 {activeChapter && (
                   <>
                     <div className="fg" style={{ marginBottom: 18 }}>
@@ -1332,6 +1384,23 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         title={`Syllabus — ${courseUnit?.courseUnitCode ?? ''}`}
       />
     </div>
+    {importOpen && courseUnitGuid && (
+      <CourseOutlineImportModal
+        courseUnitGuid={courseUnitGuid}
+        onClose={() => setImportOpen(false)}
+        onImported={outlines => {
+          showSavedOutline(toChapters(outlines))
+          setImportOpen(false)
+          showToast('Course outline imported', 'success')
+        }}
+      />
+    )}
+    <UnsavedChangesDialog
+      open={askDiscardForImport}
+      action="import"
+      onStay={() => setAskDiscardForImport(false)}
+      onLeave={() => { setAskDiscardForImport(false); showSavedOutline(savedChapters); setImportOpen(true) }}
+    />
     {guard.dialog}
     </>
   )

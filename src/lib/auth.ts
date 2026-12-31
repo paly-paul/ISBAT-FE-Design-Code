@@ -17,10 +17,8 @@ export type StaffLoginResult =
   | { requiresOtp: false; displayName?: string; employeeName?: string; department?: string; designation?: string; employeeGuid?: string; userGuid?: string; redirect: string }
 
 export function staffLogin(staffId: string, password: string, trustDevice: boolean): Promise<StaffLoginResult> {
-  // Allow test password 'Expired@123' or 'expired' in mock or with ?mockExpired=1 param
-  const isMockExpired =
-    (MOCK_AUTH && (password === 'Expired@123' || password === 'expired')) ||
-    (typeof window !== 'undefined' && window.location.search.includes('mockExpired=1') && (password === 'Expired@123' || password === 'expired'))
+  // Mock mode only: these passwords open the expired-password flow.
+  const isMockExpired = MOCK_AUTH && (password === 'Expired@123' || password === 'expired')
 
   if (isMockExpired) {
     return Promise.reject(new AuthError('password_expired', 'Credentials are correct but the account password has expired.'))
@@ -190,7 +188,7 @@ export function changeExpiredPassword(
   currentPassword: string,
   newPassword: string
 ): Promise<ChangeExpiredPasswordResult> {
-  if (MOCK_AUTH || (typeof window !== 'undefined' && window.location.search.includes('mockExpired=1'))) {
+  if (MOCK_AUTH) {
     if (!newPassword || newPassword.length < 8) {
       return Promise.reject(new AuthError('validation_error', 'Password must be at least 8 characters.'))
     }

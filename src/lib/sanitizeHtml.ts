@@ -14,7 +14,17 @@ const DANGEROUS_TAGS = new Set([
   'textarea',
   'select',
   'svg',
-  'math',
+  'noscript',
+])
+
+// The only tags kept inside an equation: what KaTeX writes for the editor's
+// equation tool (components/MathTools.tsx). Anything else in there, HTML
+// included, is dropped, since MathML can be used to smuggle markup past a
+// sanitizer.
+const MATH_TAGS = new Set([
+  'math', 'semantics', 'annotation', 'mrow', 'mi', 'mn', 'mo', 'mtext', 'mspace', 'mstyle', 'mpadded', 'mphantom',
+  'menclose', 'mfrac', 'msqrt', 'mroot', 'msub', 'msup', 'msubsup', 'munder', 'mover', 'munderover',
+  'mtable', 'mtr', 'mtd',
 ])
 
 const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'formaction', 'poster'])
@@ -38,10 +48,11 @@ export function sanitizeRichHtml(html: string): string {
 
   if (typeof window !== 'undefined' && typeof DOMParser !== 'undefined') {
     const doc = new DOMParser().parseFromString(html, 'text/html')
-    const walk = (node: Element) => {
+    const walk = (node: Element, inMath = false) => {
       for (const child of Array.from(node.children)) {
         const tag = child.tagName.toLowerCase()
-        if (DANGEROUS_TAGS.has(tag)) {
+        const isMath = inMath || tag === 'math'
+        if (DANGEROUS_TAGS.has(tag) || (isMath && !MATH_TAGS.has(tag))) {
           child.remove()
           continue
         }
@@ -51,11 +62,11 @@ export function sanitizeRichHtml(html: string): string {
             child.removeAttribute(attr.name)
             continue
           }
-          if (URL_ATTRS.has(name) && isUnsafeUrl(attr.value)) {
+          if (URL_ATTRS.has(name) && (isMath || isUnsafeUrl(attr.value))) {
             child.removeAttribute(attr.name)
           }
         }
-        walk(child)
+        walk(child, isMath)
       }
     }
     walk(doc.body)

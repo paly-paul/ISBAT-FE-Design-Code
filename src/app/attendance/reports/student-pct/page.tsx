@@ -6,6 +6,7 @@ import { FilterPanel } from '@/components/FilterPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { Pagination } from '@/components/Pagination'
 import { Toast } from '@/components/Toast'
+import { codeName } from '@/lib/codeName'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import {
@@ -16,7 +17,8 @@ import { AttendancePct, ReportSkeleton, TargetMeter, isBelowTarget, reportErrorM
 
 // Student Attendance % (attendance-report-pages-design.md, Page 2;
 // erp-docs/pages/assessment/student-attendance-pct-report-page.md): every
-// student's attendance across an intake and term, optionally narrowed to one
+// student's attendance in each course unit of an intake and term (one row per
+// student per course unit), optionally narrowed to one
 // lecturer and/or course unit. Intake unlocks Term, Term unlocks Lecturer and
 // Load Report; Course Unit needs a lecturer (the course-units API is per
 // lecturer). The preview returns each row's reg. no., name and batch; a row
@@ -93,15 +95,15 @@ export default function Page() {
 
   // Rows the preview returned without a name: one cached student lookup
   // each, resolved per page. Normally none — the API sends the name.
+  const unresolved = [...new Set((report?.items ?? []).filter(r => r.fullName == null).map(r => r.studentGuid))]
   const lookups = useQueries({
-    queries: (report?.items ?? []).filter(r => r.fullName == null).map(r => ({
-      queryKey: ['attendance', 'reports', 'student', r.studentGuid],
-      queryFn: () => getReportStudent(r.studentGuid),
+    queries: unresolved.map(guid => ({
+      queryKey: ['attendance', 'reports', 'student', guid],
+      queryFn: () => getReportStudent(guid),
       staleTime: Infinity,
     })),
   })
-  const unresolved = (report?.items ?? []).filter(r => r.fullName == null)
-  const studentInfo = new Map(unresolved.map((r, i) => [r.studentGuid, lookups[i]]))
+  const studentInfo = new Map(unresolved.map((guid, i) => [guid, lookups[i]]))
 
   function resetReport() {
     loadSeqRef.current += 1
@@ -225,7 +227,7 @@ export default function Page() {
         <div className="pg-hdr">
           <div>
             <div className="pg-title">Student Attendance %</div>
-            <div className="pg-sub">Each student&apos;s attendance across an intake and term, against the {STUDENT_ATTENDANCE_TARGET}% target</div>
+            <div className="pg-sub">Each student&apos;s attendance in each course unit of an intake and term, against the {STUDENT_ATTENDANCE_TARGET}% target</div>
           </div>
           <button type="button" className="btn btn-neu abd-pdf-btn" onClick={downloadPdf} disabled={!canDownload} aria-busy={pdfBusy}>
             {pdfBusy
@@ -339,7 +341,7 @@ export default function Page() {
             <div className="att-placeholder-title">{scopeReady ? 'Select Load Report to see the students' : 'Choose an intake and term to begin'}</div>
             <div className="att-placeholder-sub">
               {scopeReady
-                ? 'Every student in the term is listed with their sessions, presence and attendance %. Narrow it to a lecturer or course unit first if you like.'
+                ? 'Every student in the term is listed once per course unit, with their sessions, presence and attendance %. Narrow it to a lecturer or course unit first if you like.'
                 : 'The report lists every student taught in that term with their attendance. Pick an intake, then its term, then select Load Report.'}
             </div>
           </div>
@@ -380,7 +382,7 @@ export default function Page() {
                     )}
                   </dl>
                 </div>
-                <span className="abd-count" aria-live="polite"><strong className="tabular-nums">{report.totalCount}</strong> {report.totalCount === 1 ? 'student' : 'students'}</span>
+                <span className="abd-count" aria-live="polite"><strong className="tabular-nums">{report.totalCount}</strong> {report.totalCount === 1 ? 'record' : 'records'}</span>
               </div>
 
               {/* The app's standard report table (as in Finance's reports). */}
@@ -393,6 +395,7 @@ export default function Page() {
                         <th>Student No</th>
                         <th>Full Name</th>
                         <th>Batch</th>
+                        <th>Course Unit</th>
                         <th className="num">Total Sessions</th>
                         <th className="num">Present</th>
                         <th className="num">Absent</th>
@@ -409,7 +412,7 @@ export default function Page() {
                           : q?.data
                         const pending = !s && !!q?.isPending
                         return (
-                          <tr key={r.studentGuid}>
+                          <tr key={`${r.studentGuid}-${r.courseUnitCode ?? ''}-${i}`}>
                             <td className="text-g400">{(report.page - 1) * report.pageSize + i + 1}</td>
                             <td className="rpt-mono">
                               {pending ? <span className="fd-skel" style={{ width: 90 }} /> : s ? s.studentNumber : <span title={r.studentGuid}>{shortGuid(r.studentGuid)}</span>}
@@ -418,6 +421,7 @@ export default function Page() {
                               {pending ? <span className="fd-skel" style={{ width: 140 }} /> : s ? s.fullName : <span className="text-g400" title="Student details couldn’t be loaded">Unknown student</span>}
                             </td>
                             <td>{pending ? <span className="fd-skel" style={{ width: 70 }} /> : s ? s.batchCode : '—'}</td>
+                            <td>{codeName(r.courseUnitCode, r.courseUnitName) || '—'}</td>
                             <td className="num">{r.totalSessions}</td>
                             <td className="num">{r.presentCount}</td>
                             <td className="num">{r.absentCount}</td>
@@ -436,7 +440,7 @@ export default function Page() {
                   <SearchSelect style={{ width: 80 }} options={PAGE_SIZES} value={String(report.pageSize)} onChange={v => goTo(1, +v)} disabled={paging || loading} />
                   per page
                 </label>
-                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="students" disabled={paging || loading} onPageChange={p => goTo(p)} />
+                <Pagination page={report.page} totalPages={totalPages} totalCount={report.totalCount} itemLabel="records" disabled={paging || loading} onPageChange={p => goTo(p)} />
               </div>
             </div>
           </div>

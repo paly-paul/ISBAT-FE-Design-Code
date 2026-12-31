@@ -291,7 +291,9 @@ export function RichTextEditor({
   // Sync incoming value safely when editor is NOT actively focused by the user
   useEffect(() => {
     if (editorRef.current && !isFocusedRef.current) {
-      const incoming = formatInitialHtml(value ?? '')
+      // Saved HTML can come from anyone who can write a question or an
+      // announcement, so clean it before it goes into the live page.
+      const incoming = sanitizeRichHtml(formatInitialHtml(value ?? ''))
       const current = editorRef.current.innerHTML
       if (current !== incoming) {
         editorRef.current.innerHTML = incoming

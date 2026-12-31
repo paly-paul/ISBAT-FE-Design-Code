@@ -353,11 +353,14 @@ export interface StudentPctFilters {
   absenteesOnly?: boolean
 }
 
+// One row per student per course unit, so a student can appear on several rows.
 export interface StudentPctRow {
   studentGuid: string
   studentNumber: string | null
   fullName: string | null
   batchCode: string | null
+  courseUnitCode: string | null
+  courseUnitName: string | null
   totalSessions: number
   presentCount: number
   absentCount: number
@@ -373,7 +376,7 @@ export interface StudentPctSummary {
 
 export interface StudentPctPreview {
   items: StudentPctRow[]
-  totalCount: number
+  totalCount: number   // student × course unit rows, not students
   pageNumber: number
   pageSize: number
   summary: StudentPctSummary | null
@@ -435,23 +438,22 @@ function studentPctRows(f: StudentPctFilters): StudentPctRow[] {
       // About one student in eight is a chronic absentee; a few have zero presence.
       const chronic = hash(`${seed}|${guid}|c`) % 8 === 0
       const allAbsent = chronic && i % 19 === 0
-      let total = 0
-      let present = 0
       for (const u of units) {
         const absent = allAbsent ? u.sessions : chronic ? 4 + (hash(`${seed}|${guid}|${u.guid}`) % 4) : hash(`${seed}|${guid}|${u.guid}`) % 4
-        total += u.sessions
-        present += u.sessions - Math.min(absent, u.sessions)
+        const present = u.sessions - Math.min(absent, u.sessions)
+        rows.push({
+          studentGuid: guid,
+          studentNumber: `2024/${b.prefix}/${String(i + 1).padStart(3, '0')}`,
+          fullName: `${FIRST[(i + b.prefix.length) % FIRST.length]} ${LAST[(i * 7 + b.code.length) % LAST.length]}`,
+          batchCode: b.code,
+          courseUnitCode: u.code,
+          courseUnitName: u.name,
+          totalSessions: u.sessions,
+          presentCount: present,
+          absentCount: u.sessions - present,
+          attendancePct: Math.round((present / u.sessions) * 1000) / 10,
+        })
       }
-      rows.push({
-        studentGuid: guid,
-        studentNumber: `2024/${b.prefix}/${String(i + 1).padStart(3, '0')}`,
-        fullName: `${FIRST[(i + b.prefix.length) % FIRST.length]} ${LAST[(i * 7 + b.code.length) % LAST.length]}`,
-        batchCode: b.code,
-        totalSessions: total,
-        presentCount: present,
-        absentCount: total - present,
-        attendancePct: Math.round((present / total) * 1000) / 10,
-      })
     }
   }
   const sorted = rows.sort((a, b) => (a.studentNumber ?? '').localeCompare(b.studentNumber ?? ''))
@@ -461,12 +463,18 @@ function studentPctRows(f: StudentPctFilters): StudentPctRow[] {
 function summariseStudents(rows: StudentPctRow[]): StudentPctSummary {
   const total = rows.reduce((n, r) => n + r.totalSessions, 0)
   const present = rows.reduce((n, r) => n + r.presentCount, 0)
-  const below = rows.filter(r => r.attendancePct < STUDENT_ATTENDANCE_TARGET).length
+  // The cards count students, so add each student's course units together.
+  const students = new Map<string, { total: number; present: number }>()
+  for (const r of rows) {
+    const s = students.get(r.studentGuid) ?? { total: 0, present: 0 }
+    students.set(r.studentGuid, { total: s.total + r.totalSessions, present: s.present + r.presentCount })
+  }
+  const below = [...students.values()].filter(s => (s.present / s.total) * 100 < STUDENT_ATTENDANCE_TARGET).length
   return {
-    studentCount: rows.length,
+    studentCount: students.size,
     averageAttendancePct: total ? Math.round((present / total) * 1000) / 10 : null,
     belowTargetCount: below,
-    atOrAboveTargetCount: rows.length - below,
+    atOrAboveTargetCount: students.size - below,
   }
 }
 
@@ -478,6 +486,8 @@ interface StudentPctDto {
     studentRegNo?: string | null
     studentName?: string | null
     batchCode?: string | null
+    courseUnitCode?: string | null
+    courseUnitName?: string | null
     totalSessions: number
     presentCount: number
     absentCount: number
@@ -520,6 +530,8 @@ export async function getStudentPctPreview(
       studentNumber: r.studentRegNo?.trim() || null,
       fullName: r.studentName?.trim() || null,
       batchCode: r.batchCode?.trim() || null,
+      courseUnitCode: r.courseUnitCode?.trim() || null,
+      courseUnitName: r.courseUnitName?.trim() || null,
       totalSessions: r.totalSessions,
       presentCount: r.presentCount,
       absentCount: r.absentCount,

@@ -4,8 +4,8 @@ import { useEffect } from 'react'
 // What going ahead does; only the wording changes. 'back' = the browser
 // Back button, 'close' = the form's ✕ / Cancel, 'leave' = a link or button
 // that opens another page, 'clear' = a page form's Clear, 'signout' = the
-// header's Sign Out.
-export type DiscardAction = 'back' | 'close' | 'leave' | 'clear' | 'signout'
+// header's Sign Out, 'import' = an Excel import that replaces what's on screen.
+export type DiscardAction = 'back' | 'close' | 'leave' | 'clear' | 'signout' | 'import'
 
 interface Props {
   open: boolean
@@ -20,6 +20,7 @@ const COPY: Record<DiscardAction, { when: string; button: string; icon: string }
   leave: { when: 'If you leave this page now', button: 'Discard & leave', icon: 'lni-exit' },
   clear: { when: 'If you clear the form now', button: 'Discard & clear', icon: 'lni-trash-can' },
   signout: { when: 'If you sign out now', button: 'Discard & sign out', icon: 'lni-exit' },
+  import: { when: 'If you import now', button: 'Discard & import', icon: 'lni-upload' },
 }
 
 // "Discard changes?" confirmation, shown above a form when the browser Back

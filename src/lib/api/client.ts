@@ -360,18 +360,6 @@ export async function apiPostWithMessage<T>(path: string, body: unknown, retried
 // Content-Type header: the browser sets the multipart boundary itself when
 // FormData is passed straight through to fetch.
 export async function apiPostForm<T>(path: string, formData: FormData, retried = false): Promise<T> {
-  // Debug: log FormData keys before sending
-  console.log(`📡 apiPostForm to ${path}`)
-  console.log('📦 FormData entries:')
-  for (const key of (formData as any).keys()) {
-    const value = formData.get(key)
-    if (value instanceof File) {
-      console.log(`   ${key}: [File] ${value.name} (${value.size} bytes, ${value.type})`)
-    } else {
-      console.log(`   ${key}: "${value}"`)
-    }
-  }
-
   const res = await send(path, {
     method: 'POST',
     headers: NGROK_HEADERS,
@@ -379,10 +367,7 @@ export async function apiPostForm<T>(path: string, formData: FormData, retried =
     body: formData,
   })
 
-  console.log(`📥 Response status: ${res.status}`)
-
   const responseText = await res.text()
-  console.log(`📄 Response body: ${responseText || '(empty)'}`)
 
   let envelope: ApiEnvelope<T> | null = null
   try {
@@ -451,11 +436,6 @@ export async function apiPostFormWithMessage<T>(path: string, formData: FormData
 // that accept an optional file on update too (e.g. course unit syllabus
 // replace).
 export async function apiPutForm<T>(path: string, formData: FormData, retried = false): Promise<T> {
-  console.log(` [apiPutForm] ${path}:`)
-  for (const [k, v] of formData.entries()) {
-    console.log(`   ${k}:`, v)
-  }
-
   const res = await send(path, {
     method: 'PUT',
     headers: NGROK_HEADERS,
@@ -464,7 +444,6 @@ export async function apiPutForm<T>(path: string, formData: FormData, retried = 
   })
 
   const responseText = await res.text()
-  console.log(`📄 Response body: ${responseText || '(empty)'}`)
 
   let envelope: ApiEnvelope<T> | null = null
   try {
@@ -496,7 +475,6 @@ export async function apiPut<T>(path: string, body: unknown, retried = false): P
 }
 
 export async function apiPutWithMessage<T>(path: string, body: unknown, retried = false): Promise<{ data: T; message: string | null }> {
-  console.log(` [apiPut] ${path}:`, body)
   const res = await send(path, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...NGROK_HEADERS },
@@ -505,7 +483,6 @@ export async function apiPutWithMessage<T>(path: string, body: unknown, retried 
   })
 
   const responseText = await res.text()
-  console.log(` Response body: ${responseText || '(empty)'}`)
 
   let envelope: ApiEnvelope<T> | null = null
   try {

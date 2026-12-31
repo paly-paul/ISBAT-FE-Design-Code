@@ -1,5 +1,6 @@
-import { apiPut } from '../client'
-import { CourseUnitOutline } from './courseUnit'
+import { apiGetBlob, apiPostForm, apiPut } from '../client'
+import { writeWorkbook } from '@/lib/xlsx'
+import { CourseUnitOutline, getCourseUnitDetailsByGuid } from './courseUnit'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -54,4 +55,95 @@ export function upsertCourseUnitOutlines(courseUnitGuid: string, outlines: Upser
     })))
   }
   return apiPut<CourseUnitOutline[]>(`/api/v1/academic/courseunit-outlines/by-courseunit/${courseUnitGuid}`, outlines)
+}
+
+// ── Excel import ────────────────────────────────────────────────────────────
+// get-courseunit-outline-import-template.md, post-courseunit-outline-import.md.
+// The import only adds and updates topics; it never deletes.
+
+// 0 Unchanged, 1 Added, 2 Updated, 3 Moved
+export type OutlineImportStatus = 0 | 1 | 2 | 3
+
+export interface OutlineImportTopic {
+  topicCode: string | null   // null for a new topic
+  status: OutlineImportStatus
+  description: string
+  previousDescription: string | null
+  taughtBy: number
+  previousTaughtBy: number | null
+  studySequence: number
+  previousStudySequence: number | null
+  previousChapter: number | null
+}
+
+export interface OutlineImportChapter {
+  chapter: number
+  chapterName: string
+  previousChapterName: string | null
+  isNew: boolean
+  topics: OutlineImportTopic[]
+}
+
+export interface OutlineImportPreview {
+  courseUnitGuid: string
+  courseUnitCode: string
+  courseUnitName: string
+  canImport: boolean
+  addedCount: number
+  updatedCount: number
+  movedCount: number
+  unchangedCount: number
+  errors: { rowNumber: number | null; message: string }[]
+  chapters: OutlineImportChapter[]
+}
+
+const importPath = (courseUnitGuid: string) => `/api/v1/academic/courseunit-outlines/by-courseunit/${courseUnitGuid}/import`
+
+function fileForm(file: File): FormData {
+  const formData = new FormData()
+  formData.append('file', file)
+  return formData
+}
+
+// The file itself, already filled with the saved outline.
+export async function downloadOutlineTemplate(courseUnitGuid: string): Promise<{ blob: Blob; filename: string | null }> {
+  if (MOCK_AUTH) {
+    const { courseUnit, outlines } = await getCourseUnitDetailsByGuid(courseUnitGuid)
+    const rows = outlines.flatMap(o => o.topics.map(t => [t.courseUnitTopicCode, o.chapter, o.chapterName, t.courseUnitTopicDetails, t.taughtBy, t.studySequence]))
+    return {
+      blob: writeWorkbook('Outline', [['SLNO', 'ID', 'CHAPTER', 'CHAPTERNAME', 'DESCRIPTION', 'CLASSCOUNT', 'STUDYSEQ'], ...rows.map((r, i) => [i + 1, ...r])]),
+      filename: `${courseUnit.courseUnitCode}_outline.xlsx`,
+    }
+  }
+  return apiGetBlob(`${importPath(courseUnitGuid)}-template`)
+}
+
+// Saves nothing. Row errors come back as 200 with canImport = false. The mock
+// doesn't read the file: it returns the saved outline as unchanged.
+export async function previewOutlineImport(courseUnitGuid: string, file: File): Promise<OutlineImportPreview> {
+  if (MOCK_AUTH) {
+    const { courseUnit, outlines } = await getCourseUnitDetailsByGuid(courseUnitGuid)
+    return {
+      courseUnitGuid, courseUnitCode: courseUnit.courseUnitCode, courseUnitName: courseUnit.courseUnitName,
+      canImport: true, addedCount: 0, updatedCount: 0, movedCount: 0,
+      unchangedCount: outlines.reduce((n, o) => n + o.topics.length, 0),
+      errors: [],
+      chapters: outlines.map(o => ({
+        chapter: o.chapter, chapterName: o.chapterName, previousChapterName: null, isNew: false,
+        topics: o.topics.map(t => ({
+          topicCode: t.courseUnitTopicCode, status: 0 as const,
+          description: t.courseUnitTopicDetails, previousDescription: null,
+          taughtBy: t.taughtBy, previousTaughtBy: null,
+          studySequence: t.studySequence, previousStudySequence: t.studySequence, previousChapter: null,
+        })),
+      })),
+    }
+  }
+  return apiPostForm<OutlineImportPreview>(`${importPath(courseUnitGuid)}?preview=true`, fileForm(file))
+}
+
+// The same file again, this time saved. Returns the saved outline.
+export async function importOutline(courseUnitGuid: string, file: File): Promise<CourseUnitOutline[]> {
+  if (MOCK_AUTH) return (await getCourseUnitDetailsByGuid(courseUnitGuid)).outlines
+  return apiPostForm<CourseUnitOutline[]>(importPath(courseUnitGuid), fileForm(file))
 }

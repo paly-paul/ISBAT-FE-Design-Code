@@ -87,7 +87,6 @@ export default function StaffLoginPage() {
       if (err instanceof AuthError && (err.code === 'password_expired' || /password.*expired/i.test(err.code || err.message))) {
         setFlowState({
           username: id.trim(),
-          currentPassword: pw,
           returnTo: '/login/staff',
         })
         router.push(`/login/reset-expired-password?username=${encodeURIComponent(id.trim())}`)
