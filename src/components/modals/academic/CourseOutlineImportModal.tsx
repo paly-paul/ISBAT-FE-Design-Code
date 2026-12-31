@@ -84,12 +84,14 @@ export function CourseOutlineImportModal({ courseUnitGuid, onClose, onImported }
 
           {preview && (
             <>
-              <div className="flex flex-wrap gap-2 mt-4">
-                <span className="badge badge-green">{preview.addedCount} added</span>
-                <span className="badge badge-amber">{preview.updatedCount} updated</span>
-                <span className="badge badge-blue">{preview.movedCount} moved</span>
-                <span className="badge badge-grey">{preview.unchangedCount} unchanged</span>
-              </div>
+              {preview.errors.length === 0 && (
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <span className="badge badge-green">{preview.addedCount} added</span>
+                  <span className="badge badge-amber">{preview.updatedCount} updated</span>
+                  <span className="badge badge-blue">{preview.movedCount} moved</span>
+                  <span className="badge badge-grey">{preview.unchangedCount} unchanged</span>
+                </div>
+              )}
 
               {preview.errors.length > 0 && (
                 <div className="danger-box flex-col mt-4 text-sm" role="alert">

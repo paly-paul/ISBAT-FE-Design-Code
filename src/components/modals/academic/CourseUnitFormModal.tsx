@@ -99,13 +99,16 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // that endpoint only ever creates, so a second call would either 400 on
   // the same courseUnitCode or create a second, orphaned unit.
   const [createdCourseUnitGuid, setCreatedCourseUnitGuid] = useState<string | null>(null)
+  // The unit Step 2 works on, once it exists: the one being edited, or the one
+  // Step 1 just created. Outline save, template and import all use this.
+  const outlineUnitGuid = isEdit ? courseUnitGuid : createdCourseUnitGuid
   // Bumped each time Step 1 is saved, so the unsaved-changes check then only
   // counts what's changed since (the chapters).
   const [step1Saves, setStep1Saves] = useState(0)
   const [chapters, setChapters]         = useState<Chapter[]>([blankChapter()])
   const [activeChapterIdx, setActiveChapterIdx] = useState(0)
-  // Edit only: the outline as saved on the server, to tell whether Step 2
-  // has unsaved changes when the user imports from Excel.
+  // The outline as saved on the server, to tell whether Step 2 has unsaved
+  // changes when the user imports from Excel. Empty for a unit just created.
   const [savedChapters, setSavedChapters] = useState<Chapter[]>([])
   const [importOpen, setImportOpen]     = useState(false)
   const [askDiscardForImport, setAskDiscardForImport] = useState(false)
@@ -278,7 +281,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       setIncludeCW(true); setIncludeCBT(true); setIncludeMid(true)
       setCwAssessed('25'); setCbtAssessed('50'); setUeAssessed('100')
       setCwFinal('15'); setCbtFinal('15'); setUeFinal('70')
-      setCreatedCourseUnitGuid(null)
+      setCreatedCourseUnitGuid(null); setSavedChapters([])
       setCodeTaken(null); setNameWarning(null)
       step1SnapshotRef.current = null
     }
@@ -457,7 +460,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
     setIncludeCW(true); setIncludeCBT(true); setIncludeMid(true)
     setCwAssessed('25'); setCbtAssessed('50'); setUeAssessed('100')
     setCwFinal('15'); setCbtFinal('15'); setUeFinal('70')
-    setCreatedCourseUnitGuid(null)
+    setCreatedCourseUnitGuid(null); setSavedChapters([])
     setCodeTaken(null); setNameWarning(null)
     onClose()
   }
@@ -470,9 +473,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   // chapter/topic came from the loaded record on Edit, so the upsert
   // updates existing rows in place instead of creating new ones.
   function handleSubmit() {
-    const activeGuid = isEdit ? courseUnitGuid : createdCourseUnitGuid
-    if (!activeGuid || !validateStep2()) {
-      if (!activeGuid && !isEdit) setFailure('Unit details have not been saved yet — go back to Step 1.')
+    if (!outlineUnitGuid || !validateStep2()) {
+      if (!outlineUnitGuid && !isEdit) setFailure('Unit details have not been saved yet — go back to Step 1.')
       return
     }
 
@@ -496,7 +498,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
 
     const session = sessionRef.current
     upsertOutlines.mutate(
-      { courseUnitGuid: activeGuid, outlines },
+      { courseUnitGuid: outlineUnitGuid, outlines },
       {
         onSuccess: () => { if (session === sessionRef.current) setSaved(true) },
         onError: (error: Error) => {
@@ -519,8 +521,8 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   }
 
   function handleDownloadTemplate() {
-    if (!courseUnitGuid) return
-    downloadTemplate.mutate(courseUnitGuid, {
+    if (!outlineUnitGuid) return
+    downloadTemplate.mutate(outlineUnitGuid, {
       onSuccess: ({ blob, filename }) => downloadBlob(blob, filename ?? `${unitCode}_outline.xlsx`),
       onError: (error: Error) => showToast(error.message || 'Failed to download the template. Please try again.', 'error'),
     })
@@ -531,6 +533,14 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
   function handleImportClick() {
     if (JSON.stringify(outlineInput(chapters)) !== JSON.stringify(outlineInput(savedChapters))) setAskDiscardForImport(true)
     else setImportOpen(true)
+  }
+
+  // Back to the saved outline. A unit just created has none yet, so back to
+  // the blank chapters Step 2 opened with.
+  function discardAndImport() {
+    setAskDiscardForImport(false)
+    showSavedOutline(savedChapters.length ? savedChapters : Array.from({ length: chapterCap || 1 }, (_, i) => blankChapter(i + 1)))
+    setImportOpen(true)
   }
 
   // The form was closed while this save was running: a failure is still
@@ -1262,7 +1272,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
 
               {/* Right panel — active chapter's title + topics */}
               <div className="fsm-main">
-                {isEdit && (
+                {outlineUnitGuid && (
                   <div className="flex flex-wrap justify-end gap-2" style={{ marginBottom: 14 }}>
                     <button type="button" className="btn btn-neu btn-sm" onClick={handleDownloadTemplate} disabled={downloadTemplate.isPending}>
                       <i className="lni lni-download"></i> {downloadTemplate.isPending ? 'Downloading…' : 'Download Template'}
@@ -1384,9 +1394,9 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
         title={`Syllabus — ${courseUnit?.courseUnitCode ?? ''}`}
       />
     </div>
-    {importOpen && courseUnitGuid && (
+    {importOpen && outlineUnitGuid && (
       <CourseOutlineImportModal
-        courseUnitGuid={courseUnitGuid}
+        courseUnitGuid={outlineUnitGuid}
         onClose={() => setImportOpen(false)}
         onImported={outlines => {
           showSavedOutline(toChapters(outlines))
@@ -1399,7 +1409,7 @@ export function CourseUnitFormModal({ isOpen, onClose, showToast, mode, courseUn
       open={askDiscardForImport}
       action="import"
       onStay={() => setAskDiscardForImport(false)}
-      onLeave={() => { setAskDiscardForImport(false); showSavedOutline(savedChapters); setImportOpen(true) }}
+      onLeave={discardAndImport}
     />
     {guard.dialog}
     </>
