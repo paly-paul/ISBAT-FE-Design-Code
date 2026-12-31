@@ -14,7 +14,7 @@
       ],
       "validations": [
         "Only students who already have a generated certificate appear. A student still waiting for a certificate on the Graduate Transcript page will not be found.",
-        "The search uses the student number and name recorded when the certificate was generated."
+        "The search matches the student's current student number, registration number and name (so older certificates can be found)."
       ]
     },
     {

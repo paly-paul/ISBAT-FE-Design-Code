@@ -1,25 +1,27 @@
 import { keepPreviousData, useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
-import { 
-  getGraduateTranscriptPending,
-  getHecGraduateTranscriptPending,
-  GraduateTranscriptPendingRow,
-  PagedGraduateTranscriptPendingResult,
+import {
+  COLLECTION_SEARCH_MAX_CHARS,
+  COLLECTION_SEARCH_MIN_CHARS,
   generateGraduateTranscripts,
+  getGraduateTranscriptCollectionList,
+  getGraduateTranscriptPdf,
+  getGraduateTranscriptPending,
+  getGraduateTranscriptPrintAllPdf,
+  getGraduateTranscriptPrintList,
+  getGraduateTranscriptPrintPdf,
+  getHecGraduateTranscriptPending,
   getHecIntakesDropdown,
   getHecProgramsDropdown,
   getProgramGroupsDropdown,
-  getGraduateTranscriptPdf,
-  getGraduateTranscriptCollectionList,
   GraduateTranscriptCollectionListParams,
   GraduateTranscriptGenerateRequest,
-  searchGraduateTranscriptCollection,
-  recordGraduateTranscriptCollection,
-  RecordCollectionRequest,
+  GraduateTranscriptPendingRow,
   GraduateTranscriptPrintParams,
   GraduateTranscriptPrintSearchParams,
-  getGraduateTranscriptPrintList,
-  getGraduateTranscriptPrintPdf,
-  getGraduateTranscriptPrintAllPdf,
+  PagedGraduateTranscriptPendingResult,
+  RecordCollectionRequest,
+  recordGraduateTranscriptCollection,
+  searchGraduateTranscriptCollection,
   searchGraduateTranscriptPrint,
 } from '@/lib/api/assessment/graduateTranscript'
 import { isNonEmptyGuid } from '@/lib/api/assessment/queryParams'
@@ -105,11 +107,11 @@ export function useGraduateTranscriptPendingMulti(
   const start = (Math.max(1, page) - 1) * pageSize
   const data: PagedGraduateTranscriptPendingResult | undefined = ready
     ? {
-        items: merged.slice(start, start + pageSize),
-        totalCount: merged.length,
-        pageNumber: page,
-        pageSize,
-      }
+      items: merged.slice(start, start + pageSize),
+      totalCount: merged.length,
+      pageNumber: page,
+      pageSize,
+    }
     : undefined
   const firstErr = results.find(r => r.isError)?.error ?? null
   return {
@@ -148,10 +150,14 @@ export function useGraduateTranscriptCollectionList(
 }
 
 export function useGraduateTranscriptCollectionSearch(searchTerm: string) {
+  const trimmed = searchTerm.trim()
+  const isValid =
+    trimmed.length >= COLLECTION_SEARCH_MIN_CHARS &&
+    trimmed.length <= COLLECTION_SEARCH_MAX_CHARS
   return useQuery({
-    queryKey: ['graduate-transcript-collection-search', searchTerm],
-    queryFn: () => searchGraduateTranscriptCollection(searchTerm),
-    enabled: !!searchTerm && searchTerm.length > 2,
+    queryKey: ['graduate-transcript-collection-search', trimmed],
+    queryFn: () => searchGraduateTranscriptCollection(trimmed),
+    enabled: isValid,
   })
 }
 
