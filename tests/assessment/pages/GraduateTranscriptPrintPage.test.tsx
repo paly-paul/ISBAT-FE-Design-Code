@@ -97,6 +97,22 @@ vi.mock('@/hooks/assessment/useGraduateTranscript', () => ({
         .catch(err => opts?.onError?.(err))
     },
   }),
+  useDownloadGraduateTranscriptPdf: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
+  useGraduateTranscriptPrintSearch: () => ({
+    data: undefined,
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useGenerateGraduateTranscripts: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
 }))
 
 vi.mock('@/lib/xlsx', () => ({
@@ -104,6 +120,7 @@ vi.mock('@/lib/xlsx', () => ({
 }))
 
 describe('GraduateTranscriptPrintPage', () => {
+
   beforeEach(() => {
     state.saveBlob.mockReset()
     state.printPdf.mockReset()
@@ -136,6 +153,8 @@ describe('GraduateTranscriptPrintPage', () => {
 
   it('filters intakes above 20221, pre-selects currentIntake, and excludes Registration Type 4', async () => {
     const { user } = renderUi(<GraduateTranscriptPrintPage />)
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
 
     // Current intake (> 20221) is pre-selected in the Academic Session picker.
     const intakeTrigger = screen.getByRole('button', { name: /Fall 2026 \(20262\)/ })

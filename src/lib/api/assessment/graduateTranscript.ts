@@ -297,13 +297,34 @@ export function searchGraduateTranscriptCollection(searchTerm: string) {
   return apiGet<GraduateTranscriptCollectionRow[]>(`/api/v1/assessment/graduate-transcript/collection/search?${qs.toString()}`)
 }
 
+function fetchTranscriptBlob(
+  transcriptGuid: string,
+  suffix: 'pdf' | 'print-pdf',
+  mockFilename: (cleanGuid: string) => string,
+  mockLabel: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const cleanGuid = transcriptGuid.trim()
+  if (!isNonEmptyGuid(cleanGuid)) {
+    return Promise.reject(new Error('Transcript is required.'))
+  }
+  if (MOCK_AUTH) {
+    return Promise.resolve({
+      blob: new Blob([`%PDF-1.4 ${mockLabel}`], { type: 'application/pdf' }),
+      filename: mockFilename(cleanGuid),
+    })
+  }
+  return apiGetBlob(`/api/v1/assessment/graduate-transcript/${encodeURIComponent(cleanGuid)}/${suffix}`)
+}
+
 // GET /graduate-transcript/{transcriptGuid}/pdf — the single-page certificate
 // with the QR and console number baked in.
 export function getGraduateTranscriptPdf(transcriptGuid: string): Promise<{ blob: Blob; filename: string | null }> {
-  if (MOCK_AUTH) {
-    return Promise.resolve({ blob: new Blob(['%PDF-1.4 mock graduate transcript'], { type: 'application/pdf' }), filename: `Graduate_Transcript_${transcriptGuid}.pdf` })
-  }
-  return apiGetBlob(`/api/v1/assessment/graduate-transcript/${encodeURIComponent(transcriptGuid)}/pdf`)
+  return fetchTranscriptBlob(
+    transcriptGuid,
+    'pdf',
+    cleanGuid => `Graduate_Transcript_${cleanGuid}.pdf`,
+    'mock graduate transcript',
+  )
 }
 
 export interface RecordCollectionRequest {
@@ -394,17 +415,12 @@ export function getGraduateTranscriptPrintList(
 export function getGraduateTranscriptPrintPdf(
   transcriptGuid: string,
 ): Promise<{ blob: Blob; filename: string | null }> {
-  const cleanGuid = transcriptGuid.trim()
-  if (!isNonEmptyGuid(cleanGuid)) {
-    return Promise.reject(new Error('Transcript is required.'))
-  }
-  if (MOCK_AUTH) {
-    return Promise.resolve({
-      blob: new Blob(['%PDF-1.4 mock full graduate transcript'], { type: 'application/pdf' }),
-      filename: `graduate-transcript-full_${cleanGuid.replace(/-/g, '')}.pdf`,
-    })
-  }
-  return apiGetBlob(`/api/v1/assessment/graduate-transcript/${encodeURIComponent(cleanGuid)}/print-pdf`)
+  return fetchTranscriptBlob(
+    transcriptGuid,
+    'print-pdf',
+    cleanGuid => `graduate-transcript-full_${cleanGuid.replace(/-/g, '')}.pdf`,
+    'mock full graduate transcript',
+  )
 }
 
 /**
@@ -428,4 +444,105 @@ export function getGraduateTranscriptPrintAllPdf(
     })
   }
   return apiGetBlob(`/api/v1/assessment/graduate-transcript/print/all/pdf?${qs.toString()}`)
+}
+
+// ── Graduate Transcript Print Search ───────────────────────────────────────
+export const PRINT_SEARCH_MIN_CHARS = 3
+export const PRINT_SEARCH_MAX_CHARS = 100
+export const PRINT_SEARCH_PAGE_SIZE = 10
+
+export interface GraduateTranscriptPrintSearchRow {
+  isGenerated: boolean
+  transcriptGuid: string | null
+  studentGuid: string
+  studentNumber: string | null
+  studentName: string | null
+  programName: string | null
+  examMonth: number | null
+  examYear: number | null
+  academicIntakeGuid: string | null
+}
+
+export interface GraduateTranscriptPrintSearchParams {
+  searchTerm: string
+  page?: number
+  pageSize?: number
+}
+
+export interface PagedGraduateTranscriptPrintSearchResult {
+  items: GraduateTranscriptPrintSearchRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
+export function validatePrintSearchTerm(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (trimmed.length < PRINT_SEARCH_MIN_CHARS || trimmed.length > PRINT_SEARCH_MAX_CHARS) {
+    return `Search term must be ${PRINT_SEARCH_MIN_CHARS} to ${PRINT_SEARCH_MAX_CHARS} characters.`
+  }
+  return null
+}
+
+const MOCK_PRINT_SEARCH_ROWS: GraduateTranscriptPrintSearchRow[] = [
+  {
+    isGenerated: true,
+    transcriptGuid: '3171ea92-a6ca-4720-8423-d7145aa473f2',
+    studentGuid: 'be4f16ec-bafe-4dd5-a8a8-4e90e03f3e65',
+    studentNumber: '012221279',
+    studentName: 'JOHN ALPHA SAMPLE',
+    programName: 'Master of Business Administration',
+    examMonth: 6,
+    examYear: 2026,
+    academicIntakeGuid: null,
+  },
+  {
+    isGenerated: false,
+    transcriptGuid: null,
+    studentGuid: 'ce4f16ec-bafe-4dd5-a8a8-4e90e03f3e66',
+    studentNumber: '011221280',
+    studentName: 'JOHN BETA SAMPLE',
+    programName: 'Bachelor of Science in Information Technology',
+    examMonth: 12,
+    examYear: 2025,
+    academicIntakeGuid: 'aa7e36a0-9c81-4d1a-949f-83d3fb718c0c',
+  },
+]
+
+/**
+ * GET /api/v1/assessment/graduate-transcript/print/search
+ * Searches graduating students by partial name or exact student/registration number.
+ */
+export function searchGraduateTranscriptPrint(
+  params: GraduateTranscriptPrintSearchParams,
+): Promise<PagedGraduateTranscriptPrintSearchResult> {
+  const err = validatePrintSearchTerm(params.searchTerm ?? '')
+  if (err) return Promise.reject(new Error(err))
+
+  const trimmedTerm = params.searchTerm.trim()
+  const page = Math.max(1, Math.trunc(params.page ?? 1))
+  const pageSize = Math.min(100, Math.max(1, Math.trunc(params.pageSize ?? PRINT_SEARCH_PAGE_SIZE)))
+
+  if (MOCK_AUTH) {
+    const q = trimmedTerm.toLowerCase()
+    const filtered = MOCK_PRINT_SEARCH_ROWS.filter(
+      r => r.studentNumber === trimmedTerm || (r.studentName ?? '').toLowerCase().includes(q),
+    )
+    const start = (page - 1) * pageSize
+    return Promise.resolve({
+      items: filtered.slice(start, start + pageSize),
+      totalCount: filtered.length,
+      pageNumber: page,
+      pageSize,
+    })
+  }
+
+  const qs = new URLSearchParams({
+    searchTerm: trimmedTerm,
+    page: String(page),
+    pageSize: String(pageSize),
+  })
+  return apiGet<PagedGraduateTranscriptPrintSearchResult | null>(
+    `/api/v1/assessment/graduate-transcript/print/search?${qs.toString()}`,
+  ).then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
