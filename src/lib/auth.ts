@@ -135,9 +135,11 @@ export interface ForgotPasswordResult {
   maskedEmail: string
 }
 
-export function requestPasswordReset(username: string): Promise<ForgotPasswordResult> {
+// isActivation: account activation (staff-portal-activate-account-page.md).
+// Sends the activation email, and works for an employee with no login yet.
+export function requestPasswordReset(username: string, isActivation = false): Promise<ForgotPasswordResult> {
   if (MOCK_AUTH) return Promise.resolve({ maskedEmail: 'ad***@isbat.ac.ug' })
-  return apiPost<ForgotPasswordResult | null>('/api/v1/users/auth/forgot-password', { username })
+  return apiPost<ForgotPasswordResult | null>('/api/v1/users/auth/forgot-password', isActivation ? { username, isActivation } : { username })
     .then(data => ({ maskedEmail: data?.maskedEmail ?? '' }))
 }
 

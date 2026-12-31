@@ -323,6 +323,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           <div className="fg"><label className="lbl">Campus</label>
             <InfiniteSearchSelect
               queryKey={['campuses', 'bulk-email']}
+              serverFiltered
               fetchPage={campusDropdownPage}
               toOption={c => ({ value: c.campusGuid, label: c.campusName })}
               allLabel="All campuses"
@@ -385,6 +386,7 @@ export function Compose({ onCancel, onSent, showToast, allowSend }: Props) {
           <div className="fg"><label className="lbl">Nationality</label>
             <InfiniteSearchSelect
               queryKey={['countries', 'bulk-email']}
+              serverFiltered
               fetchPage={countryDropdownPage}
               toOption={c => ({ value: c.countryGuid, label: c.nationality || c.countryName })}
               allLabel="All nationalities"

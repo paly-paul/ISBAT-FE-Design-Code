@@ -227,8 +227,9 @@ export default function TransactionReportPage() {
       value: a.applicationGuid,
       label: `${[a.firstName, a.lastName].filter(Boolean).join(' ') || 'Unnamed'} (${a.appRefNo})`,
     }))
-    return chosenStudent && !found.some(o => o.value === chosenStudent.value) ? [chosenStudent, ...found] : found
-  }, [studentsQuery.data, chosenStudent])
+    // While searching, list only the server's matches.
+    return chosenStudent && !studentSearch.trim() && !found.some(o => o.value === chosenStudent.value) ? [chosenStudent, ...found] : found
+  }, [studentsQuery.data, chosenStudent, studentSearch])
   function pickStudent(guid: string) {
     setChosenStudent(guid ? studentOptions.find(o => o.value === guid) ?? null : null)
     setField('applicationGuid', guid)
@@ -421,7 +422,8 @@ export default function TransactionReportPage() {
                   value={form.applicationGuid}
                   onChange={pickStudent}
                   onSearch={setStudentSearch}
-                  isLoading={studentsQuery.isFetching}
+                  serverFiltered
+                  isLoading={studentsQuery.isFetching || studentSearch.trim() !== debouncedStudentSearch}
                 />
               </div>
               <div className="fg m-0">

@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderUi } from '../../helpers/ui'
+import { fieldOf, renderUi, shownIn } from '../../helpers/ui'
 
 const txnState = vi.hoisted(() => ({
   getPreview: vi.fn(),
   exportTxn: vi.fn(),
+  searchStudents: vi.fn(),
 }))
 
 vi.mock('@/hooks/academic/useIntakes', () => ({
@@ -36,7 +37,7 @@ vi.mock('@/lib/api/finance/ledgerOthersMaster', () => ({
   getLedgerOthersDropdown: vi.fn(async () => []),
 }))
 vi.mock('@/lib/api/admission/applicationFiling', () => ({
-  searchVettedRegisteredApplications: vi.fn(async () => ({ items: [] })),
+  searchVettedRegisteredApplications: (...args: unknown[]) => txnState.searchStudents(...args),
 }))
 vi.mock('@/components/finance/useReportColumnFilters', () => ({
   useReportColumnFilters: () => ({
@@ -66,6 +67,7 @@ import TransactionReportPage from '@/app/finance/reports/transaction/page'
 describe('TransactionReportPage Phase 2 Fixes (ANL-022, ANL-029)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    txnState.searchStudents.mockResolvedValue({ items: [] })
     if (!Element.prototype.scrollTo) Element.prototype.scrollTo = vi.fn()
   })
 
@@ -117,5 +119,32 @@ describe('TransactionReportPage Phase 2 Fixes (ANL-022, ANL-029)', () => {
     expect(screen.getByText('Duplicate receipt')).toBeInTheDocument()
     // Timestamp renders via local formatDateTime (contains dd/mm/yyyy HH:mm, not raw UTC ISO)
     expect(screen.queryByText('2026-10-15T22:30:00')).not.toBeInTheDocument()
+  })
+
+  it('lists the student the server found by reg no, though the option shows only name and application ref', async () => {
+    const yusuf = { applicationGuid: 'app-1', firstName: 'ABDULLA YUSUF', lastName: null, appRefNo: 'APP20222/355' }
+    const other = { applicationGuid: 'app-2', firstName: 'JANE', lastName: 'DOE', appRefNo: 'APP20222/900' }
+    let answerSecond!: (v: unknown) => void
+    txnState.searchStudents
+      .mockResolvedValueOnce({ items: [yusuf] })
+      .mockImplementationOnce(() => new Promise(res => { answerSecond = res }))
+
+    const { user } = renderUi(<TransactionReportPage />)
+    await user.click(within(fieldOf('Student')).getAllByRole('button')[0])
+    const search = within(document.querySelector('.ss-drop') as HTMLElement).getByPlaceholderText('Search…')
+    await user.type(search, '012220171')
+    await screen.findByTitle('ABDULLA YUSUF (APP20222/355)')
+    expect(txnState.searchStudents).toHaveBeenLastCalledWith('012220171', 1, 20)
+
+    // A new search: Enter picks nothing until its own results are in.
+    await user.clear(search)
+    await user.type(search, '0999{Enter}')
+    expect(search).toBeInTheDocument()
+    expect(screen.queryByTitle('ABDULLA YUSUF (APP20222/355)')).not.toBeInTheDocument()
+    await waitFor(() => expect(txnState.searchStudents).toHaveBeenLastCalledWith('0999', 1, 20))
+    answerSecond({ items: [other] })
+    await user.click(await screen.findByTitle('JANE DOE (APP20222/900)'))
+
+    expect(shownIn('Student')).toBe('JANE DOE (APP20222/900)')
   })
 })

@@ -4,7 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { SearchSelect } from '@/components/SearchSelect'
 import { PaginatedItems, flattenUniquePages, getNextPageParam } from '@/lib/pagination'
 
-type Option = { value: string; label: string }
+type Option = { value: string; label: string; pinned?: boolean }
 
 interface Props<T> {
   // Distinguishes this list in the query cache (e.g. ['campuses', 'picker']).
@@ -23,6 +23,9 @@ interface Props<T> {
   // Label for a value set from outside (e.g. a default) before the dropdown
   // has loaded the page that contains it.
   selectedOption?: Option | null
+  // Set when the endpoint also matches fields the label doesn't show (a campus
+  // code), so its matches aren't filtered again by label. See SearchSelect.
+  serverFiltered?: boolean
 }
 
 // SearchSelect backed by a paginated list endpoint: loads the first page when
@@ -30,7 +33,7 @@ interface Props<T> {
 // bottom, and re-queries the server as the user types (debounced 300 ms) —
 // same useInfiniteQuery pattern as the campus/intake pickers on Session
 // Movement, packaged so each dropdown doesn't repeat the wiring.
-export function InfiniteSearchSelect<T>({ queryKey, fetchPage, toOption, value, onChange, allLabel, placeholder, disabled, pageSize = 20, selectedOption }: Props<T>) {
+export function InfiniteSearchSelect<T>({ queryKey, fetchPage, toOption, value, onChange, allLabel, placeholder, disabled, pageSize = 20, selectedOption, serverFiltered = false }: Props<T>) {
   const [open, setOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -55,9 +58,9 @@ export function InfiniteSearchSelect<T>({ queryKey, fetchPage, toOption, value, 
 
   const options = useMemo(() => {
     const loaded = flattenUniquePages(query.data?.pages ?? [], item => toOption(item).value).map(toOption)
-    const list: Option[] = allLabel !== undefined ? [{ value: '', label: allLabel }] : []
+    const list: Option[] = allLabel !== undefined ? [{ value: '', label: allLabel, pinned: true }] : []
     const current = picked?.value === value ? picked : selectedOption?.value === value ? selectedOption : null
-    if (value && current && !loaded.some(o => o.value === value)) list.push(current)
+    if (value && current && !loaded.some(o => o.value === value)) list.push({ ...current, pinned: true })
     return [...list, ...loaded]
     // toOption is expected to be a pure mapping; the loaded pages drive this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,7 +80,8 @@ export function InfiniteSearchSelect<T>({ queryKey, fetchPage, toOption, value, 
       onOpenChange={o => { setOpen(o); if (!o) setSearchInput('') }}
       placeholder={placeholder}
       disabled={disabled}
-      isLoading={query.isLoading}
+      serverFiltered={serverFiltered}
+      isLoading={query.isLoading || (serverFiltered && searchInput.trim() !== search)}
       hasNextPage={query.hasNextPage}
       isFetchingNextPage={query.isFetchingNextPage}
       onLoadMore={() => query.fetchNextPage()}

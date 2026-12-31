@@ -756,8 +756,9 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
                   onChange={setCopySourceId}
                   options={copySourceOptions}
                   onSearch={setCopySearch}
+                  serverFiltered
                   onOpenChange={setCopyPickerOpen}
-                  isLoading={copyQuery.isLoading}
+                  isLoading={copyQuery.isLoading || copySearch.trim() !== committedCopySearch}
                   hasNextPage={copyQuery.hasNextPage}
                   isFetchingNextPage={copyQuery.isFetchingNextPage}
                   onLoadMore={() => copyQuery.fetchNextPage()}
