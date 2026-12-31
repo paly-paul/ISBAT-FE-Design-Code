@@ -8,16 +8,16 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // Export:  POST /api/v1/assessment/reports/pending-qp/export
 
 export const PENDING_QP_CATEGORIES = [
-  { value: 1, label: 'Question Bank' },
-  { value: 2, label: 'Coursework' },
-  { value: 3, label: 'Class Activity' },
+  { value: 1, label: 'Class Test' },
+  { value: 2, label: 'Course Work' },
   { value: 5, label: 'University Exam' },
 ] as const
 
 export const PENDING_QP_TERMS = [
-  { value: 0, label: 'All terms' },
-  ...Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `Term ${i + 1}` })),
-]
+  { value: 0, label: 'All' },
+  { value: 1, label: 'Term 1' },
+  { value: 2, label: 'Term 2' },
+] as const
 
 export const PENDING_QP_PAGE_SIZE = 15
 
