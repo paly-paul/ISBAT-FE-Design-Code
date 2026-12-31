@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/lib/api/client'
 import {
+  getGraduateTranscriptPdf,
   getGraduateTranscriptPrintAllPdf,
   getGraduateTranscriptPrintList,
   getGraduateTranscriptPrintPdf,
+  searchGraduateTranscriptPrint,
 } from '@/lib/api/assessment/graduateTranscript'
 
 vi.mock('@/lib/api/client', async () => {
@@ -95,6 +97,8 @@ describe('graduateTranscript print API functions', () => {
     ).rejects.toThrow('Registration type is invalid.')
 
     await expect(getGraduateTranscriptPrintPdf(EMPTY_GUID)).rejects.toThrow('Transcript is required.')
+    await expect(getGraduateTranscriptPdf(EMPTY_GUID)).rejects.toThrow('Transcript is required.')
+    await expect(getGraduateTranscriptPdf('   ')).rejects.toThrow('Transcript is required.')
 
     expect(client.apiGet).not.toHaveBeenCalled()
     expect(client.apiGetBlob).not.toHaveBeenCalled()
@@ -115,6 +119,21 @@ describe('graduateTranscript print API functions', () => {
     expect(res.filename).toBe('graduate-transcript-full_3171ea92a6ca47208423d7145aa473f2.pdf')
   })
 
+  it('calls GET /graduate-transcript/{transcriptGuid}/pdf for certificate-only print with trimmed GUID', async () => {
+    const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    const apiGetBlob = vi.mocked(client.apiGetBlob).mockResolvedValueOnce({
+      blob,
+      filename: 'certificate.pdf',
+    })
+
+    const res = await getGraduateTranscriptPdf(`  ${TRANSCRIPT_GUID}  `)
+
+    expect(apiGetBlob).toHaveBeenCalledWith(
+      `/api/v1/assessment/graduate-transcript/${TRANSCRIPT_GUID}/pdf`,
+    )
+    expect(res.filename).toBe('certificate.pdf')
+  })
+
   it('calls GET /graduate-transcript/print/all/pdf with filters for batch merged PDF', async () => {
     const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
     const apiGetBlob = vi.mocked(client.apiGetBlob).mockResolvedValueOnce({
@@ -132,5 +151,54 @@ describe('graduateTranscript print API functions', () => {
       `/api/v1/assessment/graduate-transcript/print/all/pdf?academicIntakeGuid=${INTAKE_GUID}&programGroupGuid=${PROGRAM_GROUP_GUID}&registrationType=2`,
     )
     expect(res.filename).toBe('graduate-transcripts_2.pdf')
+  })
+})
+
+describe('searchGraduateTranscriptPrint API', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('calls GET /graduate-transcript/print/search with trimmed searchTerm and paging params', async () => {
+    const payload = {
+      items: [
+        {
+          isGenerated: false,
+          transcriptGuid: null,
+          studentGuid: 'stu-1',
+          studentNumber: '012221279',
+          studentName: 'JOHN A',
+          programName: 'MBA',
+          examMonth: 6,
+          examYear: 2026,
+          academicIntakeGuid: INTAKE_GUID,
+        },
+      ],
+      totalCount: 30,
+      pageNumber: 2,
+      pageSize: 10,
+    }
+    const apiGet = vi.mocked(client.apiGet).mockResolvedValueOnce(payload)
+
+    const res = await searchGraduateTranscriptPrint({
+      searchTerm: '  JOHN  ',
+      page: 2,
+      pageSize: 10,
+    })
+
+    expect(apiGet).toHaveBeenCalledWith(
+      '/api/v1/assessment/graduate-transcript/print/search?searchTerm=JOHN&page=2&pageSize=10',
+    )
+    expect(res).toEqual(payload)
+  })
+
+  it('rejects searchTerm outside 3..100 trimmed characters without hitting API', async () => {
+    await expect(searchGraduateTranscriptPrint({ searchTerm: '  ab  ' })).rejects.toThrow(
+      /3.*100/,
+    )
+    await expect(searchGraduateTranscriptPrint({ searchTerm: 'a'.repeat(101) })).rejects.toThrow(
+      /3.*100/,
+    )
+    expect(client.apiGet).not.toHaveBeenCalled()
   })
 })

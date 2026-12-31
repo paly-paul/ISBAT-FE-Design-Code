@@ -2,6 +2,7 @@
 
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { Suspense, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { codeName } from '@/lib/codeName'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -185,6 +186,11 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
           <div className="pg-sub">{subtitle}</div>
         </div>
         <div className="pg-actions flex items-center gap-2 flex-wrap">
+          {permissions.get && (
+            <Link href="/assessment/graduate-transcript/print" className="btn btn-neu">
+              <i className="lni lni-printer"></i> Search &amp; Print
+            </Link>
+          )}
           {permissions.generate && activeTab === 'pending' && (
           <button className="btn btn-primary" onClick={handleGenerate} disabled={!effectiveIntake || selected.size === 0 || generateMut.isPending}>
             {generateMut.isPending ? <i className="lni lni-spinner-solid animate-spin"></i> : <i className="lni lni-certificate"></i>} Generate selected ({selected.size})
