@@ -15,9 +15,6 @@ import { optionsLoadError } from '@/lib/loadError'
 import { fmtReportCount, fmtReportDate, reportChipValue, reportErrorMessage } from '@/lib/reportFormat'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 
-// The API isn't paged (every day comes back at once), so the table pages through the loaded rows.
-const PAGE_SIZE = 15
-
 const EMPTY_FORM: DmrReportFilters = { fromDate: '', toDate: '', campusGuids: [] }
 
 const COUNT_COLUMNS: { key: Exclude<keyof DmrReportRow, 'date'>; label: string }[] = [
@@ -45,7 +42,7 @@ export default function DmrReportPage() {
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [resetKey, setResetKey] = useState(0)
 
-  // The filters the table was loaded with; the export sends these, not the form.
+  // The filters the table was loaded with; paging and the export send these, not the form.
   const [saved, setSaved] = useState<DmrReportFilters | null>(null)
   const [runId, setRunId] = useState(0)
   const [page, setPage] = useState(1)
@@ -77,19 +74,20 @@ export default function DmrReportPage() {
     setErrors({})
     setResetKey(k => k + 1)
     setSaved(null)
+    setPage(1)
   }
 
   const preview = useQuery({
-    queryKey: ['admissions', 'dmr-report', runId, saved],
-    queryFn: () => getDmrReportPreview(saved as DmrReportFilters),
+    queryKey: ['admissions', 'dmr-report', runId, saved, page],
+    queryFn: () => getDmrReportPreview(saved as DmrReportFilters, page),
     enabled: !!saved,
+    // The current page stays up while another page of the same report loads.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === runId ? prev : undefined),
     gcTime: 0,
   })
-  const rows = preview.data
-  const totalCount = rows?.length ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const pageRows = rows?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? []
-  const processing = preview.isFetching
+  const data = preview.data
+  const paging = preview.isFetching && preview.isPlaceholderData
+  const processing = preview.isFetching && !preview.isPlaceholderData
 
   const recap = saved ? [
     { label: 'Dates', value: `${fmtReportDate(saved.fromDate)} – ${fmtReportDate(saved.toDate)}` },
@@ -160,12 +158,12 @@ export default function DmrReportPage() {
             <div className="rpt-empty-title">Couldn’t load the report</div>
             <div style={{ fontSize: 13 }}>{reportErrorMessage(preview.error, 'Something went wrong. Please try again.')}</div>
           </div>
-        ) : !rows ? (
+        ) : !data ? (
           <div className="rpt-empty">
             <i className="lni lni-spinner-arrow spin" aria-hidden="true" />
             <div className="rpt-empty-title">Building the report…</div>
           </div>
-        ) : rows.length === 0 ? (
+        ) : data.totalCount === 0 ? (
           <div className="rpt-empty">
             <i className="lni lni-search-alt" aria-hidden="true" />
             <div className="rpt-empty-title">No activity for these dates</div>
@@ -180,6 +178,7 @@ export default function DmrReportPage() {
                 startExport={() => exportDmrReport(saved)}
               />
             </div>
+            <div className={`tbl-refetch-wrap${paging ? ' is-refetching' : ''}`} aria-busy={paging}>
             <ScrollTable key={`${runId}-${page}`} className="rpt-scroll">
               <table>
                 <thead>
@@ -189,7 +188,7 @@ export default function DmrReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pageRows.map(r => (
+                  {data.rows.map(r => (
                     <tr key={r.date}>
                       <td style={{ whiteSpace: 'nowrap' }}>{fmtReportDate(r.date)}</td>
                       {COUNT_COLUMNS.map(c => <td key={c.key} className="num">{fmtReportCount(r[c.key])}</td>)}
@@ -198,7 +197,11 @@ export default function DmrReportPage() {
                 </tbody>
               </table>
             </ScrollTable>
-            <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel={totalCount === 1 ? 'day' : 'days'} onPageChange={setPage} />
+            </div>
+            {/* No totalCount until the paged API is deployed: every row, no pager. */}
+            {data.totalCount > 0 && (
+              <Pagination page={page} totalPages={Math.ceil(data.totalCount / data.pageSize)} totalCount={data.totalCount} itemLabel={data.totalCount === 1 ? 'day' : 'days'} disabled={paging} onPageChange={setPage} />
+            )}
           </>
         )}
       </div>

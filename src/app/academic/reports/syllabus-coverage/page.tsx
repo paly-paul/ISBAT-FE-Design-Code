@@ -17,11 +17,9 @@ import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 // Syllabus Coverage — erp-docs/pages/academic/syllabus-coverage-page.md.
 // Intake (defaults to the current one, which is sent as no intakeGuid),
 // Term * and Lecturer * (reloaded and cleared when Term or Intake changes).
-// Process → the whole report in one call → Export with the saved filters.
-// The API isn't paged, so the table pages through the loaded rows here.
+// Process → page 1 → the pager and Export reuse the saved filters.
 
 const TERM_OPTIONS = SYLLABUS_TERMS.map(t => ({ value: String(t.value), label: t.label }))
-const PAGE_SIZE = 15
 const termText = (n: number) => (n === 3 ? 'Both terms' : `Term ${n}`)
 
 export default function SyllabusCoverageReportPage() {
@@ -99,18 +97,18 @@ export default function SyllabusCoverageReportPage() {
   }
 
   const preview = useQuery({
-    queryKey: ['academic', 'syllabus-coverage-report', 'preview', runId, saved],
-    queryFn: () => getSyllabusCoveragePreview(saved as SyllabusCoverageFilters),
+    queryKey: ['academic', 'syllabus-coverage-report', 'preview', runId, saved, page],
+    queryFn: () => getSyllabusCoveragePreview(saved as SyllabusCoverageFilters, page),
     enabled: !!saved,
+    // The current page stays up while another page of the same report loads.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === runId ? prev : undefined),
     gcTime: 0,
   })
   const data = preview.data
-  const processing = preview.isFetching
+  const paging = preview.isFetching && preview.isPlaceholderData
+  const processing = preview.isFetching && !preview.isPlaceholderData
   const errorCode = preview.error instanceof AuthError ? preview.error.code : undefined
-  const isEmpty = !!data && data.rows.length === 0
-  const totalCount = data?.rows.length ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const pageRows = data?.rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? []
+  const isEmpty = data?.totalCount === 0
 
   return (
     <div className="page active">
@@ -222,6 +220,7 @@ export default function SyllabusCoverageReportPage() {
               </div>
             ) : (
               <>
+              <div className={`tbl-refetch-wrap${paging ? ' is-refetching' : ''}`} aria-busy={paging}>
               <ScrollTable key={`${runId}-${page}`} className="rpt-scroll">
                 <table>
                   <thead>
@@ -231,7 +230,7 @@ export default function SyllabusCoverageReportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pageRows.map((r, i) => (
+                    {data.rows.map((r, i) => (
                       <tr key={`${r.term}-${r.unitGuid}-${i}`}>
                         <td>{r.term}</td>
                         <td className="rpt-mono">{r.unitCode}</td>
@@ -244,7 +243,10 @@ export default function SyllabusCoverageReportPage() {
                   </tbody>
                 </table>
               </ScrollTable>
-              <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel={totalCount === 1 ? 'row' : 'rows'} onPageChange={setPage} />
+              </div>
+              {data.totalCount > data.pageSize && (
+                <Pagination page={page} totalPages={Math.ceil(data.totalCount / data.pageSize)} totalCount={data.totalCount} itemLabel="rows" disabled={paging} onPageChange={setPage} />
+              )}
               </>
             )}
           </>

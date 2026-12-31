@@ -7,6 +7,8 @@ const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 // Docs: academic-service/academic/reports/get-syllabus-coverage-report-lecturers.md,
 // get-syllabus-coverage-report-preview.md and post-syllabus-coverage-report-export.md.
 
+export const SYLLABUS_COVERAGE_PAGE_SIZE = 10
+
 // Fixed list, no lookup API. Required, no default. 3 = both terms.
 export const SYLLABUS_TERMS = [
   { value: 1, label: 'Term 1' },
@@ -41,7 +43,10 @@ export interface SyllabusCoveragePreview {
   intakeName: string
   lecturerGuid: string
   lecturerName: string | null
-  rows: SyllabusCoverageRow[]
+  rows: SyllabusCoverageRow[]   // one page
+  totalCount: number            // rows in the whole report
+  pageNumber: number
+  pageSize: number
 }
 
 const MOCK_LECTURERS: SyllabusCoverageLecturer[] = [
@@ -67,17 +72,23 @@ export function getSyllabusCoverageLecturers(term: number, intakeGuid?: string, 
   return apiGet<SyllabusCoverageLecturer[]>(`/api/v1/academic/reports/syllabus-coverage/lecturers?${params.toString()}`)
 }
 
-// GET /academic/reports/syllabus-coverage/preview?term&lecturerGuid&intakeGuid
-export function getSyllabusCoveragePreview(filters: SyllabusCoverageFilters): Promise<SyllabusCoveragePreview> {
+// GET /academic/reports/syllabus-coverage/preview?term&lecturerGuid&intakeGuid&pageNumber&pageSize
+export function getSyllabusCoveragePreview(filters: SyllabusCoverageFilters, pageNumber: number): Promise<SyllabusCoveragePreview> {
+  const pageSize = SYLLABUS_COVERAGE_PAGE_SIZE
   if (MOCK_AUTH) {
     const lecturer = MOCK_LECTURERS.find(l => l.employeeGuid === filters.lecturerGuid)
+    const rows = lecturer?.employeeGuid === 'mock-lec-1' ? [] : MOCK_ROWS.filter(r => filters.term === 3 || r.term === filters.term)
     return new Promise(resolve => setTimeout(() => resolve({
       term: filters.term, intakeGuid: filters.intakeGuid ?? 'mock-intake', intakeCode: 20262, intakeName: 'Fall 2026',
       lecturerGuid: filters.lecturerGuid, lecturerName: lecturer?.empName ?? null,
-      rows: lecturer?.employeeGuid === 'mock-lec-1' ? [] : MOCK_ROWS.filter(r => filters.term === 3 || r.term === filters.term),
+      rows: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      totalCount: rows.length, pageNumber, pageSize,
     }), 500))
   }
-  const params = new URLSearchParams({ term: String(filters.term), lecturerGuid: filters.lecturerGuid })
+  const params = new URLSearchParams({
+    term: String(filters.term), lecturerGuid: filters.lecturerGuid,
+    pageNumber: String(pageNumber), pageSize: String(pageSize),
+  })
   if (filters.intakeGuid) params.set('intakeGuid', filters.intakeGuid)
   return apiGet<SyllabusCoveragePreview>(`/api/v1/academic/reports/syllabus-coverage/preview?${params.toString()}`)
 }

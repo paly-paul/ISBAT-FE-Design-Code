@@ -4,7 +4,7 @@ import {
   getCourseUnitDropdown, CourseUnitDropdownItem,
   CourseUnit, CourseUnitInput, CourseUnitListFilters, CourseUnitListResponse, CourseUnitWithDetails, CourseUnitOutlineDetail, CourseUnitTopicDetail,
 } from '@/lib/api/academic/courseUnit'
-import { upsertCourseUnitOutlines, UpsertCourseUnitOutlineInput } from '@/lib/api/academic/courseUnitOutlines'
+import { downloadOutlineTemplate, importOutline, previewOutlineImport, upsertCourseUnitOutlines, UpsertCourseUnitOutlineInput } from '@/lib/api/academic/courseUnitOutlines'
 import { getNextPageParam } from '@/lib/pagination'
 
 export const COURSE_UNITS_KEY = ['courseUnits']
@@ -170,6 +170,25 @@ export function useUpsertCourseUnitOutlines() {
       queryClient.invalidateQueries({ queryKey: COURSE_UNITS_KEY })
       queryClient.invalidateQueries({ queryKey: [...COURSE_UNITS_KEY, courseUnitGuid] })
     },
+  })
+}
+
+// Course Outline step: Download Template and Import Excel.
+export function useDownloadOutlineTemplate() {
+  return useMutation({ mutationFn: (courseUnitGuid: string) => downloadOutlineTemplate(courseUnitGuid) })
+}
+
+export function usePreviewOutlineImport() {
+  return useMutation({
+    mutationFn: ({ courseUnitGuid, file }: { courseUnitGuid: string; file: File }) => previewOutlineImport(courseUnitGuid, file),
+  })
+}
+
+export function useImportOutline() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ courseUnitGuid, file }: { courseUnitGuid: string; file: File }) => importOutline(courseUnitGuid, file),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: COURSE_UNITS_KEY }),
   })
 }
 
