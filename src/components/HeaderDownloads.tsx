@@ -1,13 +1,13 @@
 'use client'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Toast } from '@/components/Toast'
 import { AuthError } from '@/lib/api/client'
 import { formatDateTime } from '@/lib/date'
 import { onHubReconnected, onReportStatus, ReportStatusEvent } from '@/lib/notificationsHub'
-import { getReportJobs, parseUtcNoZ, ReportJob, REPORT_STATUS } from '@/lib/api/finance/discountReport'
+import { parseUtcNoZ, ReportJob, REPORT_STATUS } from '@/lib/api/finance/discountReport'
 import {
-  REPORT_JOBS_KEY, downloadReportJob, getUnseen, isTrackedInline, markUnseen, setLiveLink, shouldAcceptReportStatus, subscribeUnseen, updateReportJob,
+  downloadReportJob, getUnseen, isReportJobActive, isTrackedInline, markUnseen, setLiveLink, shouldAcceptReportStatus, subscribeUnseen, updateReportJob, useReportJobsQuery,
 } from '@/lib/reportDownloads'
 
 // The header's Downloads icon, just before the bell: the signed-in user's
@@ -38,21 +38,44 @@ export function HeaderDownloads() {
   }
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
 
-  const jobsQuery = useQuery({
-    queryKey: REPORT_JOBS_KEY,
-    queryFn: () => getReportJobs(1, 15),
-    retry: false
-  })
+  const jobsQuery = useReportJobsQuery()
   const jobs = jobsQuery.data?.items ?? []
   const unseen = useSyncExternalStore(subscribeUnseen, getUnseen, getUnseen)
   const [open, setOpen] = useState(false)
   const [busyGuid, setBusyGuid] = useState<string | null>(null)
+  const activeGuidsRef = useRef<Set<string>>(new Set())
+  const announcedGuidsRef = useRef<Set<string>>(new Set())
 
   const refetch = jobsQuery.refetch
   useEffect(() => onHubReconnected(() => { refetch() }), [refetch])
 
+  useEffect(() => {
+    for (const job of jobs) {
+      if (isReportJobActive(job)) {
+        activeGuidsRef.current.add(job.reportJobGuid)
+        continue
+      }
+      if (!activeGuidsRef.current.has(job.reportJobGuid)) continue
+      activeGuidsRef.current.delete(job.reportJobGuid)
+      if (announcedGuidsRef.current.has(job.reportJobGuid)) continue
+      announcedGuidsRef.current.add(job.reportJobGuid)
+
+      const inline = isTrackedInline(job.reportJobGuid)
+      if (job.status.value === REPORT_STATUS.Completed && !job.isExpired) {
+        markUnseen(job.reportJobGuid)
+        if (!inline) showToast(`${job.reportName} is ready. Open Downloads to save it.`, 'success')
+      } else if (job.status.value === REPORT_STATUS.Failed && !inline) {
+        showToast(job.errorMessage || `${job.reportName} could not be generated`, 'error')
+      }
+    }
+  }, [jobs])
+
   useEffect(() => onReportStatus((s: ReportStatusEvent) => {
     if (!shouldAcceptReportStatus(s.reportJobGuid, s.occurredAtUtc)) return
+    if (s.status === REPORT_STATUS.Completed || s.status === REPORT_STATUS.Failed) {
+      activeGuidsRef.current.delete(s.reportJobGuid)
+      announcedGuidsRef.current.add(s.reportJobGuid)
+    }
     updateReportJob(queryClient, s.reportJobGuid, prev => ({
       reportJobGuid: s.reportJobGuid,
       reportType: prev?.reportType ?? '',
@@ -121,7 +144,13 @@ export function HeaderDownloads() {
         aria-expanded={open}
         aria-label={label}
         title="Downloads"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => {
+          setOpen(o => {
+            const next = !o
+            if (next && running > 0) void refetch()
+            return next
+          })
+        }}
       >
         <i className={`lni ${running ? 'lni-spinner-arrow spin' : 'lni-download'}`} aria-hidden="true" />
         {running > 0 && <span className="hdr-dl-count">{running}</span>}
@@ -132,7 +161,19 @@ export function HeaderDownloads() {
         <div className="rpt-dl-pop" role="dialog" aria-label="Downloads">
           <div className="rpt-dl-pop-hdr">
             <span>Downloads</span>
-            <span className="text-g400" style={{ fontSize: 'var(--fs-xs)', fontWeight: 500 }}>Your exports · kept 30 days</span>
+            <div className="flex items-center gap-2">
+              <span className="text-g400" style={{ fontSize: 'var(--fs-xs)', fontWeight: 500 }}>Your exports · kept 30 days</span>
+              <button
+                type="button"
+                className="btn-icon-mini"
+                aria-label="Refresh downloads"
+                title="Refresh downloads"
+                disabled={jobsQuery.isFetching}
+                onClick={() => void refetch()}
+              >
+                <i className={`lni ${jobsQuery.isFetching ? 'lni-spinner-arrow spin' : 'lni-reload'}`} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="rpt-dl-list">
             {jobsQuery.isLoading && <div className="rpt-dl-item"><span className="rpt-dl-item-meta">Loading your exports…</span></div>}

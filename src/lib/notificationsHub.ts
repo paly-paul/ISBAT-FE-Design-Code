@@ -93,20 +93,27 @@ export function connectNotificationsHub(): void {
     return
   }
 
-  connection = new signalR.HubConnectionBuilder()
+  const hub = new signalR.HubConnectionBuilder()
     // Same-origin via the /hubs/* rewrite in next.config.mjs — withCredentials
     // so the browser's httpOnly session cookie rides along, same reasoning
     // as client.ts's credentials:'include' on every REST call.
     .withUrl('/hubs/notifications', { withCredentials: true })
     .withAutomaticReconnect()
     .build()
+  connection = hub
 
-  connection.on('notification', (n: NotificationItem) => emitNotification(n))
-  connection.on('reportStatus', (s: ReportStatusEvent) => reportStatusHandlers.forEach(h => h(s)))
-  connection.onreconnected(() => reconnectHandlers.forEach(h => h()))
+  hub.on('notification', (n: NotificationItem) => emitNotification(n))
+  hub.on('reportStatus', (s: ReportStatusEvent) => reportStatusHandlers.forEach(h => h(s)))
+  hub.onreconnected(() => reconnectHandlers.forEach(h => h()))
+  if (typeof hub.onclose === 'function') {
+    hub.onclose(() => {
+      if (connection === hub) connection = null
+    })
+  }
 
-  connection.start().catch(err => {
+  hub.start().catch(err => {
     console.warn('[notifications] hub failed to connect', err)
+    if (connection === hub) connection = null
   })
 }
 

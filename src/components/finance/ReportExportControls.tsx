@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { AuthError } from '@/lib/api/client'
 import { simulateReportStatus } from '@/lib/notificationsHub'
-import { REPORT_JOBS_KEY, downloadReportJob, trackInline, upsertReportJob } from '@/lib/reportDownloads'
-import { getReportJobs, REPORT_STATUS, type ReportJob } from '@/lib/api/finance/discountReport'
+import { downloadReportJob, trackInline, upsertReportJob, useReportJobsQuery } from '@/lib/reportDownloads'
+import { REPORT_STATUS, type ReportJob } from '@/lib/api/finance/discountReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -44,7 +44,7 @@ export function ReportExportControls({ startExport, resetKey, mockFileName, hide
   const permissions = usePagePermissions(permissionPath)
   const hasExportPerm = canExportOverride !== undefined ? canExportOverride : Boolean(permissions.export)
   const queryClient = useQueryClient()
-  const jobsQuery = useQuery({ queryKey: REPORT_JOBS_KEY, queryFn: () => getReportJobs(1, 15) })
+  const jobsQuery = useReportJobsQuery()
   const [jobGuid, setJobGuid] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [downloading, setDownloading] = useState(false)
