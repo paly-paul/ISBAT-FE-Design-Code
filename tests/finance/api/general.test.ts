@@ -62,7 +62,7 @@ describe('report formatting (lib/reportFormat.ts)', () => {
   it('count: commas, no decimals', () => expect(fmtReportCount(12345)).toBe('12,345'))
   it('payment methods', () => expect(REPORT_PAYMODE_LABEL).toEqual({ 1: 'Cash', 2: 'Cheque', 3: 'Bank', 4: 'Demand draft', 5: 'Online' }))
   it('row sources', () =>
-    expect(REPORT_SOURCE_LABEL).toEqual({ 1: 'Direct payment', 2: 'Advance adjustment', 3: 'Advance deposit', 4: 'Other payment', 5: 'Refund' }))
+    expect(REPORT_SOURCE_LABEL).toEqual({ 1: 'Direct payment', 2: 'Advance adjustment', 3: 'Advance deposit', 4: 'Other payment', 5: 'Refund', 6: 'Application fee' }))
   const opts = [{ value: 'a', label: 'Tuition' }, { value: 'b', label: 'Library' }]
   it('chip for one choice: its name', () => expect(reportChipValue(opts, ['b'], 'ledgers')).toBe('Library'))
   it('chip for one choice not in the list: "1 selected"', () => expect(reportChipValue(opts, ['z'], 'ledgers')).toBe('1 selected'))

@@ -16,7 +16,7 @@ export type FinanceEnumName =
 const mockNames: Record<FinanceEnumName, string[]> = {
   'payment-types': ['Cash', 'Cheque', 'Bank', 'DemandDraft', 'Online'],
   'advance-draw-statuses': ['Available', 'PartiallyDrawn', 'FullyDrawn'],
-  'transaction-report-sources': ['DirectPayment', 'AdvanceAdjustment', 'AdvanceDeposit', 'OtherPayment', 'Refund'],
+  'transaction-report-sources': ['DirectPayment', 'AdvanceAdjustment', 'AdvanceDeposit', 'OtherPayment', 'Refund', 'ApplicationFee'],
   'discount-report-sources': ['DirectPayment', 'AdvanceAdjustment'],
   'discount-report-statuses': ['Applied', 'NotApplied', 'Cancelled'],
 }

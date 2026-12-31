@@ -20,7 +20,7 @@ export function fmtReportCount(n: number): string {
 
 // Transaction report row sources (get-transaction-report-preview.md).
 export const REPORT_SOURCE_LABEL: Record<number, string> = {
-  1: 'Direct payment', 2: 'Advance adjustment', 3: 'Advance deposit', 4: 'Other payment', 5: 'Refund',
+  1: 'Direct payment', 2: 'Advance adjustment', 3: 'Advance deposit', 4: 'Other payment', 5: 'Refund', 6: 'Application fee',
 }
 export const REPORT_PAYMODE_LABEL: Record<number, string> = { 1: 'Cash', 2: 'Cheque', 3: 'Bank', 4: 'Demand draft', 5: 'Online' }
 

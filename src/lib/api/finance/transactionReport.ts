@@ -37,7 +37,7 @@ export interface TransactionReportFilters {
   programGuid?: string
   semesterGuids?: string[]     // max 20
   // Column filters on the table.
-  sources?: number[]           // the row's source.value, 1–5
+  sources?: number[]           // the row's source.value, 1–6
   currencyGuids?: string[]     // the currency the payment was made in
   payTypes?: number[]          // 1 Cash, 2 Cheque, 3 Bank, 4 DemandDraft, 5 Online; hides refunds
   // Also list cancelled payments matching the same filters, separately
@@ -75,7 +75,7 @@ export const TRANSACTION_REPORT_PAGE_SIZE = 15
 
 // Row sources. Advance adjustments are shown but never counted (the money was
 // counted when it was deposited); refunds are negative.
-export const TXN_SOURCE = { DirectPayment: 1, AdvanceAdjustment: 2, AdvanceDeposit: 3, OtherPayment: 4, Refund: 5 } as const
+export const TXN_SOURCE = { DirectPayment: 1, AdvanceAdjustment: 2, AdvanceDeposit: 3, OtherPayment: 4, Refund: 5, ApplicationFee: 6 } as const
 // The Discount ledger: discount is a column, never a row, so it isn't offered
 // as a filter (selecting only it returns nothing).
 export const DISCOUNT_LEDGER_CODE = 'DA'
@@ -95,7 +95,7 @@ export interface TransactionReportRow {
   semCode: number | null
   ledgerCode: string | null    // null on deposits ("Advance Deposit") and refunds without a ledger
   ledgerName: string
-  source: { value: number; name: string }   // 1 Direct, 2 AdvanceAdjustment, 3 AdvanceDeposit, 4 OtherPayment, 5 Refund
+  source: { value: number; name: string }   // 1 Direct, 2 AdvanceAdjustment, 3 AdvanceDeposit, 4 OtherPayment, 5 Refund, 6 ApplicationFee
   payMode: { value: number; name: string } | null  // null on refunds
   currencyCode: string
   amount: number           // negative on refunds
@@ -108,7 +108,7 @@ export interface TransactionReportCurrencyTotal {
   rowCount: number
   receiptCount: number
   studentCount: number
-  gross: number            // fee payments + other payments + advance deposits
+  gross: number            // fee payments + other payments + advance deposits + application fees
   discount: number
   unallocatedDiscount: number
   refunded: number         // negative, or 0
@@ -194,6 +194,7 @@ const MOCK_EXTRA: TransactionReportRow[] = [
   { payDate: '2026-09-28T00:00:00', receipt: '142950', receiptBook: 'OTH02', studentNumber: '011250415', studentName: 'Brian Kamya', programName: null, semesterName: null, semCode: null, ledgerCode: 'HST', ledgerName: 'Hostel Fee', source: { value: 4, name: 'OtherPayment' }, payMode: { value: 1, name: 'Cash' }, currencyCode: 'UGX', amount: 400000, discount: 0, net: 400000 },
   { payDate: '2026-09-27T00:00:00', receipt: null, receiptBook: null, studentNumber: '011250411', studentName: 'James Okello', programName: null, semesterName: null, semCode: null, ledgerCode: 'TF', ledgerName: 'Tuition Fee', source: { value: 5, name: 'Refund' }, payMode: null, currencyCode: 'UGX', amount: -500000, discount: 0, net: -500000 },
   { payDate: '2026-09-26T00:00:00', receipt: null, receiptBook: null, studentNumber: '011250414', studentName: 'Esther Tumukunde', programName: null, semesterName: null, semCode: null, ledgerCode: null, ledgerName: 'Refund (no ledger)', source: { value: 5, name: 'Refund' }, payMode: null, currencyCode: 'UGX', amount: -120000, discount: 0, net: -120000 },
+  { payDate: '2026-09-25T00:00:00', receipt: '142930', receiptBook: 'CASH01', studentNumber: 'APP20261/118', studentName: 'Peter Ssemwogerere', programName: 'BBA Accounting', semesterName: 'Semester 1', semCode: 1, ledgerCode: null, ledgerName: 'Application Payment', source: { value: 6, name: 'ApplicationFee' }, payMode: { value: 1, name: 'Cash' }, currencyCode: 'UGX', amount: 50000, discount: 0, net: 50000 },
 ]
 const ALL_MOCK_ROWS = [...MOCK_ROWS, ...MOCK_EXTRA].sort((a, b) => b.payDate.localeCompare(a.payDate))
 
