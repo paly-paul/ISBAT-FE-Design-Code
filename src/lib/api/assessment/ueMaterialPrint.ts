@@ -67,6 +67,52 @@ export function fetchUeCourseUnits(
     .then(data => data ?? [])
 }
 
+export interface UeMaterialPrintPartScheduleDto {
+  universityExamGuid: string
+  examDate: string | null
+  startTime: string | null
+  endTime: string | null
+}
+
+export interface UeMaterialPrintScheduledUnitDto {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  theory: UeMaterialPrintPartScheduleDto | null
+  practical: UeMaterialPrintPartScheduleDto | null
+}
+
+export function getUeMaterialPrintScheduledUnits(intakeGuid: string): Promise<UeMaterialPrintScheduledUnitDto[]> {
+  if (!intakeGuid) return Promise.resolve([])
+  if (MOCK_AUTH) {
+    return Promise.resolve([
+      {
+        courseUnitGuid: 'cu-1',
+        unitCode: 'CS101',
+        unitName: 'Introduction to CS',
+        programGuid: 'prog-1',
+        programName: 'Bachelor of Computer Science',
+        semesterGuid: 'sem-1',
+        semesterName: 'Year One - Semester One',
+        theory: {
+          universityExamGuid: 'ex-1',
+          examDate: null,
+          startTime: null,
+          endTime: null,
+        },
+        practical: null,
+      },
+    ])
+  }
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<UeMaterialPrintScheduledUnitDto[] | null>(`/api/v1/assessment/ue-material-print/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
 export function getUeQuestionPrintCourseUnits(
   programGuid: string,
   semesterGuid: string,

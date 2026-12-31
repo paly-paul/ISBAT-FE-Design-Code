@@ -1,22 +1,28 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getScheduledUeUnits,
+  getScheduledUeVerifyUnits,
   getUeDetailedMarks,
-  getUeDetailedMarksUnits,
   saveStudentUeMark,
   verifyUeMarks,
   ScheduledUeUnitDto,
   UeDetailedMarksGridDto,
   UeMarkValues,
 } from '@/lib/api/assessment/ueMarks'
-import { getUeAttendanceInit, getUeAttendanceSemesters, getUeAttendanceUnits } from '@/lib/api/assessment/ueAttendance'
 
 const KEY = ['ue-detailed-marks']
 
-export function useScheduledUeUnits(intakeGuid: string, enabled = true) {
+export function useScheduledUeUnits(
+  intakeGuid: string,
+  enabled = true,
+  scope: 'entry' | 'verify' = 'entry',
+) {
   return useQuery<ScheduledUeUnitDto[]>({
-    queryKey: [...KEY, 'scheduled-units', intakeGuid],
-    queryFn: () => getScheduledUeUnits(intakeGuid),
+    queryKey: [...KEY, 'scheduled-units', scope, intakeGuid],
+    queryFn: () =>
+      scope === 'verify'
+        ? getScheduledUeVerifyUnits(intakeGuid)
+        : getScheduledUeUnits(intakeGuid),
     enabled: enabled && !!intakeGuid,
     retry: false,
   })
@@ -28,30 +34,6 @@ export function useUeDetailedMarks(universityExamGuid: string | null) {
     queryFn: () => getUeDetailedMarks(universityExamGuid!),
     enabled: !!universityExamGuid,
     retry: false,
-  })
-}
-
-// Form dropdowns shared by the entry and verify screens (ue-attendance/*).
-export function useUeMarkFormInit() {
-  return useQuery({ queryKey: [...KEY, 'init'], queryFn: getUeAttendanceInit, staleTime: Infinity })
-}
-
-export function useUeMarkFormSemesters(programGuid: string, intakeGuid: string) {
-  return useQuery({
-    queryKey: [...KEY, 'semesters', programGuid, intakeGuid],
-    queryFn: () => getUeAttendanceSemesters(programGuid, intakeGuid || undefined),
-    enabled: !!programGuid,
-  })
-}
-
-// Entry screen: lecturer-scoped list. Verify screen: every unit.
-export function useUeMarkFormUnits(programGuid: string, semesterGuid: string, scope: 'entry' | 'verify') {
-  return useQuery({
-    queryKey: [...KEY, 'units', scope, programGuid, semesterGuid],
-    queryFn: () => scope === 'entry'
-      ? getUeDetailedMarksUnits(programGuid, semesterGuid)
-      : getUeAttendanceUnits(programGuid, semesterGuid),
-    enabled: !!programGuid && !!semesterGuid,
   })
 }
 

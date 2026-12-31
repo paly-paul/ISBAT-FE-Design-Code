@@ -20,12 +20,13 @@ import {
 } from '@/lib/api/assessment/ueMarks'
 
 // One screen, two modes — university-exam-mark-entry-page.md and
-// university-exam-mark-verify-page.md. They differ only in:
-//   - the unit list: entry is lecturer-scoped (ue-detailed-marks/units),
-//     verify lists every unit (ue-attendance/units);
-//   - verify has the Verify button.
-// In both, Edit is hidden for absent students and for every row once the exam
-// is verified — the server locks it too (409 exam_verified on save).
+// university-exam-mark-verify-page.md. They differ in:
+//   - the scheduled unit list: entry is lecturer-scoped (ue-detailed-marks/scheduled-units),
+//     verify lists every scheduled unit for the intake (ue-mark-verify/scheduled-units);
+//   - verify always displays the Theory / Practical radios (each enabled when its
+//     exam guid is present) and has the Verify button.
+// In both, Edit and Verify are hidden once the exam is verified (or without
+// permission) — the server locks it too (409 exam_verified on save).
 //
 // Marking is blind: rows show only the matching code, never a name or reg.
 // no., and studentGuid is never resolved — it's only the save key.
@@ -35,6 +36,10 @@ export type UeMarkSheetMode = 'entry' | 'verify'
 type Editing = { studentGuid: string; values: Partial<Record<UeMarkField, string>> }
 
 function errMessage(err: unknown, fallback: string): string {
+  if (err instanceof AuthError && Array.isArray(err.errors)) {
+    const first = err.errors.find(e => typeof e === 'string' && e.trim().length > 0)
+    if (first) return first
+  }
   return err instanceof Error && err.message ? err.message : fallback
 }
 
@@ -59,6 +64,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const [confirmVerify, setConfirmVerify] = useState(false)
   const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
+  const [infoPopup, setInfoPopup] = useState<{ title: string; subtitle: string } | null>(null)
   const closeSuccessPopup = useCallback(() => setSuccessPopup(null), [])
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
@@ -68,7 +74,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
     isFetching: scheduledUnitsFetching,
     isError: scheduledUnitsError,
     error: scheduledUnitsErr,
-  } = useScheduledUeUnits(intakeGuid, Boolean(permissions.get && intakeGuid))
+  } = useScheduledUeUnits(intakeGuid, Boolean(permissions.get && intakeGuid), mode)
 
   // Intake dropdown: only Current (currentIntake: true) + Previous (highest intakeCode < current).
   // If no entry is current, leave the dropdown empty. Do not use currentAdmissionIntake.
@@ -156,6 +162,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const hasTheoryPart = Boolean(selectedRow?.theoryExamGuid)
   const hasPracticalPart = Boolean(selectedRow?.practicalExamGuid)
   const showComponentToggle = hasTheoryPart && hasPracticalPart
+  const showPartSelector = mode === 'verify' || showComponentToggle
   const selectedExamGuid = selectedRow
     ? (ueType === '1' ? selectedRow.practicalExamGuid : selectedRow.theoryExamGuid)
     : null
@@ -165,7 +172,12 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   const saveMark = useSaveUeMark(sheetGuid)
   const verify = useVerifyUeMarks(sheetGuid)
 
-  function clearSheet() { setSheetGuid(null); setEditing(null); setInvalid(new Set()) }
+  function clearSheet() {
+    setSheetGuid(null)
+    setEditing(null)
+    setInvalid(new Set())
+    setConfirmVerify(false)
+  }
 
   function pickPartForRow(row: { theoryExamGuid: string | null; practicalExamGuid: string | null }, preferred: string) {
     if (row.theoryExamGuid && row.practicalExamGuid) return preferred === '1' ? '1' : '0'
@@ -223,9 +235,13 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
       clearSheet()
       return
     }
-    const row = (programGuid && semesterGuid
-      ? scheduledUnits.find(u => u.courseUnitGuid === v && u.programGuid === programGuid && u.semesterGuid === semesterGuid)
-      : undefined) ?? scheduledUnits.find(u => u.courseUnitGuid === v)
+    const row = (
+      programGuid && semesterGuid
+        ? scheduledUnits.find(u => u.courseUnitGuid === v && u.programGuid === programGuid && u.semesterGuid === semesterGuid)
+        : programGuid
+          ? scheduledUnits.find(u => u.courseUnitGuid === v && u.programGuid === programGuid)
+          : scheduledUnits.find(u => u.courseUnitGuid === v)
+    ) ?? scheduledUnits.find(u => u.courseUnitGuid === v)
 
     setUnitGuid(v)
     if (row) {
@@ -252,8 +268,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
     }
   }
 
-  function handleRefresh() {
-    setIntakeGuid(currentIntakeGuid)
+  function clearSelection() {
     setProgramGuid('')
     setSemesterGuid('')
     setUnitGuid('')
@@ -341,13 +356,14 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
   function handleVerify() {
     setConfirmVerify(false)
     verify.mutate(undefined, {
-      onSuccess: () => { setSuccessPopup({ title: 'Record verified successfully' }); handleRefresh() },
+      onSuccess: () => { setSuccessPopup({ title: 'Record verified successfully' }); clearSelection() },
       onError: err => {
         const code = err instanceof AuthError ? err.code : undefined
         if (code === 'no_marks_entered') {
-          setFailurePopup({ title: 'Marks Required', subtitle: errMessage(err, 'Please enter marks before proceeding.') })
+          setFailurePopup({ title: 'Marks Required', subtitle: 'Please enter marks before proceeding' })
         } else if (code === 'already_verified') {
-          setFailurePopup({ title: 'Already Verified', subtitle: errMessage(err, 'This exam is already verified.') })
+          grid.refetch()
+          setInfoPopup({ title: 'Already Verified', subtitle: errMessage(err, 'This exam is already verified.') })
         } else {
           setFailurePopup({ title: 'Verification Failed', subtitle: errMessage(err, 'Could not verify the exam.') })
         }
@@ -385,19 +401,17 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
           </div>
         </div>
         <div className="pg-actions flex items-center gap-2 flex-wrap">
-          {mode === 'verify' && permissions.verify && (
+          {mode === 'verify' && permissions.verify && !isVerified && (
             <button
               className="btn btn-primary"
               onClick={() => setConfirmVerify(true)}
-              disabled={!sheet || isVerified || isTheoryNoRule || verify.isPending || !!editing}
+              disabled={!sheet || isTheoryNoRule || verify.isPending || !!editing}
               title={
-                isVerified
-                  ? 'Already verified'
-                  : isTheoryNoRule
-                    ? 'No section marks configured in exam rule'
-                    : editing
-                      ? 'Update or cancel the open row first'
-                      : undefined
+                isTheoryNoRule
+                  ? 'No section marks configured in exam rule'
+                  : editing
+                    ? 'Update or cancel the open row first'
+                    : undefined
               }
             >
               <i className="lni lni-shield"></i> {verify.isPending ? 'Verifying…' : 'Verify'}
@@ -428,16 +442,18 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
               onChange={handleProgram}
               disabled={!intakeGuid || scheduledUnitsLoading || noScheduledExams}
               isLoading={(scheduledUnitsLoading || scheduledUnitsFetching) && !!intakeGuid}
+              emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
               options={programOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Semester <span className="req">*</span></label>
             <SearchSelect
-              placeholder="— Select Semester —"
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Semester —'}
               value={semesterGuid}
               onChange={handleSemester}
-              disabled={!programGuid}
+              disabled={!programGuid || noScheduledExams}
+              emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
               options={semesterOptions}
             />
           </div>
@@ -449,28 +465,33 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
               onChange={handleUnit}
               disabled={!intakeGuid || scheduledUnitsLoading || noScheduledExams}
               isLoading={(scheduledUnitsLoading || scheduledUnitsFetching) && !!intakeGuid}
+              emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
               options={courseUnitOptions}
             />
           </div>
-          {/* Theory / Practical toggle — shown only when both exam GUIDs exist. */}
-          {showComponentToggle && (
+          {/* Theory / Practical radio buttons: verify always shows both and disables null parts; entry shows only when both exist. */}
+          {showPartSelector && (
             <div className="fg mb-0">
-              <label className="lbl" id="ue-report-type">Report Type</label>
+              <label className="lbl" id="ue-report-type">Exam Part</label>
               <div className="pc-tabs" role="radiogroup" aria-labelledby="ue-report-type" style={{ marginBottom: 0, padding: 4 }}>
-                {[{ value: '0', label: 'Theory', icon: 'lni-book' }, { value: '1', label: 'Practical', icon: 'lni-code' }].map(o => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={ueType === o.value}
-                    className={`pc-tab-btn${ueType === o.value ? ' active' : ''}`}
-                    style={{ padding: '6px 14px' }}
-                    disabled={grid.isFetching}
-                    onClick={() => { if (ueType !== o.value) handleUeType(o.value) }}
-                  >
-                    <i className={`lni ${o.icon}`}></i> {o.label}
-                  </button>
-                ))}
+                {[{ value: '0', label: 'Theory', icon: 'lni-book' }, { value: '1', label: 'Practical', icon: 'lni-code' }].map(o => {
+                  const hasPart = o.value === '0' ? hasTheoryPart : hasPracticalPart
+                  const checked = Boolean(selectedRow && hasPart && ueType === o.value)
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      className={`pc-tab-btn${checked ? ' active' : ''}`}
+                      style={{ padding: '6px 14px' }}
+                      disabled={!selectedRow || !hasPart || grid.isFetching}
+                      onClick={() => { if (ueType !== o.value) handleUeType(o.value) }}
+                    >
+                      <i className={`lni ${o.icon}`}></i> {o.label}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -522,7 +543,7 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
             <button
               type="button"
               className="btn btn-neu"
-              onClick={handleRefresh}
+              onClick={clearSelection}
             >
               Clear
             </button>
@@ -665,6 +686,23 @@ export function UeMarkSheet({ mode }: { mode: UeMarkSheetMode }) {
           subtitle={failurePopup.subtitle}
           onClose={() => setFailurePopup(null)}
         />
+      )}
+      {infoPopup && (
+        <div className="perm-delete-overlay" style={{ position: 'fixed', zIndex: 900 }} onClick={() => setInfoPopup(null)}>
+          <div className="perm-delete-card tab-panel-in" role="dialog" aria-modal="true" aria-labelledby="ue-info-title" style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setInfoPopup(null)} aria-label="Close" style={{ position: 'absolute', top: 10, right: 10 }}>
+              <i className="lni lni-close"></i>
+            </button>
+            <div className="perm-delete-icon" style={{ background: 'var(--b50)', color: 'var(--b700)' }}>
+              <i className="lni lni-information"></i>
+            </div>
+            <div className="perm-delete-title" id="ue-info-title">{infoPopup.title}</div>
+            <div className="perm-delete-sub">{infoPopup.subtitle}</div>
+            <div className="perm-delete-actions">
+              <button className="btn btn-primary" onClick={() => setInfoPopup(null)}>OK</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -15,12 +15,10 @@ import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { formatDate } from '@/lib/date'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
-import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { buildIntakeDropdownOptions } from '@/lib/assessment/scheduledUnits'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
-import { codeName } from '@/lib/codeName'
 import {
-  getUeAttendanceSemesters,
-  getUeAttendanceUnits,
+  getUeAttendanceScheduledUnits,
   getUeAttendanceSchedule,
   getAllUeAttendanceStudents,
   saveUeAttendance
@@ -32,17 +30,19 @@ export default function UeAttendancePage() {
   // POST /api/v1/assessment/ue-attendance enforces assessment.ueattendance.save;
   // gate save & edit controls on `permissions.save` (never `permissions.edit`,
   // which can be granted separately without save access).
+  const canGet = Boolean(permissions.get)
   const canSave = Boolean(permissions.save)
   const queryClient = useQueryClient()
   const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle?: string } | null>(null)
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle?: string } | null>(null)
 
   // Form State
-  const [programGuid, setProgramGuid] = useState('')
   const [intakeGuid, setIntakeGuid] = useState('')
+  const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
   const [unitGuid, setUnitGuid] = useState('')
   const [ueTypeManual, setUeTypeManual] = useState<string>('0')
+  const [streamGuid, setStreamGuid] = useState('')
 
   // Search, Column Filter & Pagination State
   const [searchTerm, setSearchTerm] = useState('')
@@ -57,47 +57,124 @@ export default function UeAttendancePage() {
   // Local Attendance State (editable)
   const [attendanceState, setAttendanceState] = useState<Record<string, boolean>>({})
 
-  // 1. Dropdowns (Programme & Intake)
-  const { data: programs, isLoading: loadingPrograms } = useProgramDropdown()
-  const { data: intakes, isLoading: loadingIntakes } = useIntakesDropdown()
-  const loadingInit = loadingPrograms || loadingIntakes
+  // 1. Intakes (Current + Previous only; empty if no currentIntake)
+  const { data: intakes = [], isLoading: loadingIntakes } = useIntakesDropdown()
+  const { currentIntake, intakeOptions } = useMemo(
+    () => buildIntakeDropdownOptions(intakes),
+    [intakes],
+  )
+  const currentIntakeGuid = currentIntake?.intakeGuid ?? ''
 
-  // Auto-select current intake
   useEffect(() => {
-    if (intakes && !intakeGuid) {
-      const curr = intakes.find(i => i.currentIntake)
-      if (curr) setIntakeGuid(curr.intakeGuid)
+    if (!intakeGuid && currentIntakeGuid) {
+      setIntakeGuid(currentIntakeGuid)
     }
-  }, [intakes, intakeGuid])
+  }, [intakeGuid, currentIntakeGuid])
 
-  // 2. Semesters
-  const { data: semesters, isLoading: loadingSemesters } = useQuery({
-    queryKey: ['ueAttendanceSemesters', programGuid, intakeGuid],
-    queryFn: () => getUeAttendanceSemesters(programGuid, intakeGuid),
-    enabled: !!programGuid
+  // 2. Scheduled Units (replaces legacy init, semesters & units calls)
+  const {
+    data: scheduledUnits = [],
+    isLoading: loadingScheduledUnits,
+    isFetching: fetchingScheduledUnits,
+    isError: scheduledUnitsError,
+    error: scheduledUnitsErr,
+  } = useQuery({
+    queryKey: ['ueAttendanceScheduledUnits', intakeGuid],
+    queryFn: () => getUeAttendanceScheduledUnits(intakeGuid),
+    enabled: Boolean(canGet && intakeGuid),
+    retry: false,
   })
 
-  // 3. Units
-  const { data: units, isLoading: loadingUnits } = useQuery({
-    queryKey: ['ueAttendanceUnits', programGuid, semesterGuid],
-    queryFn: () => getUeAttendanceUnits(programGuid, semesterGuid),
-    enabled: !!programGuid && !!semesterGuid
-  })
+  const noScheduledExams = Boolean(
+    intakeGuid && !loadingScheduledUnits && !fetchingScheduledUnits && !scheduledUnitsError && scheduledUnits.length === 0,
+  )
 
-  const selectedUnit = useMemo(() => units?.find(u => u.courseUnitGuid === unitGuid), [units, unitGuid])
-  const showUeTypeToggle = selectedUnit?.unitType === 3
+  const programOptions = useMemo(() => {
+    const distinct = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (!distinct.has(u.programGuid)) distinct.set(u.programGuid, u.programName)
+    }
+    return Array.from(distinct.entries())
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits])
+
+  const semesterOptions = useMemo(() => {
+    if (!programGuid) return []
+    const distinct = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (u.programGuid === programGuid && !distinct.has(u.semesterGuid)) {
+        distinct.set(u.semesterGuid, u.semesterName)
+      }
+    }
+    return Array.from(distinct.entries()).map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits, programGuid])
+
+  const unitOptions = useMemo(() => {
+    if (!programGuid || !semesterGuid) return []
+    const distinct = new Map<string, string>()
+    for (const u of scheduledUnits) {
+      if (u.programGuid === programGuid && u.semesterGuid === semesterGuid && !distinct.has(u.courseUnitGuid)) {
+        distinct.set(u.courseUnitGuid, `${u.unitCode} - ${u.unitName}`)
+      }
+    }
+    return Array.from(distinct.entries()).map(([value, label]) => ({ value, label }))
+  }, [scheduledUnits, programGuid, semesterGuid])
+
+  const unitRows = useMemo(() => {
+    if (!programGuid || !semesterGuid || !unitGuid) return []
+    return scheduledUnits.filter(
+      u => u.programGuid === programGuid && u.semesterGuid === semesterGuid && u.courseUnitGuid === unitGuid,
+    )
+  }, [scheduledUnits, programGuid, semesterGuid, unitGuid])
+
+  const availableUeTypes = useMemo(
+    () => Array.from(new Set(unitRows.map(r => r.ueType))).sort((a, b) => a - b),
+    [unitRows],
+  )
+  const showUeTypeToggle = availableUeTypes.includes(0) && availableUeTypes.includes(1)
 
   const derivedUeType = useMemo(() => {
-    if (!selectedUnit) return -1
-    if (selectedUnit.unitType === 1) return 0 // Theory
-    if (selectedUnit.unitType === 2) return 1 // Practical
-    if (selectedUnit.unitType === 3) return parseInt(ueTypeManual)
-    return 0 // default fallback
-  }, [selectedUnit, ueTypeManual])
+    if (!unitGuid || availableUeTypes.length === 0) return -1
+    if (showUeTypeToggle) {
+      const picked = Number(ueTypeManual)
+      return availableUeTypes.includes(picked) ? picked : availableUeTypes[0]
+    }
+    return availableUeTypes[0]
+  }, [unitGuid, availableUeTypes, showUeTypeToggle, ueTypeManual])
 
-  const isReadyForData = !!(programGuid && semesterGuid && unitGuid && intakeGuid && derivedUeType !== -1)
+  const partRows = useMemo(() => {
+    if (derivedUeType === -1) return []
+    return unitRows.filter(r => r.ueType === derivedUeType)
+  }, [unitRows, derivedUeType])
 
-  // 4. Schedule
+  const streamOptions = useMemo(() => {
+    const distinct = Array.from(new Set(partRows.map(r => r.streamGuid).filter((g): g is string => Boolean(g))))
+    return distinct.map((guid, idx) => ({
+      value: guid,
+      label: `Stream ${idx + 1} (${guid.slice(0, 8)})`,
+    }))
+  }, [partRows])
+
+  const showStreamSelect = streamOptions.length > 1
+  const effectiveStreamGuid = showStreamSelect ? streamGuid : (streamOptions[0]?.value ?? '')
+
+  const selectedRow = useMemo(() => {
+    if (partRows.length === 0) return null
+    if (showStreamSelect) {
+      return streamGuid ? partRows.find(r => r.streamGuid === streamGuid) ?? null : null
+    }
+    if (effectiveStreamGuid) {
+      return partRows.find(r => r.streamGuid === effectiveStreamGuid) ?? partRows[0]
+    }
+    return partRows[0]
+  }, [partRows, showStreamSelect, streamGuid, effectiveStreamGuid])
+
+  const isReadyForData = Boolean(
+    canGet && intakeGuid && programGuid && semesterGuid && unitGuid && derivedUeType !== -1 && selectedRow && (!showStreamSelect || streamGuid),
+  )
+
+  // 3. Schedule (authoritative server `canMarkAttendance`)
   const { data: schedule, isLoading: loadingSchedule, error: scheduleError } = useQuery({
     queryKey: ['ueAttendanceSchedule', programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType],
     queryFn: () => getUeAttendanceSchedule(programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType),
@@ -109,6 +186,16 @@ export default function UeAttendancePage() {
   // exam-start eligibility from the browser clock. While the backend field is
   // absent on older deployments (`undefined`), only require a scheduled date/time
   // (server `POST` still enforces start time); once present, honour the boolean strictly.
+  const effectiveSchedule = schedule ?? (selectedRow
+    ? {
+        universityExamGuid: selectedRow.universityExamGuid,
+        examDate: selectedRow.examDate,
+        startTime: selectedRow.startTime,
+        endTime: selectedRow.endTime,
+        ueType: selectedRow.ueType,
+        canMarkAttendance: undefined,
+      }
+    : null)
   const canMarkAttendance = schedule
     ? typeof schedule.canMarkAttendance === 'boolean'
       ? schedule.canMarkAttendance
@@ -132,16 +219,16 @@ export default function UeAttendancePage() {
     ? (scheduleNotice ?? 'Attendance can be marked only after the exam starts.')
     : undefined
 
-  // 5. Students (load all pages so Save sends the full exam roster)
+  // 4. Students (load all pages so Save sends the full exam roster)
   const { data: studentsData, isLoading: loadingStudents, isFetching: fetchingStudents, error: studentsError } = useQuery({
-    queryKey: ['ueAttendanceStudents', programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedUnit?.unitCat],
-    queryFn: () => getAllUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedUnit!.unitCat),
-    enabled: isReadyForData && !!schedule, // Only load students if schedule exists
+    queryKey: ['ueAttendanceStudents', programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedRow?.unitCat, effectiveStreamGuid],
+    queryFn: () => getAllUeAttendanceStudents(programGuid, semesterGuid, unitGuid, intakeGuid, derivedUeType, selectedRow!.unitCat, effectiveStreamGuid || undefined),
+    enabled: isReadyForData && !!schedule, // Only load students once schedule resolves
     retry: false,
   })
   const students = studentsData?.items
 
-  // Sync local attendance state when students fetch
+  // Sync local attendance state whenever fetched students or exam context changes
   useEffect(() => {
     if (students) {
       const newState: Record<string, boolean> = {}
@@ -150,8 +237,10 @@ export default function UeAttendancePage() {
       })
       setAttendanceState(newState)
       setStudentPage(1)
+    } else {
+      setAttendanceState({})
     }
-  }, [students])
+  }, [students, derivedUeType, effectiveStreamGuid, intakeGuid, unitGuid])
 
   const attendanceSummary = useMemo(() => {
     if (!studentsData) return { totalCount: 0, presentCount: 0, absentCount: 0 }
@@ -221,23 +310,63 @@ export default function UeAttendancePage() {
     })
   }
 
-  const handleProgramChange = (val: string) => {
-    setProgramGuid(val)
-    setSemesterGuid('')
-    setUnitGuid('')
+  function resetStudentView() {
     setAttendanceState({})
+    setConfirmStudent(null)
+    setStudentPage(1)
+    setSearchTerm('')
+    setStatusFilters([])
+    setOpenCol(null)
   }
 
   const handleIntakeChange = (val: string) => {
     setIntakeGuid(val)
+    setProgramGuid('')
+    setSemesterGuid('')
     setUnitGuid('')
-    setAttendanceState({})
+    setUeTypeManual('0')
+    setStreamGuid('')
+    resetStudentView()
+  }
+
+  const handleProgramChange = (val: string) => {
+    setProgramGuid(val)
+    setSemesterGuid('')
+    setUnitGuid('')
+    setUeTypeManual('0')
+    setStreamGuid('')
+    resetStudentView()
   }
 
   const handleSemesterChange = (val: string) => {
     setSemesterGuid(val)
     setUnitGuid('')
-    setAttendanceState({})
+    setUeTypeManual('0')
+    setStreamGuid('')
+    resetStudentView()
+  }
+
+  const handleUnitChange = (val: string) => {
+    setUnitGuid(val)
+    const types = Array.from(new Set(
+      scheduledUnits
+        .filter(u => u.programGuid === programGuid && u.semesterGuid === semesterGuid && u.courseUnitGuid === val)
+        .map(u => u.ueType),
+    )).sort((a, b) => a - b)
+    setUeTypeManual(types.length > 0 ? String(types[0]) : '0')
+    setStreamGuid('')
+    resetStudentView()
+  }
+
+  const handleUeTypeChange = (val: string) => {
+    setUeTypeManual(val)
+    setStreamGuid('')
+    resetStudentView()
+  }
+
+  const handleStreamChange = (val: string) => {
+    setStreamGuid(val)
+    resetStudentView()
   }
 
   const handleSingleSave = (studentGuid: string, newStatus: boolean) => {
@@ -331,62 +460,88 @@ export default function UeAttendancePage() {
 
       <div className="card mb-5">
         <div className="card-body">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Programme</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="fg mb-0">
+              <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Intake <span className="req">*</span></label>
               <SearchSelect
-                options={programs?.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })) || []}
-                value={programGuid}
-                onChange={handleProgramChange}
-                isLoading={loadingInit}
-                placeholder="Select Programme"
-              />
-            </div>
-            <div>
-              <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Intake</label>
-              <SearchSelect
-                options={intakes?.map(i => ({ value: i.intakeGuid, label: i.description })) || []}
+                options={intakeOptions}
                 value={intakeGuid}
                 onChange={handleIntakeChange}
-                isLoading={loadingInit}
+                isLoading={loadingIntakes}
+                disabled={loadingIntakes || intakeOptions.length === 0}
                 placeholder="Select Intake"
               />
             </div>
-            <div>
-              <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Semester</label>
+            <div className="fg mb-0">
+              <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Programme <span className="req">*</span></label>
               <SearchSelect
-                options={semesters?.map(s => ({ value: s.semesterGuid, label: s.semName })) || []}
-                value={semesterGuid}
-                onChange={handleSemesterChange}
-                isLoading={loadingSemesters}
-                disabled={!programGuid}
-                placeholder="Select Semester"
+                options={programOptions}
+                value={programGuid}
+                onChange={handleProgramChange}
+                isLoading={(loadingScheduledUnits || fetchingScheduledUnits) && !!intakeGuid}
+                disabled={!canGet || !intakeGuid || loadingScheduledUnits || noScheduledExams}
+                emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
+                placeholder={noScheduledExams ? 'No scheduled exams' : 'Select Programme'}
               />
             </div>
-            <div>
-              <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Course Unit</label>
+            <div className="fg mb-0">
+              <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Semester <span className="req">*</span></label>
               <SearchSelect
-                options={units?.map(u => ({ value: u.courseUnitGuid, label: `${u.courseUnitCode} - ${u.courseUnitName}` })) || []}
+                options={semesterOptions}
+                value={semesterGuid}
+                onChange={handleSemesterChange}
+                disabled={!programGuid || noScheduledExams}
+                emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
+                placeholder={noScheduledExams ? 'No scheduled exams' : 'Select Semester'}
+              />
+            </div>
+            <div className="fg mb-0">
+              <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Course Unit <span className="req">*</span></label>
+              <SearchSelect
+                options={unitOptions}
                 value={unitGuid}
-                onChange={setUnitGuid}
-                isLoading={loadingUnits}
-                disabled={!semesterGuid}
-                placeholder="Select Unit"
+                onChange={handleUnitChange}
+                isLoading={(loadingScheduledUnits || fetchingScheduledUnits) && !!intakeGuid}
+                disabled={!semesterGuid || loadingScheduledUnits || noScheduledExams}
+                emptyText={noScheduledExams ? 'No scheduled exams' : 'No matches'}
+                placeholder={noScheduledExams ? 'No scheduled exams' : 'Select Unit'}
               />
             </div>
           </div>
 
-          {showUeTypeToggle && (
-            <div className="mt-4 max-w-xs">
-              <label className="form-label text-[11px] font-semibold text-slate-500 uppercase">Report Type</label>
-              <SearchSelect
-                options={[
-                  { value: '0', label: 'Theory' },
-                  { value: '1', label: 'Practical' }
-                ]}
-                value={ueTypeManual}
-                onChange={setUeTypeManual}
-              />
+          {(showUeTypeToggle || showStreamSelect) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
+              {showUeTypeToggle && (
+                <div className="fg mb-0">
+                  <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Report Type</label>
+                  <SearchSelect
+                    options={[
+                      { value: '0', label: 'Theory' },
+                      { value: '1', label: 'Practical' }
+                    ]}
+                    value={ueTypeManual}
+                    onChange={handleUeTypeChange}
+                  />
+                </div>
+              )}
+              {showStreamSelect && (
+                <div className="fg mb-0">
+                  <label className="lbl form-label text-[11px] font-semibold text-slate-500 uppercase">Stream <span className="req">*</span></label>
+                  <SearchSelect
+                    options={streamOptions}
+                    value={streamGuid}
+                    onChange={handleStreamChange}
+                    placeholder="Select Stream"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {scheduledUnitsError && (
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+              <i className="lni lni-warning text-base text-red-500 flex-shrink-0" />
+              <span>{extractApiErrorMessage(scheduledUnitsErr, 'Could not load scheduled exams.')}</span>
             </div>
           )}
         </div>
@@ -395,7 +550,7 @@ export default function UeAttendancePage() {
       {isReadyForData && (
         <div className="card mb-5 border-l-4 border-l-blue-500">
           <div className="p-5 flex flex-col md:flex-row items-center gap-6">
-            {loadingSchedule ? (
+            {loadingSchedule && !effectiveSchedule ? (
               <div className="flex items-center gap-3 text-slate-500 font-medium">
                 <i className="lni lni-spinner-solid animate-spin text-xl text-blue-500"></i> Fetching schedule details...
               </div>
@@ -403,7 +558,7 @@ export default function UeAttendancePage() {
               <div className="flex items-center gap-3 text-red-500 font-medium bg-red-50 p-3 rounded-lg border border-red-100 w-full">
                 <i className="lni lni-warning text-xl"></i> {extractApiErrorMessage(scheduleError, 'No scheduled exam found for this combination. Please create the exam schedule first.')}
               </div>
-            ) : schedule ? (
+            ) : effectiveSchedule ? (
               <>
                 <div className="h-14 w-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 border border-blue-100 shadow-xs">
                   <i className="lni lni-calendar text-2xl"></i>
@@ -413,19 +568,19 @@ export default function UeAttendancePage() {
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                       <i className="lni lni-calendar text-blue-500"></i> Exam Date
                     </div>
-                    <div className="font-bold text-slate-800 text-[16px]">{schedule.examDate ? formatDate(`${schedule.examDate.slice(0, 10)}T00:00:00`) : '—'}</div>
+                    <div className="font-bold text-slate-800 text-[16px]">{effectiveSchedule.examDate ? formatDate(`${effectiveSchedule.examDate.slice(0, 10)}T00:00:00`) : '—'}</div>
                   </div>
                   <div>
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                       <i className="lni lni-alarm-clock text-blue-500"></i> Start Time
                     </div>
-                    <div className="font-bold text-slate-800 text-[16px]">{schedule.startTime?.slice(0, 5) || '—'}</div>
+                    <div className="font-bold text-slate-800 text-[16px]">{effectiveSchedule.startTime?.slice(0, 5) || '—'}</div>
                   </div>
                   <div>
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                       <i className="lni lni-timer text-blue-500"></i> End Time
                     </div>
-                    <div className="font-bold text-slate-800 text-[16px]">{schedule.endTime?.slice(0, 5) || '—'}</div>
+                    <div className="font-bold text-slate-800 text-[16px]">{effectiveSchedule.endTime?.slice(0, 5) || '—'}</div>
                   </div>
                 </div>
               </>

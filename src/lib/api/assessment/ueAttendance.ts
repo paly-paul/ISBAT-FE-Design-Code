@@ -19,6 +19,23 @@ export interface UeAttendanceUnitDto {
   unitType: number
 }
 
+export interface UeAttendanceScheduledUnitDto {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  ueType: number
+  unitCat: number
+  streamGuid: string | null
+  universityExamGuid: string
+  examDate: string | null
+  startTime: string | null
+  endTime: string | null
+}
+
 export interface UeAttendanceScheduleDto {
   universityExamGuid: string
   examDate: string | null
@@ -94,6 +111,39 @@ export function getUeAttendanceUnits(programGuid: string, semesterGuid: string) 
     ])
   }
   return apiGet<UeAttendanceUnitDto[]>(`/api/v1/assessment/ue-attendance/units?programGuid=${programGuid}&semesterGuid=${semesterGuid}`)
+}
+
+function normalizeScheduledUeType(raw: unknown): number {
+  if (typeof raw === 'number') return raw
+  const s = String(raw ?? '').trim().toLowerCase()
+  return s === 'practical' || s === '1' ? 1 : 0
+}
+
+export function getUeAttendanceScheduledUnits(intakeGuid: string): Promise<UeAttendanceScheduledUnitDto[]> {
+  if (!intakeGuid) return Promise.resolve([])
+  if (MOCK_AUTH) {
+    return Promise.resolve([
+      {
+        courseUnitGuid: 'unit-1',
+        unitCode: 'BCS1102',
+        unitName: 'Computer Organization and Architecture',
+        programGuid: 'prog-1',
+        programName: 'Bachelor of Computer Science',
+        semesterGuid: 'sem-1',
+        semesterName: 'Year One - Semester One',
+        ueType: 0,
+        unitCat: 1,
+        streamGuid: null,
+        universityExamGuid: 'exam-1',
+        examDate: '2026-12-09T00:00:00',
+        startTime: '11:00:00',
+        endTime: '13:00:00',
+      },
+    ])
+  }
+  const qs = new URLSearchParams({ intakeGuid })
+  return apiGet<UeAttendanceScheduledUnitDto[] | null>(`/api/v1/assessment/ue-attendance/scheduled-units?${qs.toString()}`)
+    .then(data => (data ?? []).map(item => ({ ...item, ueType: normalizeScheduledUeType(item.ueType) })))
 }
 
 export function getUeAttendanceSchedule(programGuid: string, semesterGuid: string, unitGuid: string, intakeGuid: string, ueType: number) {
