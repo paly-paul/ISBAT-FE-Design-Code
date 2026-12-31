@@ -31,9 +31,9 @@ import {
 // Transaction Report — erp-docs/pages/finance/transaction-report-page.md.
 // Works like the Discount Report: Process → page 1 (summary + 15 rows) →
 // infinite scroll (includeSummary=false) → Export to Excel in the background,
-// delivered through the shared Downloads list. Rows come from five sources:
+// delivered through the shared Downloads list. Rows come from six sources:
 // fee payments, advance adjustments (shown, never counted), advance deposits,
-// other payments and refunds (negative).
+// other payments, refunds (negative) and application fees.
 
 // The Ledgers multi-select holds both kinds; a prefix tells them apart.
 const FEE_PREFIX = 'fee:'
@@ -41,13 +41,14 @@ const OTHER_PREFIX = 'oth:'
 
 const ADJUSTMENT_TIP = 'Paid from an advance deposit. Already counted when it was deposited.'
 
-// Badge per source (Direct, Adjustment, Deposit, Other, Refund).
+// Badge per source (Direct, Adjustment, Deposit, Other, Refund, Application fee).
 const SOURCE_BADGE: Record<number, string> = {
   [TXN_SOURCE.DirectPayment]: 'badge-grey',
   [TXN_SOURCE.AdvanceAdjustment]: 'badge-amber',
   [TXN_SOURCE.AdvanceDeposit]: 'badge-blue',
   [TXN_SOURCE.OtherPayment]: 'badge-purple',
   [TXN_SOURCE.Refund]: 'badge-red',
+  [TXN_SOURCE.ApplicationFee]: 'badge-cyan',
 }
 
 // "—" for cells a source doesn't have (receipt, programme, pay mode…).
@@ -96,10 +97,8 @@ function toFilters(f: FormState): TransactionReportFilters {
     ledgerGuids: f.ledgerGuids.length ? f.ledgerGuids : undefined,
     otherLedgerGuids: f.otherLedgerGuids.length ? f.otherLedgerGuids : undefined,
     campusGuid: f.campusGuid || undefined,
-    // Known backend limitation (page doc): a programme filter currently hides
-    // every fee row, and programme + semesters returns nothing. When semesters
-    // are chosen, send only them — the programme was just there to list them.
-    programGuid: f.programGuid && !f.semesterGuids.length ? f.programGuid : undefined,
+    // With no semesters, every semester of the programme is included.
+    programGuid: f.programGuid || undefined,
     semesterGuids: f.semesterGuids.length ? f.semesterGuids : undefined,
     batchGuids: f.batchGuids.length ? f.batchGuids : undefined,
     sponsorCategoryGuid: f.sponsorCategoryGuid || undefined,
@@ -255,10 +254,7 @@ export default function TransactionReportPage() {
     if (form.receiptBookGuids.length > TRANSACTION_REPORT_MAX_RECEIPT_BOOKS) e.receiptBookGuids = `Select at most ${TRANSACTION_REPORT_MAX_RECEIPT_BOOKS} receipt books (now ${form.receiptBookGuids.length})`
     if (form.ledgerGuids.length > TRANSACTION_REPORT_MAX_LEDGERS) e.ledgerGuids = `Select at most ${TRANSACTION_REPORT_MAX_LEDGERS} fee ledgers (now ${form.ledgerGuids.length})`
     else if (form.otherLedgerGuids.length > TRANSACTION_REPORT_MAX_OTHER_LEDGERS) e.ledgerGuids = `Select at most ${TRANSACTION_REPORT_MAX_OTHER_LEDGERS} other ledgers (now ${form.otherLedgerGuids.length})`
-    // Until the backend's programme lookup is fixed, a programme on its own
-    // returns nothing.
-    if (form.programGuid && !form.semesterGuids.length) e.semesterGuids = 'Select at least one semester for this programme'
-    else if (form.semesterGuids.length > REPORT_MAX_SEMESTERS) e.semesterGuids = `Select at most ${REPORT_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
+    if (form.semesterGuids.length > REPORT_MAX_SEMESTERS) e.semesterGuids = `Select at most ${REPORT_MAX_SEMESTERS} semesters (now ${form.semesterGuids.length})`
     if (form.batchGuids.length > REPORT_MAX_BATCHES) e.batchGuids = `Select at most ${REPORT_MAX_BATCHES} batches (now ${form.batchGuids.length})`
     setErrors(e)
     if (Object.keys(e).length) { scrollToFirstError(e); return false }
@@ -433,11 +429,6 @@ export default function TransactionReportPage() {
               <div className="fg m-0">
                 <label className="lbl">Programme</label>
                 <SearchSelect placeholder={form.campusGuid ? 'All programmes' : 'Choose a campus first'} options={programOptions} value={form.programGuid} onChange={pickProgram} disabled={!form.campusGuid} isLoading={programsQuery.isFetching} />
-                {form.programGuid && !form.semesterGuids.length && (
-                  <p className="text-g400" style={{ fontSize: 12, marginTop: 4 }}>
-                    A programme on its own currently shows no fee payments. Pick its semesters to see them.
-                  </p>
-                )}
               </div>
               <div className="fg m-0">
                 <label className="lbl">Semesters <span className="text-g400" style={{ fontWeight: 400 }}>· up to {REPORT_MAX_SEMESTERS}</span></label>
