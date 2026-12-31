@@ -1,8 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import {
+  PrintSearchInputBar,
+  PrintSearchResultsCard,
+  useStudentPrintSearch,
+} from './_components/PrintSearchSection'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useRegistrationTypes } from '@/hooks/admission/useRegistrarDesk'
 import {
@@ -33,8 +38,18 @@ interface LoadedPrintContext extends GraduateTranscriptPrintParams {
 }
 
 export default function GraduateTranscriptPrintPage() {
-  const permissions = usePagePermissions()
+  // Resolve permissions against /assessment/graduate-transcript (the menu entry carrying
+  // assessment.graduatetranscript.get) so non-menu sub-routes never get FULL_ACCESS.
+  const permissions = usePagePermissions('/assessment/graduate-transcript')
   const canAccess = Boolean(permissions.get)
+  const [activeView, setActiveView] = useState<'cohort' | 'search'>('cohort')
+
+  const activateSearch = useCallback(() => setActiveView('search'), [])
+  const clearSearchToCohort = useCallback(() => setActiveView('cohort'), [])
+  const searchCtrl = useStudentPrintSearch({
+    onActivateSearch: activateSearch,
+    onClearedSearch: clearSearchToCohort,
+  })
 
   const { data: intakes = [], isLoading: intakesLoading } = useIntakesDropdown()
   const { data: programGroups = [], isLoading: programsLoading } = useProgramGroupsDropdown()
@@ -142,6 +157,7 @@ export default function GraduateTranscriptPrintPage() {
 
   const isPrintAllDisabled =
     !canAccess ||
+    activeView !== 'cohort' ||
     !loadedContext ||
     printListQuery.isLoading ||
     printListQuery.isFetching ||
@@ -179,6 +195,8 @@ export default function GraduateTranscriptPrintPage() {
 
   function handleLoadStudents() {
     if (!canAccess || !areFiltersComplete) return
+    searchCtrl.clearSearch()
+    setActiveView('cohort')
     const nextParams: GraduateTranscriptPrintParams = {
       academicIntakeGuid,
       programGroupGuid,
@@ -202,6 +220,8 @@ export default function GraduateTranscriptPrintPage() {
 
   // Cancel clears the grid and resets only Programme; Academic Session and Registration Type stay as they were.
   function handleCancel() {
+    searchCtrl.clearSearch()
+    setActiveView('cohort')
     setProgramGroupGuid('')
     setLoadedContext(null)
     setSearchQuery('')
@@ -279,7 +299,7 @@ export default function GraduateTranscriptPrintPage() {
         <div>
           <h1 className="pg-title">Graduate Transcript Print</h1>
           <p className="pg-sub">
-            Print full graduate transcripts (consolidated marks statement and certificate) for cohorts with generated certificates.
+            Search a student to print certificate or full transcript, or load a cohort to batch print.
           </p>
         </div>
         <div className="pg-actions">
@@ -297,26 +317,30 @@ export default function GraduateTranscriptPrintPage() {
         </div>
       </div>
 
-      <div className="info-box mb-4 text-sm">
-        <i className="lni lni-information mt-0.5"></i>
-        <span>
-          Prints already-generated transcripts (to create missing certificates first, visit{' '}
-          <Link href="/assessment/graduate-transcript" className="underline font-semibold">
-            Graduate Transcript
-          </Link>
-          ). Only academic sessions above {MIN_PRINTABLE_INTAKE_CODE} and printable registration types are shown.
-        </span>
-      </div>
-
       {!canAccess ? (
         <div className="card p-8 text-center">
           <p className="text-sm font-medium text-slate-700">
-            You do not have permission to view or print graduate transcripts.
+            Access denied — you do not have permission to view or print graduate transcripts.
           </p>
         </div>
       ) : (
         <>
+          <div className="info-box mb-4 text-sm">
+            <i className="lni lni-information mt-0.5"></i>
+            <span>
+              Search any graduating student below, or select cohort filters (only academic sessions above {MIN_PRINTABLE_INTAKE_CODE} and printable registration types). Missing transcripts can be created on{' '}
+              <Link href="/assessment/graduate-transcript" className="underline font-semibold">
+                Graduate Transcript
+              </Link>
+              .
+            </span>
+          </div>
+
           <div className="card mb-5">
+            <div className="p-4 border-b border-slate-100">
+              <PrintSearchInputBar controller={searchCtrl} />
+            </div>
+
             <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="fg mb-0">
                 <label className="lbl">
@@ -360,7 +384,7 @@ export default function GraduateTranscriptPrintPage() {
               <span className="text-xs text-slate-500">
                 {areFiltersComplete
                   ? 'Click Load Students to view graduating students ready to print.'
-                  : 'Select Academic Session, Programme, and Registration Type to load students.'}
+                  : 'Select Academic Session, Programme, and Registration Type to load cohort students.'}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -389,7 +413,10 @@ export default function GraduateTranscriptPrintPage() {
             </div>
           </div>
 
-          <div className="card">
+          {activeView === 'search' && searchCtrl.submittedTerm ? (
+            <PrintSearchResultsCard controller={searchCtrl} />
+          ) : (
+            <div className="card">
             <div className="card-hdr flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="card-title">
@@ -525,7 +552,8 @@ export default function GraduateTranscriptPrintPage() {
                 onPageChange={setPage}
               />
             )}
-          </div>
+            </div>
+          )}
         </>
       )}
     </div>

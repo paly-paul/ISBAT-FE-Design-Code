@@ -16,9 +16,11 @@ import {
   recordGraduateTranscriptCollection,
   RecordCollectionRequest,
   GraduateTranscriptPrintParams,
+  GraduateTranscriptPrintSearchParams,
   getGraduateTranscriptPrintList,
   getGraduateTranscriptPrintPdf,
   getGraduateTranscriptPrintAllPdf,
+  searchGraduateTranscriptPrint,
 } from '@/lib/api/assessment/graduateTranscript'
 import { isNonEmptyGuid } from '@/lib/api/assessment/queryParams'
 
@@ -125,9 +127,10 @@ export function useGenerateGraduateTranscripts() {
     mutationFn: (req: GraduateTranscriptGenerateRequest) => generateGraduateTranscripts(req),
     onSuccess: () => {
       // Invalidate pending list (regular & HEC) so generated students drop out, and refresh
-      // the generated certificates list so newly created/refreshed rows appear.
+      // generated certificates + print search caches so newly created/refreshed rows appear.
       queryClient.invalidateQueries({ queryKey: ['graduate-transcript-pending'] })
       queryClient.invalidateQueries({ queryKey: ['graduate-transcript-collection-list'] })
+      queryClient.invalidateQueries({ queryKey: ['graduate-transcript-print-search'] })
     }
   })
 }
@@ -198,5 +201,20 @@ export function useDownloadGraduateTranscriptPrintPdf() {
 export function useDownloadGraduateTranscriptPrintAllPdf() {
   return useMutation({
     mutationFn: (params: GraduateTranscriptPrintParams) => getGraduateTranscriptPrintAllPdf(params),
+  })
+}
+
+export function useGraduateTranscriptPrintSearch(
+  params: GraduateTranscriptPrintSearchParams | null,
+  enabled = true,
+) {
+  const trimmed = params?.searchTerm.trim() ?? ''
+  const isValid = Boolean(enabled && params && trimmed.length >= 3 && trimmed.length <= 100)
+  return useQuery({
+    queryKey: ['graduate-transcript-print-search', params ?? null],
+    queryFn: () => searchGraduateTranscriptPrint(params!),
+    enabled: isValid,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
   })
 }
