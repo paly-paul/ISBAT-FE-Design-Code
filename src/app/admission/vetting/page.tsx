@@ -415,6 +415,7 @@ export default function VettingPage() {
               <div style={{ width: 200 }}>
                 <InfiniteSearchSelect
                   queryKey={['campuses', 'vetting-waiting']}
+                  serverFiltered
                   fetchPage={campusDropdownPage}
                   toOption={c => ({ value: c.campusGuid, label: c.campusName })}
                   allLabel="All campuses"
@@ -501,6 +502,7 @@ export default function VettingPage() {
               <div style={{ width: 200 }}>
                 <InfiniteSearchSelect
                   queryKey={['campuses', 'vetting-rejections']}
+                  serverFiltered
                   fetchPage={campusDropdownPage}
                   toOption={c => ({ value: c.campusGuid, label: c.campusName })}
                   allLabel="All campuses"

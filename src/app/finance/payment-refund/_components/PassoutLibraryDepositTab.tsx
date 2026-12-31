@@ -223,7 +223,7 @@ export function PassoutLibraryDepositTab({ permissionsCreate, useMock = false }:
   // admission intake, so the picked intake/campus is passed through — passout
   // students are mostly in older intakes' batches. The server narrows to the
   // picked Programme; filtering 20 rows here left most programmes with none.
-  const { data: batchesData } = useFilteredBatches(
+  const { data: batchesData, isPlaceholderData: batchesStale } = useFilteredBatches(
     1, 100, batchSearch,
     { intakeGuid: intakeGuid || null, campusGuid: campusGuid || null },
     { programGuids: [programGuid] },
@@ -305,6 +305,7 @@ export function PassoutLibraryDepositTab({ permissionsCreate, useMock = false }:
   const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode) }))
   const programOptions = pinSelected(programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) })), programGuid, selectedLabels.program)
   const batchOptions = pinSelected(batches.map(b => ({ value: b.batchGuid, label: b.batchCode })), batchGuid, selectedLabels.batch)
+    .map(o => ({ ...o, pinned: !batches.some(b => b.batchGuid === o.value) }))
   const campusOptions = campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))
 
   // Bumped after a mock submit to force a re-render — the mock helpers
@@ -664,7 +665,8 @@ export function PassoutLibraryDepositTab({ permissionsCreate, useMock = false }:
                 if (batch) setSelectedLabels(prev => ({ ...prev, batch: batch.batchCode }))
               })}
               onSearch={setBatchSearch}
-              isLoading={batchesData === undefined}
+              serverFiltered
+              isLoading={batchesData === undefined || batchesStale}
             />
           </div>
         </div>

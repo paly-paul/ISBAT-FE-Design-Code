@@ -30,12 +30,15 @@ export default function StaffLoginPage() {
 
   // Set-password and forgot-password send people back here with
   // ?username= (prefilled) and, after a reset, ?reset=1 for a confirmation.
+  // Account activation sends ?activated=1 the same way.
   const [resetDone, setResetDone] = useState(false)
+  const [activated, setActivated] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const u = params.get('username')
     if (u) setStaffId(u)
     if (params.get('reset') === '1') setResetDone(true)
+    if (params.get('activated') === '1') setActivated(true)
   }, [])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -114,6 +117,13 @@ export default function StaffLoginPage() {
         <div className="isb-error-banner" role="status" style={{ background: 'var(--isb-paper-2)', borderColor: 'var(--isb-line-2)', color: 'var(--isb-ink)', marginBottom: 16 }}>
           <Icon name="check" size={16} color="var(--isb-green)" />
           <span>Password updated. Sign in with your new password — you&apos;ve been signed out on other devices.</span>
+        </div>
+      )}
+
+      {activated && (
+        <div className="isb-error-banner" role="status" style={{ background: 'var(--isb-paper-2)', borderColor: 'var(--isb-line-2)', color: 'var(--isb-ink)', marginBottom: 16 }}>
+          <Icon name="check" size={16} color="var(--isb-green)" />
+          <span>Your account is activated. You can now log in.</span>
         </div>
       )}
 

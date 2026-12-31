@@ -2,13 +2,19 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 
-type Opt = { value: string; label: string; selectedLabel?: string; disabled?: boolean; group?: string }
+// pinned: with serverFiltered, an option the page added itself ("All campuses",
+// the current pick) rather than a server match, so it's still filtered by text.
+type Opt = { value: string; label: string; selectedLabel?: string; disabled?: boolean; group?: string; pinned?: boolean }
 
 interface SearchSelectProps {
   options: (string | Opt)[]
   value?: string
   onChange?: (val: string) => void
   onSearch?: (search: string) => void
+  // The options are already the server's matches for the typed text, so list
+  // them all. The server may match a field the label doesn't show (a reg no),
+  // which filtering by label here would hide.
+  serverFiltered?: boolean
   onOpenChange?: (open: boolean) => void
   placeholder?: string
   className?: string
@@ -48,6 +54,7 @@ export function SearchSelect({
   value,
   onChange,
   onSearch,
+  serverFiltered = false,
   onOpenChange,
   placeholder,
   className,
@@ -84,8 +91,13 @@ export function SearchSelect({
   const selected = normalised.find(o => o.value === current) ?? (picked && picked.value === current ? picked : undefined)
 
   const searchTokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const visible = searchTokens.length > 0
+  // Nothing is pickable while a server search loads: Enter would otherwise
+  // take a result of the previous search.
+  const visible = serverFiltered && isLoading
+    ? []
+    : searchTokens.length > 0
     ? normalised.filter(o => {
+        if (serverFiltered && !o.pinned) return true
         const labelLower = (o.label ?? '').toLowerCase()
         const valueLower = (o.value ?? '').toLowerCase()
         const groupLower = (o.group ?? '').toLowerCase()
