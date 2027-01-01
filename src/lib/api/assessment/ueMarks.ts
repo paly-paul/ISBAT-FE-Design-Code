@@ -1,5 +1,4 @@
 import { apiGet, apiPost, apiPut } from '../client'
-import type { UeAttendanceUnitDto } from './ueAttendance'
 
 // Confirmed via erp-docs/api/assessment-attendance-service/assessment/
 // ue-detailed-marks/*.md (2026-10-12). The grid is layout-dependent: which
@@ -122,11 +121,18 @@ export interface ScheduledUeUnitDto {
   practicalExamGuid: string | null
 }
 
-export function getScheduledUeUnits(intakeGuid: string): Promise<ScheduledUeUnitDto[]> {
+function fetchScheduledUeUnits(path: string, intakeGuid: string): Promise<ScheduledUeUnitDto[]> {
   if (!intakeGuid) return Promise.resolve([])
   const qs = new URLSearchParams({ intakeGuid })
-  return apiGet<ScheduledUeUnitDto[] | null>(`/api/v1/assessment/ue-detailed-marks/scheduled-units?${qs.toString()}`)
-    .then(data => data ?? [])
+  return apiGet<ScheduledUeUnitDto[] | null>(`${path}?${qs.toString()}`).then(data => data ?? [])
+}
+
+export function getScheduledUeUnits(intakeGuid: string): Promise<ScheduledUeUnitDto[]> {
+  return fetchScheduledUeUnits('/api/v1/assessment/ue-detailed-marks/scheduled-units', intakeGuid)
+}
+
+export function getScheduledUeVerifyUnits(intakeGuid: string): Promise<ScheduledUeUnitDto[]> {
+  return fetchScheduledUeUnits('/api/v1/assessment/ue-mark-verify/scheduled-units', intakeGuid)
 }
 
 export function getUeDetailedMarks(universityExamGuid: string): Promise<UeDetailedMarksGridDto> {
@@ -138,15 +144,6 @@ export function getUeDetailedMarks(universityExamGuid: string): Promise<UeDetail
       examRuleTotalMark: data?.examRuleTotalMark ?? 0,
       rows: data?.rows ?? [],
     }))
-}
-
-// Mark-entry course units: lecturer-scoped (only the units planned to the
-// logged-in lecturer in the current intake, else every unit). The verify
-// screen is not scoped and uses getUeAttendanceUnits instead.
-export function getUeDetailedMarksUnits(programGuid: string, semesterGuid: string): Promise<UeAttendanceUnitDto[]> {
-  const qs = new URLSearchParams({ programGuid, semesterGuid })
-  return apiGet<UeAttendanceUnitDto[] | null>(`/api/v1/assessment/ue-detailed-marks/units?${qs.toString()}`)
-    .then(data => data ?? [])
 }
 
 // One student per call (insert-or-update). Every field of the exam's layout

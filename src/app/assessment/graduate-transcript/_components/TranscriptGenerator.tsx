@@ -14,6 +14,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { PageHelpButton } from '@/components/HelpPanel'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 import {
   useDownloadGraduateTranscriptPdf,
   useGenerateGraduateTranscripts,
@@ -71,8 +72,6 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
   const [intakeGuid, setIntakeGuid] = useState('')
   const [programFilters, setProgramFilters] = useState<string[]>([])
   const [openCol, setOpenCol] = useState<'program' | null>(null)
-  const [examMonth, setExamMonth] = useState('')
-  const [examYear, setExamYear] = useState('')
   const [activeTab, setActiveTab] = useState<'pending' | 'generated'>(() => urlTab)
   const [pendingPage, setPendingPage] = useState(1)
   const PENDING_PAGE_SIZE = 10
@@ -146,34 +145,28 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
 
   function handleGenerate() {
     if (!effectiveIntake || selected.size === 0) return
-    if (!examMonth || !examYear) {
-      setFailurePopup({ title: 'Selection Required', subtitle: 'Select the exam month and year to generate certificates.' })
-      return
-    }
     generateMut.mutate({
       academicIntakeGuid: effectiveIntake,
-      examMonth: Number(examMonth),
-      examYear: Number(examYear),
       studentGuids: Array.from(selected),
     }, {
-      // Summary popup, not a per-student result list. The pending grid reloads
-      // (the hook invalidates it), so generated students drop out.
+      // Summary popup, not a per-student result list. The pending grid and generated
+      // certificates list reload via query invalidation so generated students drop out.
       onSuccess: res => {
         setSuccessPopup({
           title: 'Certificates Generated!',
           subtitle: `${res.requested} requested · ${res.created} certificate${res.created === 1 ? '' : 's'} generated · ${res.refreshed} refreshed.`,
         })
-        setCertMonth(examMonth)
-        setCertYear(examYear)
+        setCertMonth('')
+        setCertYear('')
         setHighlightedGuids(Array.isArray(res.transcriptGuids) ? res.transcriptGuids : [])
         setCertPage(1)
         setSelected(new Set())
         setActiveTab('generated')
-        syncUrlState('generated', examMonth, examYear)
+        syncUrlState('generated', '', '')
       },
       onError: (err: unknown) => setFailurePopup({
         title: 'Generation Failed',
-        subtitle: (err as { message?: string } | null)?.message || 'Failed to generate certificates. Please try again.',
+        subtitle: extractApiErrorMessage(err, 'Failed to generate certificates. Please try again.'),
       }),
     })
   }
@@ -236,7 +229,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
 
       {activeTab === 'pending' && (
       <div className="card mb-5">
-        <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="fg mb-0">
             <label className="lbl">Academic Intake <span className="text-red-500">*</span></label>
             <SearchSelect
@@ -256,14 +249,6 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
               disabled={programsLoading}
               options={[{ value: '', label: 'All' }, ...programOptions]}
             />
-          </div>
-          <div className="fg mb-0">
-            <label className="lbl">Exam Month <span className="text-red-500">*</span></label>
-            <SearchSelect placeholder="Select month" value={examMonth} onChange={setExamMonth} options={MONTHS} />
-          </div>
-          <div className="fg mb-0">
-            <label className="lbl">Exam Year <span className="text-red-500">*</span></label>
-            <SearchSelect placeholder="Select year" value={examYear} onChange={setExamYear} options={YEARS} />
           </div>
         </div>
 
@@ -299,7 +284,7 @@ function TranscriptGeneratorContent({ title, subtitle, intakeOptions, intakesLoa
                 <TableLoadingState colSpan={4} title="Loading pending students..." />
               ) : pendingQuery.isError ? (
                 <tr><td colSpan={4} className="text-center py-8 text-sm">
-                  <span style={{ color: 'var(--red)' }}>{(pendingQuery.error as { message?: string } | null)?.message || 'Could not load pending students.'}</span>{' '}
+                  <span style={{ color: 'var(--red)' }}>{extractApiErrorMessage(pendingQuery.error, 'Could not load pending students.')}</span>{' '}
                   <button className="btn btn-neu btn-sm ml-2" onClick={() => pendingQuery.refetch()}><i className="lni lni-reload"></i> Retry</button>
                 </td></tr>
               ) : pagedPending.length === 0 ? (
@@ -423,7 +408,7 @@ function GeneratedCertificates({
     setDownloading(transcriptGuid)
     pdfMut.mutate(transcriptGuid, {
       onSuccess: ({ blob, filename }) => saveBlob(blob, filename ?? `Graduate_Transcript_${name ?? transcriptGuid}.pdf`),
-      onError: err => onNotify('error', 'Download Failed', (err as { message?: string } | null)?.message || 'Could not download the certificate.'),
+      onError: err => onNotify('error', 'Download Failed', extractApiErrorMessage(err, 'Could not download the certificate.')),
       onSettled: () => setDownloading(null),
     })
   }
@@ -490,8 +475,13 @@ function GeneratedCertificates({
             {listQuery.isLoading ? (
               <TableLoadingState colSpan={4} title="Loading generated certificates…" />
             ) : listQuery.isError ? (
-              <tr><td colSpan={4} className="text-center py-6 text-sm" style={{ color: 'var(--red)' }}>
-                {(listQuery.error as { message?: string } | null)?.message || 'Could not load generated certificates.'}
+              <tr><td colSpan={4} className="text-center py-6 text-sm">
+                <span style={{ color: 'var(--red)' }}>
+                  {extractApiErrorMessage(listQuery.error, 'Could not load generated certificates.')}
+                </span>{' '}
+                <button className="btn btn-neu btn-sm ml-2" onClick={() => listQuery.refetch()}>
+                  <i className="lni lni-reload"></i> Retry
+                </button>
               </td></tr>
             ) : results.length === 0 ? (
               <EmptyState
@@ -527,13 +517,15 @@ function GeneratedCertificates({
           </tbody>
         </table>
       </ScrollTable>
-      <Pagination
-        page={safePage}
-        totalPages={totalPages}
-        totalCount={totalCount}
-        itemLabel="certificates"
-        onPageChange={onPageChange}
-      />
+      {!listQuery.isError && (
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemLabel="certificates"
+          onPageChange={onPageChange}
+        />
+      )}
     </div>
   )
 }

@@ -1,24 +1,24 @@
 {
   "url": "/assessment/university-exam-material-print",
   "purpose": [
-    "University Exam Material Print lets exam-office staff print and download all the materials for a Theory course unit’s university exam in one place: the question paper, the answer booklets, the answer key, the attendance sheet, the cover letter and the consolidated mark sheet.",
-    "The list includes Theory and Combined units. For a Combined unit, a Theory or Practical choice decides which question paper is printed. Project units are handled on a separate page. The intake is always the current intake and is not shown as a choice."
+    "University Exam Material Print lets exam-office staff print and download all the materials for a Theory or Combined course unit’s university exam in one place: the question paper, PDF/Word downloads, answer booklets, the answer key, the attendance sheet, the cover letter and the consolidated mark sheet.",
+    "Both Current and Previous intakes are available cleanly from the Intake dropdown; Practical-only and Project units are handled on their separate pages."
   ],
   "features": [
     {
       "title": "Choose the course unit",
-      "description": "Pick the programme, semester and course unit. For a Combined unit, also choose Theory or Practical.",
+      "description": "Confirm the Intake, then choose Programme, Semester and Course Unit, or pick the Course Unit directly from the scheduled exam list.",
       "steps": [
-        "Choose the Programme.",
-        "Choose the Semester.",
-        "Choose the Course Unit.",
-        "For a Combined unit, choose Theory or Practical. Theory is selected by default."
+        "Confirm the Intake. Current is selected by default, and Previous is also selectable.",
+        "Choose Programme, Semester, and Course Unit, or search and pick the Course Unit directly to fill Programme and Semester automatically.",
+        "If the unit is offered under more than one programme, switch Programme to pick the intended cohort.",
+        "Choose Theory or Practical if both scheduled parts exist."
       ],
       "validations": [
-        "Only course units planned for the intake are listed. Combined units are listed under their real course units.",
+        "Only Theory and Combined units with a scheduled University Exam and exam rule in the chosen intake are listed.",
         "A lecturer who teaches any planned unit in the intake sees only the units they teach. Everyone else sees all planned units.",
-        "The Theory or Practical choice is offered only for a Combined unit. It changes only the question paper, QP delete and answer key. The booklet, attendance sheet, cover letter and consolidated mark sheet always use the Theory layout.",
-        "Refresh clears the choices so you can start again."
+        "Theory / Practical radios appear only for scheduled parts and control QP Print, PDF, Word, Answer Key and QP Delete. Booklet, Attendance Sheet, Cover Letter and Consolidated Mark Sheet follow the unit’s Theory layout.",
+        "Clear resets Programme, Semester and Course Unit so you can pick another unit without losing the chosen Intake."
       ]
     },
     {

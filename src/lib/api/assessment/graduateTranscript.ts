@@ -83,8 +83,6 @@ export interface PagedGraduateTranscriptPendingResult {
 
 export interface GraduateTranscriptGenerateRequest {
   academicIntakeGuid: string
-  examMonth: number
-  examYear: number
   studentGuids: string[]
 }
 
@@ -283,17 +281,36 @@ export function getGraduateTranscriptCollectionList(
   ).then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
+export const COLLECTION_SEARCH_MIN_CHARS = 3
+export const COLLECTION_SEARCH_MAX_CHARS = 100
+
+export function validateCollectionSearchTerm(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (trimmed.length < COLLECTION_SEARCH_MIN_CHARS) {
+    return 'Enter at least 3 characters to search.'
+  }
+  if (trimmed.length > COLLECTION_SEARCH_MAX_CHARS) {
+    return 'The search text cannot be longer than 100 characters.'
+  }
+  return null
+}
+
 export function searchGraduateTranscriptCollection(searchTerm: string) {
+  const err = validateCollectionSearchTerm(searchTerm ?? '')
+  if (err) return Promise.reject(new Error(err))
+
+  const trimmedTerm = searchTerm.trim()
+
   if (MOCK_AUTH) {
     return Promise.resolve(
       MOCK_COLLECTION_ROWS.filter(
-        x => x.studentNumber?.includes(searchTerm) || x.studentName?.toLowerCase().includes(searchTerm.toLowerCase()),
+        x => x.studentNumber?.includes(trimmedTerm) || x.studentName?.toLowerCase().includes(trimmedTerm.toLowerCase()),
       ),
     )
   }
 
   const qs = new URLSearchParams()
-  qs.set('searchTerm', searchTerm)
+  qs.set('searchTerm', trimmedTerm)
   return apiGet<GraduateTranscriptCollectionRow[]>(`/api/v1/assessment/graduate-transcript/collection/search?${qs.toString()}`)
 }
 

@@ -51,9 +51,9 @@ export function resolveUePrintPermissions(
   }
 }
 
-export function useUePrintPermissions(pageKey: UePrintPageKey): UePrintPermissions {
-  const permissions = usePagePermissions(undefined, { fallbackToFullAccess: false })
-  const rawPermissions = useRawPagePermissions(undefined, { fallbackToFullAccess: false })
+export function useUePrintPermissions(pageKey: UePrintPageKey, overridePath?: string): UePrintPermissions {
+  const permissions = usePagePermissions(overridePath, { fallbackToFullAccess: false })
+  const rawPermissions = useRawPagePermissions(overridePath, { fallbackToFullAccess: false })
   return useMemo(
     () => resolveUePrintPermissions(permissions, rawPermissions, pageKey),
     [permissions, rawPermissions, pageKey],

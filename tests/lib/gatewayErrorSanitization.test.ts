@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiPostForm, apiPostFormWithMessage, apiPut, apiPutForm, AuthError } from '@/lib/api/client'
+import { apiDeleteWithMessage, apiPostForm, apiPostFormWithMessage, apiPostWithMessage, apiPut, apiPutForm, AuthError } from '@/lib/api/client'
 import { extractApiErrorMessage, sanitizeGatewayErrorText } from '@/lib/errorMessages'
 
 const CLOUDFRONT_403_HTML = `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
@@ -88,6 +88,53 @@ describe('client form/put HTML error handling', () => {
       code: 'unknown',
       status: 400,
       message: 'Invalid worksheet header format',
+    })
+  })
+
+  it('preserves status and normalizes 403 forbidden across apiDeleteWithMessage and apiPostWithMessage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({
+          success: false,
+          data: null,
+          message: null,
+          code: 'not_found',
+          errors: ['Could not delete....!'],
+        }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    )
+
+    await expect(apiDeleteWithMessage('/api/v1/assessment/ue-question-print/theory')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'not_found',
+      status: 404,
+      errors: ['Could not delete....!'],
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({
+          success: false,
+          data: null,
+          message: null,
+          code: null,
+          errors: ['Access denied.'],
+        }), {
+          status: 403,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    )
+
+    await expect(apiPostWithMessage('/api/v1/assessment/ue-booklet', {})).rejects.toMatchObject({
+      code: 'forbidden',
+      status: 403,
+      errors: ['Access denied.'],
     })
   })
 })

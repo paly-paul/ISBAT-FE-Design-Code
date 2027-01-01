@@ -3,6 +3,7 @@ import { getProgramDropdown } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getProgramCourseUnits } from '@/lib/api/academic/programCourseUnits'
 import {
+  getUeMaterialPrintScheduledUnits,
   getUeQuestionPrintCourseUnits,
   getUeBookletCourseUnits,
   printUeBooklet,
@@ -32,6 +33,15 @@ export function useUeMaterialPrintSemesters(programGuid: string | null) {
     queryKey: ['ue-material-print-semesters', programGuid],
     queryFn: () => getSemestersForProgram(programGuid!),
     enabled: !!programGuid,
+  })
+}
+
+export function useUeMaterialPrintScheduledUnits(intakeGuid: string, enabled = true) {
+  return useQuery({
+    queryKey: ['ue-material-print-scheduled-units', intakeGuid],
+    queryFn: () => getUeMaterialPrintScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    retry: false,
   })
 }
 

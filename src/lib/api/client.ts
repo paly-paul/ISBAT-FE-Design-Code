@@ -295,6 +295,19 @@ function extractErrorInfo(envelope: unknown): { code: string; message?: string }
   return { code: 'unknown', message: (joinedErrors || undefined) ?? (e.message?.trim() || undefined) ?? e.title ?? undefined }
 }
 
+function buildJsonEnvelopeError<T>(res: Response, envelope: ApiEnvelope<T> | null): AuthError {
+  if (res.status === 429 && !envelope?.code) {
+    return new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
+  }
+  const { code, message } = extractErrorInfo(envelope)
+  return new AuthError(
+    res.status === 403 && code === 'unknown' ? 'forbidden' : code,
+    message,
+    Array.isArray(envelope?.errors) ? envelope.errors : undefined,
+    res.status,
+  )
+}
+
 function throwHttpEnvelopeError<T>(res: Response, envelope: ApiEnvelope<T> | null, responseText: string): never {
   if (res.status === 429 && !envelope?.code) {
     throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
@@ -349,10 +362,7 @@ export async function apiPostWithMessage<T>(path: string, body: unknown, retried
     return { data: envelope.data as T, message: envelope.message }
   }
 
-  // The rate limiter can answer 429 with no JSON body.
-  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE)
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  throw buildJsonEnvelopeError(res, envelope)
 }
 
 // multipart/form-data variant of apiPost — for endpoints that accept a file
@@ -533,9 +543,7 @@ export async function apiPatch<T>(path: string, body: unknown, retried = false):
     return envelope.data as T
   }
 
-  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message, undefined, res.status)
+  throw buildJsonEnvelopeError(res, envelope)
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
@@ -569,8 +577,7 @@ export async function apiDeleteWithMessage<T>(path: string, retried = false): Pr
     return { data: envelope.data as T, message: envelope.message }
   }
 
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(code, message, Array.isArray(envelope?.errors) ? envelope.errors : undefined)
+  throw buildJsonEnvelopeError(res, envelope)
 }
 
 // Raw file download — no JSON envelope on success (confirmed via
@@ -670,12 +677,15 @@ export async function apiGet<T>(path: string, retried = false): Promise<T> {
   if (res.ok) {
     if (!envelope) return null as T
     if (!envelope.success) {
-      throw new AuthError(envelope.code ?? 'unknown', envelope.errors?.[0] ?? envelope.message ?? undefined)
+      throw new AuthError(
+        envelope.code ?? 'unknown',
+        envelope.errors?.[0] ?? envelope.message ?? undefined,
+        Array.isArray(envelope.errors) ? envelope.errors : undefined,
+        res.status,
+      )
     }
     return envelope.data as T
   }
 
-  if (res.status === 429 && !envelope?.code) throw new AuthError(RATE_LIMIT_CODE, RATE_LIMIT_MESSAGE, undefined, res.status)
-  const { code, message } = extractErrorInfo(envelope)
-  throw new AuthError(res.status === 403 && code === 'unknown' ? 'forbidden' : code, message, undefined, res.status)
+  throw buildJsonEnvelopeError(res, envelope)
 }

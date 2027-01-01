@@ -23,12 +23,11 @@
       "description": "Creates the certificates for the selected students in one action.",
       "steps": [
         "Tick one or more students, or select all.",
-        "Enter the exam month and year for this sitting.",
         "Click Generate.",
         "Read the summary of how many were requested, created and refreshed."
       ],
       "validations": [
-        "The exam month must be between 1 and 12, and the exam year is required.",
+        "The exam month and year are taken automatically from the chosen academic intake.",
         "At least one student must be selected. A student selected twice counts once.",
         "Selecting a student who already has a certificate does no harm. The certificate is refreshed, with its dates updated, and not duplicated.",
         "The result is shown as a summary, not per student.",
@@ -45,7 +44,7 @@
       ],
       "validations": [
         "You do not need to search to see the list.",
-        "The list is in alphabetical order of student name, so a certificate you have just generated appears in its alphabetical place, not at the top.",
+        "Older certificates with no saved details are listed first, so search by student number to find a newly generated certificate quickly.",
         "The list covers every generated certificate, including those made from the HEC Graduate Transcript page."
       ]
     },

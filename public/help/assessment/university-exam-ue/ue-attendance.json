@@ -7,18 +7,18 @@
   "features": [
     {
       "title": "Choose the exam",
-      "description": "Pick the programme, intake, semester, course unit and exam type. The exam date and time are then shown.",
+      "description": "Pick the intake (Current or Previous), then choose the programme, semester and course unit from the exams scheduled in that intake.",
       "steps": [
-        "Choose the Programme and the Intake.",
-        "Choose the Semester. It lists the semesters of the programme offered under the intake.",
+        "Confirm the Intake. Current is selected by default, and Previous is available if needed.",
+        "Choose the Programme and the Semester.",
         "Choose the Course Unit.",
-        "Choose Theory or Practical. This choice is offered for a Combined unit.",
+        "Choose Theory or Practical if the unit has both parts scheduled, and pick a Stream if offered in multiple streams.",
         "Check the exam date, start time and end time shown."
       ],
       "validations": [
-        "The intake must be the one the assessment structure was created for. An intake that does not match shows that no exam was found.",
-        "If no exam has been set up for the programme, semester, course unit, intake and type, the page shows that it was not found.",
-        "Combination units are expanded to their real course units."
+        "Only course units with a scheduled University Exam in the chosen intake are listed.",
+        "If no exams are scheduled in the chosen intake, the dropdowns show \"No scheduled exams\".",
+        "Attendance can be marked and saved only after the exam has started."
       ]
     },
     {
@@ -46,13 +46,13 @@
         "The term is required and must be Term 1 or Term 2.",
         "A student can be marked present only if their hall ticket for that term has been issued in the intake. If any present student has none, nothing is saved and the page says how many students are affected.",
         "The list of students cannot be empty.",
-        "Saving replaces the whole attendance list for the exam. The full list must be saved every time, because any student left out of the list is dropped.",
+        "Saving updates only the students you submit, keeping the saved attendance of other students.",
         "The save needs the permission to save attendance, which is separate from the permission to view it."
       ]
     }
   ],
   "constraints": [
-    "The attendance for an exam is saved as one complete list, not row by row.",
+    "Attendance can be saved in one action or per student without clearing unrelated rows.",
     "Present can only be recorded after the hall ticket for the chosen term has been issued.",
     "Viewing and saving have separate permissions.",
     "Unlike the UE Exam Attendance report, this page changes attendance. The report only displays it."
