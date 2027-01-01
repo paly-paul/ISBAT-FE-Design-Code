@@ -243,7 +243,10 @@ export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }
         ) : (
           <>
             <div className="rpt-results-hdr">
-              <div />
+              <div className="rpt-count">
+                <strong>{fmtReportCount(totalCount)}</strong> payments
+                {cancelledRows && cancelledRows.totalCount > 0 && <> · {fmtReportCount(cancelledRows.totalCount)} cancelled</>}
+              </div>
               <ReportExportControls
                 resetKey={runId}
                 mockFileName={cfg.fileName}

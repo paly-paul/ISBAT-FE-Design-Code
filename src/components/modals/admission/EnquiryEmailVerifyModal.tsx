@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import OtpInput from '@/components/OtpInput'
 import { useRequestEnquiryEmailOtp, useVerifyEnquiryEmailOtp } from '@/hooks/admission/useEnquiries'
 import { AuthError } from '@/lib/api/client'
@@ -117,7 +118,10 @@ export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, o
 
   const sending = requestOtp.isPending
 
-  return (
+  // Rendered on <body>: the email field sits inside a card that lifts on hover
+  // (.pmt-card), and a transformed parent would trap this fixed overlay and
+  // make it flicker between the card and the full screen.
+  return createPortal(
     <div className="modal-overlay open">
       <div className="modal" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
@@ -159,6 +163,7 @@ export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, o
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

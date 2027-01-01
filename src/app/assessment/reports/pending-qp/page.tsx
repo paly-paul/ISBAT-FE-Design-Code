@@ -130,15 +130,6 @@ export default function PendingQpReportPage() {
       >
         <div className="rpt-filter-grid" id="rpt-filters">
           <div className="fg m-0">
-            <label className="lbl">Category <span className="req">*</span></label>
-            <SearchSelect
-              placeholder="Select Category"
-              options={CATEGORY_OPTIONS}
-              value={category}
-              onChange={setCategory}
-            />
-          </div>
-          <div className="fg m-0">
             <label className="lbl">Campus</label>
             <SearchSelect
               placeholder="All campuses"
@@ -146,6 +137,15 @@ export default function PendingQpReportPage() {
               value={campusGuid}
               onChange={setCampusGuid}
               isLoading={campusesQuery.isLoading}
+            />
+          </div>
+          <div className="fg m-0">
+            <label className="lbl">Category <span className="req">*</span></label>
+            <SearchSelect
+              placeholder="Select Category"
+              options={CATEGORY_OPTIONS}
+              value={category}
+              onChange={setCategory}
             />
           </div>
           <div className="fg m-0">
