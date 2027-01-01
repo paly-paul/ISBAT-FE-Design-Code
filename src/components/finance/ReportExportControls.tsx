@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AuthError } from '@/lib/api/client'
-import { simulateReportStatus } from '@/lib/notificationsHub'
+import { reviveNotificationsHub, simulateReportStatus } from '@/lib/notificationsHub'
 import { downloadReportJob, trackInline, upsertReportJob, useReportJobsQuery } from '@/lib/reportDownloads'
 import { REPORT_STATUS, type ReportJob } from '@/lib/api/finance/discountReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
@@ -93,6 +93,8 @@ export function ReportExportControls({ startExport, resetKey, mockFileName, hide
       const { job: started } = await startExport()
       upsertReportJob(queryClient, started)   // same guid on a duplicate export → updated, not added twice
       setJobGuid(started.reportJobGuid)
+      // After the job is listed, so the reload on connect includes it.
+      reviveNotificationsHub()
       if (MOCK_AUTH) {
         const base = { reportJobGuid: started.reportJobGuid, reportName: started.reportName, fileName: null, downloadUrl: null, downloadUrlExpiresAtUtc: null, errorMessage: null }
         setTimeout(() => simulateReportStatus({ ...base, status: 2, statusName: 'Processing', occurredAtUtc: new Date().toISOString() }), 1200)

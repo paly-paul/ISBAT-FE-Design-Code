@@ -11,6 +11,7 @@ import { ImportCrmModal } from '@/components/modals/admission/ImportCrmModal'
 import { ImportOdelModal } from '@/components/modals/admission/ImportOdelModal'
 import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
+import { EMAIL_MAX, EnquiryEmailField, VerifiedEmail, isValidEnquiryEmail, isVerifiedFor } from '@/components/EnquiryEmailField'
 import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useCountriesForPicker } from '@/hooks/config/useCountries'
@@ -233,7 +234,14 @@ function PaymentPageContent() {
   // this value, so it doesn't count as the user's change.
   const [payDateDefault, setPayDateDefault] = useState(getTodayYmd)
   const [form, setForm]         = useState<FormData>(() => ({ ...initialForm, paymentDate: payDateDefault }))
+  // Walk-in applicants (no enquiry linked) must have their email verified by
+  // OTP before the payment is saved; a linked enquiry's email already was.
+  const [verifiedEmail, setVerifiedEmail] = useState<VerifiedEmail | null>(null)
+  const isWalkIn = !form.enquiryGuid
+  const emailVerified = isVerifiedFor(verifiedEmail, form.email)
+  const needsEmailVerify = isWalkIn && !!form.email.trim() && !emailVerified
   function resetForm(extra: Partial<FormData> = {}) {
+    setVerifiedEmail(null)
     const today = getTodayYmd()
     setPayDateDefault(today)
     // Country goes back to its default here, even if it was cleared with its
@@ -726,7 +734,7 @@ function PaymentPageContent() {
   // shared source) so a display-only change here can never alter what's
   // actually enforced on submit.
   const requiredFieldsFilled = [
-    !!form.firstName, !!form.lastName, !!form.phone,
+    !!form.firstName, !!form.lastName, !!form.phone, isWalkIn ? emailVerified : !!form.email.trim(),
     !!form.intakeGuid, !!form.countryGuid, !!form.campusGuid, !!form.programGuid,
     !!form.semesterGuid, !!form.batchTimeGuid, !!form.batchGuid, !!form.feeHdGuid,
     !!form.paymentDate,
@@ -820,6 +828,7 @@ function PaymentPageContent() {
     req('firstName', 'First Name')
     req('lastName', 'Last Name')
     req('phone', 'Phone')
+    if (!form.email.trim()) e.email = 'Email is required'
     req('countryGuid', 'Country')
     req('campusGuid', 'Campus')
     req('programGuid', 'Programme')
@@ -841,7 +850,9 @@ function PaymentPageContent() {
     // dial code is picked separately).
     if (!e.phone && !/^\d+$/.test(mobileDigits)) e.phone = 'Phone must contain digits only'
     else if (!e.phone && mobileDigits.startsWith('0')) e.phone = 'Phone must not start with 0. Drop the leading 0; the country code is picked separately'
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email'
+    if (!e.email && form.email.trim().length > EMAIL_MAX) e.email = `Email must be ${EMAIL_MAX} characters or fewer`
+    else if (!e.email && !isValidEnquiryEmail(form.email)) e.email = 'Enter a valid email'
+    else if (!e.email && needsEmailVerify) e.email = 'Verify the email before saving'
     if (!isWaived && !e.feeAmount && !(Number(form.feeAmount) > 0)) e.feeAmount = 'Application Fee Amount must be greater than 0'
     // The picker already blocks out-of-range dates, but a form left open past
     // midnight (or a restored draft) can still hold one.
@@ -871,6 +882,7 @@ function PaymentPageContent() {
       countryGuid: form.countryGuid,
       mobile: mobileDigits,
       email: form.email.trim() || null,
+      emailVerificationToken: isWalkIn ? verifiedEmail?.token ?? null : null,
       exemptionTypeGuid: form.exemptionTypeGuid || null,
       payDate: formatPaymentDate(form.paymentDate),
       payType: form.exemptionTypeGuid ? null : Number(form.payType || 1),
@@ -941,15 +953,20 @@ function PaymentPageContent() {
           // stays in the failure popup. None of these are worth retrying.
           const field: keyof FormData | null =
             /current intake only|no active admission intake/i.test(msg) ? 'intakeGuid'
-            : /previous intake|already been converted/i.test(msg) ? 'enquiryGuid'
+            : /previous intake|already been converted|enquiry email has not been verified/i.test(msg) ? 'enquiryGuid'
+            : /^email is not verified/i.test(msg) ? 'email'
             : /^currency not found/i.test(msg) ? 'currencyGuid'
             : null
           if (!field) { setFailure(msg || 'Failed to save payment. Please try again.'); return }
+          // The token was refused, so it has to be verified again.
+          if (field === 'email') setVerifiedEmail(null)
           const text =
             /previous intake/i.test(msg)
               ? `${msg} Clear the enquiry and enter the payment manually, or create a new enquiry in the current intake.`
             : /already been converted/i.test(msg)
               ? `${msg} Pick another enquiry, or clear it and enter the payment manually.`
+            : /enquiry email has not been verified/i.test(msg)
+              ? 'This enquiry’s email was never verified. Create the enquiry again from the enquiry form, then take the payment.'
             : msg
           const e: FieldErrors = { [field]: text }
           setFieldErrors(e)
@@ -1116,11 +1133,27 @@ function PaymentPageContent() {
                   <input className="ctrl flex-1" type="tel" inputMode="numeric" placeholder="700 000 000" value={form.phone} onChange={e => set('phone', sanitizePhoneInput(e.target.value, false))} />
                 </div>
               </Field>
-              <Field label="Email" error={errorFor('email')}>
-                <div className="inp-wrap">
-                  <i className="inp-icon lni lni-envelope" />
-                  <input className="ctrl" type="email" placeholder="applicant@email.com" value={form.email} onChange={e => set('email', e.target.value)} />
-                </div>
+              {/* The walk-in field shows its own error, next to its OTP messages. */}
+              <Field label="Email" req error={isWalkIn ? undefined : errorFor('email')}>
+                {isWalkIn ? (
+                  <EnquiryEmailField
+                    scope="application-payments"
+                    placeholder="applicant@email.com"
+                    editableWhenVerified
+                    email={form.email}
+                    onEmailChange={v => set('email', v)}
+                    verified={verifiedEmail}
+                    onVerifiedChange={setVerifiedEmail}
+                    error={errorFor('email')}
+                    onClearError={() => setFieldErrors(prev => ({ ...prev, email: undefined }))}
+                    studentName={`${form.firstName} ${form.lastName}`.trim() || 'the applicant'}
+                  />
+                ) : (
+                  <div className="inp-wrap">
+                    <i className="inp-icon lni lni-envelope" />
+                    <input className="ctrl" type="email" placeholder="applicant@email.com" value={form.email} onChange={e => set('email', e.target.value)} />
+                  </div>
+                )}
               </Field>
               <Field label="Country" req error={errorFor('countryGuid')}>
                 <SearchSelect
@@ -1311,10 +1344,13 @@ function PaymentPageContent() {
                 <i className="lni lni-reload" /> Clear
               </button>
               {permissions.add && (
-                <button className={`btn btn-primary ml-auto${formReady ? ' btn-submit-ready' : ''}`} disabled={createPayment.isPending || payDateRateMissing} onClick={handleSubmit}
-                  title={payDateRateMissing ? 'No exchange rate for this currency on this date' : undefined}>
+                <button className={`btn btn-primary ml-auto${formReady ? ' btn-submit-ready' : ''}`} disabled={createPayment.isPending || payDateRateMissing || needsEmailVerify} onClick={handleSubmit}
+                  title={payDateRateMissing ? 'No exchange rate for this currency on this date' : needsEmailVerify ? 'Verify the applicant’s email first' : undefined}>
                   <i className="lni lni-credit-cards" /> {createPayment.isPending ? 'Saving…' : 'Save Payment & Generate Receipt →'}
                 </button>
+              )}
+              {permissions.add && needsEmailVerify && (
+                <p className="text-g500 text-right" style={{ flexBasis: '100%', fontSize: 12 }} role="status">Verify the applicant’s email to enable saving.</p>
               )}
             </div>
           </div>

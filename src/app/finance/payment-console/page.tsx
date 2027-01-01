@@ -12,6 +12,7 @@ import { PaymentSuccessModal } from '@/components/modals/finance/PaymentSuccessM
 import { FailurePopup } from '@/components/modals/shared/FailurePopup'
 import { FieldError } from '@/components/FieldError'
 import { UpcomingSemestersModal } from '@/components/modals/finance/UpcomingSemestersModal'
+import { SemesterPaymentsModal } from '@/components/modals/finance/SemesterPaymentsModal'
 import { ViewPaymentModal } from '@/components/modals/finance/ViewPaymentModal'
 import { ViewOtherPaymentReceiptModal } from '@/components/modals/finance/ViewOtherPaymentReceiptModal'
 import { getPaymentOtherReceiptPdf, OVERDUE_ITEMS_UNAVAILABLE, type OtherReceiptRef, type PaymentOtherDto } from '@/lib/api/finance/paymentOthers'
@@ -968,15 +969,16 @@ export default function PaymentConsolePage() {
     ? (convertedLedgers.every(l => l.convOutstanding != null) ? convertedTotalOutstanding : null)
     : currentSemesterPayable?.currentSemesterOutstandingInSelectedCurrency ?? null
   const hasUnconvertibleLedger = convertedLedgers.some(l => l.convOutstanding === null)
-  // The header's semester tile follows the semester being paid. The API only
-  // sends these figures for the current semester, and an upcoming semester's
-  // ledgers can mix currencies, so they're summed from the rows in the
-  // currency received — and not shown at all if any row has no amount.
-  const tileAmount = payingNextSemester ? convertedLedgers.reduce((sum, l) => sum + (l.convScheduled ?? 0), 0) : semesterAmount
-  const tileOutstanding = payingNextSemester ? convertedLedgers.reduce((sum, l) => sum + (l.convOutstanding ?? 0), 0) : semesterOutstanding
-  const tileRateMissing = payingNextSemester && (hasUnconvertibleLedger || convertedLedgers.some(l => l.convScheduled === null))
-  const tilePaidPct = !payingNextSemester ? semesterPaidPercentage : tileAmount > 0 ? ((tileAmount - tileOutstanding) / tileAmount) * 100 : 0
-  const tileRemainingPct = payingNextSemester ? 100 - tilePaidPct : semesterRemainingPercentage
+  // The header's semester tile follows the semester being paid. A selected
+  // later semester's figures come from semesterPayments as returned
+  // (upcomingSemesters leaves out paid ledgers); a null total shows no amount.
+  const semesterPayments = currentSemesterPayable?.semesterPayments ?? null
+  const semesterPaymentsCurrencyCode = currentSemesterPayable?.semesterPaymentsCurrencyCode ?? null
+  const laterSemestersPaidAmount = currentSemesterPayable?.laterSemestersPaidAmount ?? 0
+  const selectedSemesterPayment = payingNextSemester ? semesterPayments?.find(s => s.semesterGuid === nextSemester.semesterGuid) ?? null : null
+  const tileAmount = payingNextSemester ? selectedSemesterPayment?.scheduledAmount ?? null : semesterAmount
+  const tileOutstanding = payingNextSemester ? selectedSemesterPayment?.outstanding ?? null : semesterOutstanding
+  const tilePaidPct = payingNextSemester ? selectedSemesterPayment?.paidPercentage ?? 0 : semesterPaidPercentage
   const tileComplete = !payingNextSemester && semesterComplete
   // All four categories in one call (get-all-outstanding-ledgers.md) — used
   // to show a real outstanding figure on the Other Payment tab, whose own
@@ -1058,6 +1060,7 @@ export default function PaymentConsolePage() {
   const [viewEntry, setViewEntry] = useState<PaymentHistoryEntry | null>(null)
   const [editTarget, setEditTarget] = useState<EditablePaymentTarget | null>(null)
   const [showUpcomingSemesters, setShowUpcomingSemesters] = useState(false)
+  const [showSemesterPayments, setShowSemesterPayments] = useState(false)
   // Other Payment tab's own Edit target (put-payment-other.md) — a
   // genuinely different shape/endpoint from Tuition's editTarget above, so
   // kept as its own state rather than reused.
@@ -2159,31 +2162,44 @@ export default function PaymentConsolePage() {
                   <div className="pcx-figures">
                     <button type="button" className="pcx-figure pcx-figure-btn pcx-figure-due" onClick={() => setShowUpcomingSemesters(true)} title="See every semester's ledgers">
                       <span className="pcx-figure-lbl">Total outstanding <i className="lni lni-chevron-right" aria-hidden="true"></i></span>
-                      <span className="pcx-figure-val text-amber">{fmtAmt(totalProgramOutstanding)}</span>
+                      {/* Always in the default currency, whatever the fee structure's is. */}
+                      <span className="pcx-figure-val text-amber">{baseCurrency ? `${baseCurrency.currencyCode} ` : ''}{fmtAmt(totalProgramOutstanding)}</span>
                     </button>
-                    {(payingNextSemester || semesterAmount > 0) && (
-                      <div className="pcx-figure" title={payingNextSemester ? nextSemester.semesterName : billedLabel ? 'Every semester billed so far, earlier arrears and paid lines included' : undefined}>
-                        <span className="pcx-figure-lbl">{payingNextSemester ? 'Selected semester paid' : billedLabel ? 'Billed to date paid' : 'Semester paid'}</span>
-                        {tileRateMissing ? (
+                    {(payingNextSemester || semesterAmount > 0) && (() => {
+                      const title = payingNextSemester ? nextSemester.semesterName : billedLabel ? 'Every semester billed so far, earlier arrears and paid lines included' : undefined
+                      const body = <>
+                        <span className="pcx-figure-lbl">
+                          {payingNextSemester ? 'Selected semester paid' : billedLabel ? 'Billed to date paid' : 'Semester paid'}
+                          {semesterPayments && <> <i className="lni lni-chevron-right" aria-hidden="true"></i></>}
+                        </span>
+                        {payingNextSemester && !selectedSemesterPayment ? (
+                          <span className="pcx-figure-val">—</span>
+                        ) : tileAmount == null || tileOutstanding == null ? (
                           <>
                             <span className="pcx-figure-val">—</span>
                             <span className="pcx-figure-note">No exchange rate for the payment date</span>
                           </>
                         ) : (
                           <>
-                            <span className="pcx-figure-val">{tilePaidPct.toFixed(1).replace(/\.0$/, '')}%</span>
-                            <span className="pcx-mini-bar" role="img" aria-label={`${tilePaidPct.toFixed(1)} percent of ${payingNextSemester ? nextSemester.semesterName : billedLabel ? 'the fees billed so far' : 'the current semester'} paid, ${tileRemainingPct.toFixed(1)} percent remaining`}>
+                            <span className="pcx-figure-val">{tilePaidPct}%</span>
+                            <span className="pcx-mini-bar" role="img" aria-label={`${tilePaidPct} percent of ${payingNextSemester ? nextSemester.semesterName : billedLabel ? 'the fees billed so far' : 'the current semester'} paid${payingNextSemester ? '' : `, ${semesterRemainingPercentage} percent remaining`}`}>
                               <span style={{ width: `${Math.min(100, Math.max(0, tilePaidPct))}%` }}></span>
                             </span>
                             <span className={`pcx-figure-note${tileComplete ? ' is-done' : ''}`}>
                               {tileComplete
                                 ? <><i className="lni lni-checkmark-circle" aria-hidden="true"></i> {billedLabel ? 'All billed fees paid' : 'Semester complete'}</>
-                                : <>{fmtAmt(tileOutstanding)} left of {fmtAmt(tileAmount)}{billedLabel && ' billed'}</>}
+                                : <>{payingNextSemester && semesterPaymentsCurrencyCode ? `${semesterPaymentsCurrencyCode} ` : ''}{fmtAmt(tileOutstanding)} left of {fmtAmt(tileAmount)}{billedLabel && ' billed'}</>}
                             </span>
                           </>
                         )}
-                      </div>
-                    )}
+                        {laterSemestersPaidAmount > 0 && (
+                          <span className="pcx-figure-note">Paid on later semesters: {semesterPaymentsCurrencyCode} {fmtAmt(laterSemestersPaidAmount)}</span>
+                        )}
+                      </>
+                      return semesterPayments
+                        ? <button type="button" className="pcx-figure pcx-figure-btn" onClick={() => setShowSemesterPayments(true)} title={title}>{body}</button>
+                        : <div className="pcx-figure" title={title}>{body}</div>
+                    })()}
                     <div className="pcx-figure">
                       <span className="pcx-figure-lbl">Programme paid</span>
                       <span className="pcx-figure-val">{paidPercentage.toFixed(1).replace(/\.0$/, '')}%</span>
@@ -2916,13 +2932,13 @@ export default function PaymentConsolePage() {
                 {!receipt && isLedgersLoading && (
                   <div className="card text-g400 text-center" style={{ padding: 16, fontSize: 12.5 }}>Checking outstanding balance…</div>
                 )}
-                {/* Empty ledgers is either fully settled (the 404, nothing owing
-                    anywhere) or just this semester paid up while later
-                    semesters still owe — the endpoint returns 200 for that. */}
+                {/* Empty ledgers, all returned as a 200: this semester is paid
+                    up while later ones still owe, or (upcomingSemesters empty
+                    too) fully paid / nothing to bill. */}
                 {!receipt && !isLedgersLoading && ledgers.length === 0 && (
                   <div className="card text-center" style={{ padding: 24 }}>
                     <div className="pc-receipt-check" style={{ fontSize: 22 }}><i className="lni lni-checkmark-circle"></i></div>
-                    {totalProgramOutstanding > 0 ? (
+                    {totalProgramOutstanding > 0 && (currentSemesterPayable?.upcomingSemesters ?? []).length > 0 ? (
                       <>
                         <div className="font-bold text-g700" style={{ fontSize: 13.5 }}>Current semester fully paid</div>
                         <div className="text-g400 mt-1" style={{ fontSize: 12.5 }}>
@@ -2935,10 +2951,9 @@ export default function PaymentConsolePage() {
                         )}
                       </>
                     ) : (
-                      <>
-                        <div className="font-bold text-g700" style={{ fontSize: 13.5 }}>Fully settled</div>
-                        <div className="text-g400 mt-1" style={{ fontSize: 12.5 }}>This application has no outstanding tuition ledgers — there is nothing to bill right now.</div>
-                      </>
+                      <div className="font-bold text-g700" style={{ fontSize: 13.5 }}>
+                        {totalProgramOutstanding > 0 ? 'Nothing to bill for the current or later semesters' : 'Fully paid'}
+                      </div>
                     )}
                   </div>
                 )}
@@ -3945,6 +3960,13 @@ export default function PaymentConsolePage() {
         totalProgramOutstanding={totalProgramOutstanding}
         selectedCurrencyCode={currentSemesterPayable?.selectedCurrencyCode ?? null}
         rateMessage={rateMissing ? rateCheck.data?.message ?? null : null}
+      />
+      <SemesterPaymentsModal
+        isOpen={showSemesterPayments}
+        onClose={() => setShowSemesterPayments(false)}
+        showToast={showToast}
+        semesterPayments={semesterPayments ?? []}
+        currencyCode={semesterPaymentsCurrencyCode}
       />
 
       {/* Ledger breakdown for one Payment Adjustment History row

@@ -35,7 +35,11 @@ export interface ApplicationPaymentInput {
   feeHdGuid: string
   countryGuid: string
   mobile: string
+  // Required by the server since 2026-12-31 (valid address, max 50 chars).
   email: string | null
+  // Walk-in payments only (no enquiryGuid): proof that `email` was verified by
+  // OTP. A linked enquiry's email was verified when the enquiry was created.
+  emailVerificationToken: string | null
   // Per Create.bru docs: when this is set, amount/currencyGuid/payType/
   // receiptBookGuid are not required server-side — all four are nullable here
   // and omitted from the multipart body entirely when null, rather than sent
@@ -327,6 +331,7 @@ export function createApplicationPayment(input: ApplicationPaymentInput): Promis
   formData.append('countryGuid', input.countryGuid)
   formData.append('mobile', input.mobile)
   if (input.email) formData.append('email', input.email)
+  if (input.emailVerificationToken) formData.append('emailVerificationToken', input.emailVerificationToken)
   // currencyGuid/bankGuid/receiptBookGuid/exemptionTypeGuid are all
   // nullable Guid?-typed fields on the backend. CONFIRMED via a real 400
   // with a completely empty response body (no JSON at all — not even the

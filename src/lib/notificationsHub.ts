@@ -86,35 +86,53 @@ export function onHubReconnected(handler: ReconnectHandler): () => void {
 // second call is a no-op while a connection/timer is already active.
 export function connectNotificationsHub(): void {
   if (typeof window === 'undefined') return
-  if (connection || mockTimer) return
+  if (mockTimer) return
+  // Already have one: only start it again if it is fully down.
+  if (connection) { reviveNotificationsHub(); return }
 
   if (MOCK_AUTH) {
     mockTimer = setInterval(() => emitNotification(pushSimulatedNotification()), MOCK_PUSH_INTERVAL_MS)
     return
   }
 
-  const hub = new signalR.HubConnectionBuilder()
+  connection = new signalR.HubConnectionBuilder()
     // Same-origin via the /hubs/* rewrite in next.config.mjs — withCredentials
     // so the browser's httpOnly session cookie rides along, same reasoning
     // as client.ts's credentials:'include' on every REST call.
     .withUrl('/hubs/notifications', { withCredentials: true })
     .withAutomaticReconnect()
     .build()
-  connection = hub
 
-  hub.on('notification', (n: NotificationItem) => emitNotification(n))
-  hub.on('reportStatus', (s: ReportStatusEvent) => reportStatusHandlers.forEach(h => h(s)))
-  hub.onreconnected(() => reconnectHandlers.forEach(h => h()))
-  if (typeof hub.onclose === 'function') {
-    hub.onclose(() => {
-      if (connection === hub) connection = null
-    })
-  }
+  connection.on('notification', (n: NotificationItem) => emitNotification(n))
+  connection.on('reportStatus', (s: ReportStatusEvent) => reportStatusHandlers.forEach(h => h(s)))
+  connection.onreconnected(() => reconnectHandlers.forEach(h => h()))
 
-  hub.start().catch(err => {
+  connection.start().catch(err => {
     console.warn('[notifications] hub failed to connect', err)
-    if (connection === hub) connection = null
   })
+  window.addEventListener('online', reviveNotificationsHub)
+  document.addEventListener('visibilitychange', reviveOnVisible)
+}
+
+// withAutomaticReconnect() never retries a failed first connect, and gives up
+// about 40 seconds into an outage. After either, nothing is pushed any more,
+// so a finished export stays on "Processing…" until a page reload. This makes
+// ONE new attempt, and only when something prompts it: the network or the tab
+// coming back, an export starting, or Downloads being opened. No timer, no
+// retry loop. Does nothing unless the connection is fully down.
+export function reviveNotificationsHub(): void {
+  const hub = connection
+  if (!hub || hub.state !== signalR.HubConnectionState.Disconnected) return
+  hub.start()
+    // Same healing as an automatic reconnect: reload what was missed.
+    .then(() => { if (connection === hub) reconnectHandlers.forEach(h => h()) })
+    .catch(err => {
+      console.warn('[notifications] hub failed to connect', err)
+    })
+}
+
+function reviveOnVisible() {
+  if (document.visibilityState === 'visible') reviveNotificationsHub()
 }
 
 // Per the doc: a stale connection keeps receiving pushes for the previous
@@ -126,6 +144,8 @@ export function disconnectNotificationsHub(): void {
     mockTimer = null
   }
   if (connection) {
+    window.removeEventListener('online', reviveNotificationsHub)
+    document.removeEventListener('visibilitychange', reviveOnVisible)
     connection.stop().catch(() => {})
     connection = null
   }

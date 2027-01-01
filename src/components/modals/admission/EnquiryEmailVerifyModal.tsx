@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import OtpInput from '@/components/OtpInput'
 import { useRequestEnquiryEmailOtp, useVerifyEnquiryEmailOtp } from '@/hooks/admission/useEnquiries'
 import { AuthError } from '@/lib/api/client'
+import type { EmailOtpScope } from '@/lib/api/admission/enquiry'
 
 // Verifies a candidate's email with a 6-digit OTP BEFORE the enquiry is
 // created (post-enquiry-email-otp-request.md / -verify.md). Sends the code as
@@ -35,15 +37,17 @@ interface Props {
   onVerified: (verified: VerifiedEmail) => void
   // The email has used its daily sends — the form disables Verify for it.
   onLimitReached: (email: string) => void
+  // Which form's OTP endpoints to call; the enquiry ones by default.
+  scope?: EmailOtpScope
 }
 
 function errorCode(e: Error) {
   return e instanceof AuthError ? e.code : undefined
 }
 
-export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, onVerified, onLimitReached }: Props) {
-  const requestOtp = useRequestEnquiryEmailOtp()
-  const verifyOtp = useVerifyEnquiryEmailOtp()
+export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, onVerified, onLimitReached, scope }: Props) {
+  const requestOtp = useRequestEnquiryEmailOtp(scope)
+  const verifyOtp = useVerifyEnquiryEmailOtp(scope)
   // Only ever held in memory; each (re)send replaces it.
   const [challenge, setChallenge] = useState<{ token: string; masked: string; expiryMinutes: number } | null>(null)
   const [digits, setDigits] = useState<string[]>(EMPTY)
@@ -114,7 +118,10 @@ export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, o
 
   const sending = requestOtp.isPending
 
-  return (
+  // Rendered on <body>: the email field sits inside a card that lifts on hover
+  // (.pmt-card), and a transformed parent would trap this fixed overlay and
+  // make it flicker between the card and the full screen.
+  return createPortal(
     <div className="modal-overlay open">
       <div className="modal" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
         <div className="modal-hdr modal-hdr-blue">
@@ -156,6 +163,7 @@ export function EnquiryEmailVerifyModal({ isOpen, email, studentName, onClose, o
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -10,11 +10,13 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@microsoft/signalr', () => ({
+  HubConnectionState: { Disconnected: 'Disconnected' },
   HubConnectionBuilder: class {
     withUrl() { return this }
     withAutomaticReconnect() { return this }
     build() {
       return {
+        state: 'Disconnected',
         on: vi.fn(),
         onreconnected: vi.fn(),
         onclose: vi.fn(),
@@ -151,6 +153,17 @@ describe('Excel export fallback polling, Downloads tray, and hub recovery', () =
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ACTIVE_REPORT_POLL_MS * 3)
     })
+    expect(state.getReportJobs).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops polling after a failed request', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    state.getReportJobs
+      .mockResolvedValueOnce({ items: [makeJob()], totalCount: 1 })
+      .mockRejectedValue(new Error('down'))
+    renderUi(<HeaderDownloads />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(ACTIVE_REPORT_POLL_MS * 5) })
     expect(state.getReportJobs).toHaveBeenCalledTimes(2)
   })
 

@@ -9,7 +9,7 @@ import { FilterPanel } from '@/components/FilterPanel'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { getCampusDropdown } from '@/lib/api/academic/campus'
 import { NOT_CLEARED_OPTIONS, PAYMENT_PERCENTAGE_STATUS_OPTIONS } from '@/lib/api/finance/paymentPercentageReport'
-import { OutstandingSummaryFilters, exportOutstandingSummary, getOutstandingSummaryPreview } from '@/lib/api/finance/outstandingSummaryReport'
+import { OutstandingSummaryFilters, OutstandingSummaryTotals, exportOutstandingSummary, getOutstandingSummaryPreview } from '@/lib/api/finance/outstandingSummaryReport'
 import { fmtReportCount, reportErrorMessage } from '@/lib/reportFormat'
 
 // Outstanding Fee Summary (RPT-053) — erp-docs/pages/finance/
@@ -20,14 +20,16 @@ interface FormState {
   intakeGuid: string
   campusGuid: string
   regStatuses: string[]    // MultiSelect values; sent as numbers
-  clearedPercent: string   // required
+  clearedPercent: string   // '' = all levels
 }
 function emptyForm(currentIntakeGuid: string): FormState {
   return { intakeGuid: currentIntakeGuid, campusGuid: '', regStatuses: ['1'], clearedPercent: '' }
 }
 
 const STATUS_OPTIONS = PAYMENT_PERCENTAGE_STATUS_OPTIONS.map(s => ({ value: String(s.value), label: s.label }))
-const CLEARED_OPTIONS = NOT_CLEARED_OPTIONS.map(n => ({ value: String(n), label: `${n}%` }))
+const CLEARED_OPTIONS = [{ value: '', label: 'All levels' }, ...NOT_CLEARED_OPTIONS.map(n => ({ value: String(n), label: `${n}%` }))]
+// The columns shown when Cleared is empty, matched to clearedLevels[].level.
+const LEVEL_COLUMNS = [{ level: 50, label: '50%+' }, { level: 75, label: '75%+' }, { level: 80, label: '80%+' }, { level: 100, label: '100%' }]
 
 export default function OutstandingSummaryReportPage() {
   const intakesQuery = useIntakesDropdown()
@@ -52,9 +54,8 @@ export default function OutstandingSummaryReportPage() {
   const [runId, setRunId] = useState(0)
 
   function handleProcess() {
-    if (!form.clearedPercent) return
     setSaved({
-      clearedPercent: Number(form.clearedPercent),
+      clearedPercent: form.clearedPercent ? Number(form.clearedPercent) : undefined,
       intakeGuid: form.intakeGuid || undefined,
       campusGuid: form.campusGuid || undefined,
       regStatuses: form.regStatuses.map(Number).sort(),
@@ -89,10 +90,14 @@ export default function OutstandingSummaryReportPage() {
       { label: 'Intake', value: f.intakeGuid ? label(intakeOptions, f.intakeGuid) : (resultIntake ? `${resultIntake.intakeCode} — ${resultIntake.description}` : 'Current intake') },
       { label: 'Campus', value: label(campusOptions, f.campusGuid) },
       { label: 'Status', value: (f.regStatuses.length ? f.regStatuses : ['1']).map(s => label(STATUS_OPTIONS, s)).join(', ') },
-      { label: 'Cleared', value: `${f.clearedPercent}%` },
+      { label: 'Cleared', value: label(CLEARED_OPTIONS, f.clearedPercent) },
     ]
   }, [savedForm, intakeOptions, campusOptions, result])
 
+  const allLevels = !!saved && saved.clearedPercent == null
+  const count = (n: number | null | undefined) => (n == null ? '-' : fmtReportCount(n))
+  const pct = (n: number | null | undefined) => (n == null ? '-' : `${n}%`)
+  const levelOf = (f: OutstandingSummaryTotals, level: number) => f.clearedLevels?.find(l => l.level === level)
   const dash = (v: string | number | null) => (v == null || v === '' ? '-' : v)
 
   return (
@@ -116,12 +121,12 @@ export default function OutstandingSummaryReportPage() {
             </div>
           </div>
         ) : (
-          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Choose Cleared in Filters, then Process</span>
+          <span className="text-g400" style={{ fontSize: 'var(--fs-sm)' }}>Set filters, then Process</span>
         )}
         footer={<>
-          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Cleared is required.</span>
+          <span className="text-g400 mr-auto" style={{ fontSize: 'var(--fs-sm)' }}>Every filter is optional.</span>
           <button type="button" className="btn btn-neu btn-sm" onClick={handleReset}>Reset</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing || !form.clearedPercent} aria-busy={processing}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleProcess} disabled={processing} aria-busy={processing}>
             <i className={`lni ${processing ? 'lni-spinner-arrow spin' : 'lni-play'}`} aria-hidden="true" /> {processing ? 'Processing…' : 'Process'}
           </button>
         </>}
@@ -140,8 +145,8 @@ export default function OutstandingSummaryReportPage() {
             <MultiSelect placeholder="Registered" options={STATUS_OPTIONS} value={form.regStatuses} onChange={v => setField('regStatuses', v)} />
           </div>
           <div className="fg m-0">
-            <label className="lbl">Cleared <span className="req">*</span></label>
-            <SearchSelect placeholder="Select" options={CLEARED_OPTIONS} value={form.clearedPercent} onChange={v => setField('clearedPercent', v)} />
+            <label className="lbl">Cleared</label>
+            <SearchSelect placeholder="All levels" options={CLEARED_OPTIONS} value={form.clearedPercent} onChange={v => setField('clearedPercent', v)} />
           </div>
         </div>
       </FilterPanel>
@@ -150,7 +155,7 @@ export default function OutstandingSummaryReportPage() {
         {!saved ? (
           <div className="rpt-empty">
             <i className="lni lni-bar-chart" aria-hidden="true" />
-            <div className="rpt-empty-title">Choose Cleared, then Process</div>
+            <div className="rpt-empty-title">Set filters, then Process</div>
           </div>
         ) : preview.isError ? (
           <div className="rpt-empty">
@@ -180,10 +185,34 @@ export default function OutstandingSummaryReportPage() {
                 hideWithoutPermission
               />
             </div>
+            {/* Whole-report figures, exactly as returned. */}
+            {result.totals && (
+              <div className="rpt-summary" style={{ marginTop: 0, marginBottom: 12 }} aria-label="Totals">
+                <div className="rpt-sum-cur">
+                  <span className="rpt-sum-code">Total students</span>
+                  <span className="rpt-sum-total">{count(result.totals.totalStudents)}</span>
+                </div>
+                {allLevels ? LEVEL_COLUMNS.map(c => (
+                  <div key={c.level} className="rpt-sum-cur">
+                    <span className="rpt-sum-code">{c.label}</span>
+                    <span className="rpt-sum-total">{count(levelOf(result.totals!, c.level)?.clearedStudents)}</span>
+                    <span className="rpt-sum-meta">{pct(levelOf(result.totals!, c.level)?.clearedPercent)}</span>
+                  </div>
+                )) : (
+                  <div className="rpt-sum-cur">
+                    <span className="rpt-sum-code">Cleared</span>
+                    <span className="rpt-sum-total">{count(result.totals.clearedStudents)}</span>
+                    <span className="rpt-sum-meta">{pct(result.totals.clearedPercent)}</span>
+                  </div>
+                )}
+              </div>
+            )}
             <ScrollTable className="rpt-scroll">
               <table>
                 <thead>
-                  <tr><th>Programme</th><th>Semester</th><th className="num">Total Students</th><th className="num">Cleared Students</th><th className="num">% of Cleared Students</th></tr>
+                  <tr><th>Programme</th><th>Semester</th><th className="num">Total Students</th>{allLevels
+                    ? LEVEL_COLUMNS.map(c => <th key={c.level} className="num">{c.label}</th>)
+                    : <><th className="num">Cleared Students</th><th className="num">% of Cleared Students</th></>}</tr>
                 </thead>
                 <tbody>
                   {result.rows.map((r, i) => (
@@ -191,8 +220,9 @@ export default function OutstandingSummaryReportPage() {
                       <td>{dash(r.programGroupName)}</td>
                       <td>{dash(r.semCode)}</td>
                       <td className="num">{fmtReportCount(r.totalStudents)}</td>
-                      <td className="num">{fmtReportCount(r.clearedStudents)}</td>
-                      <td className="num">{r.clearedPercent}%</td>
+                      {allLevels
+                        ? LEVEL_COLUMNS.map(c => <td key={c.level} className="num">{count(levelOf(r, c.level)?.clearedStudents)}</td>)
+                        : <><td className="num">{count(r.clearedStudents)}</td><td className="num">{pct(r.clearedPercent)}</td></>}
                     </tr>
                   ))}
                 </tbody>

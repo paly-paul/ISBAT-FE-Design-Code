@@ -1,450 +1,231 @@
-import { screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import UniversityExamMaterialPrintPage from '@/app/assessment/university-exam-material-print/page'
-import { AuthError } from '@/lib/api/client'
-import { MenuNode } from '@/lib/api/users/menu'
-import { pickOptionFor, renderUi, shownIn } from '../../helpers/ui'
+// University Exam Material Print: the three dropdowns come from one list of
+// units with a scheduled exam (get-scheduled-units.md), and the buttons follow
+// the selected part's exam time, the intake and the user's permissions.
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fieldOf, pickOptionFor, renderUi, shownIn } from '../../helpers/ui'
 
-const state = vi.hoisted(() => ({
-  menu: [] as MenuNode[],
-  apiGetUrls: [] as string[],
-  apiPostCalls: [] as Array<{ path: string; body: unknown }>,
-  apiDeleteUrls: [] as string[],
-  apiBlobUrls: [] as string[],
-  intakes: [] as Array<{
-    intakeGuid: string
-    intakeCode: number
-    description: string
-    currentIntake: boolean
-    currentAdmissionIntake: boolean
-  }>,
-  unitsByIntake: {} as Record<string, Array<{
-    courseUnitGuid: string
-    unitCode: string
-    unitName: string
-    programGuid: string
-    programName: string
-    semesterGuid: string
-    semesterName: string
-    theory: {
-      universityExamGuid: string
-      examDate: string | null
-      startTime: string | null
-      endTime: string | null
-    } | null
-    practical: {
-      universityExamGuid: string
-      examDate: string | null
-      startTime: string | null
-      endTime: string | null
-    } | null
-  }>>,
-  blobError: null as unknown,
-  postError: null as unknown,
-  deleteError: null as unknown,
+const s = vi.hoisted(() => ({
+  menu: {} as Record<string, Record<string, boolean>>,
+  intakes: [] as unknown[],
+  units: {} as Record<string, unknown[]>,
+  get: vi.fn(), post: vi.fn(), blob: vi.fn(), del: vi.fn(),
 }))
-
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/assessment/university-exam-material-print',
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/hooks/users/useMenu', () => ({
   useMenu: () => ({
-    data: { menu: state.menu },
-    isLoading: false,
-    isError: false,
+    isLoading: false, isError: false,
+    data: { menu: [{ name: 'Assessment', children: Object.entries(s.menu).map(([url, permissions]) => ({ name: url, url, permissions, children: [] })) }] },
   }),
 }))
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/assessment/university-exam-material-print',
+vi.mock('@/components/HelpPanel', () => ({ PageHelpButton: () => null }))
+vi.mock('@/lib/api/client', async o => ({
+  ...(await o<typeof import('@/lib/api/client')>()),
+  apiGet: s.get, apiPostWithMessage: s.post, apiGetBlob: s.blob, apiDeleteWithMessage: s.del,
 }))
 
-vi.mock('@/lib/api/client', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/api/client')>('@/lib/api/client')
-  return {
-    ...actual,
-    apiGet: vi.fn(async (path: string) => {
-      state.apiGetUrls.push(path)
-      if (path === '/api/v1/academic/intakes/dropdown') {
-        return state.intakes
-      }
-      if (path.startsWith('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=')) {
-        const intakeGuid = new URLSearchParams(path.split('?')[1]).get('intakeGuid') ?? ''
-        return state.unitsByIntake[intakeGuid] ?? []
-      }
-      throw new Error(`Unexpected apiGet URL: ${path}`)
-    }),
-    apiPostWithMessage: vi.fn(async (path: string, body: unknown) => {
-      state.apiPostCalls.push({ path, body })
-      if (state.postError) throw state.postError
-      if (path === '/api/v1/assessment/ue-booklet') {
-        return {
-          data: { confirmationRequired: false, wasReprint: false, totalStudentCount: 12, addedStudentCount: 12 },
-          message: 'Booklet printed.',
-        }
-      }
-      return { data: { outcome: 'Printed' }, message: 'Question paper printed.' }
-    }),
-    apiGetBlob: vi.fn(async (path: string) => {
-      state.apiBlobUrls.push(path)
-      if (state.blobError) throw state.blobError
-      return { blob: new Blob(['ok']), filename: 'test.pdf' }
-    }),
-    apiDeleteWithMessage: vi.fn(async (path: string) => {
-      state.apiDeleteUrls.push(path)
-      if (state.deleteError) throw state.deleteError
-      if (path.includes('confirm=true')) {
-        return { data: true, message: 'Deleted successfully......!' }
-      }
-      return { data: false, message: 'You are about to delete this QP set. Do you want to continue?' }
-    }),
-  }
-})
+import Page from '@/app/assessment/university-exam-material-print/page'
+import { AuthError } from '@/lib/api/client'
+import { hasUeExamEnded, hasUeExamStarted } from '@/lib/api/assessment/ueMaterialPrint'
 
-function buildMenu(opts: {
-  materialOnly?: boolean
-  theory?: Record<string, boolean>
-  practical?: Record<string, boolean>
-  project?: Record<string, boolean>
-} = {}): MenuNode[] {
-  const matLeaf: MenuNode = {
-    name: 'University Exam Material Print',
-    icon: 'printer',
-    url: '/assessment/university-exam-material-print',
-    permissions: {
-      get: true,
-      print: true,
-      delete: true,
-      printbooklet: true,
-      getbooklet: true,
-    },
-    children: [],
-  }
-  const leaves: MenuNode[] = [matLeaf]
-  if (!opts.materialOnly) {
-    if (opts.theory !== undefined) {
-      leaves.push({
-        name: 'University Exam Theory QP Print',
-        icon: 'printer',
-        url: '/assessment/university-exam-question-print',
-        permissions: opts.theory,
-        children: [],
-      })
-    }
-    if (opts.practical !== undefined) {
-      leaves.push({
-        name: 'UE Practical QP Print',
-        icon: 'printer',
-        url: '/assessment/university-exam-practical-qp-print',
-        permissions: opts.practical,
-        children: [],
-      })
-    }
-    if (opts.project !== undefined) {
-      leaves.push({
-        name: 'UE Project Booklet Print',
-        icon: 'printer',
-        url: '/assessment/university-exam-project-booklet-print',
-        permissions: opts.project,
-        children: [],
-      })
-    }
-  }
-  return [{
-    name: 'Assessment',
-    icon: 'clipboard',
-    url: null,
-    permissions: null,
-    children: [{ name: 'UE', icon: null, url: null, permissions: null, children: leaves }],
-  }]
+const MATERIAL = '/assessment/university-exam-material-print'
+const THEORY = '/assessment/university-exam-question-print'
+const PRACTICAL = '/assessment/university-exam-practical-qp-print'
+const OWN = { get: true, print: true, delete: true, printbooklet: true, getbooklet: true }
+const part = (examDate: string | null) => ({ universityExamGuid: 'x', examDate, startTime: '10:00:00', endTime: '13:00:00' })
+const FUTURE = part('2099-01-01T00:00:00')
+const PAST = part('2020-01-01T00:00:00')
+const row = (unit: string, prog: string, sem: string, theory: unknown, practical: unknown = null) => ({
+  courseUnitGuid: `u-${unit}`, unitCode: unit, unitName: `${unit} name`, programGuid: `p-${prog}`, programName: `Prog ${prog}`,
+  semesterGuid: `s-${prog}-${sem}`, semesterName: `Sem ${sem}`, theory, practical,
+})
+const btn = (name: string | RegExp) => screen.getByRole('button', { name })
+const ready = () => waitFor(() => expect(within(fieldOf('Course Unit')).getAllByRole('button')[0]).toBeEnabled())
+const options = async (user: ReturnType<typeof renderUi>['user'], label: string) => {
+  await user.click(within(fieldOf(label)).getAllByRole('button')[0])
+  const found = [...document.querySelectorAll('.ss-drop .col-filter-opt')].map(e => e.textContent)
+  await user.keyboard('{Escape}')
+  return found
 }
 
-describe('UniversityExamMaterialPrintPage (/assessment/university-exam-material-print)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.setSystemTime(new Date('2026-12-07T08:00:00+03:00'))
-    window.URL.createObjectURL = vi.fn(() => 'blob:mock')
-    window.URL.revokeObjectURL = vi.fn()
+beforeEach(() => {
+  vi.clearAllMocks()
+  window.URL.createObjectURL = vi.fn(() => 'blob:x')
+  window.URL.revokeObjectURL = vi.fn()
+  HTMLAnchorElement.prototype.click = vi.fn()
+  s.menu = { [MATERIAL]: OWN }
+  s.intakes = [
+    { intakeGuid: 'old', intakeCode: 20261, description: 'Spring 2026', currentIntake: false },
+    { intakeGuid: 'prev', intakeCode: 20262, description: 'Summer 2026', currentIntake: false },
+    { intakeGuid: 'cur', intakeCode: 20263, description: 'Fall 2026', currentIntake: true },
+    { intakeGuid: 'next', intakeCode: 20271, description: 'Spring 2027', currentIntake: false, currentAdmissionIntake: true },
+  ]
+  s.units = {
+    cur: [row('A1', 'One', '1', FUTURE), row('B2', 'One', '2', PAST, FUTURE), row('C3', 'One', '1', FUTURE), row('C3', 'Two', '3', FUTURE)],
+    prev: [row('A1', 'One', '1', FUTURE)],
+  }
+  s.get.mockImplementation(async (url: string) => {
+    if (url.includes('/intakes/dropdown')) return s.intakes
+    const m = url.match(/ue-material-print\/scheduled-units\?intakeGuid=(\w+)/)
+    if (m) return s.units[m[1]] ?? []
+    throw new Error(`unexpected ${url}`)
+  })
+  s.post.mockResolvedValue({ data: { outcome: 'Printed' }, message: '' })
+  s.blob.mockResolvedValue({ blob: new Blob(['x']), filename: null })
+})
 
-    state.blobError = null
-    state.postError = null
-    state.deleteError = null
-    state.apiGetUrls = []
-    state.apiPostCalls = []
-    state.apiDeleteUrls = []
-    state.apiBlobUrls = []
-    state.menu = buildMenu({
-      theory: { get: true, delete: true, getanswerkey: true, getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true },
-      practical: { get: true, delete: true, getanswerkey: true, getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true },
-      project: { get: true, print: true, getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true },
-    })
-    state.intakes = [
-      { intakeGuid: 'int-20271', intakeCode: 20271, description: 'Spring 2027', currentIntake: false, currentAdmissionIntake: true },
-      { intakeGuid: 'int-20262', intakeCode: 20262, description: 'Fall 2026', currentIntake: true, currentAdmissionIntake: false },
-      { intakeGuid: 'int-20261', intakeCode: 20261, description: 'Spring 2026', currentIntake: false, currentAdmissionIntake: false },
-    ]
-    state.unitsByIntake = {
-      'int-20262': [
-        {
-          courseUnitGuid: 'cu-future',
-          unitCode: 'BAE2115',
-          unitName: 'Computer Skills for Economists',
-          programGuid: 'prog-ae',
-          programName: 'Bachelor of Science in Applied Economics - F24',
-          semesterGuid: 'sem-1',
-          semesterName: 'Year Two - Semester One',
-          theory: {
-            universityExamGuid: 'ex-bae-th',
-            examDate: '2026-12-07T00:00:00',
-            startTime: '10:00:00',
-            endTime: '13:00:00',
-          },
-          practical: {
-            universityExamGuid: 'ex-bae-pr',
-            examDate: '2026-12-08T00:00:00',
-            startTime: '10:00:00',
-            endTime: '13:00:00',
-          },
-        },
-        {
-          courseUnitGuid: 'cu-shared',
-          unitCode: 'CSC1101',
-          unitName: 'Programming Fundamentals',
-          programGuid: 'prog-cs',
-          programName: 'Bachelor of Science in Computer Science',
-          semesterGuid: 'sem-1',
-          semesterName: 'Year One - Semester One',
-          theory: {
-            universityExamGuid: 'ex-cs-th',
-            examDate: '2026-12-06T00:00:00',
-            startTime: '10:00:00',
-            endTime: '13:00:00',
-          },
-          practical: null,
-        },
-        {
-          courseUnitGuid: 'cu-shared',
-          unitCode: 'CSC1101',
-          unitName: 'Programming Fundamentals',
-          programGuid: 'prog-it',
-          programName: 'Bachelor of Information Technology',
-          semesterGuid: 'sem-2',
-          semesterName: 'Year One - Semester Two',
-          theory: {
-            universityExamGuid: 'ex-it-th',
-            examDate: null,
-            startTime: null,
-            endTime: null,
-          },
-          practical: null,
-        },
-      ],
-      'int-20261': [
-        {
-          courseUnitGuid: 'cu-prev',
-          unitCode: 'ENG1101',
-          unitName: 'Communication Skills',
-          programGuid: 'prog-ae',
-          programName: 'Bachelor of Science in Applied Economics - F24',
-          semesterGuid: 'sem-1',
-          semesterName: 'Year One - Semester One',
-          theory: {
-            universityExamGuid: 'ex-prev-th',
-            examDate: null,
-            startTime: null,
-            endTime: null,
-          },
-          practical: null,
-        },
-      ],
-    }
+describe('UE Material Print dropdowns', () => {
+  it('offers the current and previous intake only, current selected', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    expect(shownIn('Academic Intake')).toBe('Fall 2026 (Current)')
+    expect(await options(user, 'Academic Intake')).toEqual(['Fall 2026 (Current)', 'Summer 2026'])
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
+  it('stays empty and loads nothing when no intake is current', async () => {
+    s.intakes = [{ intakeGuid: 'a', intakeCode: 1, description: 'A', currentIntake: false, currentAdmissionIntake: true }]
+    renderUi(<Page />)
+    await waitFor(() => expect(shownIn('Academic Intake')).toBe('No current intake'))
+    expect(s.get).toHaveBeenCalledTimes(1)
   })
 
-  it('uses Intake (Current + Previous) + ue-material-print/scheduled-units and shows non-null Theory/Practical radios + Clear + multi-program note', async () => {
-    const { user } = renderUi(<UniversityExamMaterialPrintPage />)
+  it('programme first: semesters and units follow the programme', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Programme', 'Prog One')
+    expect(await options(user, 'Semester')).toEqual(['Sem 1', 'Sem 2'])
+    await pickOptionFor(user, 'Semester', 'Sem 1')
+    expect(await options(user, 'Course Unit')).toEqual(['A1 - A1 name', 'C3 - C3 name'])
+  })
 
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/academic/intakes/dropdown')
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20262')
-    })
-    expect(state.apiGetUrls.some(u => u.includes('/ue-question-print/course-units'))).toBe(false)
-    expect(shownIn('Intake')).toBe('Fall 2026 (Current)')
-
-    // Unit first on multi-program Theory-only unit -> fills Program & Semester, shows note, renders ONLY Theory radio
-    await pickOptionFor(user, 'Course Unit', 'CSC1101 - Programming Fundamentals')
-    expect(shownIn('Programme')).toBe('Bachelor of Science in Computer Science')
-    expect(shownIn('Semester')).toBe('Year One - Semester One')
+  it('unit first: lists each unit once, fills its first row, and keeps it across its programmes', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    expect(await options(user, 'Course Unit')).toEqual(['A1 - A1 name', 'B2 - B2 name', 'C3 - C3 name'])
+    await pickOptionFor(user, 'Course Unit', 'C3 - C3 name')
+    expect([shownIn('Programme'), shownIn('Semester')]).toEqual(['Prog One', 'Sem 1'])
     expect(screen.getByText('This unit is under 2 programs')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Theory' })).toBeChecked()
-    expect(screen.queryByRole('radio', { name: 'Practical' })).not.toBeInTheDocument()
-
-    // Switch Programme -> keeps Course Unit, updates Semester
-    await pickOptionFor(user, 'Programme', 'Bachelor of Information Technology')
-    expect(shownIn('Course Unit')).toBe('CSC1101 - Programming Fundamentals')
-    expect(shownIn('Semester')).toBe('Year One - Semester Two')
-
-    // Clear resets Programme/Semester/Unit while preserving Intake
-    await user.click(screen.getByRole('button', { name: 'Clear' }))
-    expect(shownIn('Intake')).toBe('Fall 2026 (Current)')
-    expect(shownIn('Programme')).toBe('— Select Programme —')
+    await pickOptionFor(user, 'Programme', 'Prog Two')
+    expect([shownIn('Semester'), shownIn('Course Unit')]).toEqual(['Sem 3', 'C3 - C3 name'])
+    await user.click(btn(/Clear Selection/))
     expect(shownIn('Course Unit')).toBe('— Select Course Unit —')
+    expect(shownIn('Academic Intake')).toBe('Fall 2026 (Current)')
   })
 
-  it('enforces Section 4 time windows, Previous intake Booklet lock, and routes Theory vs Practical buttons', async () => {
-    const { user } = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20262')
-    })
+  it('says so when nothing is scheduled', async () => {
+    s.units = {}
+    renderUi(<Page />)
+    await waitFor(() => expect(shownIn('Course Unit')).toBe('No scheduled exams'))
+  })
+})
 
-    // 1. Before start (08:00 EAT vs 10:00-13:00 EAT): QP Print + QP Delete enabled, Answer Key disabled
-    await pickOptionFor(user, 'Course Unit', 'BAE2115 - Computer Skills for Economists')
+describe('UE Material Print buttons', () => {
+  it('shows a radio per scheduled part, which switches the calls and the exam time', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    expect(screen.getAllByRole('radio')).toHaveLength(1)
+    await user.click(btn(/Clear Selection/))
+    await pickOptionFor(user, 'Course Unit', 'B2 - B2 name')
     expect(screen.getByRole('radio', { name: 'Theory' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Practical' })).toBeInTheDocument()
-
-    expect(screen.getByRole('button', { name: 'QP Print' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'QP Delete' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'PDF' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Word' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Answer Key' })).toBeDisabled()
-
-    // Switch radio to Practical -> routes QP Print & PDF & Answer Key to practical endpoints
+    // Theory has started: download only, nothing is printed.
+    await user.click(btn('QP PDF'))
+    await waitFor(() => expect(s.blob.mock.calls[0][0]).toContain('/ue-question-print/theory/pdf?'))
+    expect(s.post).not.toHaveBeenCalled()
     await user.click(screen.getByRole('radio', { name: 'Practical' }))
-    await user.click(screen.getByRole('button', { name: 'QP Print' }))
-    expect(state.apiPostCalls).toContainEqual({
-      path: '/api/v1/assessment/ue-question-print/practical',
-      body: expect.objectContaining({ courseUnitGuid: 'cu-future', intakeGuid: 'int-20262' }),
-    })
-    await user.click(screen.getByRole('button', { name: 'Word' }))
-    expect(state.apiBlobUrls.some(u => u.startsWith('/api/v1/assessment/ue-question-print/practical/word?'))).toBe(true)
-
-    // Switch back to Theory for past exam CSC1101 (ended 2026-12-06 13:00 EAT):
-    // QP Print & QP Delete disabled, PDF/Word stay enabled, Answer Key enabled!
-    await user.click(screen.getByRole('button', { name: 'Clear' }))
-    await pickOptionFor(user, 'Course Unit', 'CSC1101 - Programming Fundamentals')
-    expect(screen.getByRole('button', { name: 'QP Print' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'QP Delete' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'PDF' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Word' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Answer Key' })).toBeEnabled()
-
-    // Previous intake disables Print Booklet while keeping Booklet PDF and downloads enabled
-    await pickOptionFor(user, 'Intake', 'Spring 2026')
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20261')
-    })
-    await pickOptionFor(user, 'Course Unit', 'ENG1101 - Communication Skills')
-    expect(screen.getByRole('button', { name: /Print Booklet/i })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Booklet PDF/i })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /Attendance Sheet/i })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /Cover Letter/i })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /Consolidated Mark Sheet/i })).toBeEnabled()
-  })
-
-  it('hides or disables Theory Delete, Answer Keys, Attendance, Cover Letter and Mark Sheet when user has only uematerialprint permissions', async () => {
-    state.menu = buildMenu({ materialOnly: true })
-    // Set clock past BAE2115 end so time isn't the reason Answer Key is disabled
-    vi.setSystemTime(new Date('2026-12-09T15:00:00+03:00'))
-
-    const { user } = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20262')
-    })
-
-    await pickOptionFor(user, 'Course Unit', 'BAE2115 - Computer Skills for Economists')
-
-    // PDF, Word, Booklet PDF allowed for uematerialprint-only user
-    expect(screen.getByRole('button', { name: 'PDF' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Word' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /Booklet PDF/i })).toBeEnabled()
-
-    // Theory Delete, Theory Answer Key, Attendance, Cover Letter, Consolidated Mark Sheet blocked (hidden or disabled)
-    const isHiddenOrDisabled = (name: RegExp) => {
-      const btn = screen.queryByRole('button', { name })
-      return !btn || (btn as HTMLButtonElement).disabled
-    }
-    expect(isHiddenOrDisabled(/^QP Delete$/i)).toBe(true)
-    expect(isHiddenOrDisabled(/^Answer Key$/i)).toBe(true)
-    expect(isHiddenOrDisabled(/Attendance Sheet/i)).toBe(true)
-    expect(isHiddenOrDisabled(/Cover Letter/i)).toBe(true)
-    expect(isHiddenOrDisabled(/Consolidated Mark Sheet/i)).toBe(true)
-
-    // Switch to Practical on combined unit -> Practical QP Delete IS permitted by uematerialprint (though time-gated),
-    // while Practical Answer Key still needs Practical QP Print (answer key) permission!
-    await user.click(screen.getByRole('radio', { name: 'Practical' }))
-    expect(isHiddenOrDisabled(/^Answer Key$/i)).toBe(true)
-  })
-
-  it('leaves Intake empty without currentIntake, shows "No scheduled exams" when empty, and searches 500+ units', async () => {
-    state.intakes = [
-      { intakeGuid: 'int-20271', intakeCode: 20271, description: 'Spring 2027', currentIntake: false, currentAdmissionIntake: true },
-    ]
-    const v1 = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/academic/intakes/dropdown')
-    })
-    expect(state.apiGetUrls.some(u => u.includes('scheduled-units'))).toBe(false)
-    expect(shownIn('Intake')).toBe('— Select Intake —')
-    v1.unmount()
-
-    state.apiGetUrls = []
-    state.intakes = [
-      { intakeGuid: 'int-20262', intakeCode: 20262, description: 'Fall 2026', currentIntake: true, currentAdmissionIntake: false },
-    ]
-    state.unitsByIntake['int-20262'] = []
-    const v2 = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(shownIn('Course Unit')).toBe('No scheduled exams')
-      expect(shownIn('Programme')).toBe('No scheduled exams')
-    })
-    v2.unmount()
-
-    // 520 scheduled units search check
-    state.apiGetUrls = []
-    state.unitsByIntake['int-20262'] = Array.from({ length: 520 }, (_, i) => ({
-      courseUnitGuid: `cu-${i}`,
-      unitCode: `MAT${1000 + i}`,
-      unitName: `Material Unit ${i}`,
-      programGuid: 'prog-ae',
-      programName: 'Bachelor of Science in Applied Economics - F24',
-      semesterGuid: 'sem-1',
-      semesterName: 'Year Two - Semester One',
-      theory: { universityExamGuid: `ex-${i}`, examDate: null, startTime: null, endTime: null },
-      practical: null,
+    await user.click(btn('QP Print in MS Word'))
+    await waitFor(() => expect(s.post).toHaveBeenCalledWith('/api/v1/assessment/ue-question-print/practical', {
+      programGuid: 'p-One', semesterGuid: 's-One-2', courseUnitGuid: 'u-B2', intakeGuid: 'cur', confirm: false,
     }))
-    const { user } = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20262')
-    })
-    const unitField = screen.getByText((_, el) => !!el && el.classList.contains('lbl') && el.textContent?.includes('Course Unit')).closest('.fg') as HTMLElement
-    await user.click(within(unitField).getAllByRole('button')[0])
-    const drop = document.querySelector('.ss-drop') as HTMLElement
-    await user.type(within(drop).getByPlaceholderText('Search…'), 'MAT1519')
-    expect(within(drop).getByTitle('MAT1519 - Material Unit 519')).toBeInTheDocument()
+    await waitFor(() => expect(s.blob.mock.calls[1][0]).toContain('/practical/word?'))
+    expect(btn('Delete Practical QP')).toBeEnabled()
+    expect(btn('Print (Booklet)')).toBeEnabled()
   })
 
-  it('treats QP Delete 404 (not printed yet) as a no-op without showing a failure modal', async () => {
-    state.deleteError = new AuthError(
-      'not_found',
-      'Could not delete....!',
-      ['Could not delete....!'],
-      404,
-    )
+  it('hides what Material Print permissions alone do not cover', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    for (const name of [/Delete/, /Answer Key/, /Attendance/, /Cover/, /Mark Sheet/]) expect(screen.queryByRole('button', { name })).toBeNull()
+  })
 
-    const { user } = renderUi(<UniversityExamMaterialPrintPage />)
-    await vi.waitFor(() => {
-      expect(state.apiGetUrls).toContain('/api/v1/assessment/ue-material-print/scheduled-units?intakeGuid=int-20262')
-    })
+  it('shows them with the other pages’ permissions; the answer key waits for the exam to end', async () => {
+    s.menu[THEORY] = { delete: true, getanswerkey: true }
+    s.menu[PRACTICAL] = { getattendancesheet: true, getcoverletter: true, getconsolidatedmarksheet: true }
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    expect(btn('Delete Theory QP')).toBeEnabled()
+    expect(btn('Answer Key')).toBeDisabled()
+    for (const name of ['Attendance Sheet', 'Cover Letter', 'Consolidated Mark Sheet']) expect(btn(name)).toBeEnabled()
+    await user.click(btn(/Clear Selection/))
+    await pickOptionFor(user, 'Course Unit', 'B2 - B2 name')
+    expect(btn('Delete Theory QP')).toBeDisabled()
+    await user.click(btn('Answer Key'))
+    await waitFor(() => expect(s.blob.mock.calls[0][0]).toContain('/theory/answer-key?'))
+    await user.click(screen.getByRole('radio', { name: 'Practical' }))
+    expect(screen.queryByRole('button', { name: 'Answer Key' })).toBeNull()
+  })
 
-    await pickOptionFor(user, 'Course Unit', 'BAE2115 - Computer Skills for Economists')
-    await user.click(screen.getByRole('button', { name: 'QP Delete' }))
+  it('previous intake: clears the selection and only downloads the booklet', async () => {
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await pickOptionFor(user, 'Academic Intake', 'Summer 2026')
+    expect(shownIn('Programme')).toBe('— Select Programme —')
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await user.click(btn('Booklet PDF'))
+    await waitFor(() => expect(s.blob.mock.calls[0][0]).toMatch(/ue-booklet\/pdf\?.*intakeGuid=PREV/))
+    expect(s.post).not.toHaveBeenCalled()
+  })
+})
 
-    await vi.waitFor(() => {
-      expect(state.apiDeleteUrls.some(u => u.startsWith('/api/v1/assessment/ue-question-print/theory?'))).toBe(true)
-    })
-    expect(screen.queryByText(/Could Not Delete Question Paper/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Try Again/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Question Paper Deleted/i)).not.toBeInTheDocument()
+describe('UE Material Print edge cases', () => {
+  it('booklet: closes for printing only when every exam of the unit has started', async () => {
+    s.units.cur = [row('A1', 'One', '1', PAST), row('B2', 'One', '1', PAST, FUTURE)]
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'B2 - B2 name')
+    expect(btn('Print (Booklet)')).toBeEnabled()
+    await user.click(btn(/Clear Selection/))
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await user.click(btn('Booklet PDF'))
+    await waitFor(() => expect(s.blob.mock.calls[0][0]).toContain('/ue-booklet/pdf?'))
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it('deleting a paper that was never printed does nothing', async () => {
+    s.menu[THEORY] = { delete: true }
+    s.del.mockRejectedValue(new AuthError('not_found', 'Could not delete....!', undefined, 404))
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await user.click(btn('Delete Theory QP'))
+    await waitFor(() => expect(s.del).toHaveBeenCalled())
+    await waitFor(() => expect(btn('Delete Theory QP')).toBeEnabled())
+    expect(screen.queryByText('Could Not Delete Question Paper')).toBeNull()
+  })
+})
+
+describe('exam start and end, in East Africa Time', () => {
+  const p = (startTime: string | null, endTime: string | null) => ({ universityExamGuid: 'x', examDate: '2026-12-04T00:00:00', startTime, endTime })
+  const at = (iso: string) => Date.parse(iso)
+  it('uses the exact times', () => {
+    expect(hasUeExamStarted(p('10:00:00', '13:00:00'), at('2026-12-04T06:59:59Z'))).toBe(false)
+    expect(hasUeExamStarted(p('10:00:00', '13:00:00'), at('2026-12-04T07:00:00Z'))).toBe(true)
+    expect(hasUeExamEnded(p('10:00:00', '13:00:00'), at('2026-12-04T09:59:00Z'))).toBe(false)
+    expect(hasUeExamEnded(p('10:00:00', '13:00:00'), at('2026-12-04T10:00:01Z'))).toBe(true)
+  })
+  it('treats no start as midnight, no end as the end of the day, and no date as neither', () => {
+    expect(hasUeExamStarted(p(null, null), at('2026-12-03T21:00:00Z'))).toBe(true)
+    expect(hasUeExamEnded(p(null, null), at('2026-12-04T20:00:00Z'))).toBe(false)
+    expect(hasUeExamEnded(p(null, null), at('2026-12-04T21:00:00Z'))).toBe(true)
+    const none = { ...p('10:00:00', null), examDate: null }
+    expect([hasUeExamStarted(none, Date.now()), hasUeExamEnded(none, Date.now())]).toEqual([false, false])
   })
 })

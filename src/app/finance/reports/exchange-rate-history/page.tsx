@@ -169,7 +169,9 @@ export default function ExchangeRateHistoryReportPage() {
         ) : (
           <>
             <div className="rpt-results-hdr">
-              <div />
+              <div className="rpt-count">
+                <strong>{fmtReportCount(totalCount)}</strong> rows
+              </div>
               <ReportExportControls
                 resetKey={runId}
                 mockFileName="Exchange_Rate_History.xlsx"

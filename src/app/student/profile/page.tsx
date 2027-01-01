@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
@@ -23,7 +23,6 @@ import { useDropoutStudents } from '@/hooks/student/useDropoutRejoin'
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { formatDate } from '@/lib/date'
-import { downloadBlob } from '@/lib/downloadBlob'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { useActionGuard } from '@/hooks/users/useActionGuard'
@@ -139,8 +138,6 @@ function StudentProfileContent() {
   const [tab, setTab] = useState<TabId>('info')
   const [heroPhotoError, setHeroPhotoError] = useState(false)
   const [idPhotoError, setIdPhotoError] = useState(false)
-  const idCardRef = useRef<HTMLDivElement>(null)
-  const [downloadingCard, setDownloadingCard] = useState(false)
 
   const effectiveStudentGuid = student?.studentGuid ?? studentGuidParam
   const { data: detail, isLoading: isDetailLoading, isError: detailFailed, error: detailError } = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
@@ -430,25 +427,6 @@ function StudentProfileContent() {
   function cardFileName() {
     const safeId = (student?.studentRegNo || student?.studentNum || 'student').replace(/[^\w.-]+/g, '_')
     return `ID_Card_${safeId}`
-  }
-
-  // Saves the card preview as an image. There is no card-file endpoint, so the
-  // picture is made here from what's on screen.
-  async function handleDownloadCard() {
-    if (!idCardRef.current || downloadingCard) return
-    setDownloadingCard(true)
-    try {
-      const { toBlob } = await import('html-to-image')
-      // includeQueryParams: without it images are cached by path alone, and
-      // photo links can differ only by their query string.
-      const blob = await toBlob(idCardRef.current, { pixelRatio: 3, includeQueryParams: true })
-      if (!blob) throw new Error('No image')
-      downloadBlob(blob, `${cardFileName()}.png`)
-    } catch {
-      showToast('Could not download the ID card', 'error')
-    } finally {
-      setDownloadingCard(false)
-    }
   }
 
   function handlePrintCard() {
@@ -827,22 +805,17 @@ function StudentProfileContent() {
                       <div className="card-title"><i className="lni lni-eye"></i> Live Card Preview</div>
                       <div className="flex gap-2 items-center">
                         <span className="badge badge-blue">Preview</span>
-                        {permissions.download && (
-                          <button className="btn btn-neu btn-sm" disabled={downloadingCard} onClick={() => guard('download', () => { void handleDownloadCard() }, 'ID cards')}>
-                            <i className="lni lni-download"></i> {downloadingCard ? 'Downloading…' : 'Download'}
-                          </button>
-                        )}
-                        {permissions.print && (
+                        {/* Only an issued card can be printed. */}
+                        {permissions.print && currentCard && (
                           <button className="btn btn-primary btn-sm" onClick={() => guard('print', handlePrintCard, 'ID cards')}>
                             <i className="lni lni-printer"></i> Print
                           </button>
                         )}
                       </div>
                     </div>
-                    <div className="id-preview" ref={idCardRef}>
+                    <div className="id-preview">
                       <div className="sp-id-top">
                         <div className="id-logo">ISBAT UNIVERSITY · KAMPALA</div>
-                        <span className="mp-idcard-chip" aria-hidden="true"></span>
                       </div>
                       <div className="sp-id-main">
                         <div className="id-photo">
@@ -854,17 +827,8 @@ function StudentProfileContent() {
                         </div>
                         <div className="sp-id-who">
                           <div className="id-name">{student.studentName}</div>
-                          <div className="id-prog">{student.programName || '—'} · {student.semesterName || '—'}</div>
-                          <div className="id-num">{student.studentRegNo || detail?.regNo}</div>
-                        </div>
-                        {/* QR box needs a white backing plate — the code itself is dark-on-
-                            transparent PNG and won't scan against the card's dark gradient. */}
-                        <div className="sp-id-qr">
-                          {MOCK_AUTH ? (
-                            <i className="lni lni-checkmark-circle"></i>
-                          ) : (
-                            <IdCardQrImage key={student.studentGuid} studentGuid={student.studentGuid} fallback={<i className="lni lni-image" title="QR code not available"></i>} />
-                          )}
+                          <div className="id-prog">{student.programName || '—'}</div>
+                          <div className="id-num">Reg No: {student.studentRegNo || detail?.regNo}</div>
                         </div>
                       </div>
                       <div className="sp-id-facts">
@@ -879,7 +843,6 @@ function StudentProfileContent() {
                         <div><span>Expiry</span> {expiryDate ? formatDate(expiryDate) : '—'}</div>
                       </div>
                       <div className="id-bar sp-id-bar">
-                        <span>REG NO {student.studentRegNo || detail?.regNo}</span>
                         <span>PRINTED {currentCard?.issueDate ? formatDate(currentCard.issueDate) : '—'}</span>
                       </div>
                     </div>

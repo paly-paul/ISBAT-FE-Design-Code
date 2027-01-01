@@ -89,6 +89,15 @@ vi.mock('@/hooks/admission/useApplicationPayments', () => ({
   }),
 }))
 
+// ── Email OTP (walk-in applicants) ──
+const requestOtp = fakeMutation<string>()
+const verifyOtp = fakeMutation<unknown>()
+const otpScopes = vi.fn()
+vi.mock('@/hooks/admission/useEnquiries', () => ({
+  useRequestEnquiryEmailOtp: (scope?: string) => { otpScopes(scope); return requestOtp },
+  useVerifyEnquiryEmailOtp: (scope?: string) => { otpScopes(scope); return verifyOtp },
+}))
+
 // ── Permissions, side effects ──
 let perms: Record<string, boolean> = {}
 let filingPerm: { add: boolean } | null = null
@@ -113,11 +122,21 @@ const submit = () => screen.getByRole('button', { name: /Save Payment & Generate
 const amountBox = () => document.querySelector('.amt-val-input') as HTMLInputElement
 const errorUnder = (label: string) => fieldOf(label).querySelector('.field-err')?.textContent
 
+const emailBox = () => screen.getByPlaceholderText('applicant@email.com')
+async function verifyEmail(user: User, email = 'sarah@x.com') {
+  await user.type(emailBox(), email)
+  await user.click(within(fieldOf('Email')).getByRole('button', { name: 'Verify' }))
+  await user.click(document.querySelectorAll('.eq-otp input')[0] as HTMLElement)
+  await user.keyboard('123456')
+  await user.click(within(document.querySelector('.modal-footer') as HTMLElement).getByRole('button', { name: 'Verify' }))
+}
+
 async function fillAll(user: User, opts: { skipPayment?: boolean } = {}) {
   await pickOptionFor(user, 'Intake', '20261 — Jan 2026')
   await user.type(screen.getByPlaceholderText('e.g. Sarah'), 'Sarah')
   await user.type(screen.getByPlaceholderText('e.g. Nakato'), 'Nakato')
   await user.type(screen.getByPlaceholderText('700 000 000'), '772 123-456')
+  await verifyEmail(user)
   await pickOptionFor(user, 'Campus', 'Kampala')
   await pickOptionFor(user, 'Interested Programme', 'BBA (BBA)')
   await pickOptionFor(user, 'Fee Structure', 'App Fee (AF)')
@@ -141,6 +160,9 @@ beforeEach(() => {
   todayRates.ksh = { isLoading: false, isError: false, isSuccess: true, data: { exists: true, exRate: 28.5 } }
   byDate.current = { isLoading: false, isError: false, isSuccess: true, data: [] }
   create.mutate.mockClear(); create.isPending = false
+  requestOtp.succeedWith({ challengeToken: 'c1', maskedEmail: 'sa***@x.com', expiryMinutes: 10 })
+  verifyOtp.succeedWith({ verificationToken: 'v1', validityMinutes: 30 })
+  requestOtp.mutate.mockClear(); verifyOtp.mutate.mockClear(); otpScopes.mockClear()
   create.succeedWith({ appRefNo: 'APP20261/5', paymentCode: 'APP20261', receiptNo: 1024, paymentGuid: 'pay1', exRate: 1, amountUsh: 50000 })
 })
 
@@ -244,13 +266,14 @@ describe('Application Payment page: form checks', () => {
     expect(screen.getByText('Phone must not start with 0. Drop the leading 0; the country code is picked separately')).toBeInTheDocument()
   })
 
-  it('checks the email only when one is typed', async () => {
+  it('requires an email, and will not send a code to a malformed one', async () => {
     const { user } = renderUi(<PaymentPage />)
     await user.click(submit())
-    expect(screen.queryByText('Enter a valid email')).not.toBeInTheDocument()
-    await user.type(screen.getByPlaceholderText('applicant@email.com'), 'sarah@')
-    await user.click(submit())
-    expect(screen.getByText('Enter a valid email')).toBeInTheDocument()
+    expect(screen.getByText('Email is required')).toBeInTheDocument()
+    await user.type(emailBox(), 'sarah@')
+    await user.click(within(fieldOf('Email')).getByRole('button', { name: 'Verify' }))
+    expect(screen.getByText('Enter a valid email.')).toBeInTheDocument()
+    expect(requestOtp.mutate).not.toHaveBeenCalled()
   })
 
   it('rejects an amount of 0', async () => {
@@ -437,8 +460,8 @@ describe('Application Payment page: exchange rates', () => {
 describe('Application Payment page: progress', () => {
   it('shows how much is filled, then "Ready to submit"', async () => {
     const { user } = renderUi(<PaymentPage />)
-    // Country, currency and payment date start filled: 3 of 16.
-    expect(screen.getByText('19% filled')).toBeInTheDocument()
+    // Country, currency and payment date start filled: 3 of 17.
+    expect(screen.getByText('18% filled')).toBeInTheDocument()
     await fillAll(user)
     expect(screen.getByText('Ready to submit')).toBeInTheDocument()
   })
@@ -458,7 +481,7 @@ describe('Application Payment page: saving', () => {
     await user.click(submit())
     expect(create.mutate).toHaveBeenCalledWith(expect.objectContaining({
       enquiryGuid: null, studentName: 'Sarah Nakato', intakeGuid: 'in1', campusGuid: 'c1', programGuid: 'p1', semesterGuid: 's1',
-      batchGuid: 'b1', batchTimeGuid: 'bt1', feeHdGuid: 'f1', countryGuid: 'ug', mobile: '772123456', email: null,
+      batchGuid: 'b1', batchTimeGuid: 'bt1', feeHdGuid: 'f1', countryGuid: 'ug', mobile: '772123456', email: 'sarah@x.com', emailVerificationToken: 'v1',
       exemptionTypeGuid: null, payDate: todayDmy, payType: 1, amount: 50000, currencyGuid: 'ugx', bankGuid: null, receiptBookGuid: 'rb1',
     }), expect.any(Object))
   })
@@ -478,7 +501,7 @@ describe('Application Payment page: saving', () => {
     await fillAll(user)
     await user.click(submit())
     expect(screen.getByText('Payment Saved!')).toBeInTheDocument()
-    expect(screen.getByText('APP20261/5 has been recorded and a receipt generated below.')).toBeInTheDocument()
+    expect(screen.getByText(/^APP20261\/5 has been recorded and a receipt generated below\./)).toBeInTheDocument()
     const receipt = screen.getByText('Generated Receipt').closest('.card') as HTMLElement
     for (const v of ['1024', 'APP20261', 'Sarah Nakato', 'BBA (BBA)', 'Kampala', '20261 — Jan 2026', '50000 UGX', '1.00', '50,000.00 UGX', 'Cash']) {
       expect(within(receipt).getByText(v)).toBeInTheDocument()
@@ -489,7 +512,6 @@ describe('Application Payment page: saving', () => {
   it('mentions the confirmation email when one was entered', async () => {
     const { user } = renderUi(<PaymentPage />)
     await fillAll(user)
-    await user.type(screen.getByPlaceholderText('applicant@email.com'), 'sarah@x.com')
     await user.click(submit())
     expect(screen.getByText(/A confirmation is being sent to sarah@x.com — it can take up to about two minutes\./)).toBeInTheDocument()
   })
@@ -640,5 +662,56 @@ describe('Application Payment page: leaving and clearing', () => {
     await user.click(screen.getByRole('button', { name: /Clear$/ }))
     expect(screen.queryByText('Generated Receipt')).not.toBeInTheDocument()
     expect(screen.getByText('Live Application Preview')).toBeInTheDocument()
+  })
+})
+
+describe('Application Payment page: email verification', () => {
+  it('walk-in: Save stays off until the email is verified, through the payment endpoints', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await user.type(emailBox(), 'sarah@x.com')
+    expect(submit()).toBeDisabled()
+    expect(screen.getByText('Verify the applicant’s email to enable saving.')).toBeInTheDocument()
+    await user.clear(emailBox())
+    expect(submit()).toBeEnabled()
+    await verifyEmail(user)
+    expect(otpScopes.mock.calls.every(([scope]) => scope === 'application-payments')).toBe(true)
+    expect(verifyOtp.mutate).toHaveBeenCalledWith({ email: 'sarah@x.com', challengeToken: 'c1', otp: '123456' }, expect.any(Object))
+    expect(submit()).toBeEnabled()
+    expect(screen.queryByText('Verify the applicant’s email to enable saving.')).toBeNull()
+  })
+
+  it('changing a verified email drops the verification', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await verifyEmail(user)
+    await user.type(emailBox(), 'm')
+    expect(emailBox()).toHaveValue('sarah@x.comm')
+    expect(submit()).toBeDisabled()
+  })
+
+  it('a linked enquiry needs no code and sends no token', async () => {
+    query = new URLSearchParams('enquiryGuid=e1')
+    const { user } = renderUi(<PaymentPage />)
+    expect(emailBox()).toHaveValue('kamya@x.com')
+    expect(within(fieldOf('Email')).queryByRole('button', { name: 'Verify' })).toBeNull()
+    expect(submit()).toBeEnabled()
+    await pickOptionFor(user, 'Fee Structure', 'App Fee (AF)')
+    await pickOptionFor(user, 'Semester', 'Semester 1')
+    await pickOptionFor(user, 'Batch Time', 'Morning')
+    await pickOptionFor(user, 'Batch', 'B-26')
+    await pickOptionFor(user, 'Payment Method', 'Cash')
+    await pickOptionFor(user, 'Receipt Book', 'RB-CASH')
+    create.failWith('The enquiry email has not been verified. Please complete OTP verification first.')
+    await user.click(submit())
+    expect(create.mutate).toHaveBeenCalledWith(expect.objectContaining({ enquiryGuid: 'e1', email: 'kamya@x.com', emailVerificationToken: null }), expect.any(Object))
+    expect(errorUnder('Enquiry')).toMatch(/Create the enquiry again from the enquiry form/)
+  })
+
+  it('a refused token asks for the email to be verified again', async () => {
+    const { user } = renderUi(<PaymentPage />)
+    await fillAll(user)
+    create.failWith('Email is not verified. Please complete OTP verification before submitting.')
+    await user.click(submit())
+    expect(errorUnder('Email')).toMatch(/^Email is not verified/)
+    expect(submit()).toBeDisabled()
   })
 })

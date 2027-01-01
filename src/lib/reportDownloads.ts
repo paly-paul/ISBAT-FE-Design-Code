@@ -46,7 +46,8 @@ export function useReportJobsQuery() {
     queryFn: () => getReportJobs(1, 15),
     retry: false,
     refetchInterval: query =>
-      hasRecentActiveReportJob(query.state.data?.items) ? ACTIVE_REPORT_POLL_MS : false,
+      // Stops at the first failed request instead of repeating it.
+      query.state.status !== 'error' && hasRecentActiveReportJob(query.state.data?.items) ? ACTIVE_REPORT_POLL_MS : false,
   })
 }
 

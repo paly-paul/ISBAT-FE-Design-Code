@@ -490,6 +490,36 @@ export interface CurrentSemesterUpcomingSemester {
   semesterNetPayable?: number | null
 }
 
+// semesterPayments (2027-01-01): scheduled, paid and owed per semester, fully
+// paid ledgers included. Ledger amounts are in the ledger's own currency; the
+// semester totals are in semesterPaymentsCurrencyCode and null when a needed
+// rate doesn't exist (paidPercentage is then 0).
+export interface SemesterPaymentLedger {
+  semesterGuid: string | null
+  semesterName: string | null
+  ledgerGuid: string | null
+  ledgerName: string
+  ledgerNum: number | null
+  currencyGuid: string | null
+  currencyCode: string | null
+  currencyName: string | null
+  scheduledAmount: number
+  paidAmount: number
+  outstanding: number
+}
+
+export interface SemesterPayment {
+  semesterGuid: string
+  semesterName: string
+  semCode: number
+  isCurrent: boolean
+  scheduledAmount: number | null
+  paidAmount: number | null
+  outstanding: number | null
+  paidPercentage: number
+  ledgers: SemesterPaymentLedger[]
+}
+
 // The actual live response shape — see the 2026-09-11 note above
 // CurrentSemesterPayableLedger. totalProgramAmount/totalProgramOutstanding/
 // paidPercentage/remainingPercentage are whole-programme figures (every
@@ -530,6 +560,10 @@ export interface CurrentSemesterPayableResult {
   feeStructureCurrencyGuid: string | null
   feeStructureCurrencyCode: string | null
   feeStructureCurrencyName: string | null
+  // All three null when no default currency is configured.
+  semesterPayments: SemesterPayment[] | null
+  laterSemestersPaidAmount: number | null
+  semesterPaymentsCurrencyCode: string | null
 }
 
 const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
@@ -549,6 +583,9 @@ const EMPTY_CURRENT_SEMESTER_PAYABLE: CurrentSemesterPayableResult = {
   feeStructureCurrencyGuid: null,
   feeStructureCurrencyCode: null,
   feeStructureCurrencyName: null,
+  semesterPayments: null,
+  laterSemestersPaidAmount: null,
+  semesterPaymentsCurrencyCode: null,
 }
 
 // studentGuid is optional, same reasoning as getOutstandingLedgers' own —
@@ -595,6 +632,9 @@ export function getCurrentSemesterPayable(
         feeStructureCurrencyGuid: data.feeStructureCurrencyGuid ?? null,
         feeStructureCurrencyCode: data.feeStructureCurrencyCode ?? null,
         feeStructureCurrencyName: data.feeStructureCurrencyName ?? null,
+        semesterPayments: data.semesterPayments ?? null,
+        laterSemestersPaidAmount: data.laterSemestersPaidAmount ?? null,
+        semesterPaymentsCurrencyCode: data.semesterPaymentsCurrencyCode ?? null,
       }
     })
     // Same "empty result surfaces as a 404" behavior as getOutstandingLedgers

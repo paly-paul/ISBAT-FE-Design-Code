@@ -3,7 +3,7 @@ import { getProgramDropdown } from '@/lib/api/academic/programMaster'
 import { getSemestersForProgram } from '@/lib/api/academic/semester'
 import { getProgramCourseUnits } from '@/lib/api/academic/programCourseUnits'
 import {
-  getUePracticalCourseUnits,
+  getUePracticalScheduledUnits,
   printUeQuestionPractical,
   downloadUeQuestionPracticalPdf,
   downloadUeQuestionPracticalWord,
@@ -39,17 +39,14 @@ export function useUePracticalProgramUnits(programGuid: string | null) {
   })
 }
 
-export function useUePracticalCourseUnits(
-  programGuid: string,
-  semesterGuid: string,
-  enabled: boolean,
-  intakeGuid?: string,
-  unitTypes: string[] = ['Practical']
-) {
+// Every unit with a scheduled practical exam in the intake, for the University
+// Exam Practical QP Print page's three dropdowns.
+export function useUePracticalScheduledUnits(intakeGuid: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['ue-practical-course-units', programGuid, semesterGuid, intakeGuid, unitTypes],
-    queryFn: () => getUePracticalCourseUnits(programGuid, semesterGuid, intakeGuid, unitTypes),
-    enabled,
+    queryKey: ['ue-practical-scheduled-units', intakeGuid],
+    queryFn: () => getUePracticalScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    staleTime: 0, // loaded each time the page opens
     retry: false,
   })
 }

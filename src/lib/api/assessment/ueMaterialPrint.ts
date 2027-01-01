@@ -67,52 +67,6 @@ export function fetchUeCourseUnits(
     .then(data => data ?? [])
 }
 
-export interface UeMaterialPrintPartScheduleDto {
-  universityExamGuid: string
-  examDate: string | null
-  startTime: string | null
-  endTime: string | null
-}
-
-export interface UeMaterialPrintScheduledUnitDto {
-  courseUnitGuid: string
-  unitCode: string
-  unitName: string
-  programGuid: string
-  programName: string
-  semesterGuid: string
-  semesterName: string
-  theory: UeMaterialPrintPartScheduleDto | null
-  practical: UeMaterialPrintPartScheduleDto | null
-}
-
-export function getUeMaterialPrintScheduledUnits(intakeGuid: string): Promise<UeMaterialPrintScheduledUnitDto[]> {
-  if (!intakeGuid) return Promise.resolve([])
-  if (MOCK_AUTH) {
-    return Promise.resolve([
-      {
-        courseUnitGuid: 'cu-1',
-        unitCode: 'CS101',
-        unitName: 'Introduction to CS',
-        programGuid: 'prog-1',
-        programName: 'Bachelor of Computer Science',
-        semesterGuid: 'sem-1',
-        semesterName: 'Year One - Semester One',
-        theory: {
-          universityExamGuid: 'ex-1',
-          examDate: null,
-          startTime: null,
-          endTime: null,
-        },
-        practical: null,
-      },
-    ])
-  }
-  const params = new URLSearchParams({ intakeGuid })
-  return apiGet<UeMaterialPrintScheduledUnitDto[] | null>(`/api/v1/assessment/ue-material-print/scheduled-units?${params.toString()}`)
-    .then(data => data ?? [])
-}
-
 export function getUeQuestionPrintCourseUnits(
   programGuid: string,
   semesterGuid: string,
@@ -142,6 +96,85 @@ export function getUeBookletCourseUnits(
     unitTypes,
     [{ courseUnitGuid: 'cu-proj-1', courseUnitCode: 'PRJ401', courseUnitName: 'Final Year Project', unitTypeName: 'Project', allowedUeTypes: null }]
   )
+}
+
+// -- Scheduled units (University Exam Material Print page) --
+// One scheduled part (theory or practical) of a unit's exam. Date and times
+// are East Africa Time and can each be null.
+export interface UeScheduledPart {
+  universityExamGuid: string
+  examDate: string | null
+  startTime: string | null
+  endTime: string | null
+}
+
+// One course unit under one programme and semester; a Combined unit is one row.
+export interface UeMaterialScheduledUnit {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+  theory: UeScheduledPart | null
+  practical: UeScheduledPart | null
+}
+
+const mockScheduledPart: UeScheduledPart = { universityExamGuid: 'ue-1', examDate: null, startTime: null, endTime: null }
+const mockScheduledUnits: UeMaterialScheduledUnit[] = [
+  { courseUnitGuid: 'cu-1', unitCode: 'CS101', unitName: 'Introduction to CS', programGuid: 'prog-1', programName: 'BSc Computer Science', semesterGuid: 'sem-1', semesterName: 'Year One - Semester One', theory: mockScheduledPart, practical: null },
+  { courseUnitGuid: 'cu-2', unitCode: 'CS103', unitName: 'Advanced CS', programGuid: 'prog-1', programName: 'BSc Computer Science', semesterGuid: 'sem-2', semesterName: 'Year One - Semester Two', theory: mockScheduledPart, practical: { ...mockScheduledPart, universityExamGuid: 'ue-2' } },
+]
+
+// GET /assessment/ue-material-print/scheduled-units (get-scheduled-units.md):
+// fills the Programme, Semester and Course Unit dropdowns from one list.
+export function getUeMaterialPrintScheduledUnits(intakeGuid: string): Promise<UeMaterialScheduledUnit[]> {
+  if (!intakeGuid) return Promise.resolve([])
+  if (MOCK_AUTH) return Promise.resolve(mockScheduledUnits)
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<UeMaterialScheduledUnit[] | null>(`/api/v1/assessment/ue-material-print/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
+// GET /assessment/ue-question-print/scheduled-units (get-scheduled-units.md):
+// the same list and row shape for the University Exam Question Print page.
+export function getUeQuestionPrintScheduledUnits(intakeGuid: string): Promise<UeMaterialScheduledUnit[]> {
+  if (MOCK_AUTH) return Promise.resolve(mockScheduledUnits)
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<UeMaterialScheduledUnit[] | null>(`/api/v1/assessment/ue-question-print/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
+// One Project unit under one programme and semester, with its exam.
+export type UeProjectScheduledUnit = Omit<UeMaterialScheduledUnit, 'theory' | 'practical'> & UeScheduledPart
+
+// GET /assessment/ue-project-booklet/scheduled-units (get-scheduled-units.md):
+// the same single list for the University Exam Project Booklet Print page.
+export function getUeProjectScheduledUnits(intakeGuid: string): Promise<UeProjectScheduledUnit[]> {
+  if (MOCK_AUTH) {
+    return Promise.resolve([
+      { courseUnitGuid: 'cu-proj-1', unitCode: 'PRJ401', unitName: 'Final Year Project', programGuid: 'prog-1', programName: 'BSc Computer Science', semesterGuid: 'sem-1', semesterName: 'Year Three - Semester Two', ...mockScheduledPart },
+    ])
+  }
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<UeProjectScheduledUnit[] | null>(`/api/v1/assessment/ue-project-booklet/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
+}
+
+// A moment on the exam date, as East Africa Time wherever the browser is.
+function examMoment(part: UeScheduledPart, time: string): number {
+  return Date.parse(`${part.examDate!.slice(0, 10)}T${time.slice(0, 8)}+03:00`)
+}
+
+// No date: never started. No start time: midnight.
+export function hasUeExamStarted(part: UeScheduledPart, now: number): boolean {
+  return !!part.examDate && now >= examMoment(part, part.startTime ?? '00:00:00')
+}
+
+// No date: never ended. No end time: the end of that day.
+export function hasUeExamEnded(part: UeScheduledPart, now: number): boolean {
+  return !!part.examDate && now > examMoment(part, part.endTime ?? '23:59:59')
 }
 
 // -- Theory Actions --
