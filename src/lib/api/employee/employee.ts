@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPostForm, apiPut } from '../client'
+import { apiGet, apiPost, apiPostForm, apiPut, AuthError } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -152,6 +152,9 @@ export interface CreateEmployeeInput {
   natId: string
   nationalId: string | null
   emailId: string
+  // verificationToken from POST /employees/email-otp/verify. Always needed on
+  // Add; on Edit only when emailId changes, left out otherwise.
+  emailVerificationToken?: string
   phone?: string | null
   esslNo?: string | null
   maritalStatus: number
@@ -452,6 +455,37 @@ export function assignEmployeePermissionGroups(employeeGuid: string, input: Assi
     return Promise.resolve()
   }
   return apiPut<void>(`/api/v1/users/admin/users/${employeeGuid}/permission-groups`, input)
+}
+
+// POST /api/v1/users/employees/email-otp/request
+// (post-employee-email-otp-request.md) — emails a 6-digit OTP. employeeGuid is
+// sent on Edit only, so that employee is left out of the duplicate check.
+export interface EmployeeEmailOtpChallenge {
+  challengeToken: string
+  maskedEmail: string
+  expiryMinutes: number
+}
+
+export function requestEmployeeEmailOtp(email: string, employeeGuid?: string): Promise<EmployeeEmailOtpChallenge> {
+  if (MOCK_AUTH) return Promise.resolve({ challengeToken: 'mock-challenge', maskedEmail: email.replace(/^(.{1,2}).*(?=@)/, '$1***'), expiryMinutes: 10 })
+  return apiPost<EmployeeEmailOtpChallenge>('/api/v1/users/employees/email-otp/request', employeeGuid ? { email, employeeGuid } : { email })
+}
+
+// POST /api/v1/users/employees/email-otp/verify
+// (post-employee-email-otp-verify.md) — the returned token goes out as
+// emailVerificationToken on save. Mock mode accepts 123456, same as login.
+export interface EmployeeEmailVerification {
+  verificationToken: string
+  validityMinutes: number
+}
+
+export function verifyEmployeeEmailOtp(email: string, challengeToken: string, otp: string): Promise<EmployeeEmailVerification> {
+  if (MOCK_AUTH) {
+    return otp === '123456'
+      ? Promise.resolve({ verificationToken: 'mock-verified', validityMinutes: 30 })
+      : Promise.reject(new AuthError('otp_invalid', 'Invalid or expired OTP.'))
+  }
+  return apiPost<EmployeeEmailVerification>('/api/v1/users/employees/email-otp/verify', { email, challengeToken, otp })
 }
 
 export function updateEmployee(id: string, input: CreateEmployeeInput): Promise<Employee> {
