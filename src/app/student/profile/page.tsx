@@ -5,6 +5,7 @@ import { Toast } from '@/components/Toast'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
+import { ChangeStudentEmailModal } from '@/components/modals/student/ChangeStudentEmailModal'
 import { ActionMenu } from '@/components/ActionMenu'
 import { FieldError } from '@/components/FieldError'
 import { StudentLookup } from '@/components/student/StudentLookup'
@@ -313,6 +314,7 @@ function StudentProfileContent() {
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   // Outcome of the ID card actions (issue / renew / update dates).
   const [cardResult, setCardResult] = useState<ActionResult | null>(null)
+  const [emailModalOpen, setEmailModalOpen] = useState(false)
 
   useEffect(() => {
     if (!student) return
@@ -638,7 +640,13 @@ function StudentProfileContent() {
                         <div className="mp-trait"><dt><i className="lni lni-user" aria-hidden="true"></i>Last Name</dt><dd title={lastName}>{lastName || '—'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-users" aria-hidden="true"></i>Gender</dt><dd>{gender || '—'}</dd></div>
                         <div className="mp-trait"><dt><i className="lni lni-flag" aria-hidden="true"></i>Nationality</dt><dd title={nationality}>{nationality}</dd></div>
-                        <div className="mp-trait"><dt><i className="lni lni-envelope" aria-hidden="true"></i>Primary Email</dt><dd>{detail?.email || '—'}</dd></div>
+                        <div className="mp-trait">
+                          <dt>
+                            <i className="lni lni-envelope" aria-hidden="true"></i>Primary Email
+                            {permissions.edit && detail && <button type="button" className="pm-link" style={{ marginLeft: 'auto' }} aria-label="Change email" onClick={() => setEmailModalOpen(true)}>Change</button>}
+                          </dt>
+                          <dd>{detail?.email || '—'}</dd>
+                        </div>
                         <div className="mp-trait"><dt><i className="lni lni-phone" aria-hidden="true"></i>Mobile / WhatsApp</dt><dd>{detail?.phone || '—'}</dd></div>
                       </dl>
                     </section>
@@ -977,6 +985,17 @@ function StudentProfileContent() {
       )}
       <ChangePhotoModal isOpen={photoModalOpen && !!student} onClose={() => setPhotoModalOpen(false)} onPhoto={handlePhoto} />
       <Toast toast={toast} />
+      {emailModalOpen && student && (
+        <ChangeStudentEmailModal
+          studentGuid={student.studentGuid}
+          currentEmail={detail?.email}
+          onClose={() => setEmailModalOpen(false)}
+          onChanged={email => {
+            setEmailModalOpen(false)
+            setCardResult({ ok: true, title: 'Email Changed!', msg: `The student's email has been changed to ${email}.` })
+          }}
+        />
+      )}
       <ResultPopup result={cardResult} onClose={() => setCardResult(null)} />
       {unsaved.dialog}
     </>

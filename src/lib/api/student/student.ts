@@ -1,4 +1,4 @@
-import { apiGet, apiPutForm } from '../client'
+import { apiGet, apiPost, apiPutForm } from '../client'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -293,6 +293,28 @@ export function updateStudentPhoto(guid: string, photo: File): Promise<null> {
   const formData = new FormData()
   formData.append('photo', photo)
   return apiPutForm<null>(`/api/v1/students/${guid}/photo`, formData)
+}
+
+// POST /api/v1/students/{guid}/email/request-otp
+// (post-request-email-change-otp.md) — sends a 6-digit OTP to the new address
+// and cancels any earlier one.
+export interface StudentEmailOtpResult {
+  maskedEmail: string
+  expiryMinutes: number
+}
+
+export function requestStudentEmailOtp(guid: string, newEmail: string): Promise<StudentEmailOtpResult> {
+  if (MOCK_AUTH) return Promise.resolve({ maskedEmail: newEmail.replace(/^(.).*(?=@)/, '$1***'), expiryMinutes: 10 })
+  return apiPost<StudentEmailOtpResult>(`/api/v1/students/${guid}/email/request-otp`, { newEmail })
+}
+
+// POST /api/v1/students/{guid}/email/verify-otp
+// (post-verify-email-change-otp.md) — on success the server saves the new
+// address as the university email. A wrong, expired or locked OTP is a 400
+// `invalid_otp`.
+export function verifyStudentEmailOtp(guid: string, newEmail: string, otp: string): Promise<null> {
+  if (MOCK_AUTH) return Promise.resolve(null)
+  return apiPost<null>(`/api/v1/students/${guid}/email/verify-otp`, { newEmail, otp })
 }
 
 // GET /api/v1/students/{guid}/timeline (get-student-timeline.md). Names are
