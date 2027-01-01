@@ -310,11 +310,18 @@ export function requestStudentEmailOtp(guid: string, newEmail: string): Promise<
 
 // POST /api/v1/students/{guid}/email/verify-otp
 // (post-verify-email-change-otp.md) — on success the server saves the new
-// address as the university email. A wrong, expired or locked OTP is a 400
-// `invalid_otp`.
+// address as the personal email (EMAILID). A wrong, expired or locked OTP is a
+// 400 `invalid_otp`.
 export function verifyStudentEmailOtp(guid: string, newEmail: string, otp: string): Promise<null> {
   if (MOCK_AUTH) return Promise.resolve(null)
   return apiPost<null>(`/api/v1/students/${guid}/email/verify-otp`, { newEmail, otp })
+}
+
+// POST /api/v1/students/{guid}/university-email
+// (post-update-student-university-email.md) — sets the university email, no OTP.
+export function updateStudentUniversityEmail(guid: string, email: string): Promise<unknown> {
+  if (MOCK_AUTH) return Promise.resolve({})
+  return apiPost<unknown>(`/api/v1/students/${guid}/university-email`, { email })
 }
 
 // GET /api/v1/students/{guid}/timeline (get-student-timeline.md). Names are

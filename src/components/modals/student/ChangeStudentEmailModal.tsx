@@ -5,10 +5,10 @@ import { useRequestStudentEmailOtp, useVerifyStudentEmailOtp } from '@/hooks/stu
 import { AuthError } from '@/lib/api/client'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 
-// Student email change (student-detail-page.md, "Email change flow"):
+// Personal email change (student-detail-page.md, "Personal email change flow"):
 // request-otp sends a 6-digit code to the NEW address, verify-otp checks it.
-// The server then saves the university email itself, through its internal
-// PUT /admissions/internal/applications/{guid}/email — never called from here.
+// The server then saves it as the personal email. The university email is
+// separate: see UniversityEmailModal.
 const EMPTY = ['', '', '', '', '', '']
 // EmailChangeOtpMaxAttempts: after this many wrong codes the OTP is locked.
 const MAX_ATTEMPTS = 3
@@ -60,6 +60,10 @@ export function ChangeStudentEmailModal({ studentGuid, currentEmail, onClose, on
           setError(failed >= MAX_ATTEMPTS
             ? 'Too many wrong attempts. Request a new OTP to continue.'
             : extractApiErrorMessage(e, 'The OTP is wrong or has expired.'))
+        } else if (e instanceof AuthError && e.code === 'bad_request') {
+          // The save failed after the OTP was accepted, so that OTP is used up.
+          setDigits(EMPTY)
+          setError(`${extractApiErrorMessage(e, 'Could not save the new email.')} Request a new OTP to try again.`)
         } else {
           setError(extractApiErrorMessage(e, 'Could not verify the OTP. Please try again.'))
         }
