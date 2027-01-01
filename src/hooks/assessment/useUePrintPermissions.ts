@@ -51,9 +51,12 @@ export function resolveUePrintPermissions(
   }
 }
 
-export function useUePrintPermissions(pageKey: UePrintPageKey): UePrintPermissions {
-  const permissions = usePagePermissions(undefined, { fallbackToFullAccess: false })
-  const rawPermissions = useRawPagePermissions(undefined, { fallbackToFullAccess: false })
+// `path`: read another print page's permissions instead of the current one's,
+// for a button the backend gates on that page. Nothing is granted when that
+// page isn't in the user's menu.
+export function useUePrintPermissions(pageKey: UePrintPageKey, path?: string): UePrintPermissions {
+  const permissions = usePagePermissions(path, { fallbackToFullAccess: false })
+  const rawPermissions = useRawPagePermissions(path, { fallbackToFullAccess: false })
   return useMemo(
     () => resolveUePrintPermissions(permissions, rawPermissions, pageKey),
     [permissions, rawPermissions, pageKey],

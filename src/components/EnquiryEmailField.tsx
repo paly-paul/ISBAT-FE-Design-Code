@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { EnquiryEmailVerifyModal, VerifiedEmail } from '@/components/modals/admission/EnquiryEmailVerifyModal'
+import type { EmailOtpScope } from '@/lib/api/admission/enquiry'
 
 export type { VerifiedEmail }
 
@@ -66,9 +67,13 @@ interface Props {
   error?: string
   onClearError?: () => void
   studentName?: string
+  scope?: EmailOtpScope
+  placeholder?: string
+  // Leave a verified email editable; changing or clearing it drops the token.
+  editableWhenVerified?: boolean
 }
 
-export function EnquiryEmailField({ email, onEmailChange, verified, onVerifiedChange, error, onClearError, studentName }: Props) {
+export function EnquiryEmailField({ email, onEmailChange, verified, onVerifiedChange, error, onClearError, studentName, scope, placeholder = 'candidate@example.com', editableWhenVerified = false }: Props) {
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const [expired, setExpired] = useState(false)
@@ -77,6 +82,7 @@ export function EnquiryEmailField({ email, onEmailChange, verified, onVerifiedCh
   const [limitedEmails, setLimitedEmails] = useState<Set<string>>(new Set())
 
   const isVerified = isVerifiedFor(verified, email)
+  const locked = isVerified && !editableWhenVerified
   const limited = limitedEmails.has(norm(email))
 
   // Drop the token when it runs out so Save disables again instead of the
@@ -123,17 +129,17 @@ export function EnquiryEmailField({ email, onEmailChange, verified, onVerifiedCh
         <input
           className="ctrl"
           type="email"
-          placeholder="candidate@example.com"
+          placeholder={placeholder}
           maxLength={EMAIL_MAX}
           // .ctrl-group > .ctrl pads 8px 10px; match a plain .ctrl's 5px so
           // this sits level with the Phone / Date of Birth fields beside it.
           // Locked once verified: the token is bound to this exact address.
           // It unlocks only when the token expires (re-verify needed anyway)
           // or the page resets the form after a save.
-          style={{ padding: 5, ...(isVerified ? { background: 'var(--surface)', color: 'var(--g700)', cursor: 'default' } : {}) }}
-          readOnly={isVerified}
+          style={{ padding: 5, ...(locked ? { background: 'var(--surface)', color: 'var(--g700)', cursor: 'default' } : {}) }}
+          readOnly={locked}
           value={email}
-          onChange={e => { if (!isVerified) handleChange(e.target.value) }}
+          onChange={e => { if (!locked) handleChange(e.target.value) }}
           onKeyDown={e => { if (e.key === 'Enter' && !isVerified && !limited) { e.preventDefault(); openVerify() } }}
           aria-invalid={!!shownError}
           aria-describedby="enquiry-email-status"
@@ -164,6 +170,7 @@ export function EnquiryEmailField({ email, onEmailChange, verified, onVerifiedCh
         isOpen={verifyOpen}
         email={email.trim()}
         studentName={studentName}
+        scope={scope}
         onClose={() => setVerifyOpen(false)}
         onVerified={v => { setExpired(false); onVerifiedChange(v); onClearError?.(); setVerifyOpen(false) }}
         onLimitReached={e => setLimitedEmails(prev => new Set(prev).add(norm(e)))}

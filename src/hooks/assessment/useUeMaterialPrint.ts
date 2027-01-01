@@ -5,6 +5,9 @@ import { getProgramCourseUnits } from '@/lib/api/academic/programCourseUnits'
 import {
   getUeQuestionPrintCourseUnits,
   getUeBookletCourseUnits,
+  getUeMaterialPrintScheduledUnits,
+  getUeQuestionPrintScheduledUnits,
+  getUeProjectScheduledUnits,
   printUeBooklet,
   downloadUeBookletPdf,
   downloadUeBookletAttendance,
@@ -78,6 +81,41 @@ export function useUeMaterialPrintProgramUnits(programGuid: string | null) {
     queryKey: ['ue-material-print-program-course-units', programGuid],
     queryFn: () => getProgramCourseUnits(programGuid!),
     enabled: !!programGuid,
+    retry: false,
+  })
+}
+
+// Every unit with a scheduled exam in the intake, for the University Exam
+// Material Print page's three dropdowns.
+export function useUeMaterialPrintScheduledUnits(intakeGuid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['ue-material-print-scheduled-units', intakeGuid],
+    queryFn: () => getUeMaterialPrintScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    staleTime: 0, // loaded each time the page opens
+    retry: false,
+  })
+}
+
+// The same list for the University Exam Question Print page.
+export function useUeQuestionPrintScheduledUnits(intakeGuid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['ue-question-print-scheduled-units', intakeGuid],
+    queryFn: () => getUeQuestionPrintScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    staleTime: 0, // loaded each time the page opens
+    retry: false,
+  })
+}
+
+// Every Project unit with a scheduled exam in the intake, for the University
+// Exam Project Booklet Print page's three dropdowns.
+export function useUeProjectScheduledUnits(intakeGuid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['ue-project-scheduled-units', intakeGuid],
+    queryFn: () => getUeProjectScheduledUnits(intakeGuid),
+    enabled: enabled && !!intakeGuid,
+    staleTime: 0, // loaded each time the page opens
     retry: false,
   })
 }

@@ -1,5 +1,5 @@
-import { apiPostWithMessage, apiGetBlob, apiDeleteWithMessage } from '@/lib/api/client'
-import { fetchUeCourseUnits, UeQuestionPrintCourseUnit } from '@/lib/api/assessment/ueMaterialPrint'
+import { apiGet, apiPostWithMessage, apiGetBlob, apiDeleteWithMessage } from '@/lib/api/client'
+import { UeScheduledPart } from '@/lib/api/assessment/ueMaterialPrint'
 
 export interface UePracticalPrintParams {
   programGuid: string
@@ -20,20 +20,29 @@ export interface UePracticalOutcomeResponse {
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
-export function getUePracticalCourseUnits(
-  programGuid: string,
-  semesterGuid: string,
-  intakeGuid?: string,
-  unitTypes: string[] = ['Practical']
-): Promise<UeQuestionPrintCourseUnit[]> {
-  return fetchUeCourseUnits(
-    '/api/v1/assessment/ue-question-print/practical/course-units',
-    programGuid,
-    semesterGuid,
-    intakeGuid,
-    unitTypes,
-    [{ courseUnitGuid: 'cu-prac-1', courseUnitCode: 'CS102', courseUnitName: 'Computer Lab I', unitTypeName: 'Practical', allowedUeTypes: [1] }]
-  )
+// One course unit under one programme and semester, with its practical exam.
+export interface UePracticalScheduledUnit extends UeScheduledPart {
+  courseUnitGuid: string
+  unitCode: string
+  unitName: string
+  programGuid: string
+  programName: string
+  semesterGuid: string
+  semesterName: string
+}
+
+const mockScheduledUnits: UePracticalScheduledUnit[] = [
+  { courseUnitGuid: 'cu-prac-1', unitCode: 'CS102', unitName: 'Computer Lab I', programGuid: 'prog-1', programName: 'BSc Computer Science', semesterGuid: 'sem-1', semesterName: 'Year One - Semester One', universityExamGuid: 'ue-1', examDate: null, startTime: null, endTime: null },
+]
+
+// GET /assessment/ue-practical-qp-print/scheduled-units (get-scheduled-units.md):
+// Practical units, and Combined units whose practical exam is scheduled. Fills
+// the Programme, Semester and Course Unit dropdowns from one list.
+export function getUePracticalScheduledUnits(intakeGuid: string): Promise<UePracticalScheduledUnit[]> {
+  if (MOCK_AUTH) return Promise.resolve(mockScheduledUnits)
+  const params = new URLSearchParams({ intakeGuid })
+  return apiGet<UePracticalScheduledUnit[] | null>(`/api/v1/assessment/ue-practical-qp-print/scheduled-units?${params.toString()}`)
+    .then(data => data ?? [])
 }
 
 export async function printUeQuestionPractical(data: UePracticalPrintParams): Promise<UePracticalOutcomeResponse> {

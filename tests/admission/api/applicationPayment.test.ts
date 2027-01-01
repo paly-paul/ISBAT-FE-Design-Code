@@ -66,6 +66,14 @@ describe('createApplicationPayment', () => {
       payType: '1', amount: '50000', currencyGuid: 'ugx', receiptBookGuid: 'rb1', email: 'nakato@x.com',
     })
   })
+  it('sends the walk-in email token only when there is one', async () => {
+    postForm.mockResolvedValue({})
+    await createApplicationPayment(base as never)
+    expect(sent()).not.toHaveProperty('emailVerificationToken')
+    postForm.mockClear()
+    await createApplicationPayment({ ...base, enquiryGuid: null, emailVerificationToken: 'v1' } as never)
+    expect(sent()).toMatchObject({ emailVerificationToken: 'v1' })
+  })
   it('leaves out empty optional fields instead of sending blanks', async () => {
     postForm.mockResolvedValue({})
     await createApplicationPayment({ ...base, enquiryGuid: null, email: null } as never)

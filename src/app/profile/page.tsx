@@ -183,18 +183,10 @@ function ProfileInfo({ p }: { p: MyProfile }) {
   const birthLong = fmtDateLong(p.personal.birthDate)
   const age = ageFrom(p.personal.birthDate)
   const personal: Fact[] = [
-    { label: 'Title', value: p.title, icon: 'lni-user' },
     { label: 'Sex', value: p.personal.sexName, icon: 'lni-users' },
     { label: 'Marital Status', value: p.personal.maritalStatusName, icon: 'lni-heart' },
     { label: 'Place of Birth', value: p.personal.placeOfBirth, icon: 'lni-map-marker' },
   ]
-
-  // Two ID fields on the record; many staff only have one. The first one
-  // with a value is the card's headline number; the other is shown under it
-  // only when both are recorded.
-  const { nationalId, natId } = p.documents
-  const primaryId = nationalId ?? natId
-  const secondaryId = nationalId && natId ? natId : null
 
   // Status is said once per group, not on every skill. Known statuses in a
   // fixed order, then anything unexpected under its own name.
@@ -230,8 +222,8 @@ function ProfileInfo({ p }: { p: MyProfile }) {
               {age && <span className="mp-born-age">{age}</span>}
             </div>
             <dl className="mp-traits">
-              {personal.map(f => (
-                <div key={f.label} className="mp-trait">
+              {personal.map((f, i) => (
+                <div key={f.label} className={`mp-trait${i === personal.length - 1 ? ' sp-span-2' : ''}`}>
                   <dt><i className={`lni ${f.icon}`} aria-hidden="true"></i>{f.label}</dt>
                   <dd title={f.value ?? undefined}>{f.value || '—'}</dd>
                 </div>
@@ -246,8 +238,7 @@ function ProfileInfo({ p }: { p: MyProfile }) {
             </div>
             <div className="mp-idcard-id">
               <span className="mp-idcard-lbl">National ID</span>
-              <span className="mp-idcard-num font-mono">{primaryId || '—'}</span>
-              {secondaryId && <span className="mp-idcard-sub">NAT ID <span className="font-mono">{secondaryId}</span></span>}
+              <span className="mp-idcard-num font-mono">{p.documents.nationalId || '—'}</span>
             </div>
             <dl className="mp-idcard-foot">
               <div><dt><i className="lni lni-flag" aria-hidden="true"></i> Nationality</dt><dd>{p.personal.nationality || '—'}</dd></div>
@@ -472,17 +463,11 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
-              <dl className="mp-meta">
+              <dl className="mp-meta mp-meta-4">
                 <div className="mp-meta-item"><dt><i className="lni lni-envelope"></i> Email</dt><dd title={profile.contact.email ?? undefined}>{profile.contact.email || '—'}</dd></div>
                 <div className="mp-meta-item"><dt><i className="lni lni-phone"></i> Mobile</dt><dd>{profile.contact.phone || '—'}</dd></div>
                 <div className="mp-meta-item"><dt><i className="lni lni-user"></i> Username</dt><dd>{profile.account.userName || '—'}</dd></div>
                 <div className="mp-meta-item"><dt><i className="lni lni-calendar"></i> Last Sign-in</dt><dd title={lastSignIn?.full}>{lastSignIn?.short ?? 'Not recorded'}</dd></div>
-                <div className="mp-meta-item">
-                  <dt><i className="lni lni-checkmark-circle"></i> Email Status</dt>
-                  <dd style={{ color: profile.contact.email ? (profile.account.emailVerified ? 'var(--green)' : 'var(--amber)') : undefined }}>
-                    {!profile.contact.email ? '—' : profile.account.emailVerified ? 'Verified' : 'Not verified'}
-                  </dd>
-                </div>
               </dl>
             </section>
 

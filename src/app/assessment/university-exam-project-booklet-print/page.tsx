@@ -6,22 +6,16 @@ import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
-import { codeName } from '@/lib/codeName'
 import {
-  useUePracticalPrintPrograms as useUeProjectPrintPrograms,
-  useUePracticalPrintSemesters as useUeProjectPrintSemesters,
-} from '@/hooks/assessment/useUePracticalPrint'
-import {
-  useUeBookletCourseUnits,
+  useUeProjectScheduledUnits,
   usePrintUeBooklet,
   useDownloadUeBookletPdf,
   useDownloadUeBookletAttendance,
   useDownloadUeBookletCover,
   useDownloadUeConsolidatedMarkSheet,
 } from '@/hooks/assessment/useUeMaterialPrint'
+import { hasUeExamStarted } from '@/lib/api/assessment/ueMaterialPrint'
 import { PageHelpButton } from '@/components/HelpPanel'
-
-const PROJECT_UNIT_TYPES = ['Project']
 
 // University Exam Project Booklet Print (university-exam-project-booklet-print-page.md).
 // Booklet roster and its documents for a Project course unit — no question
@@ -30,11 +24,8 @@ const PROJECT_UNIT_TYPES = ['Project']
 // the backend asks, and only on Yes is it resent with confirm:true; then the
 // booklet PDF downloads. The other four are plain downloads of a printed set.
 // Print only accepts the current intake and is refused once the exam has
-// started (400s shown as sent); downloads work for any intake.
-//
-// The page doc still marks the Project booklet as "blocked on backend"
-// (Theory-shaped output); it's wired so it can be tried against the backend.
-// If the output isn't Project-shaped yet, that's a backend gap, not the page.
+// started (disabled here, and 400s shown as sent); downloads work for both
+// intakes and after the exam.
 
 type Action = 'booklet' | 'booklet-pdf' | 'attendance' | 'cover' | 'consolidated'
 
@@ -46,64 +37,82 @@ export default function UniversityExamProjectBookletPrintPage() {
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
 
   // Dropdown States
-  const [selectedIntakeGuid, setSelectedIntakeGuid] = useState<string>('')
+  const [pickedIntakeGuid, setPickedIntakeGuid] = useState<string>('')
   const [selectedProgramGuid, setSelectedProgramGuid] = useState<string>('')
   const [selectedSemesterGuid, setSelectedSemesterGuid] = useState<string>('')
   const [selectedCourseUnitGuid, setSelectedCourseUnitGuid] = useState<string>('')
 
-  // Data Hooks
-  const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
-  const { data: programs, isLoading: programsLoading } = useUeProjectPrintPrograms()
-  const { data: semesters, isLoading: semLoading } = useUeProjectPrintSemesters(selectedProgramGuid || null)
-  const unitsQuery = useUeBookletCourseUnits(
-    selectedProgramGuid,
-    selectedSemesterGuid,
-    Boolean(selectedProgramGuid && selectedSemesterGuid && perms.canGet),
-    selectedIntakeGuid || undefined,
-    PROJECT_UNIT_TYPES,
-  )
-  const allProgramUnits = unitsQuery.data
-  const unitsLoading = unitsQuery.isLoading && !!selectedProgramGuid && !!selectedSemesterGuid
-
-  // Pre-select current intake
+  // Print closes when the exam starts, also while the page is open.
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (intakes && !selectedIntakeGuid) {
-      const current = intakes.find(i => i.currentIntake)
-      if (current) setSelectedIntakeGuid(current.intakeGuid)
-    }
-  }, [intakes, selectedIntakeGuid])
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
-  // Filter Project units for the selected semester (deduped by courseUnitGuid across stream mappings)
-  const courseUnits = useMemo(() => {
-    if (!allProgramUnits || !selectedSemesterGuid) return []
-    const seen = new Set<string>()
-    return allProgramUnits.filter((u: any) => {
-      if (u.semesterGuid && u.semesterGuid.toLowerCase() !== selectedSemesterGuid.toLowerCase()) return false
-      if (u.unitTypeName && String(u.unitTypeName).trim().toLowerCase() !== 'project') return false
-      const key = String(u.courseUnitGuid ?? '').toLowerCase()
-      if (!key || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-  }, [allProgramUnits, selectedSemesterGuid])
-  const selectedUnit = courseUnits.find((u: any) => u.courseUnitGuid === selectedCourseUnitGuid) as any
+  // Intake: only the current one (selected by default) and the one before it.
+  // No current intake leaves the dropdown empty.
+  const { data: intakes, isLoading: intakesLoading } = useIntakesDropdown()
+  const currentIntake = (intakes ?? []).find(i => i.currentIntake) ?? null
+  const previousIntake = currentIntake
+    ? (intakes ?? []).filter(i => i.intakeCode < currentIntake.intakeCode).sort((a, b) => b.intakeCode - a.intakeCode)[0]
+    : undefined
+  const intakeOptions = [currentIntake, previousIntake].flatMap(i => i ? [{
+    value: i.intakeGuid,
+    label: `${i.description || i.intakeCode}${i.currentIntake ? ' (Current)' : ''}`,
+  }] : [])
+  const selectedIntakeGuid = pickedIntakeGuid || currentIntake?.intakeGuid || ''
+  const isCurrentIntake = !!currentIntake && selectedIntakeGuid === currentIntake.intakeGuid
+
+  // One list of scheduled Project units fills the three dropdowns below.
+  const unitsQuery = useUeProjectScheduledUnits(selectedIntakeGuid, perms.canGet)
+  const units = unitsQuery.data
+  const noScheduledExams = !!units && units.length === 0 && !unitsQuery.isFetching
+
+  const programOptions = useMemo(
+    () => [...new Map((units ?? []).map(u => [u.programGuid, { value: u.programGuid, label: u.programName }])).values()]
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [units],
+  )
+  const programUnits = useMemo(() => (units ?? []).filter(u => u.programGuid === selectedProgramGuid), [units, selectedProgramGuid])
+  const semesterOptions = useMemo(
+    () => [...new Map(programUnits.map(u => [u.semesterGuid, { value: u.semesterGuid, label: u.semesterName }])).values()],
+    [programUnits],
+  )
+  // Every unit once until a programme is chosen, then that programme's (and semester's).
+  const courseUnitOptions = useMemo(() => {
+    const rows = selectedProgramGuid
+      ? programUnits.filter(u => !selectedSemesterGuid || u.semesterGuid === selectedSemesterGuid)
+      : units ?? []
+    return [...new Map(rows.map(u => [u.courseUnitGuid, { value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` }])).values()]
+  }, [units, programUnits, selectedProgramGuid, selectedSemesterGuid])
+  const selectedUnit = programUnits.find(u => u.semesterGuid === selectedSemesterGuid && u.courseUnitGuid === selectedCourseUnitGuid)
 
   const handleProgramChange = (guid: string) => {
     setSelectedProgramGuid(guid)
     setSelectedSemesterGuid('')
     setSelectedCourseUnitGuid('')
   }
+  const handleIntakeChange = (guid: string) => {
+    setPickedIntakeGuid(guid)
+    handleProgramChange('')
+  }
   const handleSemesterChange = (guid: string) => {
     setSelectedSemesterGuid(guid)
     setSelectedCourseUnitGuid('')
   }
-  const handleCancel = () => {
-    // Cleared, not kept: the effect above pre-selects the current intake again.
-    setSelectedIntakeGuid('')
-    setSelectedProgramGuid('')
-    setSelectedSemesterGuid('')
-    setSelectedCourseUnitGuid('')
+  const handleCourseUnitChange = (guid: string) => {
+    setSelectedCourseUnitGuid(guid)
+    // Picked before the programme or semester: fill them from its first row.
+    const row = guid && !(selectedProgramGuid && selectedSemesterGuid)
+      ? (selectedProgramGuid ? programUnits : units ?? []).find(u => u.courseUnitGuid === guid)
+      : undefined
+    if (row) {
+      setSelectedProgramGuid(row.programGuid)
+      setSelectedSemesterGuid(row.semesterGuid)
+    }
   }
+  // Back to the current intake with nothing else selected.
+  const handleCancel = () => handleIntakeChange('')
 
   // ── Actions ─────────────────────────────────────────────────────────────
   const printBooklet = usePrintUeBooklet()
@@ -112,11 +121,15 @@ export default function UniversityExamProjectBookletPrintPage() {
   const downloadCover = useDownloadUeBookletCover()
   const downloadConsolidated = useDownloadUeConsolidatedMarkSheet()
 
-  const formComplete = Boolean(selectedIntakeGuid && selectedProgramGuid && selectedSemesterGuid && selectedCourseUnitGuid)
+  const formComplete = Boolean(selectedIntakeGuid && selectedUnit)
   const isWorking = activeAction !== null
 
   // Strict Section 2 permissions (assessment.ueprojectbooklet.*):
   const canPrint = perms.canPrint
+  const printBlocked = !selectedUnit ? undefined
+    : !isCurrentIntake ? 'Booklets can only be printed for the current intake.'
+    : hasUeExamStarted(selectedUnit, now) ? 'The exam has already started. Printing is no longer allowed.'
+    : undefined
   const canGetBooklet = perms.canGet
   const canGetAttendance = perms.canGetAttendanceSheet
   const canGetCover = perms.canGetCoverLetter
@@ -127,7 +140,6 @@ export default function UniversityExamProjectBookletPrintPage() {
     semesterGuid: selectedSemesterGuid,
     courseUnitGuid: selectedCourseUnitGuid,
     intakeGuid: selectedIntakeGuid,
-    streamGuid: selectedUnit?.streamGuid ?? null,
     confirm,
   })
 
@@ -151,7 +163,7 @@ export default function UniversityExamProjectBookletPrintPage() {
 
   // 1. Print booklet → (confirm reprint) → download booklet PDF.
   const handlePrintBooklet = async (confirm = false) => {
-    if (!formComplete || !canPrint || isWorking) return
+    if (!formComplete || !canPrint || printBlocked || isWorking) return
     setFailurePopup(null)
     setActiveAction('booklet')
     try {
@@ -170,7 +182,7 @@ export default function UniversityExamProjectBookletPrintPage() {
       }
       setSuccessPopup({
         title: result.wasReprint ? 'Booklet Reprinted' : 'Booklet Printed',
-        subtitle: result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet printed successfully.',
+        subtitle: result.message || (result.wasReprint ? 'Booklet reprinted successfully.' : 'Booklet printed successfully.'),
       })
     } catch (error) {
       fail(error, 'Failed to print the booklet.', 'Print Failed')
@@ -199,15 +211,13 @@ export default function UniversityExamProjectBookletPrintPage() {
     }
   }
 
-  const ACTIONS: { key: Action; label: string; icon: string; allowed: boolean; run: () => void }[] = [
-    { key: 'booklet', label: 'Print Booklet', icon: 'lni-printer', allowed: canPrint, run: () => handlePrintBooklet() },
+  const ACTIONS: { key: Action; label: string; icon: string; allowed: boolean; blocked?: string; run: () => void }[] = [
+    { key: 'booklet', label: 'Print Booklet', icon: 'lni-printer', allowed: canPrint, blocked: printBlocked, run: () => handlePrintBooklet() },
     { key: 'booklet-pdf', label: 'Booklet PDF', icon: 'lni-empty-file', allowed: canGetBooklet, run: () => runDownload('booklet-pdf', 'ProjectBooklet.pdf', 'Booklet downloaded.', 'Failed to download the booklet. Print it first.') },
     { key: 'attendance', label: 'Attendance', icon: 'lni-users', allowed: canGetAttendance, run: () => runDownload('attendance', 'AttendanceSheet.pdf', 'Attendance sheet downloaded.', 'Failed to download the attendance sheet. Print the booklet first.') },
     { key: 'cover', label: 'Cover Letter', icon: 'lni-envelope', allowed: canGetCover, run: () => runDownload('cover', 'CoverLetter.pdf', 'Cover letter downloaded.', 'Failed to download the cover letter. Print the booklet first.') },
     { key: 'consolidated', label: 'Mark Sheet', icon: 'lni-list', allowed: canGetConsolidated, run: () => runDownload('consolidated', 'ConsolidatedMarkSheet.pdf', 'Consolidated mark sheet downloaded.', 'Failed to download the consolidated mark sheet. Print the booklet first.') },
   ]
-
-  const noProjectUnits = perms.canGet && !!selectedSemesterGuid && !unitsLoading && !unitsQuery.isError && courseUnits.length === 0
 
   return (
     <div className="page active">
@@ -229,63 +239,46 @@ export default function UniversityExamProjectBookletPrintPage() {
           <div className="fg mb-0">
             <label className="lbl">Academic Intake <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Intake —"
+              placeholder={!intakesLoading && intakeOptions.length === 0 ? 'No current intake' : '— Select Intake —'}
               value={selectedIntakeGuid}
-              onChange={v => { setSelectedIntakeGuid(v) }}
-              disabled={intakesLoading}
-              // Print only accepts the current intake, but the downloads work for any.
-              options={(intakes ?? []).map(i => ({
-                value: i.intakeGuid,
-                label: `${i.description || i.intakeCode}${i.currentIntake ? ' (Current)' : ''}`,
-              }))}
+              onChange={handleIntakeChange}
+              disabled={intakesLoading || intakeOptions.length === 0}
+              // Print only accepts the current intake, but the downloads work for both.
+              options={intakeOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Programme <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Programme —"
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Programme —'}
               value={selectedProgramGuid}
               onChange={handleProgramChange}
-              disabled={programsLoading}
-              options={(programs ?? []).map((pr: any) => ({
-                value: pr.programGuid,
-                label: codeName(pr.programCode, pr.programName),
-              }))}
+              disabled={!units?.length}
+              options={programOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Semester <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Semester —"
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Semester —'}
               value={selectedSemesterGuid}
               onChange={handleSemesterChange}
-              disabled={!selectedProgramGuid || semLoading}
-              options={(semesters ?? []).map((s: any) => ({
-                value: s.semesterGuid,
-                label: s.semName,
-              }))}
+              disabled={!selectedProgramGuid}
+              options={semesterOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Course Unit (Project) <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder={!perms.canGet ? 'No view permission' : noProjectUnits ? 'No Project units' : '— Select Project Unit —'}
+              placeholder={!perms.canGet ? 'No view permission' : noScheduledExams ? 'No scheduled exams' : '— Select Project Unit —'}
               value={selectedCourseUnitGuid}
-              onChange={v => { setSelectedCourseUnitGuid(v) }}
-              disabled={!perms.canGet || !selectedSemesterGuid || unitsLoading || courseUnits.length === 0}
-              options={courseUnits.map((u: any) => ({
-                value: u.courseUnitGuid,
-                label: `${u.courseUnitCode} - ${u.courseUnitName}`,
-              }))}
+              onChange={handleCourseUnitChange}
+              disabled={!units?.length}
+              options={courseUnitOptions}
             />
             {unitsQuery.isError && (
               <p style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
                 {(unitsQuery.error as Error)?.message || 'Couldn’t load the course units.'}
-              </p>
-            )}
-            {noProjectUnits && (
-              <p className="text-g400" style={{ fontSize: 12, marginTop: 4 }}>
-                This semester has no Project course units. Pick another semester (projects are usually in the final year).
               </p>
             )}
           </div>
@@ -314,7 +307,8 @@ export default function UniversityExamProjectBookletPrintPage() {
                     type="button"
                     className="flex flex-col items-center justify-center p-4 border rounded-xl gap-2 text-sm font-medium transition-all bg-white hover:border-primary hover:text-primary hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:shadow-none disabled:hover:text-gray-700"
                     onClick={a.run}
-                    disabled={!formComplete || isWorking}
+                    disabled={!formComplete || !!a.blocked || isWorking}
+                    title={a.blocked}
                     aria-busy={busy || undefined}
                   >
                     <i className={`lni ${busy ? 'lni-spinner-arrow spin' : a.icon} text-3xl text-primary`} aria-hidden="true"></i>

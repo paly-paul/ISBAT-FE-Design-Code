@@ -4,16 +4,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { SuccessPopupModal } from '@/components/modals/shared/SuccessPopup'
 import { FailurePopupModal } from '@/components/modals/shared/FailurePopup'
-import { useCurrentAcademicIntake, useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import {
   useDownloadUeBookletPdf,
   useDownloadUeQuestionTheoryWord,
   usePrintUeBooklet,
   usePrintUeQuestionTheory,
-  useUeMaterialPrintPrograms,
-  useUeMaterialPrintSemesters,
-  useUeQuestionPrintCourseUnits,
+  useUeQuestionPrintScheduledUnits,
   useDownloadUeQuestionTheoryPdf,
   useDeleteUeQuestionTheory,
   useDownloadUeQuestionTheoryAnswerKey,
@@ -28,12 +26,10 @@ import {
   useDownloadUeQuestionPracticalWord,
   useDeleteUeQuestionPractical,
 } from '@/hooks/assessment/useUePracticalPrint'
-import { UE_TYPE } from '@/lib/api/assessment/ueMaterialPrint'
+import { hasUeExamEnded, hasUeExamStarted } from '@/lib/api/assessment/ueMaterialPrint'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
-import { codeName } from '@/lib/codeName'
 import { PageHelpButton } from '@/components/HelpPanel'
 
-const THEORY_QP_UNIT_TYPES = ['Theory', 'Combined']
 const OUTCOME_NAMES = ['Printed', 'Reprinted', 'ExamRuleNotSet', 'QuestionsNotAvailable', 'ConfirmationRequired'] as const
 type QpOutcome = typeof OUTCOME_NAMES[number]
 
@@ -65,14 +61,17 @@ function parseOutcome(result: any): { outcome: QpOutcome | null; message: string
 
 export default function UniversityExamTheoryQpPrintPage() {
   const perms = useUePrintPermissions('uetheoryqpprint')
+  // The Practical calls are gated by the backend on these pages' permissions.
+  const practicalPerms = useUePrintPermissions('uepracticalqpprint', '/assessment/university-exam-practical-qp-print')
+  const materialPerms = useUePrintPermissions('uematerialprint', '/assessment/university-exam-material-print')
   const [successPopup, setSuccessPopup] = useState<{ title: string; subtitle: string } | null>(null)
   const [failurePopup, setFailurePopup] = useState<{ title: string; subtitle: string } | null>(null)
-  const [selectedIntakeGuid, setSelectedIntakeGuid] = useState('')
+  const [pickedIntakeGuid, setPickedIntakeGuid] = useState('')
   const [programGuid, setProgramGuid] = useState('')
   const [semesterGuid, setSemesterGuid] = useState('')
   const [courseUnitGuid, setCourseUnitGuid] = useState('')
-  // Theory/Practical choice for a Combined unit's question paper. Reset to
-  // Theory whenever the unit changes.
+  // Theory/Practical choice for the question paper. Reset to Theory whenever
+  // the unit changes.
   const [qpType, setQpType] = useState<'theory' | 'practical'>('theory')
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
@@ -80,65 +79,83 @@ export default function UniversityExamTheoryQpPrintPage() {
   const showSuccess = (title: string, subtitle: string) => setSuccessPopup({ title, subtitle })
   const showFailure = (title: string, subtitle: string) => setFailurePopup({ title, subtitle })
 
-  const { data: currentIntake, isLoading: currentIntakeLoading, isError: currentIntakeError } = useCurrentAcademicIntake()
-  const { data: allIntakes, isLoading: allIntakesLoading, isError: allIntakesError } = useIntakesDropdown()
-  const intakeLoading = currentIntakeLoading || allIntakesLoading
-
-  const intakeOptions = useMemo(() => {
-    if (currentIntake) {
-      return [{
-        value: currentIntake.intakeGuid,
-        label: `${currentIntake.description || currentIntake.intakeCode} (Current)`,
-      }]
-    }
-    const currentFromAll = (allIntakes ?? []).filter(i => i.currentIntake)
-    if (currentFromAll.length > 0) {
-      return currentFromAll.map(i => ({
-        value: i.intakeGuid,
-        label: `${i.description || i.intakeCode} (Current)`,
-      }))
-    }
-    return []
-  }, [currentIntake, allIntakes])
-
+  // Buttons open and close with the exam's start and end while the page is open.
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!selectedIntakeGuid && intakeOptions.length > 0) {
-      setSelectedIntakeGuid(intakeOptions[0].value)
-    } else if (selectedIntakeGuid && intakeOptions.length === 0) {
-      setSelectedIntakeGuid('')
-    }
-  }, [intakeOptions, selectedIntakeGuid])
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
-  const intakeGuid = selectedIntakeGuid || currentIntake?.intakeGuid || ''
+  // Intake: only the current one (selected by default) and the one before it.
+  // No current intake leaves the dropdown empty.
+  const { data: intakes, isLoading: intakeLoading, isError: intakesError } = useIntakesDropdown()
+  const currentIntake = (intakes ?? []).find(i => i.currentIntake) ?? null
+  const previousIntake = currentIntake
+    ? (intakes ?? []).filter(i => i.intakeCode < currentIntake.intakeCode).sort((a, b) => b.intakeCode - a.intakeCode)[0]
+    : undefined
+  const intakeOptions = [currentIntake, previousIntake].flatMap(i => i ? [{
+    value: i.intakeGuid,
+    label: `${i.description || i.intakeCode}${i.currentIntake ? ' (Current)' : ''}`,
+  }] : [])
+  const intakeGuid = pickedIntakeGuid || currentIntake?.intakeGuid || ''
 
-  const { data: programs, isLoading: programsLoading } = useUeMaterialPrintPrograms()
-  const { data: semesters, isLoading: semestersLoading } = useUeMaterialPrintSemesters(programGuid || null)
-  const { data: courseUnits, isLoading: unitsLoading } = useUeQuestionPrintCourseUnits(
-    programGuid,
-    semesterGuid,
-    Boolean(programGuid && semesterGuid && intakeGuid && perms.canGet),
-    intakeGuid,
-    THEORY_QP_UNIT_TYPES
+  // One list of scheduled units fills the three dropdowns below.
+  const { data: units, isFetching: unitsLoading, isError: unitsError, error: unitsErrorObj } = useUeQuestionPrintScheduledUnits(intakeGuid, perms.canGet)
+  const noScheduledExams = !!units && units.length === 0 && !unitsLoading
+
+  const programOptions = useMemo(
+    () => [...new Map((units ?? []).map(u => [u.programGuid, { value: u.programGuid, label: u.programName }])).values()]
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [units],
   )
+  const programUnits = useMemo(() => (units ?? []).filter(u => u.programGuid === programGuid), [units, programGuid])
+  const semesterOptions = useMemo(
+    () => [...new Map(programUnits.map(u => [u.semesterGuid, { value: u.semesterGuid, label: u.semesterName }])).values()],
+    [programUnits],
+  )
+  // Every unit once until a programme is chosen, then that programme's (and semester's).
+  const courseUnitOptions = useMemo(() => {
+    const rows = programGuid ? programUnits.filter(u => !semesterGuid || u.semesterGuid === semesterGuid) : units ?? []
+    return [...new Map(rows.map(u => [u.courseUnitGuid, { value: u.courseUnitGuid, label: `${u.unitCode} - ${u.unitName}` }])).values()]
+  }, [units, programUnits, programGuid, semesterGuid])
+  const unitProgramCount = courseUnitGuid
+    ? new Set((units ?? []).filter(u => u.courseUnitGuid === courseUnitGuid).map(u => u.programGuid)).size
+    : 0
 
-  const formComplete = Boolean(intakeGuid && programGuid && semesterGuid && courseUnitGuid)
+  const selectedUnit = programUnits.find(u => u.semesterGuid === semesterGuid && u.courseUnitGuid === courseUnitGuid) ?? null
+  const formComplete = Boolean(intakeGuid && selectedUnit)
 
-  // allowedUeTypes (get-course-units.md): [0] Theory, [1] Practical,
-  // [0, 1] Combined, null Project / no type. Only a Combined unit offers the
-  // Theory/Practical radio; a Practical-only unit uses the practical calls
-  // with no radio, and everything else prints theory. The choice only
-  // affects the question paper (print, Word, PDF, delete) and the answer key
-  // (theory key, or the practical key once the practical paper is printed);
-  // booklet, attendance, cover letter and mark sheet keep the theory layout.
-  const selectedUnit = courseUnits?.find(u => u.courseUnitGuid?.toLowerCase() === courseUnitGuid.toLowerCase()) ?? null
-  const allowsTheory = !!selectedUnit?.allowedUeTypes?.includes(UE_TYPE.Theory)
-  const allowsPractical = !!selectedUnit?.allowedUeTypes?.includes(UE_TYPE.Practical)
-  const isCombinedUnit = allowsTheory && allowsPractical
-  const isPracticalQp = isCombinedUnit ? qpType === 'practical' : allowsPractical
+  // What the user may do with the Practical paper; without any of it the
+  // Practical radio is disabled.
+  const practicalAccess = {
+    canGet: practicalPerms.canGet || materialPerms.canGet,
+    canPrint: practicalPerms.canPrint || materialPerms.canPrint,
+    canDelete: practicalPerms.canDelete || materialPerms.canDelete,
+    canGetAnswerKey: practicalPerms.canGetAnswerKey,
+  }
+  const canUsePractical = Object.values(practicalAccess).some(Boolean)
+
+  // A radio per scheduled part. The choice only affects the question paper
+  // (print, Word, PDF, delete) and the answer key; booklet, attendance, cover
+  // letter and mark sheet are the same for both.
+  const paperTypes: ('theory' | 'practical')[] = [
+    ...(selectedUnit?.theory ? ['theory' as const] : []),
+    ...(selectedUnit?.practical ? ['practical' as const] : []),
+  ]
+  const paperType = paperTypes.includes(qpType) ? qpType : paperTypes[0] ?? 'theory'
+  const isPracticalQp = paperType === 'practical'
+  const selectedPart = selectedUnit?.[paperType] ?? null
+  const examStarted = !!selectedPart && hasUeExamStarted(selectedPart, now)
+  const examEnded = !!selectedPart && hasUeExamEnded(selectedPart, now)
+
+  // Printing and deleting stop when the exam starts; downloading an already
+  // printed paper stays allowed.
+  const qpPerms = isPracticalQp ? practicalAccess : perms
+  const printQp = qpPerms.canPrint && !examStarted
 
   // Strict Section 2 permission checks (assessment.uetheoryqpprint.*):
   const canUseBookletAction = perms.canPrintBooklet || perms.canGetBooklet
-  const canUseQpAction = perms.canPrint || perms.canGet
+  const canUseQpAction = printQp || qpPerms.canGet
   const hasAnyPrintPermission =
     perms.canGet ||
     perms.canPrint ||
@@ -153,8 +170,8 @@ export default function UniversityExamTheoryQpPrintPage() {
   const canPrintBooklet = formComplete && canUseBookletAction
   const canPrintQuestionPaperWord = formComplete && canUseQpAction
   const canPrintQuestionPaperPdf = formComplete && canUseQpAction
-  const canDeleteQuestionPaper = formComplete && perms.canDelete
-  const canGetAnswerKey = formComplete && perms.canGetAnswerKey
+  const canDeleteQuestionPaper = formComplete && qpPerms.canDelete && !examStarted
+  const canGetAnswerKey = formComplete && qpPerms.canGetAnswerKey && examEnded
   const canGetAttendance = formComplete && perms.canGetAttendanceSheet
   const canGetCoverLetter = formComplete && perms.canGetCoverLetter
   const canGetConsolidated = formComplete && perms.canGetConsolidatedMarkSheet
@@ -203,15 +220,45 @@ export default function UniversityExamTheoryQpPrintPage() {
     confirm,
   })
 
-  const reset = () => {
+  // Clears the programme, semester and unit; the intake stays.
+  const clearSelection = () => {
     setProgramGuid('')
     setSemesterGuid('')
     setCourseUnitGuid('')
     setQpType('theory')
     setFailurePopup(null)
-    setActiveAction(null)
-    if (intakeOptions.length > 0) {
-      setSelectedIntakeGuid(intakeOptions[0].value)
+  }
+
+  const handleIntakeChange = (guid: string) => {
+    setPickedIntakeGuid(guid)
+    clearSelection()
+  }
+
+  const handleProgramChange = (guid: string) => {
+    // A unit that is also under the new programme stays, with the semester
+    // it has there.
+    const sameUnit = courseUnitGuid
+      ? units?.find(u => u.programGuid === guid && u.courseUnitGuid === courseUnitGuid)
+      : undefined
+    clearSelection()
+    setProgramGuid(guid)
+    if (sameUnit) {
+      setSemesterGuid(sameUnit.semesterGuid)
+      setCourseUnitGuid(sameUnit.courseUnitGuid)
+    }
+  }
+
+  const handleCourseUnitChange = (guid: string) => {
+    setCourseUnitGuid(guid)
+    setQpType('theory')
+    setFailurePopup(null)
+    // Picked before the programme or semester: fill them from its first row.
+    const row = guid && !(programGuid && semesterGuid)
+      ? (programGuid ? programUnits : units ?? []).find(u => u.courseUnitGuid === guid)
+      : undefined
+    if (row) {
+      setProgramGuid(row.programGuid)
+      setSemesterGuid(row.semesterGuid)
     }
   }
 
@@ -276,7 +323,7 @@ export default function UniversityExamTheoryQpPrintPage() {
     setActiveAction(format === 'word' ? 'qp-word' : 'qp-pdf')
     const fallbackName = `${qpLabel}QuestionPaper`
     try {
-      if (!perms.canPrint) {
+      if (!printQp) {
         if (format === 'pdf') {
           const file = await qpPdf.mutateAsync(request())
           download(file.blob, file.filename, `${fallbackName}.pdf`)
@@ -308,7 +355,7 @@ export default function UniversityExamTheoryQpPrintPage() {
         return
       }
       if (outcome === 'Printed' || outcome === 'Reprinted') {
-        if (perms.canGet) {
+        if (qpPerms.canGet) {
           if (format === 'pdf') {
             const file = await qpPdf.mutateAsync(request())
             download(file.blob, file.filename, `${fallbackName}.pdf`)
@@ -322,7 +369,7 @@ export default function UniversityExamTheoryQpPrintPage() {
           message || (
             outcome === 'Reprinted'
               ? 'Question paper reprinted successfully.'
-              : perms.canGet
+              : qpPerms.canGet
                 ? 'Question paper downloaded successfully.'
                 : 'Question paper printed successfully.'
           )
@@ -331,7 +378,7 @@ export default function UniversityExamTheoryQpPrintPage() {
       }
 
       // Fallback when 200 OK completes without an explicit blocking outcome
-      if (perms.canGet) {
+      if (qpPerms.canGet) {
         if (format === 'pdf') {
           const file = await qpPdf.mutateAsync(request())
           download(file.blob, file.filename, `${fallbackName}.pdf`)
@@ -340,7 +387,7 @@ export default function UniversityExamTheoryQpPrintPage() {
           download(file.blob, file.filename, `${fallbackName}.doc`)
         }
       }
-      showSuccess('Question Paper Ready', message || (perms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'))
+      showSuccess('Question Paper Ready', message || (qpPerms.canGet ? 'Question paper downloaded successfully.' : 'Question paper printed successfully.'))
     } catch (error: any) {
       showFailure('Could Not Print Question Paper', extractApiErrorMessage(error, 'Failed to print question paper.'))
     } finally {
@@ -441,11 +488,14 @@ export default function UniversityExamTheoryQpPrintPage() {
   // Tooltips & Hints
   const formHint = !formComplete ? 'Select Academic Intake, Programme, Semester and Course Unit first.' : ''
   const bookletHint = formHint || (!canUseBookletAction ? 'You do not have permission to print or download booklets.' : '')
-  const qpPdfHint = formHint || (!canUseQpAction ? 'You do not have permission to print or download question papers.' : '')
-  const qpWordHint = formHint || (!canUseQpAction ? 'You do not have permission to download question papers in Word.' : '')
-  const qpDeleteHint = formHint || (!perms.canDelete ? 'You do not have permission to delete question papers.' : '')
+  const startedHint = 'The exam has already started. Printing is no longer allowed.'
+  const qpPdfHint = formHint || (!canUseQpAction ? qpPerms.canPrint ? startedHint : 'You do not have permission to print or download question papers.' : '')
+  const qpWordHint = formHint || (!canUseQpAction ? qpPerms.canPrint ? startedHint : 'You do not have permission to download question papers in Word.' : '')
+  const qpDeleteHint = formHint || (!qpPerms.canDelete ? 'You do not have permission to delete question papers.' : '')
+    || (examStarted ? 'The exam has already started. Deleting is no longer allowed.' : '')
   const answerKeyHint = formHint
-    || (!perms.canGetAnswerKey ? 'You do not have permission to download answer key.' : '')
+    || (!qpPerms.canGetAnswerKey ? 'You do not have permission to download answer key.' : '')
+    || (!examEnded ? 'Available once the exam has ended.' : '')
     || (isPracticalQp ? 'Practical answer key — available once the practical question paper has been printed.' : '')
   const attendanceHint = formHint || (!perms.canGetAttendanceSheet ? 'You do not have permission to download attendance sheet.' : '')
   const coverLetterHint = formHint || (!perms.canGetCoverLetter ? 'You do not have permission to download cover letter.' : '')
@@ -466,15 +516,15 @@ export default function UniversityExamTheoryQpPrintPage() {
           <div className="fg mb-0">
             <label className="lbl">Academic Intake <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder={intakeLoading ? 'Loading…' : 'No current intake'}
-              value={selectedIntakeGuid}
-              onChange={setSelectedIntakeGuid}
-              disabled={true}
+              placeholder={intakeLoading ? 'Loading…' : intakeOptions.length === 0 ? 'No current intake' : '— Select Intake —'}
+              value={intakeGuid}
+              onChange={handleIntakeChange}
+              disabled={intakeLoading || intakeOptions.length === 0 || isWorking}
               options={intakeOptions}
             />
             {!intakeLoading && intakeOptions.length === 0 && (
               <p className="text-clr-red text-xs mt-1">
-                {currentIntakeError || allIntakesError
+                {intakesError
                   ? 'Could not load academic intakes. Please reload and try again.'
                   : 'No current academic intake is set. Mark one as current in Intake Master.'}
               </p>
@@ -483,23 +533,17 @@ export default function UniversityExamTheoryQpPrintPage() {
           <div className="fg mb-0">
             <label className="lbl">Programme <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Programme —"
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Programme —'}
               value={programGuid}
-              onChange={guid => {
-                setProgramGuid(guid)
-                setSemesterGuid('')
-                setCourseUnitGuid('')
-                setQpType('theory')
-                setFailurePopup(null)
-              }}
-              disabled={programsLoading || intakeLoading}
-              options={(programs ?? []).map(program => ({ value: program.programGuid, label: codeName(program.programCode, program.programName) }))}
+              onChange={handleProgramChange}
+              disabled={!units?.length || isWorking}
+              options={programOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Semester <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder="— Select Semester —"
+              placeholder={noScheduledExams ? 'No scheduled exams' : '— Select Semester —'}
               value={semesterGuid}
               onChange={guid => {
                 setSemesterGuid(guid)
@@ -507,52 +551,64 @@ export default function UniversityExamTheoryQpPrintPage() {
                 setQpType('theory')
                 setFailurePopup(null)
               }}
-              disabled={!programGuid || semestersLoading}
-              options={(semesters ?? []).map(semester => ({ value: semester.semesterGuid, label: semester.semName }))}
+              disabled={!programGuid || isWorking}
+              options={semesterOptions}
             />
           </div>
           <div className="fg mb-0">
             <label className="lbl">Course Unit <span className="text-red-500">*</span></label>
             <SearchSelect
-              placeholder={perms.canGet ? '— Select Course Unit —' : 'No view permission'}
+              placeholder={!perms.canGet ? 'No view permission' : unitsLoading && !units ? 'Loading…' : noScheduledExams ? 'No scheduled exams' : '— Select Course Unit —'}
               value={courseUnitGuid}
-              onChange={guid => {
-                setCourseUnitGuid(guid)
-                setQpType('theory')
-                setFailurePopup(null)
-              }}
-              disabled={!semesterGuid || unitsLoading || !perms.canGet}
-              options={(courseUnits ?? []).map(unit => ({ value: unit.courseUnitGuid, label: `${unit.courseUnitCode} - ${unit.courseUnitName}` }))}
+              onChange={handleCourseUnitChange}
+              disabled={!units?.length || isWorking}
+              options={courseUnitOptions}
             />
           </div>
         </div>
 
-        {/* Combined units only: which paper the QP buttons print and delete. */}
-        {isCombinedUnit && (
+        {unitsError && (
+          <div className="mx-5 mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2" role="alert">
+            <i className="lni lni-warning text-base text-red-500 shrink-0" />
+            <span>{extractApiErrorMessage(unitsErrorObj, 'Failed to load scheduled exams.')}</span>
+          </div>
+        )}
+
+        {(programGuid || courseUnitGuid) && (
+          <div className="px-5 pb-4 -mt-1 flex flex-wrap items-center gap-3">
+            {unitProgramCount > 1 && (
+              <span className="text-xs font-medium text-b600">This unit is under {unitProgramCount} programs</span>
+            )}
+            <button type="button" className="btn btn-neu btn-sm" onClick={clearSelection} disabled={isWorking}>
+              <i className="lni lni-close" /> Clear Selection
+            </button>
+          </div>
+        )}
+
+        {/* One radio per scheduled part: which paper the QP buttons and answer key use. */}
+        {paperTypes.length > 0 && (
           <div className="px-5 pb-1 -mt-1 flex flex-wrap items-center gap-x-5 gap-y-2" role="radiogroup" aria-label="Question paper type">
             <span className="lbl mb-0">Paper type <span className="text-red-500">*</span></span>
-            <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
-              <input
-                type="radio"
-                name="qpTypeRadio"
-                value="theory"
-                checked={qpType === 'theory'}
-                onChange={() => { setQpType('theory'); setFailurePopup(null) }}
-                disabled={isWorking}
-              />
-              Theory
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer font-medium text-slate-700">
-              <input
-                type="radio"
-                name="qpTypeRadio"
-                value="practical"
-                checked={qpType === 'practical'}
-                onChange={() => { setQpType('practical'); setFailurePopup(null) }}
-                disabled={isWorking}
-              />
-              Practical
-            </label>
+            {paperTypes.map(type => {
+              const noAccess = type === 'practical' && !canUsePractical
+              return (
+                <label
+                  key={type}
+                  className={`flex items-center gap-2 text-sm font-medium text-slate-700 ${noAccess ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                  title={noAccess ? 'You do not have permission for the Practical question paper.' : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="qpTypeRadio"
+                    value={type}
+                    checked={paperType === type}
+                    onChange={() => { setQpType(type); setFailurePopup(null) }}
+                    disabled={isWorking || noAccess}
+                  />
+                  {type === 'theory' ? 'Theory' : 'Practical'}
+                </label>
+              )
+            })}
           </div>
         )}
 
@@ -585,7 +641,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 title={qpPdfHint}
               >
                 <i className={`lni ${activeAction === 'qp-pdf' ? 'lni-spinner lni-is-spinning' : 'lni-printer'} text-3xl text-red-500`}></i>
-                {activeAction === 'qp-pdf' ? 'Printing...' : !perms.canPrint && perms.canGet ? 'QP PDF' : 'QP Print (PDF)'}
+                {activeAction === 'qp-pdf' ? 'Printing...' : !printQp && qpPerms.canGet ? 'QP PDF' : 'QP Print (PDF)'}
               </button>
 
               <button
@@ -595,7 +651,7 @@ export default function UniversityExamTheoryQpPrintPage() {
                 title={qpWordHint}
               >
                 <i className={`lni ${activeAction === 'qp-word' ? 'lni-spinner lni-is-spinning' : 'lni-wordpress'} text-3xl text-blue-500`}></i>
-                {activeAction === 'qp-word' ? 'Downloading...' : !perms.canPrint && perms.canGet ? 'QP Word' : 'QP Print in MS Word'}
+                {activeAction === 'qp-word' ? 'Downloading...' : !printQp && qpPerms.canGet ? 'QP Word' : 'QP Print in MS Word'}
               </button>
 
               <button

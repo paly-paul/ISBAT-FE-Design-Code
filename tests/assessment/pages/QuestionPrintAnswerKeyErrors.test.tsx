@@ -85,32 +85,21 @@ vi.mock('@/hooks/assessment/useUePrintPermissions', () => ({
 }))
 
 vi.mock('@/hooks/assessment/useUeMaterialPrint', () => ({
-  useUeMaterialPrintPrograms: () => ({
-    data: [{ programGuid: 'program-1', programName: 'Programme One' }],
-    isLoading: false,
-  }),
-  useUeMaterialPrintSemesters: () => ({
-    data: [{ semesterGuid: 'semester-1', semName: 'Semester One' }],
-    isLoading: false,
-  }),
-  useUeQuestionPrintCourseUnits: () => ({
+  useUeQuestionPrintScheduledUnits: () => ({
     data: [{
       courseUnitGuid: 'unit-1',
-      courseUnitCode: 'UNIT-1',
-      courseUnitName: 'Theory Unit',
-      allowedUeTypes: [0],
-    }],
-    isLoading: false,
-  }),
-  useUeMaterialPrintProgramUnits: () => ({
-    data: [{
-      courseUnitGuid: 'unit-1',
+      unitCode: 'UNIT-1',
+      unitName: 'Theory Unit',
+      programGuid: 'program-1',
+      programName: 'Programme One',
       semesterGuid: 'semester-1',
-      courseUnitCode: 'UNIT-1',
-      courseUnitName: 'Theory Unit',
-      unitTypeName: 'Theory',
+      semesterName: 'Semester One',
+      theory: { universityExamGuid: 'exam-1', examDate: '2020-01-01T00:00:00', startTime: null, endTime: null },
+      practical: null,
     }],
-    isLoading: false,
+    isFetching: false,
+    isError: false,
+    error: null,
   }),
   usePrintUeBooklet: () => mocks.idleMutation,
   useDownloadUeBookletPdf: () => mocks.idleMutation,

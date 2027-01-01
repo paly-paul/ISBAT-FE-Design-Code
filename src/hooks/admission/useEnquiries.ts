@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryDropdown, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
+import { EmailOtpScope, createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryDropdown, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
 
 const ENQUIRIES_KEY = ['enquiries']
 const ENQUIRY_COUNTS_KEY = ['enquiry-counts']
@@ -99,15 +99,15 @@ export function useUpdateEnquiry(scope: EnquiryScope = 'enquiries') {
 
 // Email OTP for a not-yet-created enquiry. Neither call touches an existing
 // enquiry, so there's nothing to invalidate — the verificationToken is just
-// handed on to useCreateEnquiry.
-export function useRequestEnquiryEmailOtp() {
-  return useMutation({ mutationFn: (email: string) => requestEnquiryEmailOtp(email) })
+// handed on to useCreateEnquiry (or the payment, for 'application-payments').
+export function useRequestEnquiryEmailOtp(scope?: EmailOtpScope) {
+  return useMutation({ mutationFn: (email: string) => requestEnquiryEmailOtp(email, scope) })
 }
 
-export function useVerifyEnquiryEmailOtp() {
+export function useVerifyEnquiryEmailOtp(scope?: EmailOtpScope) {
   return useMutation({
     mutationFn: ({ email, challengeToken, otp }: { email: string; challengeToken: string; otp: string }) =>
-      verifyEnquiryEmailOtp(email, challengeToken, otp),
+      verifyEnquiryEmailOtp(email, challengeToken, otp, scope),
   })
 }
 

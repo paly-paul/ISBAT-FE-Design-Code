@@ -291,6 +291,11 @@ export interface EnquiryEmailVerification {
 // callers can tell it apart from other bad_request failures.
 export const NOT_VERIFIED_MESSAGE = 'Email is not verified. Verify the email with an OTP before submitting the enquiry.'
 
+// The Application Payment page verifies a walk-in applicant's email the same
+// way through its own pair of endpoints (post-application-payment-email-otp-
+// request.md / -verify.md); requests and responses are identical.
+export type EmailOtpScope = 'enquiries' | 'application-payments'
+
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
@@ -312,7 +317,7 @@ let mockTokenSeq = 1
 // expiryMinutes (10). 400 too_many_requests once the email has had 5 sends in
 // 24h; that response is the only source of truth for the limit (it survives
 // refreshes and other browsers), so the UI must not keep its own counter.
-export function requestEnquiryEmailOtp(email: string): Promise<EnquiryEmailOtpChallenge> {
+export function requestEnquiryEmailOtp(email: string, scope: EmailOtpScope = 'enquiries'): Promise<EnquiryEmailOtpChallenge> {
   if (MOCK_AUTH) {
     const key = normalizeEmail(email)
     const sends = mockOtpSends.get(key) ?? 0
@@ -324,14 +329,14 @@ export function requestEnquiryEmailOtp(email: string): Promise<EnquiryEmailOtpCh
     mockChallenges.set(challengeToken, { email: key, expiresAt: Date.now() + 10 * 60_000 })
     return Promise.resolve({ challengeToken, maskedEmail: maskEmail(key), expiryMinutes: 10 })
   }
-  return apiPost<EnquiryEmailOtpChallenge>('/api/v1/admissions/enquiries/email-otp/request', { email: email.trim() })
+  return apiPost<EnquiryEmailOtpChallenge>(`/api/v1/admissions/${scope}/email-otp/request`, { email: email.trim() })
 }
 
 // POST /enquiries/email-otp/verify — email must be the one the challenge was
 // issued for. 400 bad_request "Invalid or expired OTP." on a wrong code, an
 // expired challenge or a different email. There is no per-challenge guess
 // limit. Mock mode accepts 123456, same as login.
-export function verifyEnquiryEmailOtp(email: string, challengeToken: string, otp: string): Promise<EnquiryEmailVerification> {
+export function verifyEnquiryEmailOtp(email: string, challengeToken: string, otp: string, scope: EmailOtpScope = 'enquiries'): Promise<EnquiryEmailVerification> {
   if (MOCK_AUTH) {
     const key = normalizeEmail(email)
     const challenge = mockChallenges.get(challengeToken)
@@ -342,7 +347,7 @@ export function verifyEnquiryEmailOtp(email: string, challengeToken: string, otp
     mockVerificationTokens.set(verificationToken, { email: key, expiresAt: Date.now() + 30 * 60_000 })
     return Promise.resolve({ verificationToken, validityMinutes: 30 })
   }
-  return apiPost<EnquiryEmailVerification>('/api/v1/admissions/enquiries/email-otp/verify', { email: email.trim(), challengeToken, otp })
+  return apiPost<EnquiryEmailVerification>(`/api/v1/admissions/${scope}/email-otp/verify`, { email: email.trim(), challengeToken, otp })
 }
 
 // List query for the enquiry-list page. Real: paginated, page/pageSize

@@ -15905,6 +15905,13 @@ button.mp-avatar { padding: 0; font-family: inherit; }
   .mp-meta-item:nth-child(4) { border-left: 0; }
   .mp-meta-item:nth-child(n+4) { border-top: 1px solid var(--g100); }
 }
+/* Staff My Profile: four items, in one row or two rows of two. */
+.mp-meta-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  .mp-meta-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mp-meta-4 .mp-meta-item:nth-child(3) { border-left: 0; border-top: 1px solid var(--g100); }
+  .mp-meta-4 .mp-meta-item:nth-child(4) { border-left: 1px solid var(--g100); }
+}
 @media (max-width: 640px) {
   .mp-hero-top { flex-direction: column; align-items: flex-start; gap: 12px; padding: 36px 18px 16px; }
   .mp-hero-id { padding-top: 0; }

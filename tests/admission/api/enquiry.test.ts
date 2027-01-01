@@ -84,6 +84,15 @@ describe('email OTP', () => {
     await expect(verifyEnquiryEmailOtp(' nakato@x.com', 'c1', '123456')).resolves.toEqual({ verificationToken: 'v1', validityMinutes: 30 })
     expect(post).toHaveBeenCalledWith('/api/v1/admissions/enquiries/email-otp/verify', { email: 'nakato@x.com', challengeToken: 'c1', otp: '123456' })
   })
+  it('uses the payment page’s own OTP endpoints when asked', async () => {
+    post.mockResolvedValue({})
+    await requestEnquiryEmailOtp('a@x.com', 'application-payments')
+    await verifyEnquiryEmailOtp('a@x.com', 'c1', '123456', 'application-payments')
+    expect(post.mock.calls.map(c => c[0])).toEqual([
+      '/api/v1/admissions/application-payments/email-otp/request',
+      '/api/v1/admissions/application-payments/email-otp/verify',
+    ])
+  })
   it('passes a wrong-code error back', async () => {
     post.mockRejectedValue(new Error('Invalid or expired OTP.'))
     await expect(verifyEnquiryEmailOtp('a@b.com', 'c1', '000000')).rejects.toThrow('Invalid or expired OTP.')
