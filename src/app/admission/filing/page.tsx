@@ -192,6 +192,11 @@ function Input({ placeholder, type = 'text', readOnly, value, onChange, inputMod
   }
   return <input className={className} type={type} placeholder={placeholder} readOnly={readOnly} />
 }
+// A value that can't be changed here: the picked option's label, or "—".
+function ReadOnlyOption({ label, options, value }: { label: string; options: { value: string; label: string }[]; value: string }) {
+  const text = options.find(o => o.value === value)?.label || '—'
+  return <input className="ctrl" readOnly aria-label={label} title={text} value={text} />
+}
 function Select({ options, placeholder, value, onChange }: { options: string[]; placeholder?: string; value?: string; onChange?: (v: string) => void }) {
   return <SearchSelect placeholder={placeholder || 'Select...'} options={options} value={value} onChange={onChange} />
 }
@@ -458,9 +463,9 @@ export default function FilingPage() {
     // detail, which falls back to the linked enquiry's dob.
     setIntakeGuid(a.intakeGuid ?? '')
     setCampusGuid(a.campusGuid ?? '')
-    setProgramGuidState(a.programGuid ?? '')
-    setSemesterGuidState(a.semesterGuid ?? '')
-    setBatchTimeGuidState(a.batchTimeGuid ?? '')
+    setProgramGuid(a.programGuid ?? '')
+    setSemesterGuid(a.semesterGuid ?? '')
+    setBatchTimeGuid(a.batchTimeGuid ?? '')
     setBatchGuid(a.batchGuid ?? '')
     setFeeHdGuid(a.feeHdGuid ?? '')
   }
@@ -497,15 +502,11 @@ export default function FilingPage() {
 
   const [intakeGuid, setIntakeGuid] = useState('')
   const [campusGuid, setCampusGuid] = useState('')
-  const [programGuid, setProgramGuidState] = useState('')
-  const [semesterGuid, setSemesterGuidState] = useState('')
-  const [batchTimeGuid, setBatchTimeGuidState] = useState('')
+  const [programGuid, setProgramGuid] = useState('')
+  const [semesterGuid, setSemesterGuid] = useState('')
+  const [batchTimeGuid, setBatchTimeGuid] = useState('')
   const [batchGuid, setBatchGuid] = useState('')
   const [feeHdGuid, setFeeHdGuid] = useState('')
-
-  function setProgramGuid(v: string) { setProgramGuidState(v); setSemesterGuidState(''); setBatchGuid(''); setFeeHdGuid('') }
-  function setSemesterGuid(v: string) { setSemesterGuidState(v); setBatchGuid('') }
-  function setBatchTimeGuid(v: string) { setBatchTimeGuidState(v); setBatchGuid('') }
 
   const [generalSaved, setGeneralSaved] = useState(false)
   const [intApplication, setIntApplication] = useState<number | null>(null)
@@ -597,7 +598,6 @@ export default function FilingPage() {
   const programOptions = programGuid ? [{ value: programGuid, label: programLabel }] : []
 
   // The application's own batch, when it isn't in the current-intake list.
-  // Only while its batch time is unchanged: picking another clears the batch.
   const batchOptions = batches.map(b => ({ value: b.batchGuid, label: b.batchCode }))
   if (batchGuid && batchGuid === applicationDetail?.batchGuid && applicationDetail.batchCode && !batchOptions.some(o => o.value === batchGuid)) {
     batchOptions.push({ value: batchGuid, label: applicationDetail.batchCode })
@@ -638,6 +638,22 @@ export default function FilingPage() {
   const savedPassport = savedDocument(applicationDetail?.documents, 'Passport')
   const savedVisa = savedDocument(applicationDetail?.documents, 'Visa')
 
+  // Nationality from the application payment. The applicant search doesn't send
+  // a country, so it comes from the by-payment detail, matched to the country
+  // list by guid (any letter case) or else by name. Runs once per application,
+  // after both have loaded; a country already picked is kept.
+  const [countryFilledFor, setCountryFilledFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!selectedApplication || !applicationDetailFetched || knownCountries.length === 0) return
+    if (countryFilledFor === selectedApplication.applicationGuid) return
+    setCountryFilledFor(selectedApplication.applicationGuid)
+    const byGuid = (guid?: string | null) => knownCountries.find(c => c.countryGuid.toLowerCase() === guid?.toLowerCase())
+    const name = applicationDetail?.countryName?.trim().toLowerCase()
+    const match = byGuid(countryGuid) ?? byGuid(applicationDetail?.countryGuid)
+      ?? (name ? knownCountries.find(c => c.countryName.trim().toLowerCase() === name) : undefined)
+    if (match) setCountryGuid(match.countryGuid)
+  }, [selectedApplication, applicationDetailFetched, applicationDetail, knownCountries, countryFilledFor, countryGuid])
+
   const [enrichedForGuid, setEnrichedForGuid] = useState<string | null>(null)
   useEffect(() => {
     if (!selectedApplication || !applicationDetailFetched) return
@@ -666,7 +682,6 @@ export default function FilingPage() {
       const genderFromLabel = GENDERS.find(g => g.toLowerCase() === (applicationDetail.genderLabel ?? '').trim().toLowerCase())
       if (!gender && applicationDetail.gender != null) setGender(genderFromCode(applicationDetail.gender))
       else if (!gender && genderFromLabel) setGender(genderFromLabel)
-      if (!countryGuid && orNull(applicationDetail.countryGuid)) setCountryGuid(applicationDetail.countryGuid as string)
       if (!nationalId && orNull(applicationDetail.nationalId)) setNationalId(applicationDetail.nationalId as string)
       if (!passportNo && orNull(applicationDetail.passportNo)) setPassportNo(applicationDetail.passportNo as string)
       // Visa dates — ApplicationListItem-only fields (not on
@@ -693,15 +708,12 @@ export default function FilingPage() {
       // state, normally set by selectApplication() from the payment-search
       // result. Confirmed live (2026-09-11) that source can come back with
       // these still null even though this by-payment endpoint has the real
-      // guids — filled in here the same "only if still empty" way, using
-      // the raw setters (not setProgramGuid/setSemesterGuid/
-      // setBatchTimeGuid, which cascade-clear the fields below them and
-      // would fight each other run back-to-back here).
+      // guids — filled in here the same "only if still empty" way.
       if (!intakeGuid && orNull(applicationDetail.intakeGuid)) setIntakeGuid(applicationDetail.intakeGuid as string)
       if (!campusGuid && orNull(applicationDetail.campusGuid)) setCampusGuid(applicationDetail.campusGuid as string)
-      if (!programGuid && orNull(applicationDetail.programGuid)) setProgramGuidState(applicationDetail.programGuid as string)
-      if (!semesterGuid && orNull(applicationDetail.semesterGuid)) setSemesterGuidState(applicationDetail.semesterGuid as string)
-      if (!batchTimeGuid && orNull(applicationDetail.batchTimeGuid)) setBatchTimeGuidState(applicationDetail.batchTimeGuid as string)
+      if (!programGuid && orNull(applicationDetail.programGuid)) setProgramGuid(applicationDetail.programGuid as string)
+      if (!semesterGuid && orNull(applicationDetail.semesterGuid)) setSemesterGuid(applicationDetail.semesterGuid as string)
+      if (!batchTimeGuid && orNull(applicationDetail.batchTimeGuid)) setBatchTimeGuid(applicationDetail.batchTimeGuid as string)
       if (!batchGuid && orNull(applicationDetail.batchGuid)) setBatchGuid(applicationDetail.batchGuid as string)
       if (!feeHdGuid && orNull(applicationDetail.feeHdGuid)) setFeeHdGuid(applicationDetail.feeHdGuid as string)
       // Previously-uploaded document file names — merged onto
@@ -1618,31 +1630,18 @@ export default function FilingPage() {
                         hitting a "missing Enquiry" save-blocking toast for every application
                         selected from search — if SaveGeneral turns out to actually require a
                         real enquiryGuid, that exact failure mode is back. */}
-                    {/* Campus/Programme/Fee Structure/Semester are locked read-only per the
-                        same doc (req. 7) — all four are confirmed present on the selected
-                        application's search result and prefill correctly; `disabled` keeps
-                        them visible but non-editable. Batch Time/Batch are NOT locked, despite
-                        req. 7 listing them too — confirmed via a real save that
-                        FilingApplicationSearchResult doesn't actually carry batchTimeGuid/
-                        batchGuid on the wire (Semester prefills, these two don't), so locking
-                        them left the picker permanently empty with no way to fix it. Left
-                        editable until there's a confirmed source to prefill+lock them from. */}
+                    {/* The whole section is read-only: it comes from the application
+                        payment. Anything missing from the search result is filled in by
+                        the by-payment detail. */}
                     <div className="g3 mt-3">
-                      <Field label="Campus" req><SearchSelect options={campusOptions} value={campusGuid} placeholder="-- Select Campus --" onChange={setCampusGuid} disabled /></Field>
-                      <Field label="Programme" req><SearchSelect options={programOptions} value={programGuid} placeholder="-- Select Programme --" onChange={setProgramGuid} disabled /></Field>
-                      <Field label="Fee Structure" req><SearchSelect options={feeOptions} value={feeHdGuid} placeholder={programGuid ? '-- Select Fee Structure --' : '-- Select Programme First --'} onChange={setFeeHdGuid} disabled /></Field>
+                      <Field label="Campus" req><ReadOnlyOption label="Campus" options={campusOptions} value={campusGuid} /></Field>
+                      <Field label="Programme" req><ReadOnlyOption label="Programme" options={programOptions} value={programGuid} /></Field>
+                      <Field label="Fee Structure" req><ReadOnlyOption label="Fee Structure" options={feeOptions} value={feeHdGuid} /></Field>
                     </div>
                     <div className="g3 mt-3">
-                      <Field label="Semester"><SearchSelect options={semesterOptions} value={semesterGuid} placeholder={programGuid ? '-- Select Semester --' : '-- Select Programme First --'} onChange={setSemesterGuid} disabled /></Field>
-                      <Field label="Batch Time"><SearchSelect options={batchTimeOptions} value={batchTimeGuid} placeholder="-- Select --" onChange={setBatchTimeGuid} /></Field>
-                      <Field label="Batch">
-                        <SearchSelect
-                          options={batchOptions}
-                          value={batchGuid}
-                          placeholder={programGuid && semesterGuid && batchTimeGuid ? '-- Select Batch --' : '-- Select Programme, Semester & Batch Time First --'}
-                          onChange={setBatchGuid}
-                        />
-                      </Field>
+                      <Field label="Semester"><ReadOnlyOption label="Semester" options={semesterOptions} value={semesterGuid} /></Field>
+                      <Field label="Batch Time"><ReadOnlyOption label="Batch Time" options={batchTimeOptions} value={batchTimeGuid} /></Field>
+                      <Field label="Batch"><ReadOnlyOption label="Batch" options={batchOptions} value={batchGuid} /></Field>
                     </div>
 
                     <div className="sec-divider mt-5">Passport &amp; Visa Details</div>

@@ -202,6 +202,17 @@ describe('Application Filing page: finding the applicant', () => {
     expect(toastText()).toContain('No prior completed application record found to pull extra details from')
   })
 
+  it.each([
+    ['the same guid in capitals', null, { countryGuid: 'UG' }],
+    ['the guid, when the search sent an empty one', '00000000-0000-0000-0000-000000000000', { countryGuid: 'ug' }],
+    ['the country name only', null, { countryGuid: null, countryName: 'Uganda' }],
+  ])('fills Nationality from the payment: %s', async (_case, fromSearch, fromPayment) => {
+    detail = { data: { applicationGuid: 'pay1', qualifications: [], ...fromPayment }, isError: false, isFetched: true, isFetching: false }
+    const { user } = renderUi(<FilingPage />)
+    await pick(user, { ...applicant, countryGuid: fromSearch })
+    expect(shownIn('Nationality')).toBe('Uganda')
+  })
+
   it('fills gaps from an earlier completed application', async () => {
     detail = { data: { applicationGuid: 'app1', spName: 'John', spEmail: 'null', qualifications: [] }, isError: false, isFetched: true, isFetching: false }
     const { user } = renderUi(<FilingPage />)
@@ -212,14 +223,16 @@ describe('Application Filing page: finding the applicant', () => {
 })
 
 describe('Application Filing: Personal Info step', () => {
-  it('locks Campus, Programme, Fee Structure and Semester', async () => {
+  it('shows the whole Programme Details section read-only, with "—" for a missing value', async () => {
     const { user } = renderUi(<FilingPage />)
-    await pick(user)
-    for (const l of ['Campus', 'Programme', 'Fee Structure', 'Semester']) {
-      expect(within(fieldOf(l)).getAllByRole('button')[0]).toBeDisabled()
+    await pick(user, { ...applicant, batchTimeGuid: null })
+    for (const [l, v] of [['Campus', 'Kampala'], ['Programme', 'BBA'], ['Semester', 'Semester 1'], ['Batch Time', '—'], ['Batch', 'B-26']]) {
+      expect(screen.getByLabelText(l)).toHaveValue(v)
     }
-    expect(shownIn('Programme')).toBe('BBA')
-    expect(within(fieldOf('Batch Time')).getAllByRole('button')[0]).toBeEnabled()
+    for (const l of ['Campus', 'Programme', 'Fee Structure', 'Semester', 'Batch Time', 'Batch']) {
+      expect(screen.getByLabelText(l)).toHaveAttribute('readonly')
+      expect(within(fieldOf(l)).queryByRole('button')).toBeNull()
+    }
   })
 
   it('asks for first and last name', async () => {
