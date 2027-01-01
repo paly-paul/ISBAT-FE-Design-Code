@@ -12,10 +12,11 @@ import { authErrorMessage } from '@/lib/errorMessages'
 
 // staff-portal-activate-account-page.md: an existing employee activates their
 // account at go-live. Same two calls as Forgot Password, with isActivation on
-// the first. The page must never say a username is wrong.
+// the first. The page must never say an email is wrong.
+// The employee's email is what the API takes as `username`.
 
 const RESEND_COOLDOWN = 30
-const STEPS = ['Username', 'Code and password']
+const STEPS = ['Email', 'Code and password']
 const EMPTY_OTP = ['', '', '', '', '', '']
 // POST /reset-password: newPassword min 8 characters.
 const MIN_PASSWORD = 8
@@ -50,6 +51,13 @@ export default function ActivatePage() {
   const [locked, setLocked] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0)
 
+  // The emailed link carries ?email=, which prefills the field (still editable).
+  // No code is requested until Activate is clicked.
+  useEffect(() => {
+    const email = new URLSearchParams(window.location.search).get('email')
+    if (email) setUsername(email)
+  }, [])
+
   useEffect(() => {
     if (secondsLeft <= 0) return
     const t = setInterval(() => setSecondsLeft(s => s - 1), 1000)
@@ -81,7 +89,7 @@ export default function ActivatePage() {
     }
   }
 
-  // Step 1. Always 200, whether or not the username is valid, so it always
+  // Step 1. Always 200, whether or not the email is valid, so it always
   // moves on.
   async function handleActivate(e: React.FormEvent) {
     e.preventDefault()
@@ -133,23 +141,24 @@ export default function ActivatePage() {
       {step === 0 && (
         <form onSubmit={handleActivate}>
           <p style={{ color: 'var(--isb-muted)', fontSize: 13.5, margin: '0 0 18px', lineHeight: 1.55 }}>
-            Enter the username from the email the university sent you. We&apos;ll email a 6-digit code to your registered address.
+            Enter your email as registered with the university. We&apos;ll send a 6-digit code to it.
           </p>
 
           <div className="isb-field">
-            <label className="isb-label" htmlFor="activate-username">Username</label>
+            <label className="isb-label" htmlFor="activate-email">Email</label>
             <input
-              id="activate-username"
+              id="activate-email"
+              type="email"
               className="isb-input"
               value={username}
               onChange={e => { setUsername(e.target.value); setUsernameError(null); setError(null) }}
-              placeholder="e.g. AD/00256"
+              placeholder="Enter your email"
               autoComplete="username"
               autoFocus
               aria-invalid={!!usernameError}
-              aria-describedby={usernameError ? 'activate-username-err' : undefined}
+              aria-describedby={usernameError ? 'activate-email-err' : undefined}
             />
-            {usernameError && <div className="err" id="activate-username-err" role="alert">{usernameError}</div>}
+            {usernameError && <div className="err" id="activate-email-err" role="alert">{usernameError}</div>}
           </div>
 
           <button type="submit" className="isb-btn primary full" disabled={loading || !username.trim()}>
@@ -163,13 +172,13 @@ export default function ActivatePage() {
           <p style={{ color: 'var(--isb-muted)', fontSize: 13.5, margin: '0 0 14px', lineHeight: 1.55 }}>
             {maskedEmail
               ? <>We&apos;ve sent a 6-digit code to <b style={{ color: 'var(--isb-ink)' }}>{maskedEmail}</b>. It expires in 10 minutes.</>
-              // Empty maskedEmail = nothing was sent (unknown username, inactive
-              // employee or no email). Same wording for all, so it doesn't say which.
-              : <>If this username is valid, a code has been sent to its registered email. If you don&apos;t receive it, check your username or contact the administrator.</>}
+              // Empty maskedEmail = nothing was sent (unknown email or inactive
+              // employee). Same wording for all, so it doesn't say which.
+              : <>If this email is registered, a code has been sent to it. If you don&apos;t receive it, check your email address or contact the administrator.</>}
           </p>
 
           <div className="isb-field">
-            <span className="isb-label">Username</span>
+            <span className="isb-label">Email</span>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 14 }}>
               <b style={{ color: 'var(--isb-ink)', overflowWrap: 'anywhere' }}>{username.trim()}</b>
               <button
@@ -179,7 +188,7 @@ export default function ActivatePage() {
                 disabled={loading}
                 onClick={() => { setStep(0); setError(null); setNotice(null); setDigits(EMPTY_OTP) }}
               >
-                Change username
+                Change email
               </button>
             </div>
           </div>

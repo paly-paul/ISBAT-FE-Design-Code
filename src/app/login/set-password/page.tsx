@@ -28,6 +28,7 @@ export default function SetPasswordPage() {
   const [view, setView] = useState<View>('checking')
   const [doneMessage, setDoneMessage] = useState('')
 
+  // The employee's email, which the API takes as `username`.
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -72,9 +73,9 @@ export default function SetPasswordPage() {
     } catch (err) {
       const code = err instanceof AuthError ? err.code : 'unknown'
       setError(
-        // Same response for an expired/used link and a wrong username — right
-        // after a successful validate, a username typo is the likely cause.
-        code === 'setup_token_invalid' ? 'The username is incorrect, or this link has expired. Check the username your administrator gave you.'
+        // Same response for an expired/used link and a wrong email — right
+        // after a successful validate, an email typo is the likely cause.
+        code === 'setup_token_invalid' ? 'The email is incorrect, or this link has expired.'
           : code === 'rate_limit_exceeded' ? RATE_LIMIT_MESSAGE
             : code === 'validation_error' ? ((err as AuthError).message || 'Please check the details and try again.')
               : authErrorMessage(code),
@@ -145,7 +146,7 @@ export default function SetPasswordPage() {
   return (
     <PanelA eyebrow="Set up your account" headline="Choose your password.">
       <p style={{ color: 'var(--isb-muted)', fontSize: 14, margin: '0 0 24px', lineHeight: 1.55 }}>
-        Enter the username your administrator gave you, then choose a password for the ERP.
+        Enter your email, normally the address that received this link, then choose a password for the ERP.
       </p>
 
       {error && (
@@ -157,13 +158,14 @@ export default function SetPasswordPage() {
 
       <form onSubmit={handleSubmit}>
         <div className="isb-field">
-          <label className="isb-label" htmlFor="setup-username">Username</label>
+          <label className="isb-label" htmlFor="setup-email">Email</label>
           <input
-            id="setup-username"
+            id="setup-email"
+            type="email"
             className="isb-input"
             value={username}
             onChange={e => { setUsername(e.target.value); setError(null) }}
-            placeholder="Enter your username"
+            placeholder="Enter your email"
             autoComplete="username"
             autoFocus
           />

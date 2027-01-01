@@ -10,10 +10,11 @@ import StrengthBar, { computeStrength } from '@/components/StrengthBar'
 import { requestPasswordReset, resetPassword, AuthError } from '@/lib/auth'
 import { authErrorMessage } from '@/lib/errorMessages'
 
-// staff-portal-forgot-password-page.md: username → OTP by email → OTP + new
-// password in one submit. The page must never reveal whether a username
-// exists, so step 1 always moves on and a wrong username surfaces only as
+// staff-portal-forgot-password-page.md: email → OTP by email → OTP + new
+// password in one submit. The page must never reveal whether an email
+// exists, so step 1 always moves on and a wrong email surfaces only as
 // the same "invalid or expired code" as a wrong OTP.
+// The employee's email is what the API takes as `username`.
 
 const RESEND_COOLDOWN = 30
 const STEPS = ['Request code', 'New password']
@@ -92,10 +93,10 @@ export default function ForgotPage() {
   }
 
   // Step 1: request the OTP. Always 200 — moves on whether or not the
-  // username exists.
+  // email exists.
   async function handleRequest(e: React.FormEvent) {
     e.preventDefault()
-    if (!username.trim()) { setError('Enter your username.'); return }
+    if (!username.trim()) { setError('Enter your email.'); return }
     setNotice(null)
     if (await sendCode()) setStep(1)
   }
@@ -115,7 +116,7 @@ export default function ForgotPage() {
     setLoading(true)
     try {
       await resetPassword(username.trim(), otp, newPw)
-      // Prefill the username on login; ?reset=1 shows the "updated" note.
+      // Prefill the email on login; ?reset=1 shows the "updated" note.
       router.push(`/login/staff?reset=1&username=${encodeURIComponent(username.trim())}`)
     } catch (err) {
       setError(errorText(err))
@@ -145,17 +146,18 @@ export default function ForgotPage() {
           <p style={{ color: 'var(--isb-muted)', fontSize: 13.5, margin: '0 0 18px', lineHeight: 1.55 }}>
             {expired
               ? <>Set a new password to keep signing in. We&apos;ll email a 6-digit code to the address on your account to confirm it&apos;s you.</>
-              : <>Enter your username and we&apos;ll email a 6-digit code to the address on your account.</>}
+              : <>Enter your email and we&apos;ll send a 6-digit code to it.</>}
           </p>
 
           <div className="isb-field">
-            <label className="isb-label" htmlFor="forgot-username">Username</label>
+            <label className="isb-label" htmlFor="forgot-email">Email</label>
             <input
-              id="forgot-username"
+              id="forgot-email"
+              type="email"
               className="isb-input"
               value={username}
               onChange={e => { setUsername(e.target.value); setError(null) }}
-              placeholder="Enter your Staff ID"
+              placeholder="Enter your email"
               autoComplete="username"
               autoFocus
             />
@@ -172,24 +174,24 @@ export default function ForgotPage() {
           <p style={{ color: 'var(--isb-muted)', fontSize: 13.5, margin: '0 0 14px', lineHeight: 1.55 }}>
             {maskedEmail
               ? <>We&apos;ve sent a 6-digit code to <b style={{ color: 'var(--isb-ink)' }}>{maskedEmail}</b>.</>
-              // Empty maskedEmail = no email was sent: unknown username, or a
+              // Empty maskedEmail = no email was sent: unknown email, or a
               // blocked / deleted / inactive account. Same generic wording
               // for all of them, so it doesn't reveal which.
-              : 'If this username belongs to an active account, a code has been sent to its registered email.'}
+              : 'If this email is registered, a code has been sent to it.'}
             {' '}It expires in 10 minutes.
           </p>
 
           <div className="isb-field">
-            <span className="isb-label">Username</span>
+            <span className="isb-label">Email</span>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 14 }}>
-              <b style={{ color: 'var(--isb-ink)' }}>{username.trim()}</b>
+              <b style={{ color: 'var(--isb-ink)', overflowWrap: 'anywhere' }}>{username.trim()}</b>
               <button
                 type="button"
                 className="isb-btn link"
-                style={{ fontSize: 12 }}
+                style={{ fontSize: 12, flexShrink: 0 }}
                 onClick={() => { setStep(0); setError(null); setNotice(null); setDigits(EMPTY_OTP) }}
               >
-                Change username
+                Change email
               </button>
             </div>
           </div>

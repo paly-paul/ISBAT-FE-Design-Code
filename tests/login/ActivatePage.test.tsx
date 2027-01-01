@@ -16,7 +16,7 @@ import { AuthError } from '@/lib/api/client'
 
 const FORGOT = '/api/v1/users/auth/forgot-password'
 const RESET = '/api/v1/users/auth/reset-password'
-const activation = { username: 'AD/00256', isActivation: true }
+const activation = { username: 'jane.doe@isbat.ac.ug', isActivation: true }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -30,7 +30,7 @@ const otpBoxes = () => [...document.querySelectorAll<HTMLInputElement>('.isb-otp
 const submitBtn = () => screen.getByRole('button', { name: /Set password and activate/ })
 async function toStep2() {
   const { user } = renderUi(<ActivatePage />)
-  await user.type(screen.getByLabelText('Username'), ' AD/00256 ')
+  await user.type(screen.getByLabelText('Email'), ' jane.doe@isbat.ac.ug ')
   await user.click(screen.getByRole('button', { name: /Activate/ }))
   await screen.findByLabelText('New password')
   return user
@@ -53,22 +53,29 @@ describe('ActivatePage', () => {
     expect(submitBtn()).toBeDisabled()
     await fill(user)
     await user.click(submitBtn())
-    expect(m.postMsg).toHaveBeenCalledWith(RESET, { username: 'AD/00256', otp: '123456', newPassword: 'N3wP@ssw0rd!' })
-    expect(m.push).toHaveBeenCalledWith('/login/staff?activated=1&username=AD%2F00256')
+    expect(m.postMsg).toHaveBeenCalledWith(RESET, { username: 'jane.doe@isbat.ac.ug', otp: '123456', newPassword: 'N3wP@ssw0rd!' })
+    expect(m.push).toHaveBeenCalledWith('/login/staff?activated=1&username=jane.doe%40isbat.ac.ug')
+  })
+
+  it('prefills the email from the link without requesting a code', async () => {
+    window.history.replaceState(null, '', '/login/activate/employee-user?email=jane.doe%40isbat.ac.ug')
+    renderUi(<ActivatePage />)
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveValue('jane.doe@isbat.ac.ug'))
+    expect(m.post).not.toHaveBeenCalled()
   })
 
   it('moves on with a neutral message when no code was sent', async () => {
     m.post.mockResolvedValue({ maskedEmail: '' })
     await toStep2()
-    expect(screen.getByText(/If this username is valid, a code has been sent/)).toBeInTheDocument()
+    expect(screen.getByText(/If this email is registered, a code has been sent to it/)).toBeInTheDocument()
   })
 
-  it('shows a validation error under the username, and the rate limit message', async () => {
+  it('shows a validation error under the email, and the rate limit message', async () => {
     m.post.mockRejectedValueOnce(new AuthError('validation_error', 'Username is required.', ['Username is required.']))
     const { user } = renderUi(<ActivatePage />)
-    await user.type(screen.getByLabelText('Username'), 'x')
+    await user.type(screen.getByLabelText('Email'), 'x@y.z')
     await user.click(screen.getByRole('button', { name: /Activate/ }))
-    await waitFor(() => expect(screen.getByLabelText('Username')).toHaveAccessibleDescription('Username is required.'))
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Username is required.'))
     m.post.mockRejectedValueOnce(new AuthError('rate_limit_exceeded'))
     await user.click(screen.getByRole('button', { name: /Activate/ }))
     expect(await screen.findByText('Too many attempts. Please wait a minute and try again.')).toBeInTheDocument()
@@ -119,17 +126,17 @@ describe('ActivatePage', () => {
 })
 
 describe('around it', () => {
-  it('login shows the activated note with the username filled in', async () => {
-    window.history.replaceState(null, '', '/login/staff?activated=1&username=AD%2F00256')
+  it('login shows the activated note with the email filled in', async () => {
+    window.history.replaceState(null, '', '/login/staff?activated=1&username=jane.doe%40isbat.ac.ug')
     renderUi(<StaffLoginPage />)
     expect(await screen.findByText('Your account is activated. You can now log in.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Staff ID')).toHaveValue('AD/00256')
+    expect(screen.getByLabelText('Staff ID')).toHaveValue('jane.doe@isbat.ac.ug')
     expect(screen.queryByText(/Password updated/)).not.toBeInTheDocument()
   })
-  it('Forgot Password still sends only the username', async () => {
+  it('Forgot Password still sends only the email as username', async () => {
     const { user } = renderUi(<ForgotPage />)
-    await user.type(screen.getByLabelText('Username'), 'AD/00256')
+    await user.type(screen.getByLabelText('Email'), 'jane.doe@isbat.ac.ug')
     await user.click(screen.getByRole('button', { name: /Send code/ }))
-    await waitFor(() => expect(m.post).toHaveBeenCalledWith(FORGOT, { username: 'AD/00256' }))
+    await waitFor(() => expect(m.post).toHaveBeenCalledWith(FORGOT, { username: 'jane.doe@isbat.ac.ug' }))
   })
 })
