@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, requestStudentEmailOtp, updateStudentPhoto, verifyStudentEmailOtp, StudentsFilterResult } from '@/lib/api/student/student'
+import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, requestStudentEmailOtp, updateStudentPhoto, updateStudentUniversityEmail, verifyStudentEmailOtp, StudentsFilterResult } from '@/lib/api/student/student'
 import { compareIntakeLabels } from '@/lib/intakeOrder'
 
 const STUDENTS_LIST_KEY = ['students-list']
@@ -245,6 +245,11 @@ export function useVerifyStudentEmailOtp(studentGuid: string) {
     mutationFn: ({ newEmail, otp }: { newEmail: string; otp: string }) => verifyStudentEmailOtp(studentGuid, newEmail, otp),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: [...STUDENT_DETAIL_KEY, studentGuid] }) },
   })
+}
+
+// Nothing to re-read: GET /students/{guid} doesn't return the university email.
+export function useUpdateStudentUniversityEmail(studentGuid: string) {
+  return useMutation({ mutationFn: (email: string) => updateStudentUniversityEmail(studentGuid, email) })
 }
 
 // Batched studentGuid → applicationGuid resolver — same useQueries-per-guid
