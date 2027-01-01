@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, updateStudentPhoto, StudentsFilterResult } from '@/lib/api/student/student'
+import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, requestStudentEmailOtp, updateStudentPhoto, verifyStudentEmailOtp, StudentsFilterResult } from '@/lib/api/student/student'
 import { compareIntakeLabels } from '@/lib/intakeOrder'
 
 const STUDENTS_LIST_KEY = ['students-list']
@@ -231,6 +231,19 @@ export function useUpdateStudentPhoto(studentGuid: string | null) {
       queryClient.invalidateQueries({ queryKey: [...STUDENT_DETAIL_KEY, studentGuid] })
       queryClient.invalidateQueries({ queryKey: ['id-card', studentGuid] })
     },
+  })
+}
+
+export function useRequestStudentEmailOtp(studentGuid: string) {
+  return useMutation({ mutationFn: (newEmail: string) => requestStudentEmailOtp(studentGuid, newEmail) })
+}
+
+// Re-reads the student detail on success, to show the new email.
+export function useVerifyStudentEmailOtp(studentGuid: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ newEmail, otp }: { newEmail: string; otp: string }) => verifyStudentEmailOtp(studentGuid, newEmail, otp),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: [...STUDENT_DETAIL_KEY, studentGuid] }) },
   })
 }
 
