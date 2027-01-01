@@ -29,6 +29,7 @@ vi.mock('@/lib/api/client', async o => ({
 }))
 
 import Page from '@/app/assessment/university-exam-material-print/page'
+import { AuthError } from '@/lib/api/client'
 import { hasUeExamEnded, hasUeExamStarted } from '@/lib/api/assessment/ueMaterialPrint'
 
 const MATERIAL = '/assessment/university-exam-material-print'
@@ -181,6 +182,33 @@ describe('UE Material Print buttons', () => {
     await user.click(btn('Booklet PDF'))
     await waitFor(() => expect(s.blob.mock.calls[0][0]).toMatch(/ue-booklet\/pdf\?.*intakeGuid=PREV/))
     expect(s.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('UE Material Print edge cases', () => {
+  it('booklet: closes for printing only when every exam of the unit has started', async () => {
+    s.units.cur = [row('A1', 'One', '1', PAST), row('B2', 'One', '1', PAST, FUTURE)]
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'B2 - B2 name')
+    expect(btn('Print (Booklet)')).toBeEnabled()
+    await user.click(btn(/Clear Selection/))
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await user.click(btn('Booklet PDF'))
+    await waitFor(() => expect(s.blob.mock.calls[0][0]).toContain('/ue-booklet/pdf?'))
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it('deleting a paper that was never printed does nothing', async () => {
+    s.menu[THEORY] = { delete: true }
+    s.del.mockRejectedValue(new AuthError('not_found', 'Could not delete....!', undefined, 404))
+    const { user } = renderUi(<Page />)
+    await ready()
+    await pickOptionFor(user, 'Course Unit', 'A1 - A1 name')
+    await user.click(btn('Delete Theory QP'))
+    await waitFor(() => expect(s.del).toHaveBeenCalled())
+    await waitFor(() => expect(btn('Delete Theory QP')).toBeEnabled())
+    expect(screen.queryByText('Could Not Delete Question Paper')).toBeNull()
   })
 })
 

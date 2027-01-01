@@ -3633,6 +3633,12 @@ input[type="number"] {
   box-shadow: var(--neu-sm);
 }
 
+.pc-tab-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* Itemized row (outstanding ledgers on Payment Console, discount summary
    rows on Discount Allocation) — an icon tile + name/sub on the left,
    value on the right. */

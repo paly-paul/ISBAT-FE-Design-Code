@@ -86,7 +86,9 @@ export function onHubReconnected(handler: ReconnectHandler): () => void {
 // second call is a no-op while a connection/timer is already active.
 export function connectNotificationsHub(): void {
   if (typeof window === 'undefined') return
-  if (connection || mockTimer) return
+  if (mockTimer) return
+  // Already have one: only start it again if it is fully down.
+  if (connection) { reviveNotificationsHub(); return }
 
   if (MOCK_AUTH) {
     mockTimer = setInterval(() => emitNotification(pushSimulatedNotification()), MOCK_PUSH_INTERVAL_MS)

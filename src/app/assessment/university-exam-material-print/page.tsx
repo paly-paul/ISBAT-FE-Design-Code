@@ -26,6 +26,7 @@ import {
   useDownloadUeQuestionPracticalWord,
   usePrintUeQuestionPractical,
 } from '@/hooks/assessment/useUePracticalPrint'
+import { AuthError } from '@/lib/api/client'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { hasUeExamEnded, hasUeExamStarted, UeMaterialScheduledUnit, UePrintParams } from '@/lib/api/assessment/ueMaterialPrint'
 import { PageHelpButton } from '@/components/HelpPanel'
@@ -139,10 +140,14 @@ export default function UniversityExamMaterialPrintPage() {
   const examStarted = !!selectedPart && hasUeExamStarted(selectedPart, now)
   const examEnded = !!selectedPart && hasUeExamEnded(selectedPart, now)
 
+  // The booklet covers all of the unit's exams, so it closes with the last one.
+  const unitParts = [selectedRow?.theory, selectedRow?.practical].flatMap(p => p ? [p] : [])
+  const allExamsStarted = unitParts.length > 0 && unitParts.every(p => hasUeExamStarted(p, now))
+
   // Printing stops when the exam starts, and booklets print for the current
   // intake only. Downloading what is already printed stays allowed.
   const printQp = perms.canPrint && !examStarted
-  const printBookletAllowed = perms.canPrintBooklet && isCurrentIntake
+  const printBookletAllowed = perms.canPrintBooklet && isCurrentIntake && !allExamsStarted
   const canUseBookletAction = printBookletAllowed || perms.canGetBooklet
   const canUseQpAction = printQp || perms.canGet
 
@@ -365,6 +370,8 @@ export default function UniversityExamMaterialPrintPage() {
         showSuccess('Question Paper Deleted', res.message || 'Question paper deleted successfully.')
       }
     } catch (error: any) {
+      // Nothing printed yet, so there is nothing to delete.
+      if (error instanceof AuthError && (error.status === 404 || error.code === 'not_found')) return
       showFailure('Could Not Delete Question Paper', extractApiErrorMessage(error, 'Could not delete question paper.'))
     } finally {
       setActiveAction(null)
@@ -393,13 +400,15 @@ export default function UniversityExamMaterialPrintPage() {
       ? 'Select Programme, Semester and Course Unit first.'
       : ''
 
+  const startedHint = 'The exam has already started. Printing is no longer allowed.'
   const bookletHint = formHint || (canUseBookletAction
     ? ''
-    : perms.canPrintBooklet
-      ? 'Booklets can only be printed for the current intake.'
-      : 'You do not have permission to print or download booklets.')
+    : !perms.canPrintBooklet
+      ? 'You do not have permission to print or download booklets.'
+      : isCurrentIntake
+        ? startedHint
+        : 'Booklets can only be printed for the current intake.')
 
-  const startedHint = 'The exam has already started. Printing is no longer allowed.'
   const qpHint = formHint || (canUseQpAction
     ? ''
     : perms.canPrint

@@ -240,7 +240,7 @@ export default function GraduateTranscriptCollectionPage() {
           </table>
         </ScrollTable>
 
-        {totalCount > 0 && (
+        {!isError && totalCount > 0 && (
           <div className="flex items-center justify-between flex-wrap gap-3 px-4 pb-4">
             <label className="flex items-center gap-2 text-sm text-g600 mt-3">
               Show

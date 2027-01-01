@@ -4,13 +4,52 @@
 // same list. Two things the API doesn't keep live here as a tiny store:
 // the short-lived download links pushed with a Completed event, and which
 // finished files haven't been downloaded yet this session (the green dot).
-import type { QueryClient } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { allowUnload } from '@/lib/leaveGuard'
-import { fixLocalDownloadUrl, getReportJobDownload, REPORT_STATUS, type ReportJob } from '@/lib/api/finance/discountReport'
+import {
+  fixLocalDownloadUrl,
+  getReportJobDownload,
+  getReportJobs,
+  parseUtcNoZ,
+  REPORT_STATUS,
+  type ReportJob,
+} from '@/lib/api/finance/discountReport'
 
 export const REPORT_JOBS_KEY = ['finance', 'report-jobs'] as const
+export const ACTIVE_REPORT_POLL_MS = 3_000
+export const ACTIVE_REPORT_MAX_AGE_MS = 15 * 60_000
 
 type JobsCache = { items: ReportJob[]; totalCount: number }
+
+export function isReportJobActive(job: ReportJob): boolean {
+  return job.status.value === REPORT_STATUS.Queued || job.status.value === REPORT_STATUS.Processing
+}
+
+/**
+ * Polls only while at least one Queued/Processing job was requested recently (< 15m),
+ * preventing orphaned historical jobs from causing endless background requests.
+ */
+export function hasRecentActiveReportJob(items: readonly ReportJob[] | undefined): boolean {
+  if (!items?.length) return false
+  const now = Date.now()
+  return items.some(job => {
+    if (!isReportJobActive(job)) return false
+    const requested = parseUtcNoZ(job.requestedAt)
+    if (!requested || Number.isNaN(requested.getTime())) return false
+    return now - requested.getTime() < ACTIVE_REPORT_MAX_AGE_MS
+  })
+}
+
+export function useReportJobsQuery() {
+  return useQuery({
+    queryKey: REPORT_JOBS_KEY,
+    queryFn: () => getReportJobs(1, 15),
+    retry: false,
+    refetchInterval: query =>
+      // Stops at the first failed request instead of repeating it.
+      query.state.status !== 'error' && hasRecentActiveReportJob(query.state.data?.items) ? ACTIVE_REPORT_POLL_MS : false,
+  })
+}
 
 // Completed / Failed are final; Queued / Processing are not.
 function isFinal(job: ReportJob) {

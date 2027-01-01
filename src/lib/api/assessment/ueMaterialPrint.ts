@@ -130,6 +130,7 @@ const mockScheduledUnits: UeMaterialScheduledUnit[] = [
 // GET /assessment/ue-material-print/scheduled-units (get-scheduled-units.md):
 // fills the Programme, Semester and Course Unit dropdowns from one list.
 export function getUeMaterialPrintScheduledUnits(intakeGuid: string): Promise<UeMaterialScheduledUnit[]> {
+  if (!intakeGuid) return Promise.resolve([])
   if (MOCK_AUTH) return Promise.resolve(mockScheduledUnits)
   const params = new URLSearchParams({ intakeGuid })
   return apiGet<UeMaterialScheduledUnit[] | null>(`/api/v1/assessment/ue-material-print/scheduled-units?${params.toString()}`)

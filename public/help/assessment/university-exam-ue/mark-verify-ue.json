@@ -7,18 +7,19 @@
   "features": [
     {
       "title": "Choose the exam",
-      "description": "Pick the programme, intake, semester and course unit. The maximum marks and the verification status are then shown.",
+      "description": "Pick the intake (Current or Previous), then select either by Programme and Semester or pick the Course Unit directly from the list of scheduled exams.",
       "steps": [
-        "Choose the Programme. The Intake starts on the current intake.",
-        "Choose the Semester.",
-        "Choose the Course Unit.",
-        "For a Combined unit, choose Theory or Practical. Theory is selected by default.",
+        "Confirm the Intake. Current is selected by default, and Previous is available if needed.",
+        "Pick Programme, Semester, and Course Unit, or pick the Course Unit directly to fill Programme and Semester automatically.",
+        "For a unit offered under multiple programmes, use the Programme dropdown to switch between them.",
+        "Choose Theory or Practical if both are enabled; single-part units select their available part automatically.",
         "Check the Maximum Marks and whether the exam shows Verified or Not Verified."
       ],
       "validations": [
-        "Every reviewer sees every course unit of the programme and semester. The list is not limited to a lecturer’s own units.",
-        "The Theory or Practical choice is shown only for a Combined unit.",
-        "If the exam is not scheduled, or has not started yet, the page shows a message and the course unit is cleared."
+        "Every reviewer with access sees all course units with a scheduled University Exam in the chosen intake (no lecturer filter).",
+        "If no exams are scheduled in the chosen intake, the dropdowns show \"No scheduled exams\".",
+        "Each Theory or Practical option is enabled only when that part has a scheduled exam.",
+        "Use Clear to reset Programme, Semester, and Course Unit and pick another unit."
       ]
     },
     {

@@ -10,7 +10,7 @@ import {
 } from '@/app/assessment/hall-ticket/_components/hallTicketShared'
 import { resolveUePrintPermissions } from '@/hooks/assessment/useUePrintPermissions'
 import { getHallTicketScopeStudents, issueHallTicket } from '@/lib/api/assessment/hallTicketIssue'
-import { hasTheoryMarks, normalizeUeLayout, ueColumnsFor } from '@/lib/api/assessment/ueMarks'
+import { getScheduledUeUnits, getScheduledUeVerifyUnits, hasTheoryMarks, normalizeUeLayout, ueColumnsFor } from '@/lib/api/assessment/ueMarks'
 import { mapSaveErrors } from '@/lib/api/assessment/examMarkImport'
 import { getGenerateResultStatus } from '@/lib/api/assessment/generateResult'
 import { searchModerationStudents, updateModeration } from '@/lib/api/assessment/moderation'
@@ -162,6 +162,24 @@ describe('Group 5 — Results & Graduation (APIs & Guards)', () => {
     expect(vi.mocked(client.apiPost)).toHaveBeenCalledWith(
       '/api/v1/assessment/gown-collection/st-1/collect',
       {},
+    )
+  })
+
+  it('calls ue-mark-verify/scheduled-units for verify and ue-detailed-marks/scheduled-units for entry, guarding empty intakeGuid', async () => {
+    expect(await getScheduledUeVerifyUnits('')).toEqual([])
+    expect(await getScheduledUeUnits('')).toEqual([])
+    expect(vi.mocked(client.apiGet)).not.toHaveBeenCalled()
+
+    vi.mocked(client.apiGet).mockResolvedValueOnce(null)
+    expect(await getScheduledUeVerifyUnits('int-20262')).toEqual([])
+    expect(vi.mocked(client.apiGet)).toHaveBeenCalledWith(
+      '/api/v1/assessment/ue-mark-verify/scheduled-units?intakeGuid=int-20262',
+    )
+
+    vi.mocked(client.apiGet).mockResolvedValueOnce([])
+    expect(await getScheduledUeUnits('int-20262')).toEqual([])
+    expect(vi.mocked(client.apiGet)).toHaveBeenLastCalledWith(
+      '/api/v1/assessment/ue-detailed-marks/scheduled-units?intakeGuid=int-20262',
     )
   })
 })
