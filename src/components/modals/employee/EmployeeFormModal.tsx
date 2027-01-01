@@ -16,13 +16,14 @@ import {
   getEmployeeStatusInfo,
 } from '@/lib/api/employee/employee'
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '@/lib/api/users/profile'
-import { useEmployee, useCreateEmployee, useUpdateEmployee } from '@/hooks/employee/useEmployees'
+import { useEmployee, useCreateEmployee, useRequestEmployeeEmailOtp, useUpdateEmployee, useVerifyEmployeeEmailOtp } from '@/hooks/employee/useEmployees'
 import { useDepartmentsDropdown } from '@/hooks/config/useDepartments'
 import { useDesignationsDropdown } from '@/hooks/config/useDesignations'
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
+import { extractApiErrorMessage } from '@/lib/errorMessages'
 
 // Add and Edit share this form — differ in prefill and which mutation runs.
 
@@ -95,6 +96,9 @@ const NAT_ID_OPTIONS = [
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+// Upper and lower case are treated as the same email.
+const emailKey = (email: string) => email.trim().toLowerCase()
+
 function sexToNumber(sex: string): number {
   const idx = EMPLOYEE_GENDERS.indexOf(sex as (typeof EMPLOYEE_GENDERS)[number])
   return idx >= 0 ? idx : -1
@@ -154,6 +158,11 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
   const [natId, setNatId] = useState('')
   const [nationalId, setNationalId] = useState('')
   const [emailId, setEmailId] = useState('')
+  // Email verification by OTP (employee-create-edit-page.md, 2027-01-01).
+  // Both belong to the email in the field; editing it discards them.
+  const [challenge, setChallenge] = useState<{ token: string; masked: string; expiryMinutes: number } | null>(null)
+  const [otp, setOtp] = useState('')
+  const [verificationToken, setVerificationToken] = useState('')
   const [phone, setPhone] = useState('')
   const [esslNo, setEsslNo] = useState('')
   const [religion, setReligion] = useState('')
@@ -171,6 +180,11 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
   const { data: employee } = useEmployee(isEdit ? employeeGuid : null)
   const createEmployee = useCreateEmployee()
   const updateEmployee = useUpdateEmployee()
+  const requestOtp = useRequestEmployeeEmailOtp()
+  const verifyOtp = useVerifyEmployeeEmailOtp()
+  const otpBusy = requestOtp.isPending || verifyOtp.isPending
+  // Always on Add; on Edit only when the email really changes.
+  const needsVerification = isEdit ? !!employee && emailKey(emailId) !== emailKey(employee.emailId ?? '') : true
 
   // Designation and department are independent (employee-create-edit-page.md,
   // 2026-11-22): any designation can go with any department, and the
@@ -274,6 +288,7 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
       setReligion(''); setMaritalStatus('')
       setCampusGuids([])
     }
+    setChallenge(null); setOtp(''); setVerificationToken('')
     setPhoto(null)
     setErrors({})
   }, [isOpen, isEdit, employee])
@@ -299,11 +314,56 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
 
   function handleClose() { setSaved(false); setFailure(null); setErrors({}); onClose() }
 
+  function resetVerification() { setChallenge(null); setOtp(''); setVerificationToken('') }
+
+  function handleSendOtp() {
+    const email = emailId.trim()
+    if (!EMAIL_RE.test(email)) {
+      setErrors(prev => ({ ...prev, emailId: email ? 'Invalid Email ID!' : 'Email ID cannot be left blank!' }))
+      return
+    }
+    clearError('emailId'); clearError('otp')
+    requestOtp.mutate({ email, employeeGuid: isEdit && employeeGuid ? employeeGuid : undefined }, {
+      onSuccess: res => {
+        setChallenge({ token: res.challengeToken, masked: res.maskedEmail, expiryMinutes: res.expiryMinutes })
+        setOtp('')
+      },
+      onError: error => setErrors(prev => ({ ...prev, emailId: extractApiErrorMessage(error, 'Could not send the OTP.') })),
+    })
+  }
+
+  function handleVerifyOtp() {
+    if (!challenge) return
+    clearError('otp')
+    verifyOtp.mutate({ email: emailId.trim(), challengeToken: challenge.token, otp }, {
+      onSuccess: res => { resetVerification(); clearError('emailId'); setVerificationToken(res.verificationToken) },
+      onError: error => {
+        const msg = extractApiErrorMessage(error, 'Could not verify the OTP.')
+        setOtp('')
+        if (error instanceof AuthError && error.code === 'otp_max_attempts') {
+          // This OTP is used up; only a new one from Send OTP can be verified.
+          setChallenge(null)
+          setErrors(prev => ({ ...prev, emailId: msg }))
+        } else {
+          setErrors(prev => ({ ...prev, otp: msg }))
+        }
+      },
+    })
+  }
+
   // Save errors per employee-create-edit-page.md. Returns true when handled.
   function handleSaveError(error: Error, fallback: string) {
     const code = error instanceof AuthError ? error.code : undefined
     if (code === 'conflict') {
-      const e = { emailId: 'Another employee already uses this email.' }
+      const e = { emailId: error.message || 'Another employee already uses this email.' }
+      setErrors(prev => ({ ...prev, ...e }))
+      scrollToFirstError(e)
+      return
+    }
+    if (code === 'bad_request' && /^email is not verified/i.test(error.message)) {
+      // Token missing or expired: the email has to be verified again.
+      const e = { emailId: error.message }
+      resetVerification()
       setErrors(prev => ({ ...prev, ...e }))
       scrollToFirstError(e)
       return
@@ -348,7 +408,8 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
       countryGuid: countryGuid || defaultCountryGuid,
       natId: natId.trim(),
       nationalId: natId.trim() === '1' ? null : (nationalId.trim() || null),
-      emailId,
+      emailId: emailId.trim(),
+      emailVerificationToken: needsVerification ? verificationToken : undefined,
       // Send trimmed string (including "") so PUT can clear saved values when emptied.
       phone: phone.trim(),
       esslNo: esslNo.trim(),
@@ -497,8 +558,23 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
             <div className="fg"><div className="lbl">Other Name</div><input className="ctrl" type="text" placeholder="Other name" value={otherName} onChange={e => setOtherName(e.target.value)} /></div>
             <div className="fg">
               <div className="lbl">Email <span className="req">*</span></div>
-              <input className="ctrl" type="email" value={emailId} onChange={e => { setEmailId(e.target.value); clearError('emailId') }} style={errors.emailId ? { borderColor: 'var(--red)' } : undefined} />
+              <div className="flex items-center gap-2">
+                <input className="ctrl" type="email" aria-label="Email" readOnly={otpBusy} value={emailId} onChange={e => { setEmailId(e.target.value); resetVerification(); clearError('emailId'); clearError('otp') }} style={{ flex: 1, minWidth: 0, ...(errors.emailId ? { borderColor: 'var(--red)' } : {}) }} />
+                {needsVerification && (verificationToken
+                  ? <span className="badge badge-green shrink-0" role="status"><i className="lni lni-checkmark-circle" aria-hidden="true"></i> Verified</span>
+                  : <button type="button" className="btn btn-neu btn-sm shrink-0" disabled={otpBusy} onClick={handleSendOtp}>{requestOtp.isPending ? 'Sending…' : 'Send OTP'}</button>)}
+              </div>
               {errors.emailId && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.emailId}</p>}
+              {needsVerification && challenge && (
+                <>
+                  <div className="flex items-center gap-2" style={{ marginTop: 8 }}>
+                    <input className="ctrl" type="text" aria-label="OTP" placeholder="6-digit OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e => { setOtp(e.target.value.replace(/\D/g, '')); clearError('otp') }} style={{ flex: 1, minWidth: 0, ...(errors.otp ? { borderColor: 'var(--red)' } : {}) }} />
+                    <button type="button" className="btn btn-primary btn-sm shrink-0" disabled={otpBusy || otp.length !== 6} onClick={handleVerifyOtp}>{verifyOtp.isPending ? 'Verifying…' : 'Verify'}</button>
+                  </div>
+                  {errors.otp && <p className="field-err" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>{errors.otp}</p>}
+                  <p style={{ color: 'var(--g500)', fontSize: 12, marginTop: 4 }}>OTP sent to {challenge.masked}. It expires in {challenge.expiryMinutes} minutes.</p>
+                </>
+              )}
             </div>
             <div className="fg">
               <div className="lbl">Mobile no.</div>
@@ -609,7 +685,7 @@ export function EmployeeFormModal({ isOpen, onClose, mode, employeeGuid }: Emplo
 
         <div className="modal-footer">
           <button className="btn btn-neu" onClick={handleClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={isPending} onClick={handleSubmit}>
+          <button className="btn btn-primary" disabled={isPending || (needsVerification && !verificationToken)} onClick={handleSubmit}>
             <i className="lni lni-checkmark"></i> {isPending ? (isEdit ? 'Saving…' : 'Adding…') : (isEdit ? 'Update Employee' : 'Add Employee')}
           </button>
         </div>

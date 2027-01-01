@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployeeGuids, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto } from '@/lib/api/employee/employee'
+import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployeeGuids, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto, requestEmployeeEmailOtp, verifyEmployeeEmailOtp } from '@/lib/api/employee/employee'
 import { MENU_KEY } from '@/hooks/users/useMenu'
 import { getNextPageParam } from '@/lib/pagination'
 
@@ -102,6 +102,19 @@ export function useCreateEmployee() {
   return useMutation({
     mutationFn: ({ input, photo = null }: { input: CreateEmployeeInput; photo?: File | null }) => createEmployee(input, photo),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY }),
+  })
+}
+
+export function useRequestEmployeeEmailOtp() {
+  return useMutation({
+    mutationFn: ({ email, employeeGuid }: { email: string; employeeGuid?: string }) => requestEmployeeEmailOtp(email, employeeGuid),
+  })
+}
+
+export function useVerifyEmployeeEmailOtp() {
+  return useMutation({
+    mutationFn: ({ email, challengeToken, otp }: { email: string; challengeToken: string; otp: string }) =>
+      verifyEmployeeEmailOtp(email, challengeToken, otp),
   })
 }
 
