@@ -16380,10 +16380,12 @@ button.sp-link:hover .sp-link-go { color: var(--b700); transform: translateX(3px
 .sp-page .id-preview::before { display: none; }
 .sp-id-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .sp-page .id-logo { margin-bottom: 0; color: var(--b100); }
-.sp-id-main { display: flex; align-items: flex-start; gap: 12px; }
+.sp-id-main { display: flex; align-items: flex-start; gap: 20px; }
+/* Large square photo, so the face is easy to check on screen and in print. */
+.sp-page .id-photo { flex-shrink: 0; width: 96px; height: 96px; margin-bottom: 0; font-size: 32px; }
 .sp-id-who { flex: 1; min-width: 0; }
 .sp-page .id-prog { color: var(--b100); }
-.sp-id-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 12px; font-size: 10.5px; }
+.sp-id-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 20px; font-size: 10.5px; }
 /* Fixed label column, so the values start on one line down the card. */
 .sp-id-facts > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 6px; }
 .sp-id-facts span { color: var(--b200); }

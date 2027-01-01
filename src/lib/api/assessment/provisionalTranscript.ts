@@ -21,6 +21,33 @@ export interface ProvisionalTranscriptStudentRow {
   registrationType: number | null
 }
 
+// GET /print/search: eligible students by name or number, without the filters.
+export interface ProvisionalTranscriptSearchParams {
+  searchTerm: string
+  page: number
+  pageSize: number
+}
+
+export interface ProvisionalTranscriptSearchRow {
+  studentGuid: string
+  studentNumber: string | null
+  studentName: string | null
+  groupCode: string | null
+  // Can be 4 (Existing Students), which /print rejects: print with
+  // printRegistrationType instead.
+  registrationType: number | null
+  intakeGuid: string
+  programGroupGuid: string
+  printRegistrationType: number
+}
+
+export interface ProvisionalTranscriptSearchResult {
+  items: ProvisionalTranscriptSearchRow[]
+  totalCount: number
+  pageNumber: number
+  pageSize: number
+}
+
 export interface ProvisionalTranscriptPrintInput extends ProvisionalTranscriptParams {
   studentGuids?: string[]
 }
@@ -61,6 +88,36 @@ export function getProvisionalTranscriptStudents(
   return apiGet<ProvisionalTranscriptStudentRow[] | null>(
     `/api/v1/assessment/provisional-transcript/students?${qs.toString()}`,
   ).then(data => data ?? [])
+}
+
+/**
+ * Searches eligible students by name (any part) or full student / registration number.
+ */
+export function searchProvisionalTranscriptStudents(
+  params: ProvisionalTranscriptSearchParams,
+): Promise<ProvisionalTranscriptSearchResult> {
+  const { searchTerm, page, pageSize } = params
+  if (MOCK_AUTH) {
+    const q = searchTerm.toLowerCase()
+    const items = MOCK_STUDENTS
+      .filter(s => s.studentName?.toLowerCase().includes(q) || s.studentNumber === searchTerm)
+      .map(s => ({
+        studentGuid: s.studentGuid,
+        studentNumber: s.studentNumber,
+        studentName: s.studentName,
+        groupCode: s.programCode,
+        registrationType: s.registrationType,
+        intakeGuid: 'mock-intake',
+        programGroupGuid: 'mock-group',
+        printRegistrationType: 1,
+      }))
+    return Promise.resolve({ items: items.slice((page - 1) * pageSize, page * pageSize), totalCount: items.length, pageNumber: page, pageSize })
+  }
+
+  const qs = new URLSearchParams({ searchTerm, page: String(page), pageSize: String(pageSize) })
+  return apiGet<ProvisionalTranscriptSearchResult | null>(
+    `/api/v1/assessment/provisional-transcript/print/search?${qs.toString()}`,
+  ).then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
 /**

@@ -22,8 +22,9 @@ import { fmtReportAmount, fmtReportCount, fmtReportDate, reportErrorMessage } fr
 // or any figure.
 //
 // Differences, per each page doc:
-// - Guild: Show cancelled is always on (shown, can't be switched off);
-//   showCancelled=true goes on the first call and the export only.
+// - Guild: Show cancelled is on by default; showCancelled goes on the first
+//   call and the export only. The page doc locks it on, but it was made
+//   editable on request (2027-01-01).
 // - NCHE: Show cancelled is a checkbox, off by default; cancelledDate is UTC.
 
 const CONFIG: Record<RegulatoryReportKind, {
@@ -58,8 +59,7 @@ const dash = (v: string | null | undefined) => (v?.trim() ? v : '—')
 
 export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }) {
   const cfg = CONFIG[kind]
-  const cancelledAlwaysOn = kind === 'guild'
-  const emptyForm: FormState = { fromDate: '', toDate: '', campusGuid: '', showCancelled: cancelledAlwaysOn }
+  const emptyForm: FormState = { fromDate: '', toDate: '', campusGuid: '', showCancelled: kind === 'guild' }
 
   const campusesQuery = useQuery({ queryKey: ['academic', 'campus', 'dropdown'], queryFn: getCampusDropdown })
   const campusOptions = useMemo(() => [{ value: '', label: 'All campuses' }, ...(campusesQuery.data ?? []).map(c => ({ value: c.campusGuid, label: c.campusName }))], [campusesQuery.data])
@@ -78,7 +78,7 @@ export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }
   // No checks here: a missing date or From after To comes back as a 400
   // whose message is shown as received.
   function handleProcess() {
-    setSaved({ fromDate: form.fromDate, toDate: form.toDate, campusGuid: form.campusGuid || undefined, showCancelled: cancelledAlwaysOn || form.showCancelled })
+    setSaved({ fromDate: form.fromDate, toDate: form.toDate, campusGuid: form.campusGuid || undefined, showCancelled: form.showCancelled })
     setSavedForm(form)
     setRunId(r => r + 1)
     setFiltersOpen(false)
@@ -136,9 +136,9 @@ export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }
       { label: 'Dates', value: `${f.fromDate ? fmtReportDate(f.fromDate) : '—'} – ${f.toDate ? fmtReportDate(f.toDate) : '—'}` },
       { label: 'Campus', value: campusOptions.find(o => o.value === f.campusGuid)?.label ?? 'All campuses' },
     ]
-    if (!cancelledAlwaysOn && f.showCancelled) chips.push({ label: 'Cancelled', value: 'Shown' })
+    if (f.showCancelled) chips.push({ label: 'Cancelled', value: 'Shown' })
     return chips
-  }, [savedForm, campusOptions, cancelledAlwaysOn])
+  }, [savedForm, campusOptions])
 
   const fmtCancelledOn = (v: string | null) => (!v ? '—' : kind === 'nche' ? formatDateTime(parseUtcNoZ(v)) : fmtReportDate(v))
   const headers = (
@@ -207,8 +207,7 @@ export function RegulatoryPaymentReport({ kind }: { kind: RegulatoryReportKind }
             <label className="flex items-center gap-2 cursor-pointer" style={{ fontSize: 'var(--fs-md)' }}>
               <input
                 type="checkbox"
-                checked={cancelledAlwaysOn || form.showCancelled}
-                disabled={cancelledAlwaysOn}
+                checked={form.showCancelled}
                 onChange={e => setField('showCancelled', e.target.checked)}
               />
               Show cancelled

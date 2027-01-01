@@ -15,13 +15,16 @@ import { useRegistrationTypes } from '@/hooks/admission/useRegistrarDesk'
 import { useProgramGroupsDropdown } from '@/hooks/assessment/useGraduateTranscript'
 import {
   usePrintProvisionalTranscript,
+  useProvisionalTranscriptSearch,
   useProvisionalTranscriptStudents,
 } from '@/hooks/assessment/useProvisionalTranscript'
 import { usePagePermissions, useRawPagePermissions } from '@/hooks/users/usePagePermissions'
 import {
   type ProvisionalTranscriptParams,
+  type ProvisionalTranscriptSearchRow,
   type ProvisionalTranscriptStudentRow,
 } from '@/lib/api/assessment/provisionalTranscript'
+import { AuthError } from '@/lib/api/client'
 import { extractApiErrorMessage } from '@/lib/errorMessages'
 import { saveBlob } from '@/lib/xlsx'
 
@@ -36,10 +39,20 @@ interface LoadedContext extends ProvisionalTranscriptParams {
   regTypeLabel: string
 }
 
+// Search errors: "Access denied" for a missing permission, otherwise errors[0].
+function searchErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof AuthError) {
+    if (err.code === 'forbidden') return 'Access denied'
+    if (err.errors?.[0]) return err.errors[0]
+  }
+  return extractApiErrorMessage(err, fallback)
+}
+
 /**
  * RPT-060 — Provisional Transcript Print (/assessment/provisional-transcript).
  * Loads eligible students for an academic session, programme group, and registration type,
- * and prints one-by-one or all Provisional Pass Certificates.
+ * and prints one-by-one or all Provisional Pass Certificates. A search by name or
+ * student number prints a single student without choosing the filters.
  */
 export default function ProvisionalTranscriptPrintPage() {
   const permissions = usePagePermissions()
@@ -121,6 +134,24 @@ export default function ProvisionalTranscriptPrintPage() {
   const studentsQuery = useProvisionalTranscriptStudents(queryParams, canAccess && !!queryParams)
   const printMutation = usePrintProvisionalTranscript()
 
+  // Search by name or number, separate from the filters and grid below.
+  const [studentSearch, setStudentSearch] = useState('')
+  const [submittedSearch, setSubmittedSearch] = useState<{ term: string; page: number } | null>(null)
+  const searchResults = useProvisionalTranscriptSearch(
+    submittedSearch && { searchTerm: submittedSearch.term, page: submittedSearch.page, pageSize: PAGE_SIZE },
+    canAccess,
+  )
+  const foundStudents = searchResults.data?.items ?? []
+  const foundCount = searchResults.data?.totalCount ?? 0
+  const searchColSpan = canPrint ? 4 : 3
+
+  function handleStudentSearch() {
+    if (!canAccess) return
+    const term = studentSearch.trim()
+    if (submittedSearch?.term === term && submittedSearch.page === 1) void searchResults.refetch()
+    else setSubmittedSearch({ term, page: 1 })
+  }
+
   function clearGridIfStale(nextIntake: string, nextProgram: string, nextRegType: string) {
     if (!loadedContext) return
     if (
@@ -187,15 +218,32 @@ export default function ProvisionalTranscriptPrintPage() {
   }
 
   function handlePrintOne(row: ProvisionalTranscriptStudentRow) {
-    if (!canPrint || !loadedContext) return
+    if (!loadedContext) return
+    printStudent(row, {
+      intakeGuid: loadedContext.intakeGuid,
+      programGroupGuid: loadedContext.programGroupGuid,
+      registrationType: loadedContext.registrationType,
+    }, extractApiErrorMessage)
+  }
+
+  function handlePrintFound(row: ProvisionalTranscriptSearchRow) {
+    printStudent(row, {
+      intakeGuid: row.intakeGuid,
+      programGroupGuid: row.programGroupGuid,
+      // Not row.registrationType: that can be 4, which /print rejects.
+      registrationType: row.printRegistrationType,
+    }, searchErrorMessage)
+  }
+
+  function printStudent(
+    row: Pick<ProvisionalTranscriptStudentRow, 'studentGuid' | 'studentNumber' | 'studentName'>,
+    params: ProvisionalTranscriptParams,
+    errorMessage: (err: unknown, fallback: string) => string,
+  ) {
+    if (!canPrint) return
     setPrintingGuid(row.studentGuid)
     printMutation.mutate(
-      {
-        intakeGuid: loadedContext.intakeGuid,
-        programGroupGuid: loadedContext.programGroupGuid,
-        registrationType: loadedContext.registrationType,
-        studentGuids: [row.studentGuid],
-      },
+      { ...params, studentGuids: [row.studentGuid] },
       {
         onSuccess: ({ blob, filename }) => {
           const safeCode = (row.studentNumber || row.studentGuid).replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -208,7 +256,7 @@ export default function ProvisionalTranscriptPrintPage() {
         onError: err => {
           setFailurePopup({
             title: 'Print Failed',
-            subtitle: extractApiErrorMessage(err, 'Could not print provisional certificate. Please try again.'),
+            subtitle: errorMessage(err, 'Could not print provisional certificate. Please try again.'),
           })
         },
         onSettled: () => setPrintingGuid(null),
@@ -275,6 +323,82 @@ export default function ProvisionalTranscriptPrintPage() {
           <h1 className="pg-title">Provisional Transcript Print</h1>
           <p className="pg-sub">Load eligible final-semester students and print Provisional Pass Certificates</p>
         </div>
+      </div>
+
+      <div className="card">
+        <form className="flex items-center gap-2 flex-wrap" onSubmit={e => { e.preventDefault(); handleStudentSearch() }}>
+          <label className="lbl" htmlFor="pt-student-search" style={{ marginBottom: 0 }}>Search</label>
+          <input
+            id="pt-student-search"
+            className="ctrl"
+            style={{ flex: '1 1 260px', maxWidth: 420 }}
+            placeholder="Name or student number"
+            maxLength={100}
+            value={studentSearch}
+            onChange={e => setStudentSearch(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!canAccess || searchResults.isFetching} aria-busy={searchResults.isFetching}>
+            <i className={`lni ${searchResults.isFetching ? 'lni-spinner-arrow spin' : 'lni-search-alt'}`} aria-hidden="true" />{' '}
+            {searchResults.isFetching ? 'Searching…' : 'Search'}
+          </button>
+        </form>
+
+        {submittedSearch && (
+          <div style={{ marginTop: 14 }}>
+            <ScrollTable className="rpt-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Number</th>
+                    <th>Name</th>
+                    <th>Programme</th>
+                    {canPrint && <th style={{ width: 110, textAlign: 'center' }}>Action</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {searchResults.isLoading ? (
+                    <TableLoadingState colSpan={searchColSpan} />
+                  ) : searchResults.isError ? (
+                    <TableErrorState colSpan={searchColSpan} title={searchErrorMessage(searchResults.error, 'Could not search students.')} />
+                  ) : foundCount === 0 ? (
+                    <EmptyState colSpan={searchColSpan} title="No eligible student found" subtitle="" />
+                  ) : (
+                    foundStudents.map(r => (
+                      <tr key={r.studentGuid}>
+                        <td className="rpt-mono" style={{ whiteSpace: 'nowrap' }}>{r.studentNumber || '—'}</td>
+                        <td style={{ fontWeight: 600 }}>{r.studentName || '—'}</td>
+                        <td>{r.groupCode || '—'}</td>
+                        {canPrint && (
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              className="btn btn-neu btn-sm"
+                              aria-label={`Print certificate for ${r.studentName || r.studentNumber || 'student'}`}
+                              onClick={() => handlePrintFound(r)}
+                              disabled={printingAll || !!printingGuid}
+                            >
+                              <i className={`lni ${printingGuid === r.studentGuid ? 'lni-spinner-arrow spin' : 'lni-printer'}`} aria-hidden="true" /> Print
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </ScrollTable>
+            {!searchResults.isError && (
+              <Pagination
+                page={submittedSearch.page}
+                totalPages={Math.max(1, Math.ceil(foundCount / PAGE_SIZE))}
+                totalCount={foundCount}
+                itemLabel="students"
+                disabled={searchResults.isFetching}
+                onPageChange={p => setSubmittedSearch(prev => prev && { ...prev, page: p })}
+              />
+            )}
+          </div>
+        )}
       </div>
 
       <FilterPanel
