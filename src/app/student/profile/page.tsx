@@ -804,7 +804,6 @@ function StudentProfileContent() {
                     <div className="card-hdr">
                       <div className="card-title"><i className="lni lni-eye"></i> Live Card Preview</div>
                       <div className="flex gap-2 items-center">
-                        <span className="badge badge-blue">Preview</span>
                         {/* Only an issued card can be printed. */}
                         {permissions.print && currentCard && (
                           <button className="btn btn-primary btn-sm" onClick={() => guard('print', handlePrintCard, 'ID cards')}>
