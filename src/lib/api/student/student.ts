@@ -75,6 +75,8 @@ export interface StudentDetailDto extends StudentDto {
   faculty?: string | null
   campus?: string | null
   email?: string | null
+  // Added to GET /students/{guid} 2027-01-02. null when not assigned.
+  universityEmail?: string | null
   phone?: string | null
   nationalityGuid?: string | null
   nationality?: string | null
@@ -277,7 +279,7 @@ export function getStudentByGuid(guid: string): Promise<StudentDetailDto> {
       intType: 1, regSemesterGuid: null, currentSemesterGuid: null, aptechCe: null,
       regNo: found.studentRegNo, batch: found.batchCode, semester: found.semesterName, programme: found.programName,
       faculty: 'Faculty of Computing', campus: 'ISBAT University - Main Campus',
-      email: 'student@example.com', phone: '+256700000000',
+      email: 'student@example.com', universityEmail: null, phone: '+256700000000',
       nationalityGuid: null, nationality: 'Ugandan', nationalityCode: 'UG', gender: 'Female', sponsor: null, learningMode: 'Campus Mode', joinedIntake: '20241',
       registrationType: 'Regular Student',
     })
