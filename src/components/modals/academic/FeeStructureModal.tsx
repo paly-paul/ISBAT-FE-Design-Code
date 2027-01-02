@@ -18,7 +18,7 @@ import { flattenUniquePages } from '@/lib/pagination'
 import {
   useSaveProgramFeeStructureComplete,
   useUpdateProgramFeeStructureComplete,
-  useProgramFeeLines,
+  useProgramFeeLines, useProgramFeeStructureHeader,
   useSearchProgramFeeStructuresInfinite,
   ProgramFeeLineSaveInput,
   ProgramFeeStructureHeader,
@@ -91,7 +91,7 @@ function makeDefaultStructures(): Structure[] {
 let nextId = 200
 let nextStructId = 100
 
-export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }: ModalProps & { mode?: 'edit'; editData?: ProgramFeeStructureHeader }) {
+export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData: editRow }: ModalProps & { mode?: 'edit'; editData?: ProgramFeeStructureHeader }) {
   const [programSearch, setProgramSearch] = useState('')
   const [committedProgramSearch, setCommittedProgramSearch] = useState('')
   const [programPickerOpen, setProgramPickerOpen] = useState(false)
@@ -108,10 +108,11 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
   const { data: currencyDropdownItems = [], isError: currenciesFailed, error: currenciesError } = useCurrenciesDropdown(isOpen)
   // Real fetch-by-guid now — GET fee-lines/:feeHdGuid, same convention as
   // the rest of the app's real Edit modals. Header fields (feeCode,
-  // calcType, lef/cef/ace, intakeGuid, etc.) come from editData itself (the
-  // list row the page already fetched), not from this endpoint — it only
-  // ever returns the line items.
-  const { data: feeLines, isLoading: feeLinesLoading, isError: feeLinesError } = useProgramFeeLines(editData?.feeHdGuid ?? null, isOpen && mode === 'edit' && !!editData)
+  // calcType, lef/cef/ace, intakeGuid, etc.) come from GET hd/:feeHdGuid
+  // (editData), not this endpoint — it only ever returns the line items. The
+  // list row (editRow) only says which structure to load.
+  const { data: feeLines, isLoading: feeLinesLoading, isError: feeLinesError } = useProgramFeeLines(editRow?.feeHdGuid ?? null, isOpen && mode === 'edit' && !!editRow)
+  const { data: editData, isLoading: headerLoading, isError: headerError } = useProgramFeeStructureHeader(editRow?.feeHdGuid ?? null, isOpen && mode === 'edit' && !!editRow)
   const programs = programDropdownItems
   const allFeeStructures = useMemo(() => flattenUniquePages(copyQuery.data?.pages ?? [], f => f.feeHdGuid), [copyQuery.data])
   // Per-source-guid on-demand fetch of the picked structure's real fee
@@ -351,17 +352,17 @@ export function FeeStructureModal({ isOpen, onClose, showToast, mode, editData }
 
   if (!isOpen) return null
 
-  if (mode === 'edit' && editData && feeLinesError) {
+  if (mode === 'edit' && editRow && (feeLinesError || headerError)) {
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
-          <FailurePopup title="Couldn't Load Fee Structure" subtitle="Failed to load fee line details." onClose={onClose} />
+          <FailurePopup title="Couldn't Load Fee Structure" subtitle={headerError ? 'Failed to load the fee structure.' : 'Failed to load fee line details.'} onClose={onClose} />
         </div>
       </div>
     )
   }
 
-  if (mode === 'edit' && editData && (feeLinesLoading || prefilledForRef.current !== editData.feeHdGuid)) {
+  if (mode === 'edit' && editRow && (feeLinesLoading || headerLoading || prefilledForRef.current !== editRow.feeHdGuid)) {
     return (
       <div className="modal-overlay open" id="edit-fee-structure-modal">
         <div className="modal modal-80 modal-flex" onClick={e => e.stopPropagation()}>

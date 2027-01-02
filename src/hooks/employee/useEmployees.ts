@@ -58,11 +58,11 @@ export function useSearchEmployeesInfinite(search: string, pageSize: number, ena
 // so useCreateEmployee's invalidateQueries({ queryKey: EMPLOYEES_KEY })
 // below matches this by prefix too and a newly created (pending) employee
 // shows up here without an extra invalidation.
-export function useEmployeesPaged(page = 1, pageSize = 10, search = '') {
+export function useEmployeesPaged(page = 1, pageSize = 10, search = '', isApproved: boolean | null = null) {
   const q = search.trim()
   return useQuery({
-    queryKey: [...EMPLOYEES_KEY, 'paged', page, pageSize, q],
-    queryFn: () => getEmployeesPaged(page, pageSize, q),
+    queryKey: [...EMPLOYEES_KEY, 'paged', page, pageSize, q, isApproved],
+    queryFn: () => getEmployeesPaged(page, pageSize, q, isApproved),
     placeholderData: keepPreviousData,
   })
 }

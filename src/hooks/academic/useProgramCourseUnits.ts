@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   addProgramCourseUnitsBulk,
   getProgramCourseUnits,
@@ -20,6 +21,7 @@ export function useProgramCourseUnits(programGuid: string | null, enabled: boole
   return useQuery({
     queryKey: [...PROGRAM_COURSE_UNITS_KEY, programGuid],
     queryFn: () => getProgramCourseUnits(programGuid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!programGuid,
   })
 }

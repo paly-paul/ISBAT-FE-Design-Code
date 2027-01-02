@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { Toast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -22,6 +23,7 @@ const PAGE_SIZE = 10
 // typed at least this many characters — same convention as the other
 // master pages' search boxes.
 const MIN_SEARCH_CHARS = 2
+const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))
 
 export default function Page() {
   const router = useRouter()
@@ -34,7 +36,16 @@ export default function Page() {
 
   // One page at a time from the server (?page=&pageSize=10&search=), newest
   // first. Search goes to the server too, like the other master pages.
-  const table = useServerTable({ queryKey: RECEIPT_BOOKS_KEY, fetchPage: getReceiptBooksPaged, pageSize: PAGE_SIZE, minSearch: MIN_SEARCH_CHARS })
+  // The Category header filter has its own parameter (?category=), so it
+  // combines with the search box.
+  const [category, setCategory] = useState<string | null>(null)
+  const [categoryOpen, setCategoryOpen] = useState(false)
+  const table = useServerTable({
+    queryKey: [...RECEIPT_BOOKS_KEY, 'category', category],
+    fetchPage: (p, size, q) => getReceiptBooksPaged(p, size, q, category === null ? null : Number(category)),
+    pageSize: PAGE_SIZE,
+    minSearch: MIN_SEARCH_CHARS,
+  })
   const { items: rows, search, setSearch, page, setPage, totalPages, totalCount } = table
   const isLoading = table.isLoading || table.searchPending
   const createReceiptBook = useCreateReceiptBook()
@@ -55,6 +66,12 @@ export default function Page() {
     setViewingBook(book)
     openModal('view-receipt-book-modal')
     setSearch('')
+  }
+
+  function applyCategory(value: string | null) {
+    setCategory(value)
+    setPage(1)
+    setCategoryOpen(false)
   }
 
   // Search-box preview: the first of the server's matches.
@@ -113,7 +130,17 @@ export default function Page() {
                   <th>Start — End No.</th>
                   <th>Current Receipt</th>
                   <th>Count</th>
-                  <th>Category</th>
+                  <GuidColumnFilter
+                    single
+                    label="Category"
+                    options={CATEGORY_OPTIONS}
+                    isOpen={categoryOpen}
+                    activeFilter={category === null ? [] : [category]}
+                    onToggle={e => { e.stopPropagation(); setCategoryOpen(o => !o) }}
+                    onSelect={vals => applyCategory(vals[0] ?? null)}
+                    onClear={() => applyCategory(null)}
+                    onClose={() => setCategoryOpen(false)}
+                  />
                   <th>Book Category</th>
                   <th>Copy</th>
                   <th>Status</th>
@@ -123,7 +150,7 @@ export default function Page() {
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
                   : pageItems.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!table.term} onClearFilters={() => setSearch('')} />
+                    ? <EmptyState colSpan={999} hasFilters={!!table.term || category !== null} onClearFilters={() => { setSearch(''); applyCategory(null) }} />
                     : null}
                 {pageItems.map((r) => (
                   <tr key={r.receiptBookGuid}>

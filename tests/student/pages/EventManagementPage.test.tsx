@@ -1,10 +1,11 @@
 // Event Management page (/student/event-management) integration tests.
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMutation, renderUi } from '../../helpers/ui'
 
 let permissions: Record<string, boolean> = {}
 const eventsQuery: Record<string, unknown> = {}
+const useEventsSpy = vi.fn()
 const createMut = fakeMutation()
 const updateMut = fakeMutation()
 const deleteMut = fakeMutation()
@@ -13,7 +14,7 @@ vi.mock('@/hooks/users/usePagePermissions', () => ({
   usePagePermissions: () => permissions,
 }))
 vi.mock('@/hooks/student/useEventManagement', () => ({
-  useEvents: () => eventsQuery,
+  useEvents: (...args: unknown[]) => { useEventsSpy(...args); return eventsQuery },
   useCreateEvent: () => createMut,
   useUpdateEvent: () => updateMut,
   useDeleteEvent: () => deleteMut,
@@ -52,14 +53,16 @@ beforeEach(() => {
 })
 
 describe('Event Management page', () => {
-  it('filters events locally, opens Add/View->Edit modals, and confirms event deletion', async () => {
+  it('searches events on the server, opens Add/View->Edit modals, and confirms event deletion', async () => {
     const { user } = renderUi(<EventManagementPage />)
     expect(screen.getByText('Sports Gala')).toBeInTheDocument()
     expect(screen.getByText('Science Fair')).toBeInTheDocument()
 
     await user.type(screen.getByPlaceholderText('Search topic or event…'), 'Gala')
+    await waitFor(() => expect(useEventsSpy).toHaveBeenLastCalledWith(1, 10, 'Gala'))
+    // The server's rows are shown as returned, not filtered again here.
     expect(screen.getByText('Main Ground')).toBeInTheDocument()
-    expect(screen.queryByText('Science Fair')).not.toBeInTheDocument()
+    expect(screen.getByText('Innovation Hall')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Add Event/ }))
     expect(screen.getByRole('dialog', { name: 'EventForm new' })).toBeInTheDocument()

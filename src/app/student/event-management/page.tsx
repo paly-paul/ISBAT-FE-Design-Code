@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
@@ -12,44 +12,43 @@ import { EventFormModal } from '@/components/modals/student/EventFormModal'
 import { EventViewModal } from '@/components/modals/student/EventViewModal'
 import { useEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, EventItem } from '@/hooks/student/useEventManagement'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { formatDate } from '@/lib/date'
 
 const PAGE_SIZE = 10
 
 export default function Page() {
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast]       = useState<{ msg: string; type: string } | null>(null)
   const [search, setSearch]     = useState('')
   const [editingEventGuid, setEditingEventGuid] = useState<string | null>(null)
   const [viewingEventGuid, setViewingEventGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null)
 
-  function openModal(id: string)  { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
-  // Server-side pages of PAGE_SIZE (?page=&pageSize=). The endpoint has no
-  // search param, so search filters only the rows of the page on screen.
+  // Server-side pages of PAGE_SIZE (?page=&pageSize=), and search is the
+  // API's own ?search=, so it covers every page. Debounced so it isn't sent on
+  // every keystroke; a new term goes back to page 1.
   const [page, setPage] = useState(1)
-  const { data, isLoading } = useEvents(page, PAGE_SIZE)
+  const searchTrimmed = search.trim()
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(searchTrimmed); setPage(1) }, 400)
+    return () => clearTimeout(t)
+  }, [searchTrimmed])
+  const { data, isLoading: listLoading, isFetching, isPlaceholderData, refetch, dataUpdatedAt } = useEvents(page, PAGE_SIZE, debouncedSearch)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
+  const searchPending = searchTrimmed !== debouncedSearch
+  // While a new term is typed or its results load, show the loading row
+  // instead of the previous result.
+  const isLoading = listLoading || searchPending || (isFetching && isPlaceholderData)
   const pageEvents = useMemo(() => data?.events ?? [], [data])
   const totalCount = data?.totalCount ?? 0
   const totalPages = data?.totalPages ?? 0
 
-  const searchTrimmed = search.trim().toLowerCase()
-  const filteredRows = useMemo(() => {
-    if (!searchTrimmed) return pageEvents
-    return pageEvents.filter(e =>
-      (e.subject ?? '').toLowerCase().includes(searchTrimmed) ||
-      (e.eventBody ?? '').toLowerCase().includes(searchTrimmed),
-    )
-  }, [pageEvents, searchTrimmed])
-
-  const searchMatches = useMemo(
-    () => (searchTrimmed ? filteredRows.slice(0, 8) : []),
-    [filteredRows, searchTrimmed],
-  )
+  const searchMatches = searchTrimmed && !isLoading ? pageEvents.slice(0, 8) : []
 
   const createEvent = useCreateEvent()
   const updateEvent = useUpdateEvent()
@@ -57,12 +56,12 @@ export default function Page() {
 
   function openEditModal(guid: string) {
     setEditingEventGuid(guid)
-    openModal('edit-event-modal')
+    openRecord('edit-event-modal')
   }
 
   function openViewModal(guid: string) {
     setViewingEventGuid(guid)
-    openModal('view-event-modal')
+    openRecord('view-event-modal')
   }
 
   function confirmDeleteEvent() {
@@ -101,6 +100,7 @@ export default function Page() {
               value={search}
               onChange={v => setSearch(v)}
               results={searchMatches.map(e => ({ id: e.eventGuid, primary: e.subject || 'Untitled event', secondary: formatDate(e.eventDate) }))}
+              loading={searchPending || (isFetching && isPlaceholderData)}
               minChars={1}
               onSelect={() => {}}
             />
@@ -118,10 +118,10 @@ export default function Page() {
               <tbody>
                 {isLoading
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
+                  : pageEvents.length === 0
                     ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
                     : null}
-                {!isLoading && filteredRows.map(e => (
+                {!isLoading && pageEvents.map(e => (
                   <tr key={e.eventGuid}>
                     <td>
                       {/* View needs only the page's own access, so the menu
@@ -177,7 +177,7 @@ export default function Page() {
         onClose={() => closeModal('view-event-modal')}
         showToast={showToast}
         eventGuid={viewingEventGuid}
-        onEdit={permissions.edit ? guid => { closeModal('view-event-modal'); openEditModal(guid) } : undefined}
+        onEdit={permissions.edit ? guid => { setEditingEventGuid(guid); switchRecord('view-event-modal', 'edit-event-modal') } : undefined}
       />
       <Toast toast={toast} />
 

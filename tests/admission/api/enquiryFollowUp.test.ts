@@ -30,6 +30,13 @@ describe('getEnquiryFollowUps (Followup Master)', () => {
     await getEnquiryFollowUps(1, 10, '  ', '')
     expect(get).toHaveBeenCalledWith('/api/v1/admissions/enquiry-followup-master?page=1&pageSize=10')
   })
+  it('both lists send the campus', async () => {
+    get.mockResolvedValue({ items: [], totalCount: 0, pageNumber: 1, pageSize: 10 })
+    await getEnquiryFollowUps(1, 10, '', 'p1', 'c1')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/admissions/enquiry-followup-master?page=1&pageSize=10&programGuid=p1&campusGuid=c1')
+    await getEnquiryFollowUpsByAdvisor(1, 10, '', 'p1', 'c1')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/admissions/enquiry-followups/getbyadvisor?page=1&pageSize=10&programGuid=p1&campusGuid=c1')
+  })
   it('sends the trimmed search and programme', async () => {
     get.mockResolvedValue({ items: [], totalCount: 0, pageNumber: 1, pageSize: 10 })
     await getEnquiryFollowUps(1, 10, ' Atim ', 'p1')

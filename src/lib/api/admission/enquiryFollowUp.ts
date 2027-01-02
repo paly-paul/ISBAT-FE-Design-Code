@@ -47,9 +47,9 @@ const mockEnquiryFollowUps: EnquiryFollowUpListItem[] = [
 // against the real backend (search=<name substring> narrows totalCount from
 // 826 down to an exact match; a nonsense query returns totalCount: 0), same
 // convention as getEmployees/getSkills/getBatches.
-// programGuid (get-enquiry-followup-master.md) narrows to one programme
-// server-side, exact match.
-export function getEnquiryFollowUps(page = 1, pageSize = 10, search = '', programGuid = ''): Promise<EnquiryFollowUpListResult> {
+// programGuid and campusGuid (get-enquiry-followup-master.md) narrow to one
+// programme / campus server-side, exact match.
+export function getEnquiryFollowUps(page = 1, pageSize = 10, search = '', programGuid = '', campusGuid = ''): Promise<EnquiryFollowUpListResult> {
   if (MOCK_AUTH) {
     const q = search.trim().toLowerCase()
     const filtered = mockEnquiryFollowUps.filter(r =>
@@ -67,6 +67,7 @@ export function getEnquiryFollowUps(page = 1, pageSize = 10, search = '', progra
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
   if (programGuid) params.set('programGuid', programGuid)
+  if (campusGuid) params.set('campusGuid', campusGuid)
   return apiGet<EnquiryFollowUpListResult | null>(`/api/v1/admissions/enquiry-followup-master?${params}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
@@ -74,16 +75,16 @@ export function getEnquiryFollowUps(page = 1, pageSize = 10, search = '', progra
 // Fetches across pages when column filters without backend query params
 // (Enquiry Status, Follow-up Status, Source) are active so matching rows on
 // later pages are never missed.
-export function getAllEnquiryFollowUps(search = '', programGuid = ''): Promise<EnquiryFollowUpListItem[]> {
-  return fetchAllPages((page, pageSize) => getEnquiryFollowUps(page, pageSize, search, programGuid))
+export function getAllEnquiryFollowUps(search = '', programGuid = '', campusGuid = ''): Promise<EnquiryFollowUpListItem[]> {
+  return fetchAllPages((page, pageSize) => getEnquiryFollowUps(page, pageSize, search, programGuid, campusGuid))
 }
 
 // Confirmed via GetByAdvisor.bru: same PagedResult<EnquiryFollowUpListDto>
 // shape as getEnquiryFollowUps, just scoped server-side to the
 // currently-authenticated advisor (no advisorGuid param to pass).
-// programGuid (get-enquiry-followups-by-advisor.md) narrows to one programme
-// server-side, exact match — used by the Programme Interest column filter.
-export function getEnquiryFollowUpsByAdvisor(page = 1, pageSize = 10, search = '', programGuid = ''): Promise<EnquiryFollowUpListResult> {
+// programGuid and campusGuid (get-enquiry-followups-by-advisor.md) narrow to
+// one programme / campus server-side, exact match.
+export function getEnquiryFollowUpsByAdvisor(page = 1, pageSize = 10, search = '', programGuid = '', campusGuid = ''): Promise<EnquiryFollowUpListResult> {
   if (MOCK_AUTH) {
     const q = search.toLowerCase()
     const items = mockEnquiryFollowUps.filter(f =>
@@ -95,6 +96,7 @@ export function getEnquiryFollowUpsByAdvisor(page = 1, pageSize = 10, search = '
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (search) params.set('search', search)
   if (programGuid) params.set('programGuid', programGuid)
+  if (campusGuid) params.set('campusGuid', campusGuid)
   return apiGet<EnquiryFollowUpListResult | null>(`/api/v1/admissions/enquiry-followups/getbyadvisor?${params}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

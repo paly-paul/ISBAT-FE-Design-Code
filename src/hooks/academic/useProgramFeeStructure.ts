@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, keepPreviousData, type QueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   getFeeStructureDropdown,
   getProgramFeeStructures,
-  getProgramFeeLines,
+  getProgramFeeLines, getProgramFeeStructureHeader,
   saveProgramFeeStructureComplete,
   updateProgramFeeStructureComplete,
   deleteProgramFeeStructureComplete,
@@ -107,6 +108,18 @@ export function useProgramFeeLines(feeHdGuid: string | null, enabled: boolean, s
   return useQuery({
     queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'feeLines', feeHdGuid, scope],
     queryFn: () => getProgramFeeLines(feeHdGuid as string, scope),
+    meta: POPUP_RECORD,
+    enabled: enabled && !!feeHdGuid,
+  })
+}
+
+// One fee structure's own fields (code, discount, status…), without its lines —
+// the View and Edit pop-ups load it instead of trusting the table row.
+export function useProgramFeeStructureHeader(feeHdGuid: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: [...PROGRAM_FEE_STRUCTURES_KEY, 'header', feeHdGuid],
+    queryFn: () => getProgramFeeStructureHeader(feeHdGuid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!feeHdGuid,
   })
 }

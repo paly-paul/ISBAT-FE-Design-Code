@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, useInfiniteQuery, keepPreviousData } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   createProgramMaster,
   createProgramMasterStep1,
@@ -194,11 +195,14 @@ export function useProgramMaster(programGuid?: string, enabled = true) {
   })
 }
 
-// Program dropdown query — hits /api/v1/academic/program-master/dropdown
-export function useProgramDropdown(facultyGuid?: string, enabled = true) {
+// Program dropdown query — hits /api/v1/academic/program-master/dropdown.
+// campusGuid keeps only that campus's programmes, for a Programme filter that
+// follows a Campus filter. Unlike useApprovedProgramsByCampus, it never shows
+// the previous campus's list while the new one loads.
+export function useProgramDropdown(facultyGuid?: string, enabled = true, campusGuid = '') {
   return useQuery({
-    queryKey: [...PROGRAM_MASTERS_KEY, 'dropdown', facultyGuid ?? ''],
-    queryFn: () => getProgramDropdown(facultyGuid),
+    queryKey: [...PROGRAM_MASTERS_KEY, 'dropdown', facultyGuid ?? '', campusGuid],
+    queryFn: () => campusGuid ? getApprovedProgramsByCampus(campusGuid) : getProgramDropdown(facultyGuid),
     enabled,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -232,6 +236,7 @@ export function useProgramMasterFullDetails(programGuid: string | null, enabled:
   return useQuery({
     queryKey: [...PROGRAM_MASTERS_KEY, 'fullDetails', programGuid],
     queryFn: () => getProgramMasterFullDetails(programGuid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!programGuid,
   })
 }

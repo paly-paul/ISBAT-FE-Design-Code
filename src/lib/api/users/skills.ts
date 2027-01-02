@@ -70,15 +70,17 @@ export interface LecturerSkillListResponse {
 // added it). Tolerates a plain array or an items-only shape defensively,
 // same convention as getRepetitionTagsPaged/getProgramGroupsPaged, in case
 // an older build of the endpoint is what's actually deployed.
-export function getSkills(page = 1, pageSize = 10, search = ''): Promise<LecturerSkillListResponse> {
+// employeeGuid restricts the list to one employee (get-skills.md).
+export function getSkills(page = 1, pageSize = 10, search = '', employeeGuid = ''): Promise<LecturerSkillListResponse> {
   const q = search.trim()
   if (MOCK_AUTH) {
-    const filtered = q ? mockSkills.filter(s => s.skillName.toLowerCase().includes(q.toLowerCase())) : mockSkills
+    const filtered = mockSkills.filter(s => (!employeeGuid || s.employeeGuid === employeeGuid) && s.skillName.toLowerCase().includes(q.toLowerCase()))
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
+  if (employeeGuid) params.set('employeeGuid', employeeGuid)
   return apiGet<any>(`/api/v1/users/skills?${params.toString()}`).then(data => {
     const items: LecturerSkill[] = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
     return {

@@ -1,4 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { BatchDropdownItem, createBatch, deleteBatch, getAdmissionBatchDropdown, getBatchById, getBatchDropdown, getBatchFilterOptions, getBatches, getStudentCountsByBatch, updateBatch, Batch, BatchColumnFilters, BatchCreateInput, BatchDetail, BatchScope, BatchUpdateInput } from '@/lib/api/academic/batch'
 
 const BATCHES_KEY = ['batches']
@@ -39,12 +40,14 @@ export function useBatches(pageNumber: number, pageSize: number, search = '', en
 
 // Every batch in the given intakes, merged and sorted by code — one
 // GET /batches/dropdown call per intake, since it takes a single intakeGuid.
-export function useBatchesForIntakes(intakeGuids: string[], enabled = true) {
-  const scopes = [...new Set(intakeGuids)].sort()
+// With programmes given, only their batches: one call per intake + programme.
+export function useBatchesForIntakes(intakeGuids: string[], enabled = true, programGuids: string[] = []) {
+  const programs = programGuids.length ? [...new Set(programGuids)].sort() : [undefined]
+  const scopes = [...new Set(intakeGuids)].sort().flatMap(intakeGuid => programs.map(programGuid => ({ intakeGuid, programGuid })))
   const results = useQueries({
-    queries: scopes.map(intakeGuid => ({
-      queryKey: [...BATCHES_KEY, 'dropdown-by-intake', intakeGuid],
-      queryFn: () => getBatchDropdown(undefined, undefined, intakeGuid),
+    queries: scopes.map(({ intakeGuid, programGuid }) => ({
+      queryKey: [...BATCHES_KEY, 'dropdown-by-intake', intakeGuid, programGuid ?? ''],
+      queryFn: () => getBatchDropdown(programGuid, undefined, intakeGuid),
       enabled,
       staleTime: Infinity,
       gcTime: Infinity,
@@ -126,6 +129,7 @@ export function useBatch(guid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...BATCHES_KEY, 'byGuid', guid],
     queryFn: () => getBatchById(guid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!guid,
   })
 }

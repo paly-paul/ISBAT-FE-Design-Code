@@ -76,6 +76,20 @@ describe('the list', () => {
     fireEvent.click(await screen.findByRole('radio', { name: choice })); fireEvent.click(screen.getByRole('button', { name: 'OK' }))
     await waitFor(() => expect(last()).toMatchObject({ [key]: value, pageNumber: '1' }))
   })
+  it('a picked Programme Level narrows Group to its groups, and clears the picked Group', async () => {
+    serve(u => u.includes('/program-groups?') ? Promise.resolve({ items: [{ programGroupGuid: 'g3', groupCode: 'DIT', groupName: 'Diploma IT', programLevelGuid: 'l2', programLevelName: 'Diploma' }], totalCount: 1 }) : undefined)
+    await open()
+    const choose = async (col: string, choice: string) => { openFilter(col); fireEvent.click(await screen.findByRole('radio', { name: choice })); fireEvent.click(screen.getByRole('button', { name: 'OK' })) }
+    await choose('Group', 'Business')
+    await waitFor(() => expect(last()).toMatchObject({ programGroupGuid: 'g2' }))
+    await choose('Programme Level', 'Diploma')
+    await waitFor(() => expect(last()).toMatchObject({ programLevelGuid: 'l2' }))
+    expect(last()).not.toHaveProperty('programGroupGuid')
+    openFilter('Group')
+    expect(await screen.findByRole('radio', { name: 'Diploma IT' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Business' })).toBeNull()
+    expect(api.apiGet.mock.calls.some(c => /\/program-groups\?.*programLevelGuid=l2/.test(c[0] as string))).toBe(true)
+  })
   it('empty: "No data yet", or "No results found" with Clear filters', async () => {
     progs = []; const { user } = show(<Page />)
     expect(await screen.findByText('No data yet')).toBeInTheDocument()

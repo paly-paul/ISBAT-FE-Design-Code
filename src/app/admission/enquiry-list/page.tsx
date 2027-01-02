@@ -110,11 +110,13 @@ export default function EnquiryListPage() {
     enquirySourceName: channelName || undefined,
   })
 
-  // Programme dropdown: resolves programName when a row lacks it, and backs
-  // the Programme Interest column filter. Fetched only when either needs it.
+  // Programme dropdown: resolves programName when a row lacks it. Fetched
+  // only when a row needs it.
   const needsProgramLookup = rows.some(r => !r.programName && !!r.programGuid)
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, needsProgramLookup || openColFilter === 'programme' || !!programGuid)
-  const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
+  const { data: programs = [] } = useProgramDropdown(undefined, needsProgramLookup)
+  // Programme Interest filter options: the picked Campus's programmes, or all.
+  const { data: filterPrograms = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid, campusGuid)
+  const programOptions = filterPrograms.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
 
   const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
   const campusOptions = [
@@ -152,6 +154,8 @@ export default function EnquiryListPage() {
   // Empty below MIN_SEARCH_CHARS, matching TableSearch's own minChars gate on
   // when the dropdown is even allowed to open.
   const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? rows.slice(0, 8) : []
+  // Another campus has other programmes, so picking one clears the Programme.
+  function pickCampus(v: string) { if (v && v !== campusGuid) setProgramGuid(''); setCampusGuid(v); setPage(1) }
   function clearFilters() { setSearch(''); setChannel(''); setIntakeGuid(''); setStatusGuid(''); setCampusGuid(''); setProgramGuid(''); setPage(1) }
 
   // Single-select header filter — the API takes one value per param.
@@ -242,7 +246,7 @@ export default function EnquiryListPage() {
               className="w-44"
               options={campusOptions}
               value={campusGuid}
-              onChange={v => { setCampusGuid(v); setPage(1) }}
+              onChange={pickCampus}
               isLoading={campusesLoading}
             />
             <SearchSelect
@@ -300,7 +304,6 @@ export default function EnquiryListPage() {
           <div className="flex items-center justify-between mt-3" style={{ fontSize: 12.5, color: 'var(--g500)' }}>
             <span>
               Page {page} of {totalPages} · {totalCount.toLocaleString()} enquiries
-              {hasActiveFilters && ` (search/filters only narrow this page's ${rows.length} rows)`}
             </span>
             <div className="flex gap-2">
               <button className="btn btn-neu btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>

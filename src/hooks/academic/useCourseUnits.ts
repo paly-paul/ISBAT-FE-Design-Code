@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   createCourseUnit, deleteCourseUnit, getCourseUnitById, getCourseUnits, getCourseUnitWithDetails, updateCourseUnit,
   getCourseUnitDropdown, CourseUnitDropdownItem,
@@ -141,6 +142,7 @@ export function useCourseUnit(guid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...COURSE_UNITS_KEY, guid],
     queryFn: () => getCourseUnitWithDetails(guid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!guid,
   })
 }

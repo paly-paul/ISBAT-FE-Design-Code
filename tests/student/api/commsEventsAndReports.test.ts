@@ -96,6 +96,10 @@ describe('eventManagement.ts', () => {
       totalPages: 2,
     })
 
+    get.mockResolvedValueOnce([])
+    await getEvents(2, 10, ' R&D ')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/students/events?page=2&pageSize=10&search=R%26D')
+
     get.mockResolvedValueOnce({ eventGuid: 'e1' })
     await getEventById('e1')
     post.mockResolvedValueOnce({ eventGuid: 'e3' })

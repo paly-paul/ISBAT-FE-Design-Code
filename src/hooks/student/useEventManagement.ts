@@ -1,14 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { EventInput, EventItem, createEvent, deleteEvent, getEventById, getEvents, updateEvent } from '@/lib/api/student/eventManagement'
 
 const EVENTS_KEY = ['student-events']
 
-// Server-side paged (page/pageSize). keepPreviousData keeps the current rows
+// Server-side paged and searched (page/pageSize/search). keepPreviousData keeps the current rows
 // on screen while the next page loads.
-export function useEvents(page: number, pageSize: number) {
+export function useEvents(page: number, pageSize: number, search = '') {
   return useQuery({
-    queryKey: [...EVENTS_KEY, 'list', page, pageSize],
-    queryFn: () => getEvents(page, pageSize),
+    queryKey: [...EVENTS_KEY, 'list', page, pageSize, search],
+    queryFn: () => getEvents(page, pageSize, search),
     placeholderData: keepPreviousData,
   })
 }
@@ -17,6 +18,7 @@ export function useEvent(guid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...EVENTS_KEY, guid],
     queryFn: () => getEventById(guid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!guid,
   })
 }

@@ -14,6 +14,7 @@ import { Pagination } from '@/components/Pagination'
 import { useBatchFilterOptions, useCreateBatch, useFilteredBatches, useUpdateBatch, useDeleteBatch, useBatchStudentCount, Batch } from '@/hooks/academic/useBatches'
 import { useEmployeeDropdown } from '@/hooks/employee/useEmployees'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
@@ -69,7 +70,6 @@ const MIN_SEARCH_CHARS = 2
 // /academic/batch-summary redirects here.
 export default function Page() {
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -133,6 +133,8 @@ export default function Page() {
     }
   }, [filters])
   const listQ = useFilteredBatches(page, PAGE_SIZE, debouncedSearch, scope, apiFilters)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups(listQ)
   const optionsQ = useBatchFilterOptions(debouncedSearch, scope, apiFilters)
 
   const pageItems = listQ.data?.items ?? []
@@ -211,18 +213,16 @@ export default function Page() {
   const updateBatch = useUpdateBatch()
   const deleteBatch = useDeleteBatch()
 
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openEditModal(guid: string) {
     setEditingBatchGuid(guid)
-    openModal('edit-batch-modal')
+    openRecord('edit-batch-modal')
   }
 
   function openViewModal(guid: string) {
     setEditingBatchGuid(guid)
-    openModal('view-batch-modal')
+    openRecord('view-batch-modal')
     setSearch('')
   }
 
@@ -391,7 +391,7 @@ export default function Page() {
         />
       )}
       {openModals.has('view-batch-modal') && (
-        <ViewBatchModal canEdit={permissions.edit} onEdit={() => { closeModal('view-batch-modal'); openEditModal(editingBatchGuid || '') }}
+        <ViewBatchModal canEdit={permissions.edit} onEdit={() => switchRecord('view-batch-modal', 'edit-batch-modal')}
           isOpen
           onClose={() => closeModal('view-batch-modal')}
           showToast={showToast}

@@ -172,18 +172,18 @@ describe('Enquiry hooks (useEnquiries.ts)', () => {
 describe('Follow-up hooks (useEnquiryFollowUps.ts)', () => {
   it('useEnquiryFollowUps asks for the right page, search and programme', async () => {
     hook(() => useEnquiryFollowUps(1, 10, 'x', 'p1'))
-    await waitFor(() => expect(followUpApi.getEnquiryFollowUps).toHaveBeenCalledWith(1, 10, 'x', 'p1'))
+    await waitFor(() => expect(followUpApi.getEnquiryFollowUps).toHaveBeenCalledWith(1, 10, 'x', 'p1', ''))
   })
   it('useAllEnquiryFollowUps only loads when a multi-value filter is in use', async () => {
     hook(() => useAllEnquiryFollowUps('x', '', false))
     await settle()
     expect(followUpApi.getAllEnquiryFollowUps).not.toHaveBeenCalled()
     hook(() => useAllEnquiryFollowUps('x', '', true))
-    await waitFor(() => expect(followUpApi.getAllEnquiryFollowUps).toHaveBeenCalledWith('x', ''))
+    await waitFor(() => expect(followUpApi.getAllEnquiryFollowUps).toHaveBeenCalledWith('x', '', ''))
   })
   it('useEnquiryFollowUpsByAdvisor asks for the advisor’s list', async () => {
-    hook(() => useEnquiryFollowUpsByAdvisor(1, 10, 'x', 'p1'))
-    await waitFor(() => expect(followUpApi.getEnquiryFollowUpsByAdvisor).toHaveBeenCalledWith(1, 10, 'x', 'p1'))
+    hook(() => useEnquiryFollowUpsByAdvisor(1, 10, 'x', 'p1', 'c1'))
+    await waitFor(() => expect(followUpApi.getEnquiryFollowUpsByAdvisor).toHaveBeenCalledWith(1, 10, 'x', 'p1', 'c1'))
   })
   it('useCreateEnquiryFollowUp saves through its page and refreshes both follow-up lists and enquiries', async () => {
     const { result } = hook(() => useCreateEnquiryFollowUp('enquiry-followups'))

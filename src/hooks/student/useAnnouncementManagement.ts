@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   AnnouncementCreateInput, AnnouncementItem, AnnouncementUpdateInput, StudentAnnouncementItem,
   createAnnouncement, deleteAnnouncement, getAnnouncementById, getAnnouncements,
@@ -23,6 +24,7 @@ export function useAnnouncement(guid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...ANNOUNCEMENTS_KEY, guid],
     queryFn: () => getAnnouncementById(guid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!guid,
   })
 }

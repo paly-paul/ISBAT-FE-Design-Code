@@ -86,9 +86,10 @@ export function getReceiptBooks(): Promise<ReceiptBook[]> {
 
 // One page of the master list for its table (?page=&pageSize=&search=),
 // newest first. The table pages on the server, 10 rows a call.
-export function getReceiptBooksPaged(page: number, pageSize: number, search = ''): Promise<PaginatedItems<ReceiptBook>> {
-  if (MOCK_AUTH) return Promise.resolve(mockPage(mockReceiptBooks, page, pageSize, search, b => `${b.bookCode} ${b.prefix ?? ''}`))
-  return apiGet<PaginatedItems<ReceiptBook> | null>(`/api/v1/finance/receipt-books?${pageQuery(page, pageSize, search)}`)
+// category (0 Cash, 1 Bank, 2 Online) narrows to that receipt category; null = all.
+export function getReceiptBooksPaged(page: number, pageSize: number, search = '', category: number | null = null): Promise<PaginatedItems<ReceiptBook>> {
+  if (MOCK_AUTH) return Promise.resolve(mockPage(category === null ? mockReceiptBooks : mockReceiptBooks.filter(b => b.category === category), page, pageSize, search, b => `${b.bookCode} ${b.prefix ?? ''}`))
+  return apiGet<PaginatedItems<ReceiptBook> | null>(`/api/v1/finance/receipt-books?${pageQuery(page, pageSize, search)}${category === null ? '' : `&category=${category}`}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 

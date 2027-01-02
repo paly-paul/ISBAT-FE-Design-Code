@@ -15,6 +15,7 @@ import { Pagination } from '@/components/Pagination'
 import { useRepetitionTagsPaged, useCreateRepetitionTag, useUpdateRepetitionTag, useDeleteRepetitionTag, RepetitionTag } from '@/hooks/academic/useRepetitionTags'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { AuthError } from '@/lib/api/client'
 import { readableError } from '@/lib/loadError'
 
@@ -27,7 +28,6 @@ const MIN_SEARCH_CHARS = 2
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   // Programme Level column filter: programLevelGuids, applied server-side.
   const [levelGuids, setLevelGuids] = useState<string[]>([])
@@ -38,18 +38,16 @@ export default function Page() {
   const [deleteTarget, setDeleteTarget] = useState<RepetitionTag | null>(null)
 
   function nav(id: string) { router.push('/academic/' + id) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openEditModal(guid: string) {
     setEditingRepTagGuid(guid)
-    openModal('edit-rep-tag-modal')
+    openRecord('edit-rep-tag-modal')
   }
 
   function openViewModal(guid: string) {
     setViewingRepTagGuid(guid)
-    openModal('view-rep-tag-modal')
+    openRecord('view-rep-tag-modal')
     setSearch('')
   }
 
@@ -96,7 +94,9 @@ export default function Page() {
     const t = setTimeout(apply, 400)
     return () => clearTimeout(t)
   }, [searchTrimmed])
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useRepetitionTagsPaged(page, PAGE_SIZE, activeSearch, levelGuids)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const rows = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -239,7 +239,7 @@ export default function Page() {
         createRepetitionTag={createRepetitionTag}
         updateRepetitionTag={updateRepetitionTag}
       />
-      <ViewRepTagModal canEdit={permissions.edit} onEdit={() => { closeModal('view-rep-tag-modal'); openEditModal(viewingRepTagGuid || '') }}
+      <ViewRepTagModal canEdit={permissions.edit} onEdit={() => { setEditingRepTagGuid(viewingRepTagGuid); switchRecord('view-rep-tag-modal', 'edit-rep-tag-modal') }}
         isOpen={openModals.has('view-rep-tag-modal')}
         onClose={() => closeModal('view-rep-tag-modal')}
         showToast={showToast}

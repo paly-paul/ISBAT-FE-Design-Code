@@ -357,6 +357,7 @@ const mockMenu: MenuNode[] = [
       leaf('Bank Branches', 'map-marker', '/finance/bank-branches'),
       leaf('Proc Banks', 'wallet', '/finance/proc-banks'),
       leaf('Proc GL Accounts', 'calculator', '/finance/proc-gl-accounts'),
+      leaf('Service Types', 'layers', '/finance/service-types'),
     ]),
     section('Academic', [
       leaf('Faculty Master', 'library', '/config/faculty-master'),

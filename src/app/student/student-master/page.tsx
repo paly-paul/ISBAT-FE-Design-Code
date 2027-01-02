@@ -274,7 +274,7 @@ function StudentMasterContent() {
   // Where that parent isn't picked, the column falls back to its own
   // catalogue so it still works on its own: every programme, every semester
   // code, and the batches of the filtered intakes (or, with none, the current
-  // admission intake).
+  // admission intake), narrowed to the picked Programmes if there are any.
   const cascadeOptions = isMultiCombo ? multi.options : mergeStudentFilterOptions([singleQuery.data])
   const { data: allPrograms = [] } = useProgramDropdown()
   // The intake cascade returns only a label, so its programmes take their
@@ -304,7 +304,7 @@ function StudentMasterContent() {
     ? filteredIntakeGuids
     : currentAdmissionIntakeGuid ? [currentAdmissionIntakeGuid] : []
   const needIntakeBatches = !cascadeBatches && (openColFilter === 'batchGuid' || colFilters.batchGuid.length > 0)
-  const { batches: intakeBatches, isLoading: intakeBatchesLoading } = useBatchesForIntakes(batchIntakeGuids, needIntakeBatches)
+  const { batches: intakeBatches, isLoading: intakeBatchesLoading } = useBatchesForIntakes(batchIntakeGuids, needIntakeBatches, colFilters.programGuid)
   const batchOptions = cascadeBatches
     ? cascadeOptions.batches
     : intakeBatches.map(b => ({ value: b.batchGuid, label: b.batchCode }))

@@ -20,6 +20,7 @@ import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { useProgramGroupsDropdown } from '@/hooks/academic/useProgramGroups'
 import { useDeleteProgramMasterComplete } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { formatDate } from '@/lib/date'
 
 const PAGE_SIZE = 10
@@ -31,7 +32,6 @@ const MIN_SEARCH_CHARS = 2
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   
   const [openFilter, setOpenFilter] = useState<string | null>(null)
@@ -62,11 +62,14 @@ export default function Page() {
   const [page, setPage] = useState(1)
   // levelFilter is a programLevelGuid, filtered server-side (programLevelGuid
   // param, 2026-10-15) so it spans every page, not just the one on screen.
-  const { data: approvalsData, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter, groupFilter)
+  const { data: approvalsData, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useProgramApprovals(page, PAGE_SIZE, debouncedSearch, true, levelFilter, groupFilter)
+  // View fetches the record on every open, and reload this list on close.
+  const { openModals, closeModal, openRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown()
   const levelDropdownOpts = programLevels.map(l => ({ value: l.guid, label: l.name }))
   // Group options (GET /program-groups/dropdown), loaded once the filter opens.
-  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(openFilter === 'group' || !!groupFilter)
+  // A picked Programme Level narrows them to that level's groups.
+  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(openFilter === 'group' || !!groupFilter, levelFilter)
   const groupDropdownOpts = programGroups.map(g => ({ value: g.guid, label: g.name }))
   const programs = approvalsData?.items || []
   const searchTrimmed = search.trim()
@@ -77,13 +80,13 @@ export default function Page() {
   const updateProgramApproval = useUpdateProgramApproval()
   const deleteProgramMasterComplete = useDeleteProgramMasterComplete()
 
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
+  // Groups belong to one level, so picking another level clears the Group.
+  function pickLevel(v: string) { if (v && v !== levelFilter) setGroupFilter(''); setLevelFilter(v) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openViewModal(guid: string) {
     setViewingProgramGuid(guid)
-    openModal('view-prog-modal')
+    openRecord('view-prog-modal')
     setSearch('')
   }
 
@@ -222,7 +225,7 @@ export default function Page() {
                 isOpen={openFilter === 'level'}
                 activeFilter={levelFilter ? [levelFilter] : []}
                 onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === 'level' ? null : 'level') }}
-                onSelect={vals => { setLevelFilter(vals[0] ?? ''); setOpenFilter(null) }}
+                onSelect={vals => { pickLevel(vals[0] ?? ''); setOpenFilter(null) }}
                 onClear={() => { setLevelFilter(''); setOpenFilter(null) }}
                 onClose={() => setOpenFilter(null)}
               /><th>Faculty → Campus</th><th>Accreditation Date</th><th>No IA</th></tr></thead>

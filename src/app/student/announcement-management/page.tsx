@@ -14,6 +14,7 @@ import {
   useAnnouncements, useCreateAnnouncement, useUpdateAnnouncement, useDeleteAnnouncement, AnnouncementItem,
 } from '@/hooks/student/useAnnouncementManagement'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { imageSrcFor } from '@/lib/documentViewer'
 import { formatDate } from '@/lib/date'
@@ -61,7 +62,6 @@ function AnnouncementThumb({ src, label, onClick }: { src: string | null; label:
 
 export default function Page() {
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast]       = useState<{ msg: string; type: string } | null>(null)
   const [search, setSearch]     = useState('')
   const [editingAnnouncementGuid, setEditingAnnouncementGuid] = useState<string | null>(null)
@@ -69,8 +69,6 @@ export default function Page() {
   const [deleteTarget, setDeleteTarget] = useState<AnnouncementItem | null>(null)
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; title: string } | null>(null)
 
-  function openModal(id: string)  { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   // Server-side pages of PAGE_SIZE (?page=&pageSize=), and search is the
@@ -83,7 +81,9 @@ export default function Page() {
     const t = setTimeout(() => { setDebouncedSearch(searchTrimmed); setPage(1) }, 400)
     return () => clearTimeout(t)
   }, [searchTrimmed])
-  const { data, isLoading: listLoading, isFetching, isPlaceholderData } = useAnnouncements(page, PAGE_SIZE, debouncedSearch)
+  const { data, isLoading: listLoading, isFetching, isPlaceholderData, refetch, dataUpdatedAt } = useAnnouncements(page, PAGE_SIZE, debouncedSearch)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const searchPending = searchTrimmed !== debouncedSearch
   // While a new term is typed or its results load, show the loading row
   // instead of the previous result.
@@ -105,12 +105,12 @@ export default function Page() {
 
   function openEditModal(guid: string) {
     setEditingAnnouncementGuid(guid)
-    openModal('edit-announcement-modal')
+    openRecord('edit-announcement-modal')
   }
 
   function openViewModal(guid: string) {
     setViewingAnnouncementGuid(guid)
-    openModal('view-announcement-modal')
+    openRecord('view-announcement-modal')
   }
 
   function viewAttachment(a: AnnouncementItem) {
@@ -266,7 +266,7 @@ export default function Page() {
         onClose={() => closeModal('view-announcement-modal')}
         showToast={showToast}
         announcementGuid={viewingAnnouncementGuid}
-        onEdit={permissions.edit ? guid => { closeModal('view-announcement-modal'); openEditModal(guid) } : undefined}
+        onEdit={permissions.edit ? guid => { setEditingAnnouncementGuid(guid); switchRecord('view-announcement-modal', 'edit-announcement-modal') } : undefined}
       />
       <DocumentPreviewModal
         isOpen={!!attachmentPreview}

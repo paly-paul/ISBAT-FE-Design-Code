@@ -7,7 +7,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import DatePicker from '@/components/DatePicker'
 import { AuthError } from '@/lib/api/client'
 import { CreateIntakeInput } from '@/lib/api/academic/intake'
-import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake } from '@/hooks/academic/useIntakes'
+import { useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntakeRecord } from '@/hooks/academic/useIntakes'
 import { formatDate } from '@/lib/date'
 import { scrollToFirstError } from '@/lib/scrollToFirstError'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
@@ -201,7 +201,7 @@ interface IntakeFormModalProps extends ModalProps {
 
 export function IntakeFormModal({ isOpen, onClose, showToast, mode, intakeGuid, createIntake, updateIntake }: IntakeFormModalProps) {
   const isEdit = mode === 'edit'
-  const { data: intake, isLoading, isError, error } = useIntake(intakeGuid, isOpen && isEdit)
+  const { data: intake, isLoading, isError, error } = useIntakeRecord(intakeGuid, isOpen && isEdit)
 
   // Which intakes are current now. The server lets a second one be marked
   // current, and leaves warning about it to this form

@@ -18,6 +18,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useCreateProgramMaster, useDeleteProgramMasterComplete, useProgramMastersPaged, useUpdateProgramMasterComplete } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { useProgramGroupsDropdown } from '@/hooks/academic/useProgramGroups'
 import { useFacultyDropdown } from '@/hooks/config/useFaculties'
@@ -38,7 +39,6 @@ const MIN_SEARCH_CHARS = 2
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   // '' means that column isn't filtered.
   const [colFilters, setColFilters] = useState<Record<ColKey, string>>(NO_COL_FILTERS)
@@ -56,15 +56,13 @@ export default function Page() {
   const deleteProgramMasterComplete = useDeleteProgramMasterComplete()
 
   function nav(id: string) { router.push('/academic/' + id) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   // Viewing a programme keeps the search and level filter as they are, so
   // closing the view returns to the same filtered list (QA, 2026-11-10).
   function openViewModal(guid: string) {
     setViewingProgramGuid(guid)
-    openModal('view-prog-modal')
+    openRecord('view-prog-modal')
   }
 
   function confirmDeleteProgram() {
@@ -118,12 +116,14 @@ export default function Page() {
     const t = setTimeout(apply, 400)
     return () => clearTimeout(t)
   }, [searchTrimmed])
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, {
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useProgramMastersPaged(page, PAGE_SIZE, activeSearch, {
     programLevelGuid: colFilters.level || undefined,
     programGroupGuid: colFilters.group || undefined,
     facultyGuid: colFilters.faculty || undefined,
     pgmStatus: colFilters.status ? colFilters.status === 'true' : undefined,
   })
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const programs = data?.items ?? []
   // keepPreviousData holds the old page on screen while the next one loads;
   // show the loader then instead of stale rows.
@@ -150,10 +150,11 @@ export default function Page() {
   // Column filter options from the dropdown endpoints, not the rows, so they
   // cover every programme: /program-levels/dropdown, /program-groups/dropdown
   // and /faculties/dropdown. Each is fetched once its filter is first opened
-  // (or holds a value), not on every page load.
+  // (or holds a value), not on every page load. A picked Programme Level
+  // narrows Group to that level's groups.
   const wants = (k: ColKey) => openColFilter === k || !!colFilters[k]
   const { data: programLevels = [], isLoading: programLevelsLoading } = useProgramLevelsDropdown(wants('level'))
-  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(wants('group'))
+  const { data: programGroups = [], isLoading: programGroupsLoading } = useProgramGroupsDropdown(wants('group'), colFilters.level)
   const { data: faculties = [], isLoading: facultiesLoading } = useFacultyDropdown(null, wants('faculty'))
   const levelOptions = programLevels.map(l => ({ value: l.guid, label: l.name }))
   const groupOptions = programGroups.map(g => ({ value: g.guid, label: g.name }))
@@ -161,7 +162,8 @@ export default function Page() {
   const hasColFilters = Object.values(colFilters).some(Boolean)
 
   function setColFilter(key: ColKey, value: string) {
-    setColFilters(f => ({ ...f, [key]: value }))
+    // Groups belong to one level, so picking another level clears the Group.
+    setColFilters(f => ({ ...f, [key]: value, ...(key === 'level' && value && value !== f.level ? { group: '' } : {}) }))
     setOpenColFilter(null)
     setPage(1)
   }
@@ -280,9 +282,9 @@ export default function Page() {
                       */}
                       <ActionMenu>
                         <button className="btn btn-neu btn-sm" onClick={() => openViewModal(r.programGuid)}><i className="lni lni-eye"></i> View</button>
-                        {permissions.edit && <button className="btn btn-neu btn-sm" onClick={() => { setProgMode('edit'); setEditingProgramGuid(r.programGuid); openModal('new-prog-modal') }}><i className="lni lni-pencil"></i> Edit</button>}
-                        <button className="btn btn-neu btn-sm" onClick={() => { setSelectedProgram({ programGuid: r.programGuid, progName: r.progName }); openModal('curriculum-modal') }}><i className="lni lni-book"></i> Curriculum</button>
-                        {permissions.edit && <button className="btn btn-neu btn-sm" onClick={() => { setSelectedProgram({ programGuid: r.programGuid, progName: r.progName }); openModal('specialization-modal') }}><i className="lni lni-target"></i> Specializations</button>}
+                        {permissions.edit && <button className="btn btn-neu btn-sm" onClick={() => { setProgMode('edit'); setEditingProgramGuid(r.programGuid); openRecord('new-prog-modal') }}><i className="lni lni-pencil"></i> Edit</button>}
+                        <button className="btn btn-neu btn-sm" onClick={() => { setSelectedProgram({ programGuid: r.programGuid, progName: r.progName }); openRecord('curriculum-modal') }}><i className="lni lni-book"></i> Curriculum</button>
+                        {permissions.edit && <button className="btn btn-neu btn-sm" onClick={() => { setSelectedProgram({ programGuid: r.programGuid, progName: r.progName }); openRecord('specialization-modal') }}><i className="lni lni-target"></i> Specializations</button>}
                         {/* ACA-048: No Need For Delete option inside program master */}
                         {/* {permissions.delete && <button className="btn btn-neu btn-sm" onClick={() => setDeleteTarget({ programGuid: r.programGuid, progName: r.progName })}><i className="lni lni-trash-can"></i> Delete</button>} */}
                       </ActionMenu>
@@ -340,10 +342,9 @@ export default function Page() {
         showToast={showToast}
         programGuid={viewingProgramGuid}
         onEdit={permissions.edit ? (guid) => {
-          closeModal('view-prog-modal')
           setProgMode('edit')
           setEditingProgramGuid(guid)
-          openModal('new-prog-modal')
+          switchRecord('view-prog-modal', 'new-prog-modal')
         } : undefined}
       />
       <SpecializationModal

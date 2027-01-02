@@ -1818,6 +1818,18 @@
                                 "get": true
                             },
                             "children": []
+                        },
+                        {
+                            "name": "Service Types",
+                            "icon": "lni lni-layers",
+                            "url": "/finance/service-types",
+                            "permissions": {
+                                "add": true,
+                                "delete": true,
+                                "edit": true,
+                                "get": true
+                            },
+                            "children": []
                         }
                     ]
                 },

@@ -36,6 +36,7 @@ export const MENU_ROUTE_MOVES: Record<string, string> = {
   '/finance/bank-branches': '/config/bank-branches', // Configuration → Finance → Bank Branches
   '/finance/proc-banks': '/config/proc-banks', // Configuration → Finance → Proc Banks
   '/finance/proc-gl-accounts': '/config/proc-gl-accounts', // Configuration → Finance → Proc GL Accounts
+  '/finance/service-types': '/config/service-types', // Configuration → Finance → Service Types
   '/academic/skill-master': '/config/skill-master', // Configuration → Academic → Skill Management
   '/academic/room-management': '/config/room-management', // Configuration → Academic → Room Management
   '/academic/programme-level': '/config/programme-level', // Configuration → Academic → Programme Level

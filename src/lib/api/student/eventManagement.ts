@@ -77,22 +77,26 @@ function flattenEvents(rows: EventRow[]): EventItem[] {
   )
 }
 
-// Server-side paged with page/pageSize, the same convention as the
-// announcements list (get-events.md hasn't been updated yet). Rows may be
+// Server-side paged and searched with page/pageSize/search (get-events.md),
+// the same convention as the announcements list. Rows may be
 // flat events or date groups (flattened above). If the response is a bare
 // array, or has no totalCount, the requested page is sliced from the full
 // list so the table still pages.
-export function getEvents(page: number, pageSize: number): Promise<EventPage> {
+export function getEvents(page: number, pageSize: number, search = ''): Promise<EventPage> {
+  const q = search.trim()
   const toPage = (all: EventItem[]): EventPage => ({
     events: all.slice((page - 1) * pageSize, page * pageSize),
     totalCount: all.length,
     totalPages: Math.ceil(all.length / pageSize),
   })
   if (MOCK_AUTH) {
-    const sorted = [...mockEvents].sort((a, b) => (b.eventDate ?? '').localeCompare(a.eventDate ?? ''))
+    const needle = q.toLowerCase()
+    const sorted = mockEvents
+      .filter(e => `${e.subject ?? ''} ${e.eventBody ?? ''}`.toLowerCase().includes(needle))
+      .sort((a, b) => (b.eventDate ?? '').localeCompare(a.eventDate ?? ''))
     return Promise.resolve(toPage(sorted))
   }
-  return apiGet<EventListResponse>(`/api/v1/students/events?page=${page}&pageSize=${pageSize}`).then(data => {
+  return apiGet<EventListResponse>(`/api/v1/students/events?page=${page}&pageSize=${pageSize}${q ? `&search=${encodeURIComponent(q)}` : ''}`).then(data => {
     if (!data) return toPage([])
     if (Array.isArray(data)) return toPage(flattenEvents(data))
     const rows = flattenEvents(data.groups ?? data.events ?? data.items ?? [])

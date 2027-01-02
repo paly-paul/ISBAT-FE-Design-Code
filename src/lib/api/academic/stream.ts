@@ -44,7 +44,10 @@ export function getStreams(page = 1, pageSize = 10, search = ''): Promise<Stream
 // StreamMultiSearchPicker's infinite scroll — keeps the totalCount/
 // pageNumber/pageSize envelope getStreams() above discards, same convention
 // as getProgramMastersPage/getIntakesPaged/getFacultiesPaged.
-export function getStreamsPaged(page = 1, pageSize = 10, search = ''): Promise<StreamListResponse> {
+// programGuid/semesterGuid narrow it to one programme's streams, or one
+// semester's of it (get-specializations.md). Mock streams aren't linked to
+// programmes, so mock mode ignores both.
+export function getStreamsPaged(page = 1, pageSize = 10, search = '', filters: { programGuid?: string; semesterGuid?: string } = {}): Promise<StreamListResponse> {
   if (MOCK_AUTH) {
     const q = search.trim().toLowerCase()
     const filtered = q ? mockStreams.filter(s => s.streamName.toLowerCase().includes(q) || s.streamCode.toLowerCase().includes(q)) : mockStreams
@@ -53,6 +56,8 @@ export function getStreamsPaged(page = 1, pageSize = 10, search = ''): Promise<S
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (search.trim()) params.set('search', search.trim())
+  if (filters.programGuid) params.set('programGuid', filters.programGuid)
+  if (filters.programGuid && filters.semesterGuid) params.set('semesterGuid', filters.semesterGuid)
   return apiGet<StreamListResponse | null>(`/api/v1/academic/specializations?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
