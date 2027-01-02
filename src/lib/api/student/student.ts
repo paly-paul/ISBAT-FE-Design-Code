@@ -18,10 +18,12 @@ export interface StudentDto {
   // Signed photo link (expires after ~1 hour, use directly as img src);
   // null when no photo was uploaded.
   photoUrl?: string | null
-  // Intake code (e.g. 20241) — on /students/filter list items since
-  // 2026-09-30; absent on older responses. GET /students/{guid} instead
-  // returns the intake's description here ("Spring 2027"), not the code.
+  // GET /students/{guid}: the intake's description ("Spring 2027").
   academicIntake?: number | string | null
+  // Academic intake of the active history row, on /students/filter items
+  // (replaced its academicIntake code on 2027-01-02).
+  academicIntakeGuid?: string | null
+  academicIntakeName?: string | null
   // Display name of the student's joined intake (T_STUDENT.INTAKEGUID ->
   // M_INTAKE), e.g. "January 2023" — on /students/filter items (2026-12-02).
   joinedIntakeName?: string | null
@@ -176,10 +178,9 @@ export interface StudentColumnFilters {
   // Joined intake (T_STUDENT.INTAKEGUID) — paired with joinedIntakes dropdown.
   joinedIntakeGuid?: string
   intakeGuid?: string
-  // Intake code (e.g. "20241") from the student's active history row,
-  // matching the list items' own academicIntake field — Student Master's
-  // Academic Intake column filter.
-  academicIntake?: string
+  // Academic intake of the student's active history row — Student Master's
+  // Academic Intake column filter. An unknown guid is an error.
+  academicIntakeGuid?: string
   // Registration status code (get-students-filter.md): 1 Registered,
   // 2 YetToRegister, 3 DropOut, 4 YetToClear, 5 Passout.
   regStatus?: string
@@ -209,21 +210,20 @@ export function getStudents(page: number, pageSize: number, filters?: StudentLis
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
 
-// get-students-filter.md (2026-12-02): FilteredStudentsResultDto — the paged
-// list under `students`, plus the filter columns' options, each populated
-// once its parent filter is sent (cascade academicIntake → programGuid
-// → semesterGuid/semCode → batchGuid; joinedIntakes is always populated for
-// the given academicIntake).
+// get-students-filter.md (2027-01-02): FilteredStudentsResultDto — the paged
+// list under `students`, plus the filter columns' options, each narrowed by
+// the filters above it (academicIntakeGuid → programGuid →
+// semesterGuid/semCode → batchGuid). batchGuid narrows every list.
 export interface StudentFilterOption { guid: string; label: string }
 export interface StudentSemesterFilterOption extends StudentFilterOption { semCode: number }
 
 export interface StudentsFilterResult {
   students: PagedResult<StudentDto>
-  programs: StudentFilterOption[]       // with academicIntake
-  semesters: StudentSemesterFilterOption[] // with programGuid
-  semCodes: number[]                    // with programGuid
-  batches: StudentFilterOption[]        // with programGuid + semesterGuid/semCode
-  joinedIntakes: StudentFilterOption[]  // with academicIntake
+  programs: StudentFilterOption[]       // narrowed by academicIntakeGuid
+  semesters: StudentSemesterFilterOption[] // narrowed by programGuid
+  semCodes: number[]                    // narrowed by programGuid
+  batches: StudentFilterOption[]        // narrowed by programGuid + semesterGuid/semCode
+  joinedIntakes: StudentFilterOption[]  // narrowed by academicIntakeGuid
 }
 
 // The students page-number field is named `page` in the response, not
@@ -250,7 +250,7 @@ export function getStudentsFilter(page: number, pageSize: number, filters: Stude
   appendGuid('batchGuid', filters.batchGuid)
   appendGuid('joinedIntakeGuid', filters.joinedIntakeGuid)
   appendGuid('intakeGuid', filters.intakeGuid)
-  if (filters.academicIntake) params.set('academicIntake', filters.academicIntake)
+  appendGuid('academicIntakeGuid', filters.academicIntakeGuid)
   if (filters.regStatus) params.set('regStatus', filters.regStatus)
   if (filters.searchTerm?.trim()) params.set('searchTerm', filters.searchTerm.trim())
   params.set('page', String(page))

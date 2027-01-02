@@ -45,6 +45,8 @@ array, but the frontend sends `page` and `pageSize=10`.
 
 ## 2. Employee Master
 
+**Done (2027-01-02):** the backend added `sex` and `status` and documented `statusName`; the page uses both. Nothing is needed here any more.
+
 This was also sent as a separate message; it is repeated here so it is written down in one place.
 
 | API | New parameter | Type | Why |

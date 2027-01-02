@@ -140,8 +140,8 @@ row array in memory for a filter to narrow in the first place.
 
 | Page | Column | Options Source | Value Format | Row Data API | Filter Options API | Notes |
 |---|---|---|---|---|---|---|
-| `/employee/employee-master` | Sex | Hardcoded `['Male', 'Female']` | derived label (`r.sex === 1 ? 'Male' : 'Female'`) | `GET /api/v1/users/employees` | none — hardcoded | ✅ Real. |
-| `/employee/employee-master` | Status | Hardcoded `['Approved', 'Pending']` | badge label (`r.isApproved ? 'Approved' : 'Pending'`) | `GET /api/v1/users/employees` | none — hardcoded | ✅ Real. |
+| `/employee/employee-master` | Sex | Hardcoded `['Male', 'Female', 'Other']` | `sex` query param (0/1/2) | `GET /api/v1/users/employees` | none — hardcoded | ✅ Real, server-side. |
+| `/employee/employee-master` | Status | Hardcoded `['Active', 'Pending', 'Blocked', 'Locked']` | `status` query param (by name) | `GET /api/v1/users/employees` | none — hardcoded | ✅ Real, server-side. |
 
 ### Assessment module — all ⚠️ cosmetic (static mock rows, no API call of any kind on any of these table pages)
 

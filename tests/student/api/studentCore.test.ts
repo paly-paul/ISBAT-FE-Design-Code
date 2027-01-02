@@ -41,7 +41,7 @@ describe('student.ts', () => {
       batchGuid: 'batch-1',
       joinedIntakeGuid: 'ji-1',
       intakeGuid: 'in-1',
-      academicIntake: '20271',
+      academicIntakeGuid: 'in-1',
       regStatus: '1',
       searchTerm: ' 011240 ',
     })
@@ -61,7 +61,7 @@ describe('student.ts', () => {
       batchGuid: 'batch-1',
       joinedIntakeGuid: 'ji-1',
       intakeGuid: 'in-1',
-      academicIntake: '20271',
+      academicIntakeGuid: 'in-1',
       regStatus: '1',
       searchTerm: '011240',
       page: '1',

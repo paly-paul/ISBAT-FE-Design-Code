@@ -16,6 +16,7 @@ import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useStudentsFilter, useStudentsFilterMulti, getStudentsFilterCombinations, mergeStudentFilterOptions, useStudentsInfinite } from '@/hooks/student/useStudents'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useBatchesForIntakes } from '@/hooks/academic/useBatches'
 import { useSemesterCodeGroups } from '@/hooks/academic/useSemesters'
@@ -39,19 +40,19 @@ const PAGE_SIZE = 10
 // semCodes, not guids — sent as /students/filter's semCode param. Two
 // separate intake filters: joinedIntakeGuid is the joined intake
 // (T_STUDENT.INTAKEGUID), set via the Joined Intake column funnel or the
-// header joined-intake picker (no default); academicIntake holds intake
-// codes (e.g. "20241") from the active history row, set via the Academic
-// Intake column funnel and defaulting to the current academic intake.
+// header joined-intake picker (no default); academicIntakeGuid is the intake
+// of the active history row, set via the Academic Intake column funnel and
+// defaulting to the current academic intake.
 // Status holds regStatus codes (e.g. "5"), sent as regStatus.
 interface ColumnFilterState {
   programGuid: string[]
   semCode: string[]
   batchGuid: string[]
   joinedIntakeGuid: string[]
-  academicIntake: string[]
+  academicIntakeGuid: string[]
   regStatus: string[]
 }
-const EMPTY_COLUMN_FILTERS: ColumnFilterState = { programGuid: [], semCode: [], batchGuid: [], joinedIntakeGuid: [], academicIntake: [], regStatus: [] }
+const EMPTY_COLUMN_FILTERS: ColumnFilterState = { programGuid: [], semCode: [], batchGuid: [], joinedIntakeGuid: [], academicIntakeGuid: [], regStatus: [] }
 
 // Every column filter works on its own. On top of that, Programme →
 // Semester → Batch cascade: a picked parent narrows the child's options (see
@@ -90,18 +91,21 @@ function regStatusBadge(name: string) {
 // sidebar — means "apply the default", not "all intakes".
 const ALL_INTAKES = 'all'
 
-function listStateFromUrl(params: URLSearchParams | ReadonlyURLSearchParams, defaultIntakeCode: string | null) {
+function listStateFromUrl(params: URLSearchParams | ReadonlyURLSearchParams, defaultIntakeGuid: string | null) {
   const list = (key: string) => params.get(key)?.split(',').filter(Boolean) ?? []
-  const intakeParam = params.get('intake')
-  const academicIntake = intakeParam === null
-    ? (defaultIntakeCode ? [defaultIntakeCode] : [])
-    : intakeParam === ALL_INTAKES ? [] : list('intake')
+  // Links saved before 2027-01-02 hold intake codes (20261), which the server
+  // would reject as unknown guids: those fall back to the default.
+  const intakeGuids = list('intake').filter(v => !/^\d+$/.test(v))
+  const intakeParam = intakeGuids.length ? params.get('intake') : null
+  const academicIntakeGuid = intakeParam === null
+    ? (defaultIntakeGuid ? [defaultIntakeGuid] : [])
+    : intakeParam === ALL_INTAKES ? [] : intakeGuids
   return {
     page: Math.max(1, Number(params.get('page')) || 1),
     search: params.get('q') ?? '',
-    colFilters: { programGuid: list('prog'), semCode: list('sem'), batchGuid: list('batch'), joinedIntakeGuid: list('joined'), academicIntake, regStatus: list('status') } as ColumnFilterState,
+    colFilters: { programGuid: list('prog'), semCode: list('sem'), batchGuid: list('batch'), joinedIntakeGuid: list('joined'), academicIntakeGuid, regStatus: list('status') } as ColumnFilterState,
     // No intake in the URL and the current intake isn't known yet.
-    awaitingDefault: intakeParam === null && !defaultIntakeCode,
+    awaitingDefault: intakeParam === null && !defaultIntakeGuid,
   }
 }
 
@@ -113,7 +117,7 @@ function listStateToQuery(page: number, search: string, colFilters: ColumnFilter
   if (colFilters.semCode.length) params.set('sem', colFilters.semCode.join(','))
   if (colFilters.batchGuid.length) params.set('batch', colFilters.batchGuid.join(','))
   if (colFilters.joinedIntakeGuid.length) params.set('joined', colFilters.joinedIntakeGuid.join(','))
-  params.set('intake', colFilters.academicIntake.length ? colFilters.academicIntake.join(',') : ALL_INTAKES)
+  params.set('intake', colFilters.academicIntakeGuid.length ? colFilters.academicIntakeGuid.join(',') : ALL_INTAKES)
   if (colFilters.regStatus.length) params.set('status', colFilters.regStatus.join(','))
   return params.toString()
 }
@@ -139,9 +143,6 @@ function StudentMasterContent() {
   // are cleared below so a refresh doesn't reopen it.
   const refugeeForParam = searchParams.get('refugeeFor')
   const sponsorForParam = searchParams.get('sponsorFor')
-  const [openModals, setOpenModals] = useState<Set<string>>(() => new Set(
-    refugeeForParam ? ['refugee-status-modal'] : sponsorForParam ? ['sponsor-modal'] : []
-  ))
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [selectedStudentGuid, setSelectedStudentGuid] = useState<string | null>(refugeeForParam ?? sponsorForParam)
   const [selectedStudentName, setSelectedStudentName] = useState<string | undefined>(() => searchParams.get('studentName') ?? undefined)
@@ -155,19 +156,19 @@ function StudentMasterContent() {
   // so on a revisit it's usually already known.
   const { data: intakes = [], isFetched: currentIntakeFetched } = useIntakesDropdown()
   const currentAcademicIntake = intakes.find(i => i.currentIntake)
-  const defaultIntakeCode = currentAcademicIntake ? String(currentAcademicIntake.intakeCode) : null
-  const [search, setSearch] = useState(() => listStateFromUrl(searchParams, defaultIntakeCode).search)
-  const [page, setPage] = useState(() => listStateFromUrl(searchParams, defaultIntakeCode).page)
-  const [colFilters, setColFilters] = useState<ColumnFilterState>(() => listStateFromUrl(searchParams, defaultIntakeCode).colFilters)
+  const defaultIntakeGuid = currentAcademicIntake?.intakeGuid ?? null
+  const [search, setSearch] = useState(() => listStateFromUrl(searchParams, defaultIntakeGuid).search)
+  const [page, setPage] = useState(() => listStateFromUrl(searchParams, defaultIntakeGuid).page)
+  const [colFilters, setColFilters] = useState<ColumnFilterState>(() => listStateFromUrl(searchParams, defaultIntakeGuid).colFilters)
   // True while the URL asks for the default intake but it hasn't loaded —
   // the list waits rather than briefly showing every intake.
-  const [awaitingDefault, setAwaitingDefault] = useState(() => listStateFromUrl(searchParams, defaultIntakeCode).awaitingDefault)
+  const [awaitingDefault, setAwaitingDefault] = useState(() => listStateFromUrl(searchParams, defaultIntakeGuid).awaitingDefault)
   useEffect(() => {
     if (!awaitingDefault || !currentIntakeFetched) return
     // No current intake configured (or the lookup failed) → fall back to all.
-    if (defaultIntakeCode) setColFilters(prev => ({ ...prev, academicIntake: [defaultIntakeCode] }))
+    if (defaultIntakeGuid) setColFilters(prev => ({ ...prev, academicIntakeGuid: [defaultIntakeGuid] }))
     setAwaitingDefault(false)
-  }, [awaitingDefault, currentIntakeFetched, defaultIntakeCode])
+  }, [awaitingDefault, currentIntakeFetched, defaultIntakeGuid])
   // State → URL. window.history.replaceState (not router.replace) so the URL
   // updates synchronously — Next.js keeps useSearchParams in step with it,
   // and the URL → state effect below never sees a stale, half-applied write
@@ -187,7 +188,7 @@ function StudentMasterContent() {
   // the table to page 1 / default filters rather than leave it where it was.
   const urlQs = searchParams.toString()
   useEffect(() => {
-    const fromUrl = listStateFromUrl(searchParams, defaultIntakeCode)
+    const fromUrl = listStateFromUrl(searchParams, defaultIntakeGuid)
     // Only wait while the intakes are still loading. Once they're in and none
     // is current, there's no default to wait for: list every intake.
     if (fromUrl.awaitingDefault && !currentIntakeFetched) setAwaitingDefault(true)
@@ -200,17 +201,15 @@ function StudentMasterContent() {
   // convention academic/intake-master's own FilterTh usage already uses.
   const [openColFilter, setOpenColFilter] = useState<string | null>(null)
 
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   // Navigates to the full Student Profile page instead of the old read-only
   // modal (StudentProfileModal, now unused) — same page Student Profile's
   // own sidebar link opens, just pre-loaded via ?studentGuid= instead of a
   // StudentLookup search.
   function handleView(studentGuid: string) { router.push('/student/profile?studentGuid=' + studentGuid + '&from=student-master') }
-  function handleLearningMode(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openModal('learning-mode-modal') }
-  function handleRefugee(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openModal('refugee-status-modal') }
-  function handleSponsor(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openModal('sponsor-modal') }
+  function handleLearningMode(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openRecord('learning-mode-modal') }
+  function handleRefugee(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openRecord('refugee-status-modal') }
+  function handleSponsor(studentGuid: string, studentName: string) { setSelectedStudentGuid(studentGuid); setSelectedStudentName(studentName); openRecord('sponsor-modal') }
   function updateSearch(value?: string) { setSearch(value ?? ''); setPage(1) }
   // Closes whichever column popover is open — every call site here is a
   // committed choice (OK or Reset inside GuidColumnFilter), same as
@@ -218,12 +217,12 @@ function StudentMasterContent() {
   function updateColFilters(patch: Partial<ColumnFilterState>) { setColFilters(prev => cascadeFilters({ ...prev, ...patch }, prev)); setPage(1); setOpenColFilter(null) }
   function clearColFilters() { setColFilters(EMPTY_COLUMN_FILTERS); setPage(1); setOpenColFilter(null) }
 
-  // Academic Intake column funnel options (by intake code).
+  // Academic Intake column funnel options.
   const intakeLabel = (i: { intakeCode: string | number; description?: string | null }) => i.description ? `${i.description} (${i.intakeCode})` : String(i.intakeCode)
-  const intakeOptions = intakes.map(i => ({ value: String(i.intakeCode), label: intakeLabel(i) }))
+  const intakeOptions = intakes.map(i => ({ value: i.intakeGuid, label: intakeLabel(i) }))
   const intakeCodeByGuid = new Map(intakes.map(i => [i.intakeGuid, i.intakeCode]))
 
-  const hasColFilters = colFilters.programGuid.length > 0 || colFilters.semCode.length > 0 || colFilters.batchGuid.length > 0 || colFilters.joinedIntakeGuid.length > 0 || colFilters.academicIntake.length > 0 || colFilters.regStatus.length > 0
+  const hasColFilters = colFilters.programGuid.length > 0 || colFilters.semCode.length > 0 || colFilters.batchGuid.length > 0 || colFilters.joinedIntakeGuid.length > 0 || colFilters.academicIntakeGuid.length > 0 || colFilters.regStatus.length > 0
 
   // get-students-filter.md's programGuid/semCode/batchGuid each take
   // exactly one value — a multi-select column here (checking 2+ boxes) has
@@ -268,6 +267,12 @@ function StudentMasterContent() {
   const listQuery = semesterLookupFailed ? semCodeLookup : isMultiCombo ? multi : singleQuery
   const isListError = !awaitingDefault && !awaitingSemesters && (semesterLookupFailed || (!noCombos && (isMultiCombo ? multi : singleQuery).isError))
 
+  const notListing = nothingToList || awaitingDefault || awaitingSemesters
+  const { openModals, closeModal, openRecord } = useRecordPopups(
+    { dataUpdatedAt: notListing ? Infinity : isMultiCombo ? multi.dataUpdatedAt : singleQuery.dataUpdatedAt, refetch: isMultiCombo ? multi.reload : singleQuery.refetch },
+    refugeeForParam ? 'refugee-status-modal' : sponsorForParam ? 'sponsor-modal' : null,
+  )
+
   // Filter options. The list response carries cascade options — Programmes
   // for the picked Academic Intake, Semesters for the picked Programme,
   // Batches for the picked Programme + Semester (get-students-filter.md).
@@ -279,14 +284,14 @@ function StudentMasterContent() {
   const { data: allPrograms = [] } = useProgramDropdown()
   // The intake cascade returns only a label, so its programmes take their
   // code from the programme list already loaded here.
-  const programOptions = colFilters.academicIntake.length
+  const programOptions = colFilters.academicIntakeGuid.length
     ? cascadeOptions.programs.map(o => {
         const p = allPrograms.find(x => x.programGuid === o.value)
         return p ? { value: o.value, label: codeName(p.programCode, p.programName) || o.label } : o
       })
     : allPrograms.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
   const joinedIntakeOptions = [
-    ...(colFilters.academicIntake.length
+    ...(colFilters.academicIntakeGuid.length
       ? cascadeOptions.joinedIntakes
       : intakes.map(i => ({ value: i.intakeGuid, label: intakeLabel(i) }))),
   ].sort((a, b) => compareIntakeLabels(a.label, b.label, intakeCodeByGuid.get(a.value), intakeCodeByGuid.get(b.value)))
@@ -296,7 +301,7 @@ function StudentMasterContent() {
 
   const cascadeBatches = hasProgramme && hasSemester
   const filteredIntakeGuids = [
-    ...intakes.filter(i => colFilters.academicIntake.includes(String(i.intakeCode))).map(i => i.intakeGuid),
+    ...colFilters.academicIntakeGuid,
     ...colFilters.joinedIntakeGuid,
   ]
   const currentAdmissionIntakeGuid = intakes.find(i => i.currentAdmissionIntake)?.intakeGuid
@@ -366,17 +371,17 @@ function StudentMasterContent() {
                   <GuidColumnFilter
                     label="Academic Intake"
                     options={intakeOptions}
-                    isOpen={openColFilter === 'academicIntake'}
-                    activeFilter={colFilters.academicIntake}
-                    onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'academicIntake' ? null : 'academicIntake') }}
-                    onSelect={vals => updateColFilters({ academicIntake: vals })}
-                    onClear={() => updateColFilters({ academicIntake: [] })}
+                    isOpen={openColFilter === 'academicIntakeGuid'}
+                    activeFilter={colFilters.academicIntakeGuid}
+                    onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'academicIntakeGuid' ? null : 'academicIntakeGuid') }}
+                    onSelect={vals => updateColFilters({ academicIntakeGuid: vals })}
+                    onClear={() => updateColFilters({ academicIntakeGuid: [] })}
                     onClose={() => setOpenColFilter(null)}
                   />
                   <GuidColumnFilter
                     label="Joined Intake"
                     options={joinedIntakeOptions}
-                    isLoading={colFilters.academicIntake.length > 0 && isLoading}
+                    isLoading={colFilters.academicIntakeGuid.length > 0 && isLoading}
                     isOpen={openColFilter === 'joinedIntakeGuid'}
                     activeFilter={colFilters.joinedIntakeGuid}
                     onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'joinedIntakeGuid' ? null : 'joinedIntakeGuid') }}
@@ -387,7 +392,7 @@ function StudentMasterContent() {
                   <GuidColumnFilter
                     label="Programme"
                     options={programOptions}
-                    isLoading={colFilters.academicIntake.length > 0 && isLoading}
+                    isLoading={colFilters.academicIntakeGuid.length > 0 && isLoading}
                     isOpen={openColFilter === 'programGuid'}
                     activeFilter={colFilters.programGuid}
                     onToggle={e => { e.stopPropagation(); setOpenColFilter(v => v === 'programGuid' ? null : 'programGuid') }}
@@ -453,7 +458,7 @@ function StudentMasterContent() {
                     </td>
                     <td className="font-mono">{r.studentRegNo}</td>
                     <td><strong>{r.studentName}</strong></td>
-                    <td className="font-mono">{r.academicIntake || '—'}</td>
+                    <td>{r.academicIntakeName || '—'}</td>
                     <td>{r.joinedIntakeName || '—'}</td>
                     <td>{codeName(r.programCode, r.programName) || '—'}</td>
                     <td>{r.semesterName || '—'}</td>

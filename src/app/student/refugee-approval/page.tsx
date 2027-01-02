@@ -12,6 +12,7 @@ import {
   useApproveRefugeeStatus,
   PendingRefugeeApprovalRow,
 } from '@/hooks/student/useRefugee'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useCountryDropdown } from '@/hooks/config/useCountries'
 import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
@@ -78,7 +79,8 @@ function RefugeeApprovalContent() {
     const t = setTimeout(() => { if (searchInput.trim() !== search) { setSearch(searchInput.trim()); setPage(1) } }, 400)
     return () => clearTimeout(t)
   }, [searchInput, search])
-  const { data, isLoading: listLoading, isError: listError } = usePendingRefugeeApprovals(search, page, PAGE_SIZE)
+  const listQuery = usePendingRefugeeApprovals(search, page, PAGE_SIZE)
+  const { data, isLoading: listLoading, isError: listError } = listQuery
   const requests = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -88,16 +90,18 @@ function RefugeeApprovalContent() {
   // ---- Review ------------------------------------------------------------
   // Picked from the list, or deep-linked as ?studentGuid=<guid>.
   const [selectedGuid, setSelectedGuid] = useState<string | null>(() => searchParams.get('studentGuid'))
+  const { closeModal, openRecord } = useRecordPopups(listQuery, selectedGuid ? 'review' : null)
   const [selectedRow, setSelectedRow] = useState<PendingRefugeeApprovalRow | null>(null)
   const { data: detail, isLoading: detailLoading, isError: detailError, error: detailErrorObj } = useRefugeeApprovalDetails(selectedGuid, true)
   const approve = useApproveRefugeeStatus()
   const [docPreviewOpen, setDocPreviewOpen] = useState(false)
 
   function openReview(row: PendingRefugeeApprovalRow) {
-    setSelectedRow(row); setSelectedGuid(row.studentGuid)
+    setSelectedRow(row); setSelectedGuid(row.studentGuid); openRecord('review')
   }
 
   function backToList() {
+    closeModal('review')
     setSelectedGuid(null); setSelectedRow(null); setDocPreviewOpen(false)
     // Drop ?studentGuid= so a revisit doesn't reopen the same request.
     if (searchParams.get('studentGuid')) router.replace('/student/refugee-approval')

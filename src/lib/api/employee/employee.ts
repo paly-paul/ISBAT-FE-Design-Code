@@ -208,12 +208,19 @@ export function getEmployees(page = 1, pageSize = 10, search = ''): Promise<Empl
 
 // Preserve the response envelope for server-side infinite dropdowns while
 // keeping getEmployees() compatible with existing list consumers.
-// isApproved: true = Active only, false = Pending only, null = every status
-// (get-employees.md, "Status filter").
-export function getEmployeesPaged(page = 1, pageSize = 10, search = '', isApproved: boolean | null = null): Promise<EmployeeListResponse> {
+// status / sex: one value each, null = not filtered (get-employees.md,
+// 2027-01-02). Any other value is a 400.
+export const EMPLOYEE_STATUSES = ['Active', 'Pending', 'Blocked', 'Locked'] as const
+export type EmployeeStatus = typeof EMPLOYEE_STATUSES[number]
+export interface EmployeeListFilters {
+  status?: EmployeeStatus | null
+  sex?: number | null
+}
+
+export function getEmployeesPaged(page = 1, pageSize = 10, search = '', { status = null, sex = null }: EmployeeListFilters = {}): Promise<EmployeeListResponse> {
   if (MOCK_AUTH) {
     const q = search.trim().toLowerCase()
-    const filtered = mockEmployees.filter(e => (isApproved === null || e.isApproved === isApproved) && (e.empName.toLowerCase().includes(q) || e.shortCode.toLowerCase().includes(q)))
+    const filtered = mockEmployees.filter(e => (status === null || e.statusName === status) && (sex === null || e.sex === sex) && (e.empName.toLowerCase().includes(q) || e.shortCode.toLowerCase().includes(q)))
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: filtered.slice(start, start + pageSize), totalCount: filtered.length, pageNumber: page, pageSize })
   }
@@ -223,7 +230,8 @@ export function getEmployeesPaged(page = 1, pageSize = 10, search = '', isApprov
   // again when the server reads pageNumber instead of page.
   const params = new URLSearchParams({ page: String(page), pageNumber: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
-  if (isApproved !== null) params.set('isApproved', String(isApproved))
+  if (status !== null) params.set('status', status)
+  if (sex !== null) params.set('sex', String(sex))
   return apiGet<EmployeeListResponse | null>(`/api/v1/users/employees?${params}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }

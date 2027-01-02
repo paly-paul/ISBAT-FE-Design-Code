@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 // Put `meta: POPUP_RECORD` on a query that loads the one record a View / Edit
@@ -20,31 +20,38 @@ interface ListQuery {
 //                         already reloaded while the pop-up was open (a save).
 //   switchRecord(from, to) View → Edit: swaps them without reloading the list.
 //   openModal(id)         anything else (Add forms, pickers): no extra calls.
-export function useRecordPopups(list: ListQuery) {
+// `openAtStart` names a View / Edit pop-up the page's own link opens (?studentGuid=…).
+export function useRecordPopups(list: ListQuery, openAtStart?: string | null) {
   const queryClient = useQueryClient()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
-  const openedAt = useRef(new Map<string, number>())
+  const [openModals, setOpenModals] = useState<Set<string>>(() => new Set(openAtStart ? [openAtStart] : []))
+  // Never set again: a plain Map that lives as long as the page.
+  const [openedAt] = useState(() => new Map<string, number>(openAtStart ? [[openAtStart, Date.now()]] : []))
+
+  // The list as last rendered: a save's callback can close the pop-up from an
+  // older render, which would miss a reload that has already finished.
+  const latestList = useRef(list)
+  useEffect(() => { latestList.current = list })
 
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
   function hide(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   function openRecord(id: string) {
     queryClient.removeQueries({ predicate: q => q.meta?.popupRecord === true })
-    openedAt.current.set(id, Date.now())
+    openedAt.set(id, Date.now())
     openModal(id)
   }
 
   function closeModal(id: string) {
     hide(id)
-    const at = openedAt.current.get(id)
+    const at = openedAt.get(id)
     if (at === undefined) return
-    openedAt.current.delete(id)
+    openedAt.delete(id)
     // cancelRefetch: false joins a reload that a save has already started.
-    if (list.dataUpdatedAt <= at) void list.refetch({ cancelRefetch: false })
+    if (latestList.current.dataUpdatedAt <= at) void latestList.current.refetch({ cancelRefetch: false })
   }
 
   function switchRecord(from: string, to: string) {
-    openedAt.current.delete(from)
+    openedAt.delete(from)
     hide(from)
     openRecord(to)
   }

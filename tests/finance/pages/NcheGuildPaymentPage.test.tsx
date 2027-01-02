@@ -37,7 +37,7 @@ vi.mock('@/hooks/finance/useNcheGuildPayment', async o => ({
   ...(await o<typeof import('@/hooks/finance/useNcheGuildPayment')>()),
   useNcheStudentSearchInfinite: (term: string, _s: number, enabled: boolean) => { ncheSearch.calls.push({ term, enabled }); return ncheSearch.current },
   useRegulatorySemesterStatus: (category: string, appGuid: string | null) => { if (appGuid) statusCalls.push(category); return appGuid ? statusState.current : { isLoading: false, isError: false } },
-  useRegulatoryPaymentHistory: () => historyState.current,
+  useRegulatoryPaymentHistory: () => ({ dataUpdatedAt: 0, refetch: async () => historyState.current, ...historyState.current }),
   useCreateRegulatoryPayment: (category: string) => { createdFor.push(category); return create },
 }))
 const currencyState: { current: { data: unknown[]; isLoading: boolean } } = { current: { data: [], isLoading: false } }
@@ -527,14 +527,14 @@ describe('payment history pop-up', () => {
     await openHistory(user)
     await actions(user)
     await user.click(screen.getByRole('button', { name: /View/ }))
-    expect(screen.getByRole('dialog', { name: 'View payment' })).toHaveTextContent('view nche p1')
+    expect(await screen.findByRole('dialog', { name: 'View payment' })).toHaveTextContent('view nche p1')
   })
   it('Edit opens the edit pop-up; no edit permission hides it', async () => {
     const { user } = renderUi(<Page />)
     await openHistory(user)
     await actions(user)
     await user.click(screen.getByRole('button', { name: /Edit/ }))
-    expect(screen.getByRole('dialog', { name: 'Edit payment' })).toHaveTextContent('edit nche p1')
+    expect(await screen.findByRole('dialog', { name: 'Edit payment' })).toHaveTextContent('edit nche p1')
   })
   it('no edit permission: no Edit; no cancel permission: no Cancel', async () => {
     delete perms.edit

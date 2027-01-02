@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   AssignRefugeeStatusRequest,
   approveRefugeeStatus,
@@ -24,6 +25,7 @@ export function useStudentRefugeeDetails(studentGuid: string | null, enabled: bo
     queryKey: [...REFUGEE_DETAILS_KEY, studentGuid],
     queryFn: () => getStudentRefugeeDetails(studentGuid as string),
     enabled: enabled && !!studentGuid,
+    meta: POPUP_RECORD,
   })
 }
 
@@ -37,6 +39,7 @@ export function useRefugeeApprovalDetails(studentGuid: string | null, enabled: b
     queryFn: () => getStudentRefugeeDetails(studentGuid as string, true),
     enabled: enabled && !!studentGuid,
     staleTime: 0,
+    meta: POPUP_RECORD,
   })
 }
 

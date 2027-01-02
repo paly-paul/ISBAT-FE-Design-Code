@@ -141,7 +141,7 @@ describe('event date, bulk job, and exit survey helpers', () => {
 })
 
 describe('Student Master multi-filter combination & option merging helpers', () => {
-  const emptyCols = { programGuid: [], semCode: [], batchGuid: [], joinedIntakeGuid: [], academicIntake: [], regStatus: [] }
+  const emptyCols = { programGuid: [], semCode: [], batchGuid: [], joinedIntakeGuid: [], academicIntakeGuid: [], regStatus: [] }
 
   it('expands program x semCode when programmes are picked, and resolves semCode via semesterRowsByCode when none is picked', () => {
     const byCode = new Map([
@@ -150,19 +150,19 @@ describe('Student Master multi-filter combination & option merging helpers', () 
     ])
 
     const withProg = getStudentsFilterCombinations(
-      { ...emptyCols, programGuid: ['p1', 'p2'], semCode: ['1'], academicIntake: ['20271'] },
+      { ...emptyCols, programGuid: ['p1', 'p2'], semCode: ['1'], academicIntakeGuid: ['in-1'] },
       byCode,
       'Aisha',
     )
     expect(withProg).toEqual([
-      { academicIntake: '20271', programGuid: 'p1', semCode: '1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: 'Aisha' },
-      { academicIntake: '20271', programGuid: 'p2', semCode: '1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: 'Aisha' },
+      { academicIntakeGuid: 'in-1', programGuid: 'p1', semCode: '1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: 'Aisha' },
+      { academicIntakeGuid: 'in-1', programGuid: 'p2', semCode: '1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: 'Aisha' },
     ])
 
     const withoutProg = getStudentsFilterCombinations({ ...emptyCols, semCode: ['1', '3'] }, byCode)
     expect(withoutProg).toEqual([
-      { academicIntake: undefined, semesterGuid: 'sem-a-1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: undefined },
-      { academicIntake: undefined, semesterGuid: 'sem-b-1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: undefined },
+      { academicIntakeGuid: undefined, semesterGuid: 'sem-a-1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: undefined },
+      { academicIntakeGuid: undefined, semesterGuid: 'sem-b-1', batchGuid: undefined, joinedIntakeGuid: undefined, regStatus: undefined, searchTerm: undefined },
     ])
   })
 

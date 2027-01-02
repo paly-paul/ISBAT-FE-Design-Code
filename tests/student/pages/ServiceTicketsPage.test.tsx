@@ -41,6 +41,7 @@ beforeEach(() => {
     isFetching: false,
     isError: false,
     error: null,
+    dataUpdatedAt: 0,
     refetch: vi.fn(),
   })
   Object.assign(detailQuery, {

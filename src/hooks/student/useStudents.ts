@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { StudentDto, StudentDetailDto, StudentListFilters, StudentColumnFilters, getStudentByGuid, getStudents, getStudentTimeline, getStudentsFilter, requestStudentEmailOtp, updateStudentPhoto, updateStudentUniversityEmail, verifyStudentEmailOtp, StudentsFilterResult } from '@/lib/api/student/student'
 import { compareIntakeLabels } from '@/lib/intakeOrder'
 
@@ -45,7 +46,7 @@ function studentsFilterKey(page: number, pageSize: number, f: StudentColumnFilte
     f.batchGuid ?? '',
     f.joinedIntakeGuid ?? '',
     f.intakeGuid ?? '',
-    f.academicIntake ?? '',
+    f.academicIntakeGuid ?? '',
     f.regStatus ?? '',
     f.searchTerm ?? '',
   ]
@@ -63,7 +64,7 @@ export function useStudentsFilter(page: number, pageSize: number, filters: Stude
 
 // Multi-select column filters, layered on top of the single-value-per-field
 // endpoint above — get-students-filter.md's programGuid/semCode/batchGuid/
-// academicIntake/regStatus params each take exactly one value, no array/
+// academicIntakeGuid/regStatus params each take exactly one value, no array/
 // comma-list support documented. To let a column filter still check off
 // "Programme A AND Programme B", each *combination* of the selected values
 // (one per dimension, dimensions ANDed, values within a dimension ORed) is
@@ -80,7 +81,7 @@ export function useStudentsFilter(page: number, pageSize: number, filters: Stude
 //   A code whose rows haven't loaded, or that has none, yields no
 //   combination — the page treats that as "no results".
 export function getStudentsFilterCombinations(
-  colFilters: { programGuid: string[]; semCode: string[]; batchGuid: string[]; joinedIntakeGuid: string[]; academicIntake: string[]; regStatus: string[] },
+  colFilters: { programGuid: string[]; semCode: string[]; batchGuid: string[]; joinedIntakeGuid: string[]; academicIntakeGuid: string[]; regStatus: string[] },
   semesterRowsByCode: Map<string, { semesterGuid: string }[]>,
   searchTerm?: string,
 ): StudentColumnFilters[] {
@@ -92,12 +93,12 @@ export function getStudentsFilterCombinations(
     else colFilters.semCode.forEach(code => (semesterRowsByCode.get(code) ?? []).forEach(r => progSems.push({ semesterGuid: r.semesterGuid })))
   }
   const combos: StudentColumnFilters[] = []
-  for (const academicIntake of each(colFilters.academicIntake)) {
+  for (const academicIntakeGuid of each(colFilters.academicIntakeGuid)) {
     for (const progSem of progSems) {
       for (const batchGuid of each(colFilters.batchGuid)) {
         for (const joinedIntakeGuid of each(colFilters.joinedIntakeGuid)) {
           for (const regStatus of each(colFilters.regStatus)) {
-            combos.push({ academicIntake, ...progSem, batchGuid, joinedIntakeGuid, regStatus, searchTerm })
+            combos.push({ academicIntakeGuid, ...progSem, batchGuid, joinedIntakeGuid, regStatus, searchTerm })
           }
         }
       }
@@ -107,7 +108,7 @@ export function getStudentsFilterCombinations(
 }
 
 // Filter column options, merged across every combination's response: each
-// one carries the programmes and joined intakes of its own academicIntake,
+// one carries the programmes and joined intakes of its own academicIntakeGuid,
 // the semesters of its own programme and the batches of its own programme
 // + semester, so the union is exactly the options for everything picked.
 // Semesters are keyed by semCode (that's what the Semester column filters on).
@@ -186,6 +187,9 @@ export function useStudentsFilterMulti(combos: StudentColumnFilters[], page: num
     error: results.find(r => r.isError)?.error ?? null,
     // Re-sends only the combos that failed; for the user's Retry click.
     refetch: () => { results.forEach(r => { if (r.isError) r.refetch() }) },
+    // Every combo again, for closing a pop-up (useRecordPopups).
+    dataUpdatedAt: Math.min(...results.map(r => r.dataUpdatedAt)),
+    reload: (options?: { cancelRefetch?: boolean }) => { results.forEach(r => { void r.refetch(options) }) },
   }
 }
 
@@ -217,6 +221,16 @@ export function useStudent(studentGuid: string | null, enabled: boolean) {
     queryKey: [...STUDENT_DETAIL_KEY, studentGuid],
     queryFn: () => getStudentByGuid(studentGuid as string),
     enabled: enabled && !!studentGuid,
+  })
+}
+
+// The same record for the University Email pop-up, which loads it on every
+// open. Kept apart from the profile's own copy so the page stays on screen.
+export function useStudentPopupRecord(studentGuid: string) {
+  return useQuery({
+    queryKey: ['student-popup-record', studentGuid],
+    queryFn: () => getStudentByGuid(studentGuid),
+    meta: POPUP_RECORD,
   })
 }
 
