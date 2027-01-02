@@ -13,6 +13,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { useApplicants, useExportApplicationsCsv, APPLICANT_STATUSES, ApplicantListItem, ApplicantStatus, ApplicationListItem } from '@/hooks/admission/useApplicationFiling'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { ViewApplicantModal } from '@/components/modals/admission/ViewApplicantModal'
 import { downloadBlob } from '@/lib/downloadBlob'
 import { AuthError } from '@/lib/api/client'
@@ -69,13 +70,12 @@ export default function ApplicantsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [selectedApplicant, setSelectedApplicant] = useState<ApplicationListItem | null>(null)
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openViewModal(applicant: ApplicantListItem) {
     setSelectedApplicant(toModalRow(applicant))
-    setIsViewModalOpen(true)
+    openRecord('view-applicant-modal')
   }
 
   const searchTrimmed = search.trim()
@@ -121,11 +121,13 @@ export default function ApplicantsPage() {
     )
   }
 
-  const { data, isLoading, isPlaceholderData: isRefetching } = useApplicants(page, PAGE_SIZE, activeSearch, {
+  const listQ = useApplicants(page, PAGE_SIZE, activeSearch, {
     programName: programName || undefined,
     intakeCode: intakeCode || undefined,
     status: status || undefined,
   })
+  const { data, isLoading, isPlaceholderData: isRefetching } = listQ
+  const { openModals, closeModal, openRecord } = useRecordPopups(listQ)
   const pageItems = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -240,11 +242,11 @@ export default function ApplicantsPage() {
         <Pagination page={page} totalPages={totalPages} totalCount={totalCount} itemLabel="applicants" onPageChange={setPage} />
       </div>
 
-      {isViewModalOpen && (
+      {openModals.has('view-applicant-modal') && (
         <ViewApplicantModal
-          isOpen={isViewModalOpen}
+          isOpen
           onClose={() => {
-            setIsViewModalOpen(false)
+            closeModal('view-applicant-modal')
             setSelectedApplicant(null)
           }}
           applicant={selectedApplicant}

@@ -17,6 +17,7 @@ import { VettingApplicantType, VettingRejectionItem } from '@/lib/api/admission/
 import { searchIntakesDropdown } from '@/lib/api/academic/intake'
 import { searchCampusDropdown } from '@/lib/api/academic/campus'
 import { dropdownAsPage } from '@/lib/pagination'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { formatDate } from '@/lib/date'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -104,7 +105,6 @@ export default function VettingPage() {
   // on this page's edit permission (post-vet-application.md).
   const permissions = usePagePermissions()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [activeTab, setActiveTab] = useState<Tab>('queue')
   const [search, setSearch] = useState('')
   // The queue is filtered by this: the box value once typing pauses for
@@ -123,8 +123,6 @@ export default function VettingPage() {
   const [revertTarget, setRevertTarget] = useState<VettingRejectionItem | null>(null)
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   // ---- Tabs (same sliding underline as the other .tab-bar screens) ----
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement>>>({})
@@ -192,11 +190,12 @@ export default function VettingPage() {
     )
   }
 
-  const { data, isLoading, isError, error, refetch } = useVettingQueue(page, DISPLAY_PAGE_SIZE, {
+  const queueQ = useVettingQueue(page, DISPLAY_PAGE_SIZE, {
     ...(looksLikeAppRefNo ? { appRefNo: searchTrimmed || undefined } : { studentName: searchTrimmed || undefined }),
     programName: queueProgramName || undefined,
     type: queueType || undefined,
   })
+  const { data, isLoading, isError, error, refetch } = queueQ
   const vetApplicationMutation = useVetApplication()
 
   const items = data?.items ?? []
@@ -222,7 +221,7 @@ export default function VettingPage() {
   function handleReview(applicationGuid: string, from: 'queue' | 'waiting' | 'rejections' = 'queue') {
     setSelectedApplicationGuid(applicationGuid)
     setReviewFrom(from)
-    openModal('vetting-review-modal')
+    openRecord('vetting-review-modal')
   }
 
   function handleRevert(row: VettingRejectionItem) {
@@ -231,8 +230,7 @@ export default function VettingPage() {
   }
 
   function handleReject() {
-    closeModal('vetting-review-modal')
-    openModal('reject-modal')
+    switchRecord('vetting-review-modal', 'reject-modal')
   }
 
   // ---- Rejections (GET /admissions/vetting/rejections) ----
@@ -297,6 +295,10 @@ export default function VettingPage() {
     if (waiting.data && waitPage > waitTotalPages) setWaitPage(waitTotalPages)
   }, [waiting.data, waitPage, waitTotalPages])
   const waitHasFilters = !!(waitCommittedSearch || waitIntake || waitCampus || waitProgram || waitType)
+  // Review and Reject reload the tab they were opened from.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups(
+    { queue: queueQ, waiting, rejections }[reviewFrom],
+  )
   function clearWaitFilters() { setWaitSearch(''); setWaitCommittedSearch(''); setWaitIntake(''); setWaitCampus(''); setWaitProgram(''); setWaitType(''); setWaitPage(1) }
 
   const tabs: { id: Tab; label: string; icon: string; count?: number }[] = [

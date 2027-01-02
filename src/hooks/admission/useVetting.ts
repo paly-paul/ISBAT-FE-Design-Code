@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   VetApplicationInput,
   VettingQueueFilters,
@@ -53,6 +54,7 @@ export function useVettingApplicationDetail(applicationGuid: string | null, enab
     queryKey: [...VETTING_DETAIL_KEY, applicationGuid],
     queryFn: () => getVettingApplicationDetail(applicationGuid as string),
     enabled: enabled && !!applicationGuid,
+    meta: POPUP_RECORD,
   })
 }
 

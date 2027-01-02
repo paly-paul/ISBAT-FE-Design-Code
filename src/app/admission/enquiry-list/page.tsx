@@ -15,6 +15,7 @@ import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignM
 import type { Enquiry } from '@/hooks/admission/useEnquiries'
 import { useEnquiries, useEnquiryCounts, useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
 import { useEnquirySourceMastersDropdown } from '@/hooks/admission/useEnquirySourceMasters'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
@@ -60,7 +61,6 @@ export default function EnquiryListPage() {
   const paymentPermissions = useMenuPagePermissions('/admission/payment')
   const canConvert = !!paymentPermissions?.add
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   // Server-side filters on GET /enquiries — each narrows the whole dataset
@@ -86,7 +86,7 @@ export default function EnquiryListPage() {
   // they cover every source, not just the ones on this page.
   const { data: enquirySources = [], isLoading: sourcesLoading } = useEnquirySourceMastersDropdown()
   const channelName = enquirySources.find(s => s.enquirySourceGuid === channel)?.enquirySourceName ?? ''
-  const { data, isLoading: loading, isError, error, refetch } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid, {
+  const { data, isLoading: loading, isError, error, refetch, dataUpdatedAt } = useEnquiries(page, DISPLAY_PAGE_SIZE, activeSearch, statusGuid, intakeGuid, {
     programGuid: programGuid || undefined,
     campusGuid: campusGuid || undefined,
     enquirySourceName: channelName || undefined,
@@ -102,12 +102,18 @@ export default function EnquiryListPage() {
   // so the cards and the table agree. Status is deliberately left out: the
   // cards are statuses themselves, so with a status picked the Total card is
   // larger than the table's total. That's expected.
-  const { data: counts } = useEnquiryCounts({
+  const { data: counts, refetch: refetchCounts } = useEnquiryCounts({
     intakeGuid: intakeGuid || undefined,
     search: activeSearch || undefined,
     programGuid: programGuid || undefined,
     campusGuid: campusGuid || undefined,
     enquirySourceName: channelName || undefined,
+  })
+
+  // Closing View reloads the cards with the table, so the two still agree.
+  const { openModals, closeModal, openRecord } = useRecordPopups({
+    dataUpdatedAt,
+    refetch: options => { void refetch(options); void refetchCounts(options) },
   })
 
   // Programme dropdown: resolves programName when a row lacks it. Fetched
@@ -177,12 +183,10 @@ export default function EnquiryListPage() {
   }
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   function openViewModal(guid: string) {
     setViewingGuid(guid)
-    openModal('enquiry-assign-modal')
+    openRecord('enquiry-assign-modal')
     setSearch('')
   }
 

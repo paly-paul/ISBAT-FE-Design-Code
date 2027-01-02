@@ -8,6 +8,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { Pagination } from '@/components/Pagination'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { ViewApplicantModal } from '@/components/modals/admission/ViewApplicantModal'
 import { useApplicants, ApplicantListItem, ApplicantStatus, ApplicationListItem } from '@/hooks/admission/useApplicationFiling'
 import { useVettingQueue } from '@/hooks/admission/useVetting'
@@ -194,11 +195,12 @@ export default function DashboardPage() {
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [hoveredSrc, setHoveredSrc] = useState<number | null>(null)
   const [selectedApplicant, setSelectedApplicant] = useState<ApplicationListItem | null>(null)
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false)
 
   // Recent Applications (Task 2: from All Applicants page API)
   const [appsPage, setAppsPage] = useState(1)
-  const { data: applicantsData, isLoading: isApplicantsLoading, error: applicantsError, refetch: refetchApplicants } = useApplicants(appsPage, PAGE_SIZE)
+  const applicantsQ = useApplicants(appsPage, PAGE_SIZE)
+  const { data: applicantsData, isLoading: isApplicantsLoading, error: applicantsError, refetch: refetchApplicants } = applicantsQ
+  const { openModals, closeModal, openRecord } = useRecordPopups(applicantsQ)
   const applicantItems = applicantsData?.items ?? []
   const applicantsTotalCount = applicantsData?.totalCount ?? 0
   const applicantsTotalPages = Math.max(1, Math.ceil(applicantsTotalCount / PAGE_SIZE))
@@ -229,7 +231,7 @@ export default function DashboardPage() {
 
   function openViewModal(applicant: ApplicantListItem) {
     setSelectedApplicant(toModalRow(applicant))
-    setIsViewModalOpen(true)
+    openRecord('view-applicant-modal')
   }
 
   return (
@@ -584,11 +586,11 @@ export default function DashboardPage() {
       </div>
       )}
 
-      {isViewModalOpen && (
+      {openModals.has('view-applicant-modal') && (
         <ViewApplicantModal
-          isOpen={isViewModalOpen}
+          isOpen
           onClose={() => {
-            setIsViewModalOpen(false)
+            closeModal('view-applicant-modal')
             setSelectedApplicant(null)
           }}
           applicant={selectedApplicant}

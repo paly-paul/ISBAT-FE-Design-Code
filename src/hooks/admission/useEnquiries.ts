@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { EmailOtpScope, createEnquiry, Enquiry, EnquiryCounts, EnquiryCountsFilters, EnquiryInput, EnquiryListExtraFilters, EnquiryScope, EnquiryUpdateInput, GenderOption, getEnquiries, getEnquiryById, getEnquiryCounts, getEnquiryDropdown, getEnquiryGenders, updateEnquiry, requestEnquiryEmailOtp, verifyEnquiryEmailOtp } from '@/lib/api/admission/enquiry'
 
 const ENQUIRIES_KEY = ['enquiries']
@@ -83,6 +84,7 @@ export function useEnquiry(guid: string | null, enabled: boolean, scope: Enquiry
     queryKey: [...ENQUIRIES_KEY, guid, scope],
     queryFn: () => getEnquiryById(guid as string, scope),
     enabled: enabled && !!guid,
+    meta: POPUP_RECORD,
   })
 }
 
