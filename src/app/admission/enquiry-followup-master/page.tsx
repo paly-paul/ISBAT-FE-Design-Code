@@ -14,6 +14,7 @@ import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignM
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
 import { useEnquiryFollowUps, useAllEnquiryFollowUps, useCreateEnquiryFollowUp, EnquiryFollowUpListItem } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
@@ -80,7 +81,6 @@ export default function EnquiryFollowupMasterPage() {
   // (docs/CROSS_PAGE_ACTION_PERMISSIONS.md).
   const canConvert = !!useMenuPagePermissions('/admission/payment')?.add
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
@@ -98,8 +98,6 @@ export default function EnquiryFollowupMasterPage() {
   function pickCampus(v: string) { if (v && v !== campusGuid) setProgramGuid(''); setCampusGuid(v); setPage(1) }
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   // Debounced so the backend's ?search= isn't hit on every keystroke, and
   // held at '' (falling back to the unfiltered/paginated list) until
@@ -177,6 +175,7 @@ export default function EnquiryFollowupMasterPage() {
   const tableLoading = (hasClientFilters ? allRowsLoading : isLoading) || searchPending
   // Whichever list the table is showing failed to load.
   const listQ = hasClientFilters ? allQ : pageQ
+  const { openModals, openModal, closeModal, openRecord } = useRecordPopups(listQ)
 
   // Reset back to page 1 whenever the (debounced) search term changes — the
   // previous page offset almost never lands on a valid page of the newly-
@@ -235,7 +234,7 @@ export default function EnquiryFollowupMasterPage() {
   // server-side search the way the main table's search box above does.
   function openViewModal(guid: string) {
     setViewingGuid(guid)
-    openModal('enquiry-assign-modal')
+    openRecord('enquiry-assign-modal')
     setSearch('')
   }
 

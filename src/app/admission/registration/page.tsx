@@ -13,6 +13,7 @@ import { CompleteRegistrationModal } from '@/components/modals/admission/Complet
 import { Pagination } from '@/components/Pagination'
 import { useAllRegistrarDeskApplications, useRegistrarDeskApplications, useRegistrarDeskCounts, RegisterStudentResponse } from '@/hooks/admission/useRegistrarDesk'
 import { useCurrentAdmissionIntake } from '@/hooks/academic/useIntakes'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { codeName } from '@/lib/codeName'
@@ -37,7 +38,6 @@ export default function RegistrationPage() {
   const permissions = usePagePermissions()
   const router = useRouter()
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [selectedApplicationGuid, setSelectedApplicationGuid] = useState<string | null>(null)
   const [registeredResult, setRegisteredResult] = useState<RegisterStudentResponse | null>(null)
   const [registeredLetter, setRegisteredLetter] = useState<{ registrationTypeId: number; documentsVerified: boolean } | null>(null)
@@ -51,8 +51,6 @@ export default function RegistrationPage() {
   const [regFeeFilter, setRegFeeFilter] = useState<RegFeeFilter>('')
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   function updateSearch(value: string) { setSearch(value) }
   useEffect(() => {
@@ -94,7 +92,12 @@ export default function RegistrationPage() {
   const { data: allItems = [], isLoading: allLoading } = allQ
   // Whichever list the table is showing (one page, or all rows for the Reg. Fee filter).
   const listQ = hasRegFeeFilter ? allQ : pageQ
-  const { data: counts } = useRegistrarDeskCounts()
+  const { data: counts, refetch: refetchCounts } = useRegistrarDeskCounts()
+  // Closing Complete Registration reloads the count cards with the table.
+  const { openModals, openModal, closeModal, openRecord } = useRecordPopups({
+    dataUpdatedAt: listQ.dataUpdatedAt,
+    refetch: options => { void listQ.refetch(options); void refetchCounts(options) },
+  })
 
   const filteredAllItems = useMemo(
     () => hasRegFeeFilter ? allItems.filter(r => r.regPaid === (regFeeFilter === 'paid')) : [],
@@ -145,7 +148,7 @@ export default function RegistrationPage() {
 
   function handleRegister(applicationGuid: string) {
     setSelectedApplicationGuid(applicationGuid)
-    openModal('complete-registration-modal')
+    openRecord('complete-registration-modal')
   }
 
   return (

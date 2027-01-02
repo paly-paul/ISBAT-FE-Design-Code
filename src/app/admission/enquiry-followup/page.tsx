@@ -14,6 +14,7 @@ import { EnquiryAssignModal } from '@/components/modals/admission/EnquiryAssignM
 import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/admission/NewFollowUpLogModal'
 import { useEnquiryFollowUpsByAdvisor, useCreateEnquiryFollowUp } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
 import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -36,7 +37,6 @@ export default function EnquiryFollowupPage() {
   // (docs/CROSS_PAGE_ACTION_PERMISSIONS.md).
   const canConvert = !!useMenuPagePermissions('/admission/payment')?.add
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [viewingGuid, setViewingGuid] = useState<string | null>(null)
   const [selectedFollowUp, setSelectedFollowUp] = useState<InitialFollowUpData | null>(null)
   const [search, setSearch] = useState('')
@@ -63,7 +63,9 @@ export default function EnquiryFollowupPage() {
   const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid, campusGuid)
   const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid, campusGuid)
+  const listQ = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid, campusGuid)
+  const { data, isLoading, isFetching, isError, error, refetch } = listQ
+  const { openModals, openModal, closeModal, openRecord } = useRecordPopups(listQ)
   const rows = data?.items ?? []
   const updateEnquiry = useUpdateEnquiry('enquiry-followups')
   const createFollowUp = useCreateEnquiryFollowUp('enquiry-followups')
@@ -89,12 +91,10 @@ export default function EnquiryFollowupPage() {
   }, [data, page, totalPages])
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
 
   function openViewModal(guid: string) {
     setViewingGuid(guid)
-    openModal('enquiry-assign-modal')
+    openRecord('enquiry-assign-modal')
     setSearch('')
   }
 

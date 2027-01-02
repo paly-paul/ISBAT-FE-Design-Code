@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   deleteQualification,
   exportApplicationsCsv,
@@ -108,6 +109,7 @@ export function useApplicationAllDetail(applicationGuid: string | null | undefin
     queryKey: [...FILING_KEY, 'all-detail', applicationGuid],
     queryFn: () => getApplicationAllDetail(applicationGuid as string),
     enabled: enabled && !!applicationGuid,
+    meta: POPUP_RECORD,
   })
 }
 

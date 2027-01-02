@@ -1,4 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   RegisterStudentInput,
   RegistrarDeskQueueFilters,
@@ -83,6 +84,7 @@ export function useRegistrationDetail(applicationGuid: string | null, enabled: b
     queryKey: [...REGISTRAR_DETAIL_KEY, applicationGuid],
     queryFn: () => getRegistrationDetail(applicationGuid as string),
     enabled: enabled && !!applicationGuid,
+    meta: POPUP_RECORD,
   })
 }
 
