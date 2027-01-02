@@ -15,13 +15,15 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useBlockEmployee, useEmployeesPaged, usePendingEmployeeGuids, useUnblockEmployee } from '@/hooks/employee/useEmployees'
 import { AuthError } from '@/lib/api/client'
-import { EmployeeListItem, formatEmployeeGender, getEmployeeStatusInfo } from '@/lib/api/employee/employee'
+import { EMPLOYEE_GENDERS, EMPLOYEE_STATUSES, EmployeeListItem, formatEmployeeGender, getEmployeeStatusInfo } from '@/lib/api/employee/employee'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { sameOriginApiUrl } from '@/lib/apiFileUrl'
 import { PhotoZoom } from '@/components/PhotoLightbox'
 
 const PAGE_SIZE = 10
 const MIN_SEARCH_CHARS = 2
+const STATUS_OPTIONS = EMPLOYEE_STATUSES.map(s => ({ value: s, label: s }))
+const SEX_OPTIONS = EMPLOYEE_GENDERS.map((g, code) => ({ value: String(code), label: g }))
 
 // Round photo beside the name; initials when there's no photo or the signed
 // link fails to load (it expires after ~1 hour).
@@ -55,14 +57,15 @@ function EmployeeMasterContent() {
 
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? ''
-  // Status header filter (?isApproved=), run by the server across every page.
-  // Kept in the URL with the page number so both change in one step.
-  const urlApproved = searchParams.get('isApproved')
-  const approvedFilter = urlApproved === 'true' ? true : urlApproved === 'false' ? false : null
+  // Sex and Status header filters, run by the server across every page. Kept
+  // in the URL with the page number so they change in one step. Anything else
+  // in the URL is ignored: the server rejects unknown values.
+  const statusFilter = EMPLOYEE_STATUSES.find(s => s === searchParams.get('status')) ?? null
+  const sexFilter = SEX_OPTIONS.find(o => o.value === searchParams.get('sex'))?.value ?? null
 
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [statusFilterOpen, setStatusFilterOpen] = useState(false)
+  const [openFilter, setOpenFilter] = useState<'status' | 'sex' | null>(null)
   const [search, setSearch] = useState(urlSearch)
   const [debouncedSearch, setDebouncedSearch] = useState(urlSearch)
 
@@ -172,16 +175,18 @@ function EmployeeMasterContent() {
     router.push(`${pathname}?${params.toString()}`)
   }
 
-  function applyStatusFilter(value: string | null) {
-    setStatusFilterOpen(false)
+  function applyFilters(next: { status?: string | null; sex?: string | null }) {
+    setOpenFilter(null)
     const params = new URLSearchParams(searchParams.toString())
-    if (value) params.set('isApproved', value)
-    else params.delete('isApproved')
+    for (const [key, value] of Object.entries(next)) {
+      if (value) params.set(key, value)
+      else params.delete(key)
+    }
     params.set('page', '1')
     router.replace(`${pathname}?${params.toString()}`)
   }
 
-  const { data, isLoading, isFetching, isPlaceholderData } = useEmployeesPaged(page, PAGE_SIZE, debouncedSearch, approvedFilter)
+  const { data, isLoading, isFetching, isPlaceholderData } = useEmployeesPaged(page, PAGE_SIZE, debouncedSearch, { status: statusFilter, sex: sexFilter === null ? null : Number(sexFilter) })
   const rows = useMemo(() => data?.items ?? [], [data?.items])
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -189,7 +194,7 @@ function EmployeeMasterContent() {
   // Prefer statusName from the list item when present; only fall back to
   // ?isApproved=false when any unapproved row lacks statusName. Not needed
   // when the table is already filtered to Pending.
-  const hasUnknownUnapprovedStatus = approvedFilter !== false && rows.some(r => !r.isApproved && !r.statusName?.trim())
+  const hasUnknownUnapprovedStatus = statusFilter !== 'Pending' && rows.some(r => !r.isApproved && !r.statusName?.trim())
   const {
     data: pendingGuidList,
     isPending: isPendingLookupPending,
@@ -197,13 +202,6 @@ function EmployeeMasterContent() {
   } = usePendingEmployeeGuids(debouncedSearch, hasUnknownUnapprovedStatus)
   const pendingLookupReady = !isPendingLookupPending && !isPendingLookupError && Array.isArray(pendingGuidList)
   const pendingGuidSet = useMemo(() => new Set(pendingGuidList ?? []), [pendingGuidList])
-
-  // The API filters by these two only; it can't pick out Blocked or Locked.
-  // The first is named as the rows' own badge names it.
-  const statusOptions = [
-    { value: 'true', label: getEmployeeStatusInfo(true, rows.find(r => r.isApproved)?.statusName).label },
-    { value: 'false', label: 'Pending' },
-  ]
 
   const searchTrimmed = search.trim()
   // Also true while a new page or filter loads, so old rows aren't shown under it.
@@ -248,8 +246,8 @@ function EmployeeMasterContent() {
           </span>
         </div>
         <ScrollTable
-          filters={{ status: approvedFilter === null ? [] : [String(approvedFilter)] }}
-          onResetFilters={() => applyStatusFilter(null)}
+          filters={{ sex: sexFilter ? [sexFilter] : [], status: statusFilter ? [statusFilter] : [] }}
+          onResetFilters={() => applyFilters({ status: null, sex: null })}
         >
           <table>
             <thead>
@@ -259,19 +257,27 @@ function EmployeeMasterContent() {
                 <th>Name</th>
                 <th>Mobile No.</th>
                 <th>ESSL No.</th>
-                {/* No Sex filter: GET /users/employees has no parameter for it, so it
-                    could only narrow the rows on the current page. */}
-                <th>Sex</th>
+                <GuidColumnFilter
+                  single
+                  label="Sex"
+                  options={SEX_OPTIONS}
+                  isOpen={openFilter === 'sex'}
+                  activeFilter={sexFilter ? [sexFilter] : []}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(f => f === 'sex' ? null : 'sex') }}
+                  onSelect={vals => applyFilters({ sex: vals[0] ?? null })}
+                  onClear={() => applyFilters({ sex: null })}
+                  onClose={() => setOpenFilter(f => f === 'sex' ? null : f)}
+                />
                 <GuidColumnFilter
                   single
                   label="Status"
-                  options={statusOptions}
-                  isOpen={statusFilterOpen}
-                  activeFilter={approvedFilter === null ? [] : [String(approvedFilter)]}
-                  onToggle={e => { e.stopPropagation(); setStatusFilterOpen(o => !o) }}
-                  onSelect={vals => applyStatusFilter(vals[0] ?? null)}
-                  onClear={() => applyStatusFilter(null)}
-                  onClose={() => setStatusFilterOpen(false)}
+                  options={STATUS_OPTIONS}
+                  isOpen={openFilter === 'status'}
+                  activeFilter={statusFilter ? [statusFilter] : []}
+                  onToggle={e => { e.stopPropagation(); setOpenFilter(f => f === 'status' ? null : 'status') }}
+                  onSelect={vals => applyFilters({ status: vals[0] ?? null })}
+                  onClear={() => applyFilters({ status: null })}
+                  onClose={() => setOpenFilter(f => f === 'status' ? null : f)}
                 />
               </tr>
             </thead>
@@ -281,8 +287,8 @@ function EmployeeMasterContent() {
               ) : rows.length === 0 ? (
                 <EmptyState
                   colSpan={999}
-                  hasFilters={approvedFilter !== null || !!search}
-                  onClearFilters={() => { setSearch(''); applyStatusFilter(null) }}
+                  hasFilters={!!statusFilter || !!sexFilter || !!search}
+                  onClearFilters={() => { setSearch(''); applyFilters({ status: null, sex: null }) }}
                 />
               ) : (
                 rows.map(r => {

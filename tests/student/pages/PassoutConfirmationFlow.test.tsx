@@ -14,7 +14,7 @@ import PassoutConfirmationPage from '@/app/student/passout-confirmation/page'
 const NADIA = { studentGuid: 'p1', studentName: 'Nadia Grace', studentRegNo: '2025011', programName: 'PCSE Cert', programGroup: 'PCSE' }
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.getPassoutCandidates).mockResolvedValueOnce({ items: [NADIA], totalCount: 1 } as never).mockResolvedValue({ items: [], totalCount: 0 } as never)
+  vi.mocked(api.getPassoutCandidates).mockResolvedValueOnce({ items: [NADIA], totalCount: 1 } as never).mockImplementation(async () => { await new Promise(r => setTimeout(r, 5)); return { items: [], totalCount: 0 } as never })
   vi.mocked(api.getPassoutCandidateDetail).mockResolvedValueOnce(NADIA as never).mockRejectedValue(new Error('Down'))
   vi.mocked(api.confirmPassout).mockResolvedValue(NADIA)
 })

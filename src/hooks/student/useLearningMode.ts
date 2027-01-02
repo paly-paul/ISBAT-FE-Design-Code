@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   applyLearningModeChange,
   approveLearningModeChange,
@@ -32,6 +33,7 @@ export function useStudentLearningModeDetail(studentGuid: string | null) {
     queryFn: () => getStudentLearningModeDetail(studentGuid as string),
     enabled: !!studentGuid,
     staleTime: 0,
+    meta: POPUP_RECORD,
   })
 }
 
@@ -43,6 +45,7 @@ export function useLearningModeApprovalDetail(studentGuid: string | null) {
     queryFn: () => getStudentLearningModeDetail(studentGuid as string, true),
     enabled: !!studentGuid,
     staleTime: 0,
+    meta: POPUP_RECORD,
   })
 }
 

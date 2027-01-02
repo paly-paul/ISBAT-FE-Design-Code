@@ -11,6 +11,7 @@ import {
   useLearningModeApprovalDetail,
   useApproveLearningModeChange,
 } from '@/hooks/student/useLearningMode'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -63,7 +64,8 @@ function LearningModeApprovalContent() {
     const t = setTimeout(() => { if (searchInput.trim() !== search) { setSearch(searchInput.trim()); setPage(1) } }, 400)
     return () => clearTimeout(t)
   }, [searchInput, search])
-  const { data, isLoading: listLoading, isError: listError } = usePendingLearningModeApprovals(search, page, PAGE_SIZE)
+  const listQuery = usePendingLearningModeApprovals(search, page, PAGE_SIZE)
+  const { data, isLoading: listLoading, isError: listError } = listQuery
   const requests = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -74,11 +76,15 @@ function LearningModeApprovalContent() {
   // Picked from the list, or deep-linked as ?studentGuid=<guid> from Learning
   // Mode's "Review it →" link or Student Master's modal.
   const [selectedGuid, setSelectedGuid] = useState<string | null>(() => searchParams.get('studentGuid'))
+  const { closeModal, openRecord } = useRecordPopups(listQuery, selectedGuid ? 'review' : null)
   const { data: detail, isLoading: detailLoading, isError: detailError, error: detailErrorObj } = useLearningModeApprovalDetail(selectedGuid)
   const approve = useApproveLearningModeChange()
   const [docPreviewOpen, setDocPreviewOpen] = useState(false)
 
+  function openReview(studentGuid: string) { setSelectedGuid(studentGuid); openRecord('review') }
+
   function backToList() {
+    closeModal('review')
     setSelectedGuid(null); setDocPreviewOpen(false)
     // Drop ?studentGuid= so a revisit doesn't reopen the same request.
     if (searchParams.get('studentGuid')) router.replace('/student/learning-mode-approval')
@@ -137,7 +143,7 @@ function LearningModeApprovalContent() {
                   {requests.map(r => (
                     // The whole row opens the review for mouse users; the
                     // Review button stays the keyboard/screen-reader control.
-                    <div key={r.studentGuid} className="appr-row" onClick={() => setSelectedGuid(r.studentGuid)}>
+                    <div key={r.studentGuid} className="appr-row" onClick={() => openReview(r.studentGuid)}>
                       <div className="appr-student">
                         <div className="person-row-av">{initials(r.studentName)}</div>
                         <div style={{ minWidth: 0 }}>
@@ -157,7 +163,7 @@ function LearningModeApprovalContent() {
                         <span className="badge badge-blue">{r.requestedLearningModeLabel ?? '—'}</span>
                       </div>
                       <div className={`appr-remarks${r.remarks ? '' : ' empty'}`} title={r.remarks ?? undefined}>{r.remarks || 'No remarks'}</div>
-                      <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); setSelectedGuid(r.studentGuid) }} aria-label={`Review ${r.studentName ?? 'request'}`}>
+                      <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); openReview(r.studentGuid) }} aria-label={`Review ${r.studentName ?? 'request'}`}>
                         <i className="lni lni-eye"></i> Review
                       </button>
                     </div>

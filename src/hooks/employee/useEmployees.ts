@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployeeGuids, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto, requestEmployeeEmailOtp, verifyEmployeeEmailOtp } from '@/lib/api/employee/employee'
+import { approveEmployee, blockEmployee, unblockEmployee, assignEmployeePermissionGroups, createEmployee, CreateEmployeeInput, Employee, EmployeeListFilters, EmployeeListItem, EmployeeListResponse, getEmployee, getEmployeePermissionGroups, getEmployees, getEmployeesPaged, getPendingEmployeeGuids, getPendingEmployees, updateEmployee, getEmployeeDropdown, EmployeeDropdownItemDto, requestEmployeeEmailOtp, verifyEmployeeEmailOtp } from '@/lib/api/employee/employee'
 import { MENU_KEY } from '@/hooks/users/useMenu'
 import { getNextPageParam } from '@/lib/pagination'
 
@@ -52,17 +52,17 @@ export function useSearchEmployeesInfinite(search: string, pageSize: number, ena
   })
 }
 
-// Server-side paginated + isApproved-filtered list for Employee Approvals'
-// own table — separate query key from EMPLOYEES_KEY's plain list/search
+// Server-side paginated list for Employee Master's table, filtered by status
+// and sex — separate query key from EMPLOYEES_KEY's plain list/search
 // (pageNumber/pageSize instead of a flat array) but still prefixed with it,
 // so useCreateEmployee's invalidateQueries({ queryKey: EMPLOYEES_KEY })
 // below matches this by prefix too and a newly created (pending) employee
 // shows up here without an extra invalidation.
-export function useEmployeesPaged(page = 1, pageSize = 10, search = '', isApproved: boolean | null = null) {
+export function useEmployeesPaged(page = 1, pageSize = 10, search = '', { status = null, sex = null }: EmployeeListFilters = {}) {
   const q = search.trim()
   return useQuery({
-    queryKey: [...EMPLOYEES_KEY, 'paged', page, pageSize, q, isApproved],
-    queryFn: () => getEmployeesPaged(page, pageSize, q, isApproved),
+    queryKey: [...EMPLOYEES_KEY, 'paged', page, pageSize, q, status, sex],
+    queryFn: () => getEmployeesPaged(page, pageSize, q, { status, sex }),
     placeholderData: keepPreviousData,
   })
 }

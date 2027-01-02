@@ -13,6 +13,7 @@ import { Pagination } from '@/components/Pagination'
 import { BaselinePanel } from '@/components/student/BaselinePanel'
 import { SuccessPopup } from '@/components/modals/shared/SuccessPopup'
 import { usePassoutCandidates, usePassoutCandidateDetail, useConfirmPassout } from '@/hooks/student/usePassoutConfirmation'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 import { AuthError } from '@/lib/api/client'
 import { readableError } from '@/lib/loadError'
@@ -58,9 +59,11 @@ function PassoutConfirmationContent() {
     return () => clearTimeout(t)
   }, [search])
 
-  const { data: candidatesPage, isLoading: listLoading, isError: listError } = usePassoutCandidates(
+  const listQuery = usePassoutCandidates(
     page, PAGE_SIZE, { searchTerm: committedSearch || undefined, programGroup: programGroup || undefined },
   )
+  const { data: candidatesPage, isLoading: listLoading, isError: listError } = listQuery
+  const { closeModal, openRecord } = useRecordPopups(listQuery, selectedGuid ? 'review' : null)
   const candidates = candidatesPage?.items ?? []
   const totalCount = candidatesPage?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
@@ -78,8 +81,9 @@ function PassoutConfirmationContent() {
 
   const confirmPassout = useConfirmPassout()
 
-  function handlePick(studentGuid: string) { setSelectedGuid(studentGuid); setRemarks('') }
+  function handlePick(studentGuid: string) { setSelectedGuid(studentGuid); setRemarks(''); openRecord('review') }
   function handleClear() {
+    closeModal('review')
     setSelectedGuid(null); setRemarks(''); setConfirmOpen(false)
     // Drop ?studentGuid= so a page revisit doesn't reseed the same guid.
     if (searchParams.get('studentGuid')) router.replace('/student/passout-confirmation')

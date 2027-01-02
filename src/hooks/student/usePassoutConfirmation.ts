@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   getPassoutCandidates,
   getPassoutCandidateDetail,
@@ -28,6 +29,7 @@ export function usePassoutCandidateDetail(studentGuid: string | null, enabled: b
     enabled: enabled && !!studentGuid,
     staleTime: 60 * 1000,
     gcTime: Infinity,
+    meta: POPUP_RECORD,
   })
 }
 

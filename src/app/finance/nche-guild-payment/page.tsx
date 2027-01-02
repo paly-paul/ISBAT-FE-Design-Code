@@ -9,6 +9,7 @@ import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Pagination } from '@/components/Pagination'
 import { PaymentSuccessModal } from '@/components/modals/finance/PaymentSuccessModal'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { ViewRegulatoryPaymentModal } from '@/components/modals/finance/ViewRegulatoryPaymentModal'
 import { EditRegulatoryPaymentModal } from '@/components/modals/finance/EditRegulatoryPaymentModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
@@ -253,7 +254,29 @@ export default function NcheGuildPaymentPage() {
   const { data: semesterStatusList, isLoading: isOutstandingLoading, isError: isOutstandingError } = useRegulatorySemesterStatus(category, selectedApplicationGuid, !!selectedApplicationGuid, studentGuid)
   const dueSemester = semesterStatusList?.find(s => s.status === 'Due') ?? null
   const allSemestersPaid = !!semesterStatusList?.length && semesterStatusList.every(s => s.status === 'Paid')
-  const { data: historyData, isLoading: isHistoryLoading } = useRegulatoryPaymentHistory(category, studentGuid, !!studentGuid)
+  const historyQuery = useRegulatoryPaymentHistory(category, studentGuid, !!studentGuid)
+  const { data: historyData, isLoading: isHistoryLoading } = historyQuery
+  const { openRecord, closeModal } = useRecordPopups(historyQuery)
+
+  // View and Edit show one row of the history, and there is no API for a single
+  // payment: each opening reloads the history and takes the payment from that.
+  const [loadingPopup, setLoadingPopup] = useState<'view' | 'edit' | null>(null)
+  const popupLoadRef = useRef(0)
+  async function openPayment(row: RegulatoryPaymentHistoryEntry, popup: 'view' | 'edit') {
+    if (loadingPopup) return
+    const load = ++popupLoadRef.current
+    setLoadingPopup(popup)
+    const fresh = await historyQuery.refetch()
+    if (load !== popupLoadRef.current) return // closed while loading
+    setLoadingPopup(null)
+    if (fresh.isError) { showToast(fresh.error.message || 'Could not load this payment.', 'error'); return }
+    const entry = fresh.data?.items.find(h => h.paymentGuid === row.paymentGuid)
+    if (!entry) { showToast('This payment is no longer in the history.', 'error'); return }
+    if (popup === 'edit' && entry.isCancelled) { showToast('This payment has been cancelled, so it can’t be edited.', 'error'); return }
+    openRecord(popup)
+    if (popup === 'view') setViewEntry(entry)
+    else setEditTarget(entry)
+  }
   const history = useMemo(() => historyData?.items ?? [], [historyData])
   const historyTotalPaid = historyData?.totalPaid ?? []
   // Payment History is fetched whole per student — not server-paginated —
@@ -622,11 +645,11 @@ export default function NcheGuildPaymentPage() {
                               <tr key={h.paymentGuid}>
                                 <td>
                                   <ActionMenu>
-                                    <button className="btn btn-neu btn-sm" onClick={() => setViewEntry(h)}>
+                                    <button className="btn btn-neu btn-sm" onClick={() => openPayment(h, 'view')}>
                                       <i className="lni lni-eye"></i> View
                                     </button>
                                     {permissions.edit && (
-                                      <button className="btn btn-neu btn-sm" disabled={!!h.isCancelled} onClick={() => setEditTarget(h)}>
+                                      <button className="btn btn-neu btn-sm" disabled={!!h.isCancelled} onClick={() => openPayment(h, 'edit')}>
                                         <i className="lni lni-pencil-alt"></i> Edit
                                       </button>
                                     )}
@@ -823,10 +846,24 @@ export default function NcheGuildPaymentPage() {
         />
       )}
 
-      <ViewRegulatoryPaymentModal isOpen={!!viewEntry} onClose={() => setViewEntry(null)} showToast={showToast} entry={viewEntry} category={category} />
+      {loadingPopup && (
+        <div className="modal-overlay open">
+          <div className={`modal ${loadingPopup === 'view' ? 'modal-sm' : 'modal-md'}`} role="dialog" aria-modal="true" aria-labelledby="reg-payment-loading-title">
+            <div className="modal-hdr modal-hdr-blue">
+              <div className="modal-title" id="reg-payment-loading-title"><i className={`lni ${loadingPopup === 'view' ? 'lni-eye' : 'lni-pencil-alt'}`} aria-hidden="true"></i> {loadingPopup === 'edit' && 'Edit '}{CATEGORY_LABEL[category]} Payment</div>
+              <button type="button" className="modal-close" onClick={() => { popupLoadRef.current++; setLoadingPopup(null) }} aria-label="Close"><i className="lni lni-close"></i></button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 200 }} role="status">
+              <i className="lni lni-spinner-arrow spin text-b500" aria-hidden="true" />
+              <span style={{ color: 'var(--g500)' }}>Loading payment details…</span>
+            </div>
+          </div>
+        </div>
+      )}
+      <ViewRegulatoryPaymentModal isOpen={!!viewEntry} onClose={() => { setViewEntry(null); closeModal('view') }} showToast={showToast} entry={viewEntry} category={category} />
       <EditRegulatoryPaymentModal
         isOpen={!!editTarget}
-        onClose={() => setEditTarget(null)}
+        onClose={() => { setEditTarget(null); closeModal('edit') }}
         showToast={showToast}
         target={editTarget}
         category={category}

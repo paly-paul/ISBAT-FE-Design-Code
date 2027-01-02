@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   getServiceTicket,
   getServiceTicketQueue,
@@ -39,6 +40,7 @@ export function useServiceTicket(ticketGuid: string | null) {
     queryFn: () => getServiceTicket(ticketGuid as string),
     enabled: !!ticketGuid,
     staleTime: 0,
+    meta: POPUP_RECORD,
   })
 }
 

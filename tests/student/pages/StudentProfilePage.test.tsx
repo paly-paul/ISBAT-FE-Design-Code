@@ -37,6 +37,7 @@ vi.mock('@/hooks/users/useActionGuard', () => ({
 }))
 vi.mock('@/hooks/student/useStudents', () => ({
   useStudent: () => detailQuery,
+  useStudentPopupRecord: () => detailQuery,
   useStudentTimeline: () => timelineQuery,
   useUpdateStudentPhoto: () => photoMut,
   useUpdateStudentUniversityEmail: () => uniEmailMut,

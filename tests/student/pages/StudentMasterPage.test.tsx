@@ -75,7 +75,8 @@ const sampleRow = {
   studentGuid: 'stu-1',
   studentRegNo: '2027001',
   studentName: 'Kato Samuel',
-  academicIntake: '20271',
+  academicIntakeGuid: 'in-cur',
+  academicIntakeName: 'Spring 2027',
   joinedIntakeName: 'Spring 2027 (20271)',
   programName: 'BSc IT',
   semesterName: 'Sem 1',
@@ -126,7 +127,7 @@ beforeEach(() => {
 describe('Student Master page', () => {
   it('defaults to the current academic intake, renders formatted status badge, and navigates to Student Profile', async () => {
     const { user } = renderUi(<StudentMasterPage />)
-    expect(singleCalls.at(-1)?.[2]).toMatchObject({ academicIntake: '20271' })
+    expect(singleCalls.at(-1)?.[2]).toMatchObject({ academicIntakeGuid: 'in-cur' })
     expect(screen.getByText('Kato Samuel')).toBeInTheDocument()
     expect(screen.getByText('Yet to Register', { selector: '.badge' })).toBeInTheDocument()
 
@@ -198,7 +199,7 @@ describe('Student Master: the list', () => {
     expect(screen.queryByText('Kato Samuel')).not.toBeInTheDocument()
     Object.assign(intakesState, { data: INTAKES, isFetched: true })
     rerender(<StudentMasterPage />)
-    expect(singleCalls.filter(c => c[3]).every(c => (c[2] as { academicIntake?: string }).academicIntake === '20271')).toBe(true)
+    expect(singleCalls.filter(c => c[3]).every(c => (c[2] as { academicIntakeGuid?: string }).academicIntakeGuid === 'in-cur')).toBe(true)
     expect(screen.getByText('Kato Samuel')).toBeInTheDocument()
   })
 
@@ -207,20 +208,20 @@ describe('Student Master: the list', () => {
     const { rerender } = renderUi(<StudentMasterPage />)
     Object.assign(intakesState, { data: INTAKES.map(i => ({ ...i, currentIntake: false })), isFetched: true })
     rerender(<StudentMasterPage />)
-    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntake: undefined }), true])
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntakeGuid: undefined }), true])
   })
 
   it('does the same when the intakes are already loaded, and after a sidebar click', () => {
     intakesState.data = INTAKES.map(i => ({ ...i, currentIntake: false }))
     const { rerender } = renderUi(<StudentMasterPage />)
-    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntake: undefined }), true])
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntakeGuid: undefined }), true])
     expect(screen.getByText('Kato Samuel')).toBeInTheDocument()
-    searchParamsStr = 'page=2&intake=20261'
+    searchParamsStr = 'page=2&intake=in-old'
     rerender(<StudentMasterPage />)
     expect(lastSingle()[0]).toBe(2)
     searchParamsStr = ''
     rerender(<StudentMasterPage />)
-    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntake: undefined }), true])
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ academicIntakeGuid: undefined }), true])
   })
 
   it('shows every column, and "—" for missing values', () => {
@@ -228,7 +229,7 @@ describe('Student Master: the list', () => {
     renderUi(<StudentMasterPage />)
     const rows = [...document.querySelectorAll('tbody tr')].map(r => [...r.querySelectorAll('td')].slice(1).map(td => td.textContent))
     expect(rows).toEqual([
-      ['2027001', 'Kato Samuel', '20271', 'Spring 2027 (20271)', 'BIT — BSc IT', 'Sem 1', 'BIT-27', 'Yet to Register'],
+      ['2027001', 'Kato Samuel', 'Spring 2027', 'Spring 2027 (20271)', 'BIT — BSc IT', 'Sem 1', 'BIT-27', 'Yet to Register'],
       ['R2', 'Achol', '—', '—', '—', '—', '—', '—'],
     ])
   })
@@ -250,7 +251,7 @@ describe('Student Master: the list', () => {
     await applyFilter(user, 'Status', 'Passout')
     expect(screen.getByText('No results found')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(lastSingle()[2]).toMatchObject({ regStatus: undefined, academicIntake: undefined })
+    expect(lastSingle()[2]).toMatchObject({ regStatus: undefined, academicIntakeGuid: undefined })
   })
 
   it('offers Retry when the list fails to load', async () => {
@@ -278,14 +279,14 @@ describe('Student Master: search and filters', () => {
     const { user } = renderUi(<StudentMasterPage />)
     await user.type(screen.getByPlaceholderText(/Search by Student No/), 'Kat')
     expect(screen.queryByRole('button', { name: /Kato Samuel/ })).not.toBeInTheDocument()
-    expect(lastSingle()[2]).toMatchObject({ searchTerm: 'Kat', academicIntake: '20271' })
+    expect(lastSingle()[2]).toMatchObject({ searchTerm: 'Kat', academicIntakeGuid: 'in-cur' })
   })
 
   it('applies a column filter from page 1', async () => {
-    searchParamsStr = 'page=3&intake=20271'
+    searchParamsStr = 'page=3&intake=in-cur'
     const { user } = renderUi(<StudentMasterPage />)
     await applyFilter(user, 'Status', 'Passout')
-    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ regStatus: '5', academicIntake: '20271' }), true])
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ regStatus: '5', academicIntakeGuid: 'in-cur' }), true])
   })
 
   it('offers only the picked intake’s programmes and joined intakes, and every one without it', async () => {
@@ -300,7 +301,7 @@ describe('Student Master: search and filters', () => {
 
     await openFilter(user, 'Academic Intake')
     await user.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(lastSingle()[2].academicIntake).toBeUndefined()
+    expect(lastSingle()[2].academicIntakeGuid).toBeUndefined()
     expect(qs()).toEqual({ intake: 'all' })
     await openFilter(user, 'Programme')
     expect(optionsShown()).toEqual(['BIT — BSc IT'])
@@ -318,7 +319,7 @@ describe('Student Master: search and filters', () => {
   })
 
   it('takes batches from the filtered intakes, else the current admission intake', async () => {
-    searchParamsStr = 'intake=20261'
+    searchParamsStr = 'intake=in-old'
     const { user, unmount } = renderUi(<StudentMasterPage />)
     await openFilter(user, 'Batch')
     expect(batchCalls.at(-1)).toEqual([['in-old'], true, []])
@@ -331,7 +332,7 @@ describe('Student Master: search and filters', () => {
   })
 
   it('narrows the batches to the picked Programme when no Semester is picked', async () => {
-    searchParamsStr = 'intake=20261&prog=p1'
+    searchParamsStr = 'intake=in-old&prog=p1'
     const { user } = renderUi(<StudentMasterPage />)
     await openFilter(user, 'Batch')
     expect(batchCalls.at(-1)).toEqual([['in-old'], true, ['p1']])
@@ -369,12 +370,19 @@ describe('Student Master: search and filters', () => {
 
 describe('Student Master: coming back and actions', () => {
   it('keeps the page, search and filters in the address, and opens from it', async () => {
-    searchParamsStr = 'page=2&q=Kat&prog=p1&intake=20261&status=5'
+    searchParamsStr = 'page=2&q=Kat&prog=p1&intake=in-old&status=5'
     filterSingleState.data = { ...listOf(sampleRow), students: { items: [sampleRow], totalCount: 40, pageNumber: 2, pageSize: 10 } }
     const { user } = renderUi(<StudentMasterPage />)
-    expect(lastSingle()).toEqual([2, 10, expect.objectContaining({ searchTerm: 'Kat', programGuid: 'p1', academicIntake: '20261', regStatus: '5' }), true])
+    expect(lastSingle()).toEqual([2, 10, expect.objectContaining({ searchTerm: 'Kat', programGuid: 'p1', academicIntakeGuid: 'in-old', regStatus: '5' }), true])
     await user.click(screen.getByRole('button', { name: /Next/ }))
-    expect(qs()).toEqual({ page: '3', q: 'Kat', prog: 'p1', intake: '20261', status: '5' })
+    expect(qs()).toEqual({ page: '3', q: 'Kat', prog: 'p1', intake: 'in-old', status: '5' })
+  })
+
+  it('a link saved with an intake code opens on the current intake', () => {
+    searchParamsStr = 'q=Kat&intake=20261'
+    renderUi(<StudentMasterPage />)
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ searchTerm: 'Kat', academicIntakeGuid: 'in-cur' }), true])
+    expect(qs()).toEqual({ q: 'Kat', intake: 'in-cur' })
   })
 
   it('goes back to the default list when Student Master is clicked in the sidebar', () => {
@@ -382,7 +390,7 @@ describe('Student Master: coming back and actions', () => {
     const { rerender } = renderUi(<StudentMasterPage />)
     searchParamsStr = ''
     rerender(<StudentMasterPage />)
-    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ searchTerm: undefined, academicIntake: '20271' }), true])
+    expect(lastSingle()).toEqual([1, 10, expect.objectContaining({ searchTerm: undefined, academicIntakeGuid: 'in-cur' }), true])
   })
 
   it.each([
@@ -400,7 +408,7 @@ describe('Student Master: coming back and actions', () => {
       searchParamsStr = `${param}=stu-9&studentName=Achol`
       const { unmount } = renderUi(<StudentMasterPage />)
       expect(screen.getByRole('dialog', { name })).toHaveTextContent('stu-9:Achol')
-      expect(qs()).toEqual({ intake: '20271' })
+      expect(qs()).toEqual({ intake: 'in-cur' })
       unmount()
       permissions = { ...permissions, [key]: false }
       renderUi(<StudentMasterPage />)

@@ -6,6 +6,7 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { ChangeStudentEmailModal } from '@/components/modals/student/ChangeStudentEmailModal'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { UniversityEmailModal } from '@/components/modals/student/UniversityEmailModal'
 import { ActionMenu } from '@/components/ActionMenu'
 import { FieldError } from '@/components/FieldError'
@@ -142,7 +143,10 @@ function StudentProfileContent() {
   const [idPhotoError, setIdPhotoError] = useState(false)
 
   const effectiveStudentGuid = student?.studentGuid ?? studentGuidParam
-  const { data: detail, isLoading: isDetailLoading, isError: detailFailed, error: detailError } = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
+  const detailQuery = useStudent(effectiveStudentGuid ?? null, !!effectiveStudentGuid)
+  const { data: detail, isLoading: isDetailLoading, isError: detailFailed, error: detailError } = detailQuery
+  // University Email loads the record on open; closing reloads the profile.
+  const { openModals, openRecord, closeModal } = useRecordPopups(detailQuery)
 
   // Registration Date and Fee Structure read the student record first, then
   // the timeline's joinedDate / current history row, which both carry them.
@@ -316,7 +320,6 @@ function StudentProfileContent() {
   // Outcome of the ID card actions (issue / renew / update dates).
   const [cardResult, setCardResult] = useState<ActionResult | null>(null)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
-  const [uniEmailModalOpen, setUniEmailModalOpen] = useState(false)
 
   useEffect(() => {
     if (!student) return
@@ -652,7 +655,7 @@ function StudentProfileContent() {
                         <div className="mp-trait">
                           <dt>
                             <i className="lni lni-envelope" aria-hidden="true"></i>University Email
-                            {permissions.edit && detail && <button type="button" className="pm-link" style={{ marginLeft: 'auto' }} aria-label="Update university email" onClick={() => setUniEmailModalOpen(true)}>Update</button>}
+                            {permissions.edit && detail && <button type="button" className="pm-link" style={{ marginLeft: 'auto' }} aria-label="Update university email" onClick={() => openRecord('university-email')}>Update</button>}
                           </dt>
                           <dd title={detail?.universityEmail || undefined}>{detail?.universityEmail || '—'}</dd>
                         </div>
@@ -1005,13 +1008,12 @@ function StudentProfileContent() {
           }}
         />
       )}
-      {uniEmailModalOpen && student && (
+      {openModals.has('university-email') && student && (
         <UniversityEmailModal
           studentGuid={student.studentGuid}
-          currentEmail={detail?.universityEmail}
-          onClose={() => setUniEmailModalOpen(false)}
+          onClose={() => closeModal('university-email')}
           onSaved={email => {
-            setUniEmailModalOpen(false)
+            closeModal('university-email')
             setCardResult({ ok: true, title: 'University Email Saved!', msg: `The student's university email has been set to ${email}.` })
           }}
         />

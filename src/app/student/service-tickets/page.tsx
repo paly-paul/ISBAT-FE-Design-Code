@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { ResultPopup, ActionResult } from '@/components/modals/shared/ResultPopup'
 import { FieldError } from '@/components/FieldError'
 import { optionsLoadError, readableError } from '@/lib/loadError'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useServiceCategoryDropdown } from '@/hooks/student/useServiceCategories'
 import {
   useServiceTicket,
@@ -106,6 +107,9 @@ export default function ServiceTicketsPage() {
 
   // ── Triage panel ─────────────────────────────────────────────────────────
   const [openGuid, setOpenGuid] = useState<string | null>(null)
+  const { closeModal, openRecord } = useRecordPopups(queueQuery)
+  function openTicket(guid: string) { setOpenGuid(guid); openRecord('ticket') }
+  function closeTicket() { setOpenGuid(null); closeModal('ticket') }
 
   return (
     <>
@@ -180,7 +184,7 @@ export default function ServiceTicketsPage() {
                     rows.map(t => (
                       <tr key={t.ticketGuid}>
                         <td>
-                          <button className="btn btn-primary btn-sm" onClick={() => setOpenGuid(t.ticketGuid)}>
+                          <button className="btn btn-primary btn-sm" onClick={() => openTicket(t.ticketGuid)}>
                             <i className="lni lni-eye"></i> Open
                           </button>
                         </td>
@@ -213,16 +217,16 @@ export default function ServiceTicketsPage() {
           categoryOptions={categoryOptions.slice(1)}
           statusesError={statusesError}
           categoriesError={categoriesError}
-          onClose={() => setOpenGuid(null)}
+          onClose={closeTicket}
           onSaved={code => {
-            setOpenGuid(null)
+            closeTicket()
             setResult({ ok: true, title: 'Ticket Updated!', msg: `Ticket ${code} has been updated and the student has been notified.` })
           }}
           onStale={msg => {
-            // 404: ticket, category or student is gone — stale data.
-            setOpenGuid(null)
+            // 404: ticket, category or student is gone — stale data, so the
+            // queue reloads as the panel closes.
+            closeTicket()
             setResult({ ok: false, title: 'Ticket Not Found', msg })
-            queueQuery.refetch()
           }}
         />
       )}

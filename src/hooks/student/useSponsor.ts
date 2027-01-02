@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import {
   assignSponsorCategory,
   createSponsorCategory,
@@ -59,6 +60,7 @@ export function useSponsorDetails(studentGuid: string | null, enabled: boolean) 
     queryKey: [...SPONSOR_DETAILS_KEY, studentGuid],
     queryFn: () => getSponsorDetails(studentGuid as string),
     enabled: enabled && !!studentGuid,
+    meta: POPUP_RECORD,
   })
 }
 
