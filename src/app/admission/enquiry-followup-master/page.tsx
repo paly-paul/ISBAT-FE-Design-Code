@@ -6,6 +6,7 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { SearchSelect } from '@/components/SearchSelect'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -14,6 +15,7 @@ import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/ad
 import { useEnquiryFollowUps, useAllEnquiryFollowUps, useCreateEnquiryFollowUp, EnquiryFollowUpListItem } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useEnquiryStatusesDropdown } from '@/hooks/config/useEnquiryStatuses'
 import { useFollowUpStatusesDropdown } from '@/hooks/config/useFollowUpStatuses'
 import { useEnquirySourceMastersDropdown } from '@/hooks/admission/useEnquirySourceMasters'
@@ -88,6 +90,12 @@ export default function EnquiryFollowupMasterPage() {
   const [enquiryStatusesSel, setEnquiryStatusesSel] = useState<string[]>([])
   const [followUpStatusesSel, setFollowUpStatusesSel] = useState<string[]>([])
   const [sourcesSel, setSourcesSel] = useState<string[]>([])
+  // Campus filter → ?campusGuid=. It also narrows the Programme options, and
+  // picking another campus clears the Programme.
+  const [campusGuid, setCampusGuid] = useState('')
+  const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
+  const campusOptions = [{ value: '', label: 'All Campuses' }, ...campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))]
+  function pickCampus(v: string) { if (v && v !== campusGuid) setProgramGuid(''); setCampusGuid(v); setPage(1) }
 
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
@@ -112,7 +120,7 @@ export default function EnquiryFollowupMasterPage() {
   const hasClientFilters = enquiryStatusesSel.length > 0 || followUpStatusesSel.length > 0 || sourcesSel.length > 0
   const needAllRows = hasClientFilters || openColFilter === 'enquiryStatus' || openColFilter === 'followUpStatus' || openColFilter === 'source'
 
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid)
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'programme' || !!programGuid, campusGuid)
   const { data: enquiryStatuses = [], isLoading: enquiryStatusesLoading } = useEnquiryStatusesDropdown(openColFilter === 'enquiryStatus' || enquiryStatusesSel.length > 0)
   const { data: followUpStatuses = [], isLoading: followUpStatusesLoading } = useFollowUpStatusesDropdown(openColFilter === 'followUpStatus' || followUpStatusesSel.length > 0)
   const { data: enquirySources = [], isLoading: sourcesLoading } = useEnquirySourceMastersDropdown(openColFilter === 'source' || sourcesSel.length > 0)
@@ -122,9 +130,9 @@ export default function EnquiryFollowupMasterPage() {
     [programs],
   )
 
-  const pageQ = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch, programGuid, !hasClientFilters)
+  const pageQ = useEnquiryFollowUps(page, PAGE_SIZE, debouncedSearch, programGuid, !hasClientFilters, campusGuid)
   const { data, isLoading, isFetching } = pageQ
-  const allQ = useAllEnquiryFollowUps(debouncedSearch, programGuid, needAllRows)
+  const allQ = useAllEnquiryFollowUps(debouncedSearch, programGuid, needAllRows, campusGuid)
   const { data: allRows = [], isLoading: allRowsLoading } = allQ
 
   const enquiryStatusEntries = useMemo(
@@ -185,11 +193,12 @@ export default function EnquiryFollowupMasterPage() {
   }
 
   const pageItems = rows
-  const hasFilters = !!search.trim() || !!programGuid || hasClientFilters
+  const hasFilters = !!search.trim() || !!programGuid || !!campusGuid || hasClientFilters
 
   function clearAllFilters() {
     setSearch('')
     setProgramGuid('')
+    setCampusGuid('')
     setEnquiryStatusesSel([])
     setFollowUpStatusesSel([])
     setSourcesSel([])
@@ -283,16 +292,19 @@ export default function EnquiryFollowupMasterPage() {
       <div className="card">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <h2 className="text-base font-semibold text-g800">Follow-up Register</h2>
-          <TableSearch
-            className="w-56"
-            placeholder="Search by name, ref, mobile or email…"
-            value={search}
-            onChange={setSearch}
-            results={searchMatches.map(r => ({ id: r.enquiryGuid, primary: r.enquiryCode, secondary: r.studentName }))}
-            loading={searchPending}
-            minChars={MIN_SEARCH_CHARS}
-            onSelect={(r) => openViewModal(r.id)}
-          />
+          <div className="flex gap-2 flex-wrap">
+            <TableSearch
+              className="w-56"
+              placeholder="Search by name, ref, mobile or email…"
+              value={search}
+              onChange={setSearch}
+              results={searchMatches.map(r => ({ id: r.enquiryGuid, primary: r.enquiryCode, secondary: r.studentName }))}
+              loading={searchPending}
+              minChars={MIN_SEARCH_CHARS}
+              onSelect={(r) => openViewModal(r.id)}
+            />
+            <SearchSelect className="w-44" options={campusOptions} value={campusGuid} onChange={pickCampus} isLoading={campusesLoading} />
+          </div>
         </div>
         <ScrollTable>
           <table>

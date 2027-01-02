@@ -15,6 +15,7 @@ const dropoutQuery: Record<string, unknown> = {}
 const issueMut = fakeMutation()
 const updateDatesMut = fakeMutation()
 const photoMut = fakeMutation()
+const uniEmailMut = fakeMutation()
 const timelineQuery: Record<string, unknown> = {}
 const toBlobMock = vi.fn()
 const downloadBlobMock = vi.fn()
@@ -38,6 +39,7 @@ vi.mock('@/hooks/student/useStudents', () => ({
   useStudent: () => detailQuery,
   useStudentTimeline: () => timelineQuery,
   useUpdateStudentPhoto: () => photoMut,
+  useUpdateStudentUniversityEmail: () => uniEmailMut,
 }))
 vi.mock('@/hooks/student/useIdCards', async o => {
   const real = await o<typeof import('@/hooks/student/useIdCards')>()
@@ -127,6 +129,7 @@ beforeEach(() => {
   Object.assign(dropoutQuery, { data: { items: [] } })
   issueMut.succeedWith({})
   updateDatesMut.succeedWith({})
+  uniEmailMut.succeedWith({})
 })
 
 
@@ -368,6 +371,36 @@ describe('Profile Info tab', () => {
     // Not on the student: the timeline's joining date.
     expect(valueOf('Registration Date')).toEqual(['01/09/2025'])
     expect(within(personal).queryByRole('textbox')).toBeNull()
+  })
+
+  it('shows the university email, and prefills it when updating', async () => {
+    detail({ universityEmail: 'kato@isbatuniversity.com' })
+    const { user } = await load()
+    expect(valueOf('University Email')).toEqual(['kato@isbatuniversity.com'])
+    await user.click(screen.getByRole('button', { name: 'Update university email' }))
+    const input = within(screen.getByRole('dialog', { name: /University Email/ })).getByRole('textbox')
+    expect(input).toHaveValue('kato@isbatuniversity.com')
+    await user.clear(input)
+    await user.type(input, 'new@isbatuniversity.com')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(uniEmailMut.mutate).toHaveBeenCalledWith('new@isbatuniversity.com', expect.anything())
+    expect(screen.getByText('University Email Saved!')).toBeInTheDocument()
+  })
+
+  it('shows "—" when no university email is assigned', async () => {
+    detail({ universityEmail: null })
+    const { user } = await load()
+    expect(valueOf('University Email')).toEqual(['—'])
+    await user.click(screen.getByRole('button', { name: 'Update university email' }))
+    expect(within(screen.getByRole('dialog', { name: /University Email/ })).getByRole('textbox')).toHaveValue('')
+  })
+
+  it('without edit permission the university email is read-only', async () => {
+    permissions.edit = false
+    detail({ universityEmail: 'kato@isbatuniversity.com' })
+    await load()
+    expect(valueOf('University Email')).toEqual(['kato@isbatuniversity.com'])
+    expect(screen.queryByRole('button', { name: 'Update university email' })).not.toBeInTheDocument()
   })
 
   it('uses what the server sends, and "—" for a nationality not in the list', async () => {

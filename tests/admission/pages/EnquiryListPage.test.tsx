@@ -21,7 +21,8 @@ vi.mock('@/hooks/admission/useEnquirySourceMasters', () => ({
   useEnquirySourceMastersDropdown: () => ({ data: [{ enquirySourceGuid: 'src1', enquirySourceName: 'Instagram' }], isLoading: false }),
 }))
 vi.mock('@/hooks/academic/useProgramMaster', () => ({
-  useProgramDropdown: () => ({ data: [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+  // Campus c1 has its own programme.
+  useProgramDropdown: (_f?: string, _e?: boolean, campus?: string) => ({ data: campus === 'c1' ? [{ programGuid: 'p2', programName: 'Law', programCode: 'LLB' }] : [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
 }))
 vi.mock('@/hooks/academic/useIntakes', () => ({
   useIntakesDropdown: () => ({ data: [{ intakeGuid: 'in1', intakeCode: '20261', description: 'Jan 2026' }], isLoading: false }),
@@ -100,6 +101,22 @@ describe('Enquiry List page', () => {
     await pick(user, /All Statuses/, 'Pending')
     expect(last()).toEqual([1, 10, '', 'st1', 'in1', { programGuid: undefined, campusGuid: 'c1', enquirySourceName: undefined }])
     expect(lastCounts()).toEqual({ intakeGuid: 'in1', search: undefined, programGuid: undefined, campusGuid: 'c1', enquirySourceName: undefined })
+  })
+
+  it('Campus filters the list, narrows the Programme options and clears the picked Programme', async () => {
+    const { user } = renderUi(<EnquiryListPage />)
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    await user.click(screen.getByRole('radio', { name: 'BBA (BBA)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    await user.click(screen.getByRole('button', { name: /All Campuses/ }))
+    await user.click(within(document.querySelector('.ss-drop') as HTMLElement).getByTitle('Kampala'))
+    expect(last()[5]).toMatchObject({ programGuid: undefined, campusGuid: 'c1' })
+    expect(screen.getByText('BBA', { selector: 'td, td *' })).toBeInTheDocument()
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    expect(screen.queryByRole('radio', { name: 'BBA (BBA)' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Law (LLB)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(last()[5]).toMatchObject({ programGuid: 'p2', campusGuid: 'c1' })
   })
 
   it('filters by channel using the source’s name', async () => {

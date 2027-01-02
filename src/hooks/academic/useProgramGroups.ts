@@ -1,23 +1,24 @@
 import { useMutation, useQuery, useQueryClient, useQueries, keepPreviousData } from '@tanstack/react-query'
-import { createProgramGroup, deleteProgramGroup, getProgramGroupById, getProgramGroupsDropdown, getProgramGroupsPaged, ProgramGroup, ProgramGroupInput, updateProgramGroup } from '@/lib/api/academic/programGroup'
+import { createProgramGroup, deleteProgramGroup, getProgramGroupById, getProgramGroupsDropdown, getProgramGroupsForLevel, getProgramGroupsPaged, ProgramGroup, ProgramGroupInput, updateProgramGroup } from '@/lib/api/academic/programGroup'
 
 const PROGRAM_GROUPS_KEY = ['programGroups']
 
 // Real server-side pagination (2026-09-09) for Programme Group's own table —
 // see getProgramGroupsPaged's own comment.
-export function useProgramGroupsPaged(page: number, pageSize: number, search: string) {
+export function useProgramGroupsPaged(page: number, pageSize: number, search: string, programLevelGuid = '') {
   return useQuery({
-    queryKey: [...PROGRAM_GROUPS_KEY, 'paged', page, pageSize, search],
-    queryFn: () => getProgramGroupsPaged(page, pageSize, search),
+    queryKey: [...PROGRAM_GROUPS_KEY, 'paged', page, pageSize, search, programLevelGuid],
+    queryFn: () => getProgramGroupsPaged(page, pageSize, search, programLevelGuid),
     placeholderData: keepPreviousData,
   })
 }
 
-// Every programme group, for pickers outside Programme Group Master.
-export function useProgramGroupsDropdown(enabled = true) {
+// Every programme group, for pickers outside Programme Group Master. With a
+// programLevelGuid, only that level's groups.
+export function useProgramGroupsDropdown(enabled = true, programLevelGuid = '') {
   return useQuery({
-    queryKey: [...PROGRAM_GROUPS_KEY, 'dropdown'],
-    queryFn: getProgramGroupsDropdown,
+    queryKey: [...PROGRAM_GROUPS_KEY, 'dropdown', programLevelGuid],
+    queryFn: () => programLevelGuid ? getProgramGroupsForLevel(programLevelGuid) : getProgramGroupsDropdown(),
     enabled,
     staleTime: Infinity,
     gcTime: Infinity,

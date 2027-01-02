@@ -6,6 +6,7 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { ScrollTable } from '@/components/ScrollTable'
 import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
+import { SearchSelect } from '@/components/SearchSelect'
 import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState, TableErrorState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
@@ -14,6 +15,7 @@ import { NewFollowUpLogModal, InitialFollowUpData } from '@/components/modals/ad
 import { useEnquiryFollowUpsByAdvisor, useCreateEnquiryFollowUp } from '@/hooks/admission/useEnquiryFollowUps'
 import { useUpdateEnquiry } from '@/hooks/admission/useEnquiries'
 import { useProgramDropdown } from '@/hooks/academic/useProgramMaster'
+import { useCampusDropdown } from '@/hooks/config/useCampuses'
 import { useMenuPagePermissions, usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -52,10 +54,16 @@ export default function EnquiryFollowupPage() {
   // Options from GET /program-master/dropdown, fetched once the filter opens.
   const [programGuid, setProgramGuid] = useState('')
   const [programFilterOpen, setProgramFilterOpen] = useState(false)
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid)
+  // Campus filter → ?campusGuid=. It also narrows the Programme options, and
+  // picking another campus clears the Programme.
+  const [campusGuid, setCampusGuid] = useState('')
+  const { data: campuses = [], isLoading: campusesLoading } = useCampusDropdown()
+  const campusOptions = [{ value: '', label: 'All Campuses' }, ...campuses.map(c => ({ value: c.campusGuid, label: c.campusName }))]
+  function pickCampus(v: string) { if (v && v !== campusGuid) setProgramGuid(''); setCampusGuid(v); setPage(1) }
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, programFilterOpen || !!programGuid, campusGuid)
   const programOptions = programs.map(p => ({ value: p.programGuid, label: `${p.programName} (${p.programCode})` }))
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid)
+  const { data, isLoading, isFetching, isError, error, refetch } = useEnquiryFollowUpsByAdvisor(page, PAGE_SIZE, debouncedSearch, programGuid, campusGuid)
   const rows = data?.items ?? []
   const updateEnquiry = useUpdateEnquiry('enquiry-followups')
   const createFollowUp = useCreateEnquiryFollowUp('enquiry-followups')
@@ -116,16 +124,19 @@ export default function EnquiryFollowupPage() {
       <div className="card">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <h2 className="text-base font-semibold text-g800">Allocated Follow-ups</h2>
-          <TableSearch
-            className="w-56"
-            placeholder="Search by name, ref, mobile, email…"
-            value={search}
-            onChange={setSearch}
-            results={searchMatches.map(r => ({ id: r.enquiryGuid, primary: r.enquiryCode, secondary: r.studentName }))}
-            loading={searchPending}
-            minChars={MIN_SEARCH_CHARS}
-            onSelect={(r) => openViewModal(r.id)}
-          />
+          <div className="flex gap-2 flex-wrap">
+            <TableSearch
+              className="w-56"
+              placeholder="Search by name, ref, mobile, email…"
+              value={search}
+              onChange={setSearch}
+              results={searchMatches.map(r => ({ id: r.enquiryGuid, primary: r.enquiryCode, secondary: r.studentName }))}
+              loading={searchPending}
+              minChars={MIN_SEARCH_CHARS}
+              onSelect={(r) => openViewModal(r.id)}
+            />
+            <SearchSelect className="w-44" options={campusOptions} value={campusGuid} onChange={pickCampus} isLoading={campusesLoading} />
+          </div>
         </div>
         <ScrollTable>
           <table>
@@ -147,7 +158,7 @@ export default function EnquiryFollowupPage() {
                 : isError
                   ? <TableErrorState colSpan={999} title="Couldn't load your follow-ups" error={error} onRetry={() => refetch()} />
                 : rows.length === 0
-                  ? <EmptyState colSpan={999} hasFilters={!!search.trim() || !!programGuid} onClearFilters={() => { setSearch(''); setProgramGuid(''); setPage(1) }} />
+                  ? <EmptyState colSpan={999} hasFilters={!!search.trim() || !!programGuid || !!campusGuid} onClearFilters={() => { setSearch(''); setProgramGuid(''); setCampusGuid(''); setPage(1) }} />
                   : null}
               {!(isLoading || searchPending) && !isError && rows.map(r => (
                 <tr key={r.enquiryGuid}>

@@ -2,7 +2,7 @@
 // (docs/admission-unit-tests/1-enquiry/ENQUIRY_FOLLOWUP_UNIT_TESTS.md).
 // The two pop-ups have their own tests; here they are stand-ins.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { fakeMutation, renderUi } from '../../helpers/ui'
 
 const push = vi.fn()
@@ -19,7 +19,11 @@ vi.mock('@/hooks/admission/useEnquiries', () => ({
   useUpdateEnquiry: (scope: string) => { scopes.push('update:' + scope); return fakeMutation() },
 }))
 vi.mock('@/hooks/academic/useProgramMaster', () => ({
-  useProgramDropdown: () => ({ data: [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+  // Campus c1 has its own programme.
+  useProgramDropdown: (_f?: string, _e?: boolean, campus?: string) => ({ data: campus === 'c1' ? [{ programGuid: 'p2', programName: 'Law', programCode: 'LLB' }] : [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+}))
+vi.mock('@/hooks/config/useCampuses', () => ({
+  useCampusDropdown: () => ({ data: [{ campusGuid: 'c1', campusName: 'Kampala' }], isLoading: false }),
 }))
 let perms: Record<string, boolean> = {}
 let paymentPerm: { add: boolean } | null = null
@@ -56,7 +60,7 @@ beforeEach(() => {
 describe('Enquiry Followup page', () => {
   it('loads the advisor’s own follow-ups, page 1, and saves through this page', () => {
     renderUi(<EnquiryFollowupPage />)
-    expect(last()).toEqual([1, 10, '', ''])
+    expect(last()).toEqual([1, 10, '', '', ''])
     expect(scopes).toEqual(expect.arrayContaining(['update:enquiry-followups', 'create:enquiry-followups']))
   })
 
@@ -74,7 +78,7 @@ describe('Enquiry Followup page', () => {
     await new Promise(r => setTimeout(r, 450))
     expect(last()[2]).toBe('')
     await user.type(searchBox(), 'a')
-    await waitFor(() => expect(last()).toEqual([1, 10, 'Ka', '']))
+    await waitFor(() => expect(last()).toEqual([1, 10, 'Ka', '', '']))
   })
 
   it('filters by programme', async () => {
@@ -82,7 +86,22 @@ describe('Enquiry Followup page', () => {
     await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
     await user.click(screen.getByRole('radio', { name: 'BBA (BBA)' }))
     await user.click(screen.getByRole('button', { name: 'OK' }))
-    expect(last()).toEqual([1, 10, '', 'p1'])
+    expect(last()).toEqual([1, 10, '', 'p1', ''])
+  })
+
+  it('Campus filters the list, narrows the Programme options and clears the picked Programme', async () => {
+    const { user } = renderUi(<EnquiryFollowupPage />)
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    await user.click(screen.getByRole('radio', { name: 'BBA (BBA)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    await user.click(screen.getByRole('button', { name: /All Campuses/ }))
+    await user.click(within(document.querySelector('.ss-drop') as HTMLElement).getByTitle('Kampala'))
+    expect(last()).toEqual([1, 10, '', '', 'c1'])
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    expect(screen.queryByRole('radio', { name: 'BBA (BBA)' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Law (LLB)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(last()).toEqual([1, 10, '', 'p2', 'c1'])
   })
 
   it('Convert opens Application Payment for that enquiry', async () => {
@@ -159,6 +178,6 @@ describe('Enquiry Followup page', () => {
     expect(screen.getByText('No results found')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Clear filters/ }))
     expect(searchBox()).toHaveValue('')
-    await waitFor(() => expect(last()).toEqual([1, 10, '', '']))
+    await waitFor(() => expect(last()).toEqual([1, 10, '', '', '']))
   })
 })

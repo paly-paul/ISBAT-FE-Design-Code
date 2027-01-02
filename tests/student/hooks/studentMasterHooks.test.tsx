@@ -103,4 +103,9 @@ describe('useBatchesForIntakes', () => {
     await waitFor(() => expect(result.current.batches.map(b => b.batchCode)).toEqual(['A', 'Z']))
     expect(getBatchDropdown).toHaveBeenCalledTimes(2)
   })
+  it('with programmes picked, asks per intake and programme', async () => {
+    vi.mocked(getBatchDropdown).mockReset().mockResolvedValue([])
+    renderHook(() => useBatchesForIntakes(['in1'], true, ['p2', 'p1']), { wrapper: withQueryClient() })
+    await waitFor(() => expect(vi.mocked(getBatchDropdown).mock.calls).toEqual([['p1', undefined, 'in1'], ['p2', undefined, 'in1']]))
+  })
 })

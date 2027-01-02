@@ -20,6 +20,7 @@ function serve(over: (url: string) => unknown = () => undefined) {
     const o = over(url); if (o !== undefined) return o
     if (url.includes('Programfee-structure?')) return Promise.resolve(paged(fees, url))
     if (url.includes('/fee-lines/')) return Promise.resolve([line(1, 100), line(2, 50)])
+    if (url.includes('Programfee-structure/hd/')) return Promise.resolve(fees.find(f => url.endsWith(`/${f.feeHdGuid}`)) ?? null)
     return Promise.resolve(lists(url) ?? null)
   })
 }

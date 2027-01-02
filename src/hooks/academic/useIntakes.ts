@@ -1,4 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient, useQueries, keepPreviousData } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { createIntake, CreateIntakeInput, deleteIntake, getCurrentIntake, getIntakeById, getIntakeFinancialYears, getIntakes, getIntakesPaged, Intake, updateIntake, getIntakesDropdown, type IntakeListFlags } from '@/lib/api/academic/intake'
 
 const INTAKES_KEY = ['intakes']
@@ -95,6 +96,18 @@ export function useIntake(intakeGuid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...INTAKES_KEY, intakeGuid],
     queryFn: () => getIntakeById(intakeGuid as string),
+    enabled: enabled && !!intakeGuid,
+  })
+}
+
+// The same record for the View / Edit pop-ups, fetched again on every open (see
+// useRecordPopups). Its own key, so reopening doesn't blank Intake Master's
+// current-intake cards, which show useIntake() for the same guid.
+export function useIntakeRecord(intakeGuid: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: [...INTAKES_KEY, intakeGuid, 'popup'],
+    queryFn: () => getIntakeById(intakeGuid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!intakeGuid,
   })
 }

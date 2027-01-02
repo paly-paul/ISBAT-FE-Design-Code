@@ -2,7 +2,7 @@
 // (docs/admission-unit-tests/1-enquiry/ENQUIRY_FOLLOWUP_MASTER_UNIT_TESTS.md).
 // The two pop-ups have their own tests; here they are stand-ins.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { fakeMutation, renderUi } from '../../helpers/ui'
 
 const push = vi.fn()
@@ -22,7 +22,11 @@ vi.mock('@/hooks/admission/useEnquiries', () => ({
   useUpdateEnquiry: (s: string) => { scopes.push('update:' + s); return fakeMutation() },
 }))
 vi.mock('@/hooks/academic/useProgramMaster', () => ({
-  useProgramDropdown: () => ({ data: [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+  // Campus c1 has its own programme.
+  useProgramDropdown: (_f?: string, _e?: boolean, campus?: string) => ({ data: campus === 'c1' ? [{ programGuid: 'p2', programName: 'Law', programCode: 'LLB' }] : [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+}))
+vi.mock('@/hooks/config/useCampuses', () => ({
+  useCampusDropdown: () => ({ data: [{ campusGuid: 'c1', campusName: 'Kampala' }], isLoading: false }),
 }))
 vi.mock('@/hooks/config/useEnquiryStatuses', () => ({
   useEnquiryStatusesDropdown: () => ({ data: [{ enquiryStatusGuid: 'st1', enquiryStatusName: 'Pending', enquiryStatusCode: 'PND' }, { enquiryStatusGuid: 'st2', enquiryStatusName: 'Closed', enquiryStatusCode: 'CLS' }], isLoading: false }),
@@ -71,7 +75,7 @@ beforeEach(() => {
 describe('Enquiry Followup Master page', () => {
   it('loads page 1 from the server and saves through this page', () => {
     renderUi(<EnquiryFollowupMasterPage />)
-    expect(lastPaged()).toEqual([1, 10, '', '', true])
+    expect(lastPaged()).toEqual([1, 10, '', '', true, ''])
     expect(lastAll()[2]).toBe(false)
     expect(screen.getByText('37')).toBeInTheDocument()
     expect(scopes).toEqual(expect.arrayContaining(['update:enquiry-followup-master', 'create:enquiry-followup-master']))
@@ -89,6 +93,22 @@ describe('Enquiry Followup Master page', () => {
     await user.click(screen.getByRole('radio', { name: 'BBA (BBA)' }))
     await user.click(screen.getByRole('button', { name: 'OK' }))
     expect(lastPaged()[3]).toBe('p1')
+  })
+
+  it('Campus filters the list, narrows the Programme options and clears the picked Programme', async () => {
+    const { user } = renderUi(<EnquiryFollowupMasterPage />)
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    await user.click(screen.getByRole('radio', { name: 'BBA (BBA)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    await user.click(screen.getByRole('button', { name: /All Campuses/ }))
+    await user.click(within(document.querySelector('.ss-drop') as HTMLElement).getByTitle('Kampala'))
+    expect(lastPaged()).toEqual([1, 10, '', '', true, 'c1'])
+    await user.click(screen.getByText('Programme Interest', { selector: 'th' }))
+    expect(screen.queryByRole('radio', { name: 'BBA (BBA)' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Law (LLB)' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(lastPaged()).toEqual([1, 10, '', 'p2', true, 'c1'])
+    expect(lastAll()).toEqual(['', 'p2', false, 'c1'])
   })
 
   it('an Enquiry Status filter loads every follow-up and matches by name or "name (code)"', async () => {

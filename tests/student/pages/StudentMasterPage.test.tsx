@@ -321,13 +321,20 @@ describe('Student Master: search and filters', () => {
     searchParamsStr = 'intake=20261'
     const { user, unmount } = renderUi(<StudentMasterPage />)
     await openFilter(user, 'Batch')
-    expect(batchCalls.at(-1)).toEqual([['in-old'], true])
+    expect(batchCalls.at(-1)).toEqual([['in-old'], true, []])
     expect(optionsShown()).toEqual(['BIT-27'])
     unmount()
     searchParamsStr = 'intake=all'
     const second = renderUi(<StudentMasterPage />)
     await openFilter(second.user, 'Batch')
-    expect(batchCalls.at(-1)).toEqual([['in-cur'], true])
+    expect(batchCalls.at(-1)).toEqual([['in-cur'], true, []])
+  })
+
+  it('narrows the batches to the picked Programme when no Semester is picked', async () => {
+    searchParamsStr = 'intake=20261&prog=p1'
+    const { user } = renderUi(<StudentMasterPage />)
+    await openFilter(user, 'Batch')
+    expect(batchCalls.at(-1)).toEqual([['in-old'], true, ['p1']])
   })
 
   it('joins several values of a column into one list', async () => {

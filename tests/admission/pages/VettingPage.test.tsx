@@ -18,9 +18,10 @@ vi.mock('@/hooks/admission/useVetting', () => ({
   useVetApplication: () => fakeMutation(),
 }))
 vi.mock('@/lib/api/academic/intake', () => ({ searchIntakesDropdown: async () => [] }))
-vi.mock('@/lib/api/academic/campus', () => ({ searchCampusDropdown: async () => [] }))
+vi.mock('@/lib/api/academic/campus', () => ({ searchCampusDropdown: async () => [{ campusGuid: 'c1', campusName: 'Kampala' }] }))
 vi.mock('@/hooks/academic/useProgramMaster', () => ({
-  useProgramDropdown: () => ({ data: [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
+  // Campus c1 has its own programme.
+  useProgramDropdown: (_f?: string, _e?: boolean, campus?: string) => ({ data: campus === 'c1' ? [{ programGuid: 'p2', programName: 'Law', programCode: 'LLB' }] : [{ programGuid: 'p1', programName: 'BBA', programCode: 'BBA' }], isLoading: false }),
 }))
 let perms: Record<string, boolean> = {}
 vi.mock('@/hooks/users/usePagePermissions', () => ({ usePagePermissions: () => perms }))
@@ -125,6 +126,24 @@ describe('Vetting Desk page', () => {
     await user.click(screen.getByRole('tab', { name: /Waiting List/ }))
     await user.type(screen.getByPlaceholderText('Ref no, phone, email or name…'), ' oke ')
     await waitFor(() => expect(last('waiting')[2]).toEqual(expect.objectContaining({ search: 'oke' })))
+  })
+
+  it.each([['Waiting List', 'waiting'], ['Rejections', 'rejections']] as const)('%s: Campus narrows the Programme options and clears the picked Programme', async (tab, key) => {
+    const { user } = renderUi(<VettingPage />)
+    const filters = () => calls[key].at(-1)![2]
+    await user.click(screen.getByRole('tab', { name: new RegExp(tab) }))
+    await user.click(screen.getByText('Programme', { selector: 'th' }))
+    await user.click(screen.getByRole('radio', { name: 'BBA' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(filters()).toMatchObject({ programGuid: 'p1' })
+    await user.click(screen.getByText('All campuses'))
+    await user.click(await screen.findByText('Kampala'))
+    expect(filters()).toMatchObject({ programGuid: undefined, campusGuid: 'c1' })
+    await user.click(screen.getByText('Programme', { selector: 'th' }))
+    expect(screen.queryByRole('radio', { name: 'BBA' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'LLB — Law' }))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(filters()).toMatchObject({ programGuid: 'p2', campusGuid: 'c1' })
   })
 
   it('Rejections: View Profile is view-only', async () => {

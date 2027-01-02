@@ -154,18 +154,25 @@ export default function VettingPage() {
   // dash) — a real student name starting with "app" is vanishingly unlikely.
   const looksLikeAppRefNo = /^app/i.test(searchTrimmed)
 
-  // Programme column filter options — GET /program-master/dropdown, one
-  // cached call shared by all three tabs, fetched once a Programme filter is
-  // opened or holds a value.
+  // Programme column filter options — GET /program-master/dropdown, fetched
+  // once a tab's Programme filter is opened or holds a value. Waiting List and
+  // Rejections list only their picked Campus's programmes; the queue has no
+  // Campus filter.
   const [queueProgram, setQueueProgram] = useState('')
   const [queueType, setQueueType] = useState<VettingApplicantType | ''>('')
   const [waitProgram, setWaitProgram] = useState('')
   const [waitType, setWaitType] = useState<VettingApplicantType | ''>('')
   const [rejProgram, setRejProgram] = useState('')
   const [rejType, setRejType] = useState<VettingApplicantType | ''>('')
-  const needPrograms = !!openColFilter?.endsWith('program') || !!(queueProgram || waitProgram || rejProgram)
-  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, needPrograms)
-  const programOptions = programs.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
+  const [waitCampus, setWaitCampus] = useState('')
+  const [rejCampus, setRejCampus] = useState('')
+  const toProgramOptions = (list: { programGuid: string; programCode: string; programName: string }[]) => list.map(p => ({ value: p.programGuid, label: codeName(p.programCode, p.programName) }))
+  const { data: programs = [], isLoading: programsLoading } = useProgramDropdown(undefined, openColFilter === 'queue-program' || !!queueProgram)
+  const { data: waitPrograms = [], isLoading: waitProgramsLoading } = useProgramDropdown(undefined, openColFilter === 'wait-program' || !!waitProgram, waitCampus)
+  const { data: rejPrograms = [], isLoading: rejProgramsLoading } = useProgramDropdown(undefined, openColFilter === 'rej-program' || !!rejProgram, rejCampus)
+  // Another campus has other programmes, so picking one clears the Programme.
+  function pickWaitCampus(v: string) { if (v && v !== waitCampus) setWaitProgram(''); setWaitCampus(v); setWaitPage(1) }
+  function pickRejCampus(v: string) { if (v && v !== rejCampus) setRejProgram(''); setRejCampus(v); setRejPage(1) }
   const queueProgramName = programs.find(p => p.programGuid === queueProgram)?.programName ?? ''
 
   function colFilter(key: ColFilterKey, label: string, options: { value: string; label: string }[], value: string, set: (v: string) => void, resetPage: () => void, loading = false) {
@@ -232,7 +239,6 @@ export default function VettingPage() {
   const [rejSearch, setRejSearch] = useState('')
   const [rejCommittedSearch, setRejCommittedSearch] = useState('')
   const [rejIntake, setRejIntake] = useState('')
-  const [rejCampus, setRejCampus] = useState('')
   const [rejPage, setRejPage] = useState(1)
   // search is matched server-side (exact ref no / phone / email, or name
   // contains) — debounce so typing doesn't fire a request per keystroke.
@@ -271,7 +277,6 @@ export default function VettingPage() {
   const [waitSearch, setWaitSearch] = useState('')
   const [waitCommittedSearch, setWaitCommittedSearch] = useState('')
   const [waitIntake, setWaitIntake] = useState('')
-  const [waitCampus, setWaitCampus] = useState('')
   const [waitPage, setWaitPage] = useState(1)
   useEffect(() => {
     const t = setTimeout(() => { setWaitCommittedSearch(waitSearch.trim()); setWaitPage(1) }, 300)
@@ -360,7 +365,7 @@ export default function VettingPage() {
                     <th><span className="sr-only">Actions</span></th>
                     <th>App. Ref</th>
                     <th>Applicant Name</th>
-                    {colFilter('queue-program', 'Programme', programOptions, queueProgram, setQueueProgram, () => setPage(1), programsLoading)}
+                    {colFilter('queue-program', 'Programme', toProgramOptions(programs), queueProgram, setQueueProgram, () => setPage(1), programsLoading)}
                     {colFilter('queue-type', 'Type', TYPE_OPTIONS, queueType, v => setQueueType(v as VettingApplicantType | ''), () => setPage(1))}
                     <th>Documents</th>
                     <th>Submitted</th>
@@ -420,7 +425,7 @@ export default function VettingPage() {
                   toOption={c => ({ value: c.campusGuid, label: c.campusName })}
                   allLabel="All campuses"
                   value={waitCampus}
-                  onChange={v => { setWaitCampus(v); setWaitPage(1) }}
+                  onChange={pickWaitCampus}
                 />
               </div>
             </div>
@@ -432,7 +437,7 @@ export default function VettingPage() {
                     <th>App. Ref</th>
                     <th>Applicant</th>
                     <th>Contact</th>
-                    {colFilter('wait-program', 'Programme', programOptions, waitProgram, setWaitProgram, () => setWaitPage(1), programsLoading)}
+                    {colFilter('wait-program', 'Programme', toProgramOptions(waitPrograms), waitProgram, setWaitProgram, () => setWaitPage(1), waitProgramsLoading)}
                     {colFilter('wait-type', 'Type', TYPE_OPTIONS, waitType, v => setWaitType(v as VettingApplicantType | ''), () => setWaitPage(1))}
                     <th>Submitted</th>
                     <th>Waiting Since</th>
@@ -507,7 +512,7 @@ export default function VettingPage() {
                   toOption={c => ({ value: c.campusGuid, label: c.campusName })}
                   allLabel="All campuses"
                   value={rejCampus}
-                  onChange={v => { setRejCampus(v); setRejPage(1) }}
+                  onChange={pickRejCampus}
                 />
               </div>
             </div>
@@ -519,7 +524,7 @@ export default function VettingPage() {
                     <th>App. Ref</th>
                     <th>Applicant</th>
                     <th>Contact</th>
-                    {colFilter('rej-program', 'Programme', programOptions, rejProgram, setRejProgram, () => setRejPage(1), programsLoading)}
+                    {colFilter('rej-program', 'Programme', toProgramOptions(rejPrograms), rejProgram, setRejProgram, () => setRejPage(1), rejProgramsLoading)}
                     {colFilter('rej-type', 'Type', TYPE_OPTIONS, rejType, v => setRejType(v as VettingApplicantType | ''), () => setRejPage(1))}
                     <th>Submitted</th>
                     <th>Rejected</th>

@@ -15,6 +15,7 @@ import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { useIntakesPaged, useIntakeFinancialYears, useCreateIntake, useUpdateIntake, useDeleteIntake, useCurrentAcademicIntake, useCurrentAdmissionIntake, useIntake, Intake } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { formatDate } from '@/lib/date'
 import { optionsLoadError, readableError } from '@/lib/loadError'
 
@@ -52,7 +53,6 @@ export default function Page() {
   const canEdit = Boolean(permissions.edit || permissions.update)
   const canDelete = Boolean(permissions.delete)
   const canView = Boolean(permissions.get || permissions.view)
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   const [filters, setFilters] = useState<Record<string, string[]>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
@@ -65,8 +65,6 @@ export default function Page() {
   const [page, setPage] = useState(1)
 
   function nav(id: string) { router.push('/academic/' + id) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function confirmDeleteIntake() {
@@ -114,7 +112,9 @@ export default function Page() {
   // Fin. Year → ?financialYear= (one start year per request, so the filter is
   // single-choice). Options come from GET /intakes/financial-years.
   const finYear = filters.finYear?.[0] ? Number(filters.finYear[0]) : null
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent, financialYear: finYear })
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useIntakesPaged(page, PAGE_SIZE, activeSearch, { currentIntake: academicCurrent, currentAdmissionIntake: admissionCurrent, financialYear: finYear })
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const intakes = data?.items ?? []
   const baseRows = bothFlags ? intakes.filter(i => i.currentIntake && i.currentAdmissionIntake) : intakes
   const totalCount = bothFlags ? baseRows.length : data?.totalCount ?? 0
@@ -285,7 +285,7 @@ export default function Page() {
               results={searchMatches.map(r => ({ id: r.intakeGuid, primary: displayIntakeCode(r), secondary: r.description }))}
               loading={searchPending}
               minChars={MIN_SEARCH_CHARS}
-              onSelect={(r) => { setEditingIntakeGuid(r.id); openModal('intake-view-modal'); setSearch(''); setPage(1) }}
+              onSelect={(r) => { setEditingIntakeGuid(r.id); openRecord('intake-view-modal'); setSearch(''); setPage(1) }}
             />
             {/* <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button> */}
           </div>
@@ -319,7 +319,7 @@ export default function Page() {
                     <td>
                       <ActionMenu>
                         {r.editBtn
-                          ? <button className="btn btn-neu btn-sm" onClick={() => openModal('intake-edit-modal')}><i className="lni lni-pencil"></i> Edit</button>
+                          ? <button className="btn btn-neu btn-sm" onClick={() => openRecord('intake-edit-modal')}><i className="lni lni-pencil"></i> Edit</button>
                           : <button className="btn btn-neu btn-sm"><i className="lni lni-eye"></i> View</button>
                         }
                       </ActionMenu>
@@ -365,12 +365,12 @@ export default function Page() {
                           {(canView || canEdit || canDelete) && (
                             <ActionMenu>
                               {canView && (
-                                <button className="btn btn-neu btn-sm" onClick={() => { setEditingIntakeGuid(r.intakeGuid); openModal('intake-view-modal') }}>
+                                <button className="btn btn-neu btn-sm" onClick={() => { setEditingIntakeGuid(r.intakeGuid); openRecord('intake-view-modal') }}>
                                   <i className="lni lni-eye"></i> View
                                 </button>
                               )}
                               {canEdit && (
-                                <button className="btn btn-neu btn-sm" onClick={() => { setEditingIntakeGuid(r.intakeGuid); openModal('intake-edit-modal') }}>
+                                <button className="btn btn-neu btn-sm" onClick={() => { setEditingIntakeGuid(r.intakeGuid); openRecord('intake-edit-modal') }}>
                                   <i className="lni lni-pencil"></i> Edit
                                 </button>
                               )}
@@ -425,7 +425,7 @@ export default function Page() {
         onClose={() => closeModal('intake-view-modal')}
         showToast={showToast}
         intakeGuid={editingIntakeGuid}
-        onEdit={canEdit ? () => { closeModal('intake-view-modal'); openModal('intake-edit-modal'); } : undefined}
+        onEdit={canEdit ? () => switchRecord('intake-view-modal', 'intake-edit-modal') : undefined}
       />
       <Toast toast={toast} />
 

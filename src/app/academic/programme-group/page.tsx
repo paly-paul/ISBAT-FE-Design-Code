@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Breadcrumb } from '@/components/Breadcrumb'
 import { ScrollTable } from '@/components/ScrollTable'
@@ -8,12 +8,13 @@ import { ProgrammeGroupFormModal } from '@/components/modals/academic/ProgrammeG
 import { ViewProgrammeGroupModal } from '@/components/modals/academic/ViewProgrammeGroupModal'
 import { Toast } from '@/components/Toast'
 import { TableSearch } from '@/components/TableSearch'
-import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
 import { PageHelpButton } from '@/components/HelpPanel'
 import { useCreateProgramGroup, useDeleteProgramGroup, useProgramGroupsPaged, useUpdateProgramGroup, ProgramGroup } from '@/hooks/academic/useProgramGroups'
+import { useProgramLevelsDropdown } from '@/hooks/academic/useProgramLevels'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
 
 const PAGE_SIZE = 10
@@ -27,8 +28,8 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
+  const [levelFilter, setLevelFilter] = useState('')
+  const [levelFilterOpen, setLevelFilterOpen] = useState(false)
   const [editingProgramGroupGuid, setEditingProgramGroupGuid] = useState<string | null>(null)
   const [viewingProgramGroupGuid, setViewingProgramGroupGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProgramGroup | null>(null)
@@ -39,43 +40,29 @@ export default function Page() {
   function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
-  useEffect(() => {
-    function closeFilter(e: MouseEvent) {
-      const target = e.target as HTMLElement
-      if (!target.closest('th')) setOpenFilter(null)
-    }
-    document.addEventListener('click', closeFilter)
-    return () => document.removeEventListener('click', closeFilter)
-  }, [])
-
   // Real server-side pagination (2026-09-09) — only PAGE_SIZE rows are ever
   // requested for the page on screen (see useProgramGroupsPaged), not the
-  // whole table in one 1000-row shot. Trade-off: the Programme Level column
-  // filter below can now only narrow the rows already on the current page.
+  // whole table in one 1000-row shot. Search and the Programme Level filter
+  // (?programLevelGuid=) both run on the server, across every page.
   const [page, setPage] = useState(1)
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching } = useProgramGroupsPaged(page, PAGE_SIZE, activeSearch)
+  const { data, isLoading, isFetching, isPlaceholderData } = useProgramGroupsPaged(page, PAGE_SIZE, activeSearch, levelFilter)
+  const { data: levels = [], isLoading: levelsLoading } = useProgramLevelsDropdown(levelFilterOpen)
   const rows = data?.items ?? []
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
+  // Also true while a new page or filter loads, so old rows aren't shown under it.
+  const searchPending = isFetching && (isPlaceholderData || searchTrimmed.length >= MIN_SEARCH_CHARS)
 
   const createProgramGroup = useCreateProgramGroup()
   const updateProgramGroup = useUpdateProgramGroup()
   const deleteProgramGroup = useDeleteProgramGroup()
 
-  // Search already happened server-side (see useProgramGroupsPaged above) —
-  // this only applies the column filter on top of the current page's rows.
-  const filteredRows = rows.filter(r =>
-    Object.entries(filters).every(([k, v]) => !v.length || v.includes(String((r as unknown as Record<string, unknown>)[k])))
-  )
-  const pageItems = filteredRows
-
   // Live preview shown in the search dropdown as the user types — rows are
   // already server-filtered by activeSearch, so this just previews up to 8
   // of what's already loaded.
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? filteredRows.slice(0, 8) : []
+  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS ? rows.slice(0, 8) : []
 
   function openEditModal(guid: string) {
     setEditingProgramGroupGuid(guid)
@@ -96,19 +83,10 @@ export default function Page() {
     })
   }
 
-  function fth(label: string, col: string, opts: string[]) {
-    return (
-      <FilterTh
-        label={label}
-        opts={opts}
-        isOpen={openFilter === col}
-        activeFilter={filters[col] ?? []}
-        onToggle={(e) => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
-        onClose={() => setOpenFilter(null)}
-      />
-    )
+  function applyLevelFilter(guid: string) {
+    setLevelFilter(guid)
+    setPage(1)
+    setLevelFilterOpen(false)
   }
 
   return (
@@ -152,14 +130,25 @@ export default function Page() {
               {/* {permissions.export && <button className="btn btn-neu btn-sm"><i className="lni lni-upload"></i> Export</button>} */}
             </div>
           </div>
-          <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
+          <ScrollTable>
             <table>
               <thead>
                 <tr>
                   <th style={{ width: 48 }}></th>
                   <th>Group Code</th>
                   <th>Group Name</th>
-                  {fth('Programme Level', 'programLevelName', Array.from(new Set(rows.map(r => r.programLevelName).filter(Boolean) as string[])))}
+                  <GuidColumnFilter
+                    single
+                    label="Programme Level"
+                    options={levels.map(l => ({ value: l.guid, label: l.name }))}
+                    isLoading={levelsLoading}
+                    isOpen={levelFilterOpen}
+                    activeFilter={levelFilter ? [levelFilter] : []}
+                    onToggle={e => { e.stopPropagation(); setLevelFilterOpen(o => !o) }}
+                    onSelect={vals => applyLevelFilter(vals[0] ?? '')}
+                    onClear={() => applyLevelFilter('')}
+                    onClose={() => setLevelFilterOpen(false)}
+                  />
                   {/* Not part of the confirmed GET /api/v1/academic/program-groups
                   response — kept for reference until/unless the backend adds them.
                   <th>Active Versions</th>
@@ -171,10 +160,10 @@ export default function Page() {
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={Object.values(filters).some(v => v.length > 0)} onClearFilters={() => setFilters({})} />
+                  : rows.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!activeSearch || !!levelFilter} onClearFilters={() => { setSearch(''); applyLevelFilter('') }} />
                     : null}
-                {!(isLoading || searchPending) && pageItems.map((r) => (
+                {!(isLoading || searchPending) && rows.map((r) => (
                   <tr key={r.programGroupGuid}>
                     <td>
                       <ActionMenu>

@@ -1,7 +1,7 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ModalProps } from '../types'
-import { useProgramFeeLines, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
+import { useProgramFeeLines, useProgramFeeStructureHeader, ProgramFeeStructureHeader } from '@/hooks/academic/useProgramFeeStructure'
 import { useProgramsByGuids } from '@/hooks/academic/useProgramMaster'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useSemestersForProgram } from '@/hooks/academic/useSemesters'
@@ -48,8 +48,12 @@ function EmptyPanel({ icon, children }: { icon: string; children: React.ReactNod
 const plural = (n: number, word: string) => `${n} ${word}${n !== 1 ? 's' : ''}`
 const PANEL_PADDING = '20px clamp(14px, 4vw, 24px)'
 
-export function ViewFeeStructureModal({ isOpen, onClose, feeStructure, onEdit }: ViewFeeStructureModalProps) {
-  const { data: feeLines = [], isLoading: feeLinesLoading, isError: feeLinesError, error: feeLinesErrorObj } = useProgramFeeLines(feeStructure?.feeHdGuid ?? null, isOpen && !!feeStructure)
+export function ViewFeeStructureModal({ isOpen, onClose, feeStructure: row, onEdit }: ViewFeeStructureModalProps) {
+  const { data: feeLines = [], isLoading: feeLinesLoading, isError: feeLinesError, error: feeLinesErrorObj } = useProgramFeeLines(row?.feeHdGuid ?? null, isOpen && !!row)
+  const headerQuery = useProgramFeeStructureHeader(row?.feeHdGuid ?? null, isOpen && !!row)
+  // The list row only stands in (title, lookups) until the real record arrives.
+  const feeStructure = headerQuery.data ?? row
+  const loading = feeLinesLoading || headerQuery.isLoading
 
   const programsByGuid = useProgramsByGuids(isOpen && feeStructure ? [feeStructure.programGuid] : [])
   // Resolves just this one record's own intakeGuid (2026-09-10) instead of
@@ -66,7 +70,7 @@ export function ViewFeeStructureModal({ isOpen, onClose, feeStructure, onEdit }:
   useLayoutEffect(() => {
     const el = tabRefs.current[activeTab]
     if (el) setIndicator({ left: el.offsetLeft, width: el.offsetWidth })
-  }, [activeTab, isOpen, feeLinesLoading])
+  }, [activeTab, isOpen, loading])
 
   if (!isOpen || !feeStructure) return null
 
@@ -75,13 +79,14 @@ export function ViewFeeStructureModal({ isOpen, onClose, feeStructure, onEdit }:
     onClose()
   }
 
-  if (feeLinesError) {
+  const loadError = feeLinesError ? feeLinesErrorObj : headerQuery.error
+  if (loadError) {
     return (
       <div className="modal-overlay open">
         <div className="modal" style={{ maxWidth: 400 }}>
           <FailurePopup
-            title="Couldn't Load Fee Lines"
-            subtitle={feeLinesErrorObj instanceof AuthError ? (feeLinesErrorObj.message || 'Failed to load details.') : 'Failed to load details.'}
+            title={feeLinesError ? "Couldn't Load Fee Lines" : "Couldn't Load Fee Structure"}
+            subtitle={loadError instanceof AuthError ? (loadError.message || 'Failed to load details.') : 'Failed to load details.'}
             onClose={handleClose}
           />
         </div>
@@ -96,7 +101,7 @@ export function ViewFeeStructureModal({ isOpen, onClose, feeStructure, onEdit }:
     </div>
   )
 
-  if (feeLinesLoading) {
+  if (loading) {
     return (
       <div className="modal-overlay open" id="view-feestruct-modal">
         <div className="modal modal-80 modal-flex" onClick={e => e.stopPropagation()}>

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { POPUP_RECORD } from '@/hooks/useRecordPopups'
 import { createRepetitionTag, deleteRepetitionTag, getRepetitionTagById, getRepetitionTagDropdown, getRepetitionTags, getRepetitionTagsPaged, RepetitionTag, RepetitionTagInput, updateRepetitionTag } from '@/lib/api/academic/repetitionTag'
 
 const REPETITION_TAGS_KEY = ['repetitionTags']
@@ -83,6 +84,7 @@ export function useRepetitionTag(guid: string | null, enabled: boolean) {
   return useQuery({
     queryKey: [...REPETITION_TAGS_KEY, guid],
     queryFn: () => getRepetitionTagById(guid as string),
+    meta: POPUP_RECORD,
     enabled: enabled && !!guid,
   })
 }

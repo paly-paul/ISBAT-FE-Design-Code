@@ -247,9 +247,13 @@ export function useVerifyStudentEmailOtp(studentGuid: string) {
   })
 }
 
-// Nothing to re-read: GET /students/{guid} doesn't return the university email.
+// Re-reads the student detail on success, to show the new university email.
 export function useUpdateStudentUniversityEmail(studentGuid: string) {
-  return useMutation({ mutationFn: (email: string) => updateStudentUniversityEmail(studentGuid, email) })
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (email: string) => updateStudentUniversityEmail(studentGuid, email),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: [...STUDENT_DETAIL_KEY, studentGuid] }) },
+  })
 }
 
 // Batched studentGuid → applicationGuid resolver — same useQueries-per-guid

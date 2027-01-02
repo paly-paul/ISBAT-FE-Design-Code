@@ -22,6 +22,7 @@ import { getCourseUnitById, type CourseUnitListFilters } from '@/lib/api/academi
 import { downloadDocument } from '@/lib/documentViewer'
 import { DocumentPreviewModal } from '@/components/modals/shared/DocumentPreviewModal'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 
 const PAGE_SIZE = 10
 // Don't hit the search endpoint (or open the results dropdown) until the
@@ -35,7 +36,6 @@ const FLAG_OPTIONS = [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   // Mid / CW / CA header filters and the All Programmes picker go to the API
   // as ?mid= / ?cw= / ?ca= / ?programGuid= (get-courseunits.md), so they cover
@@ -52,18 +52,16 @@ export default function Page() {
   const [deleteTarget, setDeleteTarget] = useState<CourseUnit | null>(null)
 
   function nav(id: string) { router.push('/academic/' + id) }
-  function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openEditModal(guid: string) {
     setEditingCourseUnitGuid(guid)
-    openModal('cu-edit-modal')
+    openRecord('cu-edit-modal')
   }
 
   function openViewModal(guid: string) {
     setViewingCourseUnitGuid(guid)
-    openModal('view-course-unit-modal')
+    openRecord('view-course-unit-modal')
     setSearch('')
   }
 
@@ -129,7 +127,9 @@ export default function Page() {
   }
   if (programFilter) listFilters.programGuid = programFilter
   const hasListFilters = Object.keys(listFilters).length > 0
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useCourseUnits(page, PAGE_SIZE, debouncedSearch, listFilters)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useCourseUnits(page, PAGE_SIZE, debouncedSearch, listFilters)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const searchTrimmed = search.trim()
   const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && (debouncedSearch !== searchTrimmed || isFetching)
 
@@ -335,7 +335,7 @@ export default function Page() {
       />
       <ViewCourseUnitModal
         canEdit={permissions.edit}
-        onEdit={() => { closeModal('view-course-unit-modal'); openEditModal(viewingCourseUnitGuid || '') }}
+        onEdit={() => { setEditingCourseUnitGuid(viewingCourseUnitGuid); switchRecord('view-course-unit-modal', 'cu-edit-modal') }}
         isOpen={openModals.has('view-course-unit-modal')}
         onClose={() => closeModal('view-course-unit-modal')}
         showToast={showToast}

@@ -317,10 +317,6 @@ function StudentProfileContent() {
   const [cardResult, setCardResult] = useState<ActionResult | null>(null)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [uniEmailModalOpen, setUniEmailModalOpen] = useState(false)
-  // The value just saved here. GET /students/{guid} doesn't return the
-  // university email, so there is nothing to show before that.
-  const [savedUniEmail, setSavedUniEmail] = useState<{ studentGuid: string; email: string } | null>(null)
-  const uniEmail = savedUniEmail && savedUniEmail.studentGuid === student?.studentGuid ? savedUniEmail.email : ''
 
   useEffect(() => {
     if (!student) return
@@ -653,15 +649,13 @@ function StudentProfileContent() {
                           </dt>
                           <dd>{detail?.email || '—'}</dd>
                         </div>
-                        {permissions.edit && detail && (
-                          <div className="mp-trait">
-                            <dt>
-                              <i className="lni lni-envelope" aria-hidden="true"></i>University Email
-                              <button type="button" className="pm-link" style={{ marginLeft: 'auto' }} aria-label="Update university email" onClick={() => setUniEmailModalOpen(true)}>Update</button>
-                            </dt>
-                            {uniEmail ? <dd title={uniEmail}>{uniEmail}</dd> : <dd className="sp-trait-hint">The saved university email can&rsquo;t be shown here yet.</dd>}
-                          </div>
-                        )}
+                        <div className="mp-trait">
+                          <dt>
+                            <i className="lni lni-envelope" aria-hidden="true"></i>University Email
+                            {permissions.edit && detail && <button type="button" className="pm-link" style={{ marginLeft: 'auto' }} aria-label="Update university email" onClick={() => setUniEmailModalOpen(true)}>Update</button>}
+                          </dt>
+                          <dd title={detail?.universityEmail || undefined}>{detail?.universityEmail || '—'}</dd>
+                        </div>
                         <div className="mp-trait"><dt><i className="lni lni-phone" aria-hidden="true"></i>Mobile / WhatsApp</dt><dd>{detail?.phone || '—'}</dd></div>
                       </dl>
                     </section>
@@ -1014,11 +1008,10 @@ function StudentProfileContent() {
       {uniEmailModalOpen && student && (
         <UniversityEmailModal
           studentGuid={student.studentGuid}
-          initialEmail={uniEmail}
+          currentEmail={detail?.universityEmail}
           onClose={() => setUniEmailModalOpen(false)}
           onSaved={email => {
             setUniEmailModalOpen(false)
-            setSavedUniEmail({ studentGuid: student.studentGuid, email })
             setCardResult({ ok: true, title: 'University Email Saved!', msg: `The student's university email has been set to ${email}.` })
           }}
         />

@@ -156,6 +156,11 @@ export function getProgramFeeLines(feeHdGuid: string, scope: FeeStructureScope =
     .then((data: any) => Array.isArray(data) ? data : (data && typeof data === 'object' ? (data.items || Object.values(data).find(Array.isArray) || []) : []))
 }
 
+// get-fee-hd-by-guid.md — same shape as a list row; programFees is always empty.
+export function getProgramFeeStructureHeader(feeHdGuid: string): Promise<ProgramFeeStructureHeader> {
+  return apiGet<ProgramFeeStructureHeader>(`/api/v1/academic/Programfee-structure/hd/${feeHdGuid}`)
+}
+
 // Confirmed via a real update-complete payload — same shape as
 // ProgramFeeStructureHeaderInput, plus feeHdGuid carried in the body itself
 // (not just the URL).

@@ -14,10 +14,10 @@ const ENQUIRY_FOLLOW_UPS_BY_ADVISOR_KEY = ['enquiryFollowUpsByAdvisor']
 // hit at 1000-of-1500 rows (826 rows in the sample here, already close).
 // keepPreviousData avoids a loading flash between pages/searches by leaving
 // the previous result on screen while the next one is in flight.
-export function useEnquiryFollowUps(page: number, pageSize: number, search = '', programGuid = '', enabled = true) {
+export function useEnquiryFollowUps(page: number, pageSize: number, search = '', programGuid = '', enabled = true, campusGuid = '') {
   return useQuery({
-    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, page, pageSize, search, programGuid],
-    queryFn: () => getEnquiryFollowUps(page, pageSize, search, programGuid),
+    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, page, pageSize, search, programGuid, campusGuid],
+    queryFn: () => getEnquiryFollowUps(page, pageSize, search, programGuid, campusGuid),
     placeholderData: keepPreviousData,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -27,10 +27,10 @@ export function useEnquiryFollowUps(page: number, pageSize: number, search = '',
 
 // Full-list fallback enabled only when column filters without backend params
 // (Enquiry Status, Follow-up Status, Source) are opened or active.
-export function useAllEnquiryFollowUps(search = '', programGuid = '', enabled = false) {
+export function useAllEnquiryFollowUps(search = '', programGuid = '', enabled = false, campusGuid = '') {
   return useQuery({
-    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, 'all', search, programGuid],
-    queryFn: () => getAllEnquiryFollowUps(search, programGuid),
+    queryKey: [...ENQUIRY_FOLLOW_UPS_KEY, 'all', search, programGuid, campusGuid],
+    queryFn: () => getAllEnquiryFollowUps(search, programGuid, campusGuid),
     staleTime: Infinity,
     gcTime: Infinity,
     enabled,
@@ -83,10 +83,10 @@ export function useEnquiryFollowUpsInfinite(pageSize: number, enabled: boolean) 
 // Real (paginated), scoped to the authenticated advisor server-side. Kept
 // under a distinct query key from useEnquiryFollowUps so the two lists
 // cache independently.
-export function useEnquiryFollowUpsByAdvisor(page: number, pageSize: number, search = '', programGuid = '') {
+export function useEnquiryFollowUpsByAdvisor(page: number, pageSize: number, search = '', programGuid = '', campusGuid = '') {
   return useQuery({
-    queryKey: [...ENQUIRY_FOLLOW_UPS_BY_ADVISOR_KEY, page, pageSize, search, programGuid],
-    queryFn: () => getEnquiryFollowUpsByAdvisor(page, pageSize, search, programGuid),
+    queryKey: [...ENQUIRY_FOLLOW_UPS_BY_ADVISOR_KEY, page, pageSize, search, programGuid, campusGuid],
+    queryFn: () => getEnquiryFollowUpsByAdvisor(page, pageSize, search, programGuid, campusGuid),
     placeholderData: keepPreviousData,
     staleTime: Infinity,
     gcTime: Infinity,

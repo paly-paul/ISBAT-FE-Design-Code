@@ -9,10 +9,10 @@ const LECTURER_SKILLS_KEY = ['lecturer-skills']
 // useLecturerSkillSearch() pair (full 1000-row fetch + a separate page-1-only
 // search query) with one hook, same consolidation useBatches went through.
 // keepPreviousData avoids a loading flash between pages/searches.
-export function useLecturerSkills(page: number, pageSize: number, search = '') {
+export function useLecturerSkills(page: number, pageSize: number, search = '', employeeGuid = '') {
   return useQuery({
-    queryKey: [...LECTURER_SKILLS_KEY, page, pageSize, search],
-    queryFn: () => getSkills(page, pageSize, search),
+    queryKey: [...LECTURER_SKILLS_KEY, page, pageSize, search, employeeGuid],
+    queryFn: () => getSkills(page, pageSize, search, employeeGuid),
     placeholderData: keepPreviousData,
     staleTime: Infinity,
     gcTime: Infinity,

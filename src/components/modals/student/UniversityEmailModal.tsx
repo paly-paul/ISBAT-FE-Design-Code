@@ -7,16 +7,15 @@ import { extractApiErrorMessage } from '@/lib/errorMessages'
 // email"). No OTP step; the personal email has its own ChangeStudentEmailModal.
 interface Props {
   studentGuid: string
-  // Only known once saved on this page: GET /students/{guid} doesn't return it.
-  initialEmail: string
+  currentEmail?: string | null
   onClose: () => void
   onSaved: (email: string) => void
 }
 
 // Mount only while open, so each opening starts fresh.
-export function UniversityEmailModal({ studentGuid, initialEmail, onClose, onSaved }: Props) {
+export function UniversityEmailModal({ studentGuid, currentEmail, onClose, onSaved }: Props) {
   const update = useUpdateStudentUniversityEmail(studentGuid)
-  const [email, setEmail] = useState(initialEmail)
+  const [email, setEmail] = useState(currentEmail ?? '')
   const [error, setError] = useState<string | null>(null)
 
   function handleSave(e: React.FormEvent) {

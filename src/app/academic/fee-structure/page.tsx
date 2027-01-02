@@ -18,6 +18,7 @@ import { useProgramDropdown, useProgramsByGuids } from '@/hooks/academic/useProg
 import type { FeeStructureListFilters } from '@/lib/api/academic/programFeeStructure'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 
 const PAGE_SIZE = 10
 // Don't narrow the table (or open the search dropdown) until the user's
@@ -28,7 +29,6 @@ const MIN_SEARCH_CHARS = 2
 export default function Page() {
   const router = useRouter()
   const permissions = usePagePermissions()
-  const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
   // Passed straight into FeeStructureModal as editData — the modal now
   // fetches its own real fee lines by feeHdGuid (GET fee-lines/:feeHdGuid),
@@ -80,7 +80,9 @@ export default function Page() {
   // requested for the page on screen (see useProgramFeeStructuresPaged),
   // not the whole table in one 1000-row shot, same conversion Programme
   // Master's own table already went through.
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, listFilters)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch, dataUpdatedAt } = useProgramFeeStructuresPaged(page, PAGE_SIZE, activeSearch, listFilters)
+  // View / Edit fetch the record on every open, and reload this list on close.
+  const { openModals, openModal, closeModal, openRecord, switchRecord } = useRecordPopups({ dataUpdatedAt, refetch })
   const records = data?.items ?? []
   // A filter change keeps the old rows as placeholder data until the new
   // page arrives — show the loading row instead of the stale result.
@@ -91,13 +93,11 @@ export default function Page() {
   function programmeOf(guid: string) { return programsByGuid.get(guid) ?? allProgramsByGuid.get(guid) }
 
   function nav(id: string) { router.push('/academic/' + id) }
-  function openModal(id: string)  { setOpenModals(prev => new Set(prev).add(id)) }
-  function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
 
   function openViewModal(r: ProgramFeeStructureHeader) {
     setViewRecord(r)
-    openModal('view-fee-structure-modal')
+    openRecord('view-fee-structure-modal')
     setSearch('')
   }
 
@@ -299,7 +299,7 @@ export default function Page() {
                         {permissions.edit && (
                           <button
                             className="btn btn-neu btn-sm"
-                            onClick={() => { setEditRecord(r); openModal('edit-fee-structure-modal') }}
+                            onClick={() => { setEditRecord(r); openRecord('edit-fee-structure-modal') }}
                           ><i className="lni lni-pencil"></i> Edit</button>
                         )}
                         {permissions.delete && <button className="btn btn-neu btn-sm" onClick={() => setDeleteTarget(r)}><i className="lni lni-trash-can"></i> Delete</button>}
@@ -333,9 +333,8 @@ export default function Page() {
           showToast={showToast} 
           feeStructure={viewRecord ?? undefined} 
           onEdit={permissions.edit ? (r) => {
-            closeModal('view-fee-structure-modal')
             setEditRecord(r)
-            openModal('edit-fee-structure-modal')
+            switchRecord('view-fee-structure-modal', 'edit-fee-structure-modal')
           } : undefined}
         />
       )}

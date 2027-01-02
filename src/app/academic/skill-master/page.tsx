@@ -6,6 +6,7 @@ import { ActionMenu } from '@/components/ActionMenu'
 import { TableSearch } from '@/components/TableSearch'
 import { Toast } from '@/components/Toast'
 import { FilterTh } from '@/components/FilterTh'
+import { GuidColumnFilter } from '@/components/GuidColumnFilter'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -77,6 +78,8 @@ export default function Page() {
   const [search, setSearch]     = useState('')
   const [filters, setFilters]   = useState<Record<string, string[]>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
+  // Employee header filter — sent to the server (?employeeGuid=).
+  const [employeeFilter, setEmployeeFilter] = useState('')
   const [editingSkillGuid, setEditingSkillGuid] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<LecturerSkill | null>(null)
 
@@ -92,13 +95,17 @@ export default function Page() {
   const [page, setPage] = useState(1)
   const searchTrimmed = search.trim()
   const activeSearch = searchTrimmed.length >= MIN_SEARCH_CHARS ? searchTrimmed : ''
-  const { data, isLoading, isFetching } = useLecturerSkills(page, PAGE_SIZE, activeSearch)
+  const { data, isLoading, isFetching, isPlaceholderData } = useLecturerSkills(page, PAGE_SIZE, activeSearch, employeeFilter)
+  // The unfiltered list, for the stat cards while an employee is picked (they
+  // say "across all employees"). Same query as the page's first load.
+  const { data: unfilteredData } = useLecturerSkills(1, PAGE_SIZE)
   const rows = data?.items ?? []
   // Dataset-wide count for the stat card below — independent of the column
   // filter/pagination math further down, which operates on filteredRows.
-  const totalCount = data?.totalCount ?? 0
-  const searchPending = searchTrimmed.length >= MIN_SEARCH_CHARS && isFetching
-  const { data: employees = [] } = useEmployeeDropdown()
+  const statsData = employeeFilter ? unfilteredData : data
+  // Also true while a new page or filter loads, so old rows aren't shown under it.
+  const searchPending = isFetching && (isPlaceholderData || searchTrimmed.length >= MIN_SEARCH_CHARS)
+  const { data: employees = [], isLoading: employeesLoading } = useEmployeeDropdown()
   const employeeNameByGuid = useMemo(
     () => new Map(employees.map(e => [e.employeeGuid, e.displayName])),
     [employees],
@@ -163,12 +170,21 @@ export default function Page() {
   // own skills slice — accurate across the whole dataset now that the
   // client-side pagination rollback above means the full list is already
   // sitting in memory anyway.
-  const stats = useMemo(() => ({
-    total: totalCount,
-    approved: rows.filter(s => s.approvalStatus === 'Approved').length,
-    pending: rows.filter(s => s.approvalStatus === 'Pending').length,
-    employees: new Set(rows.map(s => s.employeeGuid)).size,
-  }), [rows, totalCount])
+  const stats = useMemo(() => {
+    const items = statsData?.items ?? []
+    return {
+      total: statsData?.totalCount ?? 0,
+      approved: items.filter(s => s.approvalStatus === 'Approved').length,
+      pending: items.filter(s => s.approvalStatus === 'Pending').length,
+      employees: new Set(items.map(s => s.employeeGuid)).size,
+    }
+  }, [statsData])
+
+  function applyEmployeeFilter(guid: string) {
+    setEmployeeFilter(guid)
+    setPage(1)
+    setOpenFilter(null)
+  }
 
   function fth(label: string, col: string, opts: string[]) {
     return (
@@ -226,7 +242,18 @@ export default function Page() {
               <thead>
                 <tr>
                   <th style={{ width: 48 }}></th>
-                  <th>Employee</th>
+                  <GuidColumnFilter
+                    single
+                    label="Employee"
+                    options={employees.map(e => ({ value: e.employeeGuid, label: e.displayName }))}
+                    isLoading={employeesLoading}
+                    isOpen={openFilter === 'employee'}
+                    activeFilter={employeeFilter ? [employeeFilter] : []}
+                    onToggle={e => { e.stopPropagation(); setOpenFilter(p => p === 'employee' ? null : 'employee') }}
+                    onSelect={vals => applyEmployeeFilter(vals[0] ?? '')}
+                    onClear={() => applyEmployeeFilter('')}
+                    onClose={() => setOpenFilter(null)}
+                  />
                   <th>Skill Name</th>
                   <th>Proficiency</th>
                   {fth('Approval Status', 'approvalStatus', ['Approved', 'Pending', 'Rejected'])}
@@ -238,7 +265,7 @@ export default function Page() {
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
                   : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || Object.values(filters).some(v => v.length > 0)} onClearFilters={() => { setSearch(''); setFilters({}); setPage(1) }} />
+                    ? <EmptyState colSpan={999} hasFilters={!!search || !!employeeFilter || Object.values(filters).some(v => v.length > 0)} onClearFilters={() => { setSearch(''); setFilters({}); applyEmployeeFilter('') }} />
                     : null}
                 {!(isLoading || searchPending) && pageItems.map(s => (
                   <tr key={s.lecturerSkillGuid}>

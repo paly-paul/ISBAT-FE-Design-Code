@@ -3,7 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { ModalProps } from '../types'
 import { FailurePopup } from '../shared/FailurePopup'
 import { AuthError } from '@/lib/api/client'
-import { useIntake } from '@/hooks/academic/useIntakes'
+import { useIntakeRecord } from '@/hooks/academic/useIntakes'
 import { formatDate } from '@/lib/date'
 
 // Default duration used until the calendar dates are available.
@@ -59,7 +59,7 @@ interface ViewIntakeModalProps extends ModalProps {
 }
 
 export function ViewIntakeModal({ isOpen, onClose, showToast, intakeGuid, onEdit }: ViewIntakeModalProps) {
-  const { data: intake, isLoading, isError, error } = useIntake(intakeGuid, isOpen)
+  const { data: intake, isLoading, isError, error } = useIntakeRecord(intakeGuid, isOpen)
 
   const [description, setDescription]     = useState('')
   const [financialYear, setFinancialYear] = useState('')

@@ -8,7 +8,6 @@ import { TableSearch } from '@/components/TableSearch'
 import { ProgrammeLevelFormModal } from '@/components/modals/academic/ProgrammeLevelFormModal'
 import { ViewProgrammeLevelModal } from '@/components/modals/academic/ViewProgrammeLevelModal'
 import { Toast } from '@/components/Toast'
-import { FilterTh } from '@/components/FilterTh'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { Pagination } from '@/components/Pagination'
@@ -27,8 +26,6 @@ export default function Page() {
   const permissions = usePagePermissions()
   const [openModals, setOpenModals] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null)
-  const [filters, setFilters] = useState<Record<string, string[]>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [editingProgramLevelGuid, setEditingProgramLevelGuid] = useState<string | null>(null)
   const [viewingProgramLevelGuid, setViewingProgramLevelGuid] = useState<string | null>(null)
@@ -39,15 +36,6 @@ export default function Page() {
   function openModal(id: string) { setOpenModals(prev => new Set(prev).add(id)) }
   function closeModal(id: string) { setOpenModals(prev => { const s = new Set(prev); s.delete(id); return s }) }
   function showToast(msg: string, type = '') { setToast({ msg, type }); setTimeout(() => setToast(null), 3500) }
-
-  useEffect(() => {
-    function closeFilter(e: MouseEvent) {
-      const target = e.target as HTMLElement
-      if (!target.closest('th')) setOpenFilter(null)
-    }
-    document.addEventListener('click', closeFilter)
-    return () => document.removeEventListener('click', closeFilter)
-  }, [])
 
   // Debounced so the backend's ?search= isn't hit on every keystroke, and
   // held at '' (falling back to the unfiltered list) until MIN_SEARCH_CHARS
@@ -73,30 +61,15 @@ export default function Page() {
   const updateProgramLevel = useUpdateProgramLevel()
   const deleteProgramLevel = useDeleteProgramLevel()
 
-  // Re-filter client-side on top of whatever the server sent back (this
-  // endpoint's ?search= support was already in place before this page's
-  // search box was wired up to it, but pairing it with a client-side
-  // re-filter — same as Repetition Tag/Batch Management — keeps results
-  // correct even if it turns out not to actually filter server-side), then
-  // apply the column filters on top.
-  const filteredRows = baseRows.filter(r => {
-    if (searchTrimmed.length >= MIN_SEARCH_CHARS && !`${r.levelCode} ${r.levelName}`.toLowerCase().includes(searchTrimmed.toLowerCase())) return false
-    return Object.entries(filters).every(([k, v]) => !v.length || v.includes(String((r as unknown as Record<string, unknown>)[k])))
-  })
-
-  // Live preview shown in the search dropdown as the user types — same
-  // code/name test as filteredRows above, ignoring the column filters and
-  // capped to a handful of rows. Empty below MIN_SEARCH_CHARS, matching
-  // TableSearch's own minChars gate on when the dropdown is even allowed to
-  // open.
-  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS
-    ? baseRows.filter(r => `${r.levelCode} ${r.levelName}`.toLowerCase().includes(searchTrimmed.toLowerCase())).slice(0, 8)
-    : []
+  // The server's matches as they are: ?search= also covers year count,
+  // semester count, credit load and fees (get-program-levels.md), so checking
+  // code and name again here would drop rows it found.
+  const searchMatches = searchTrimmed.length >= MIN_SEARCH_CHARS && !searchPending ? baseRows.slice(0, 8) : []
 
   const totalCount = data?.totalCount ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
-  const pageItems = filteredRows
+  const pageItems = baseRows
 
   function openEditModal(guid: string) {
     setEditingProgramLevelGuid(guid)
@@ -119,21 +92,6 @@ export default function Page() {
       // open so the second case can be retried.
       onError: (error: Error) => showToast(error.message || 'Failed to delete programme level', 'error'),
     })
-  }
-
-  function fth(label: string, col: string, opts: string[]) {
-    return (
-      <FilterTh
-        label={label}
-        opts={opts}
-        isOpen={openFilter === col}
-        activeFilter={filters[col] ?? []}
-        onToggle={(e) => { e.stopPropagation(); setOpenFilter(p => p === col ? null : col) }}
-        onSelect={(vals) => { setFilters(f => ({ ...f, [col]: vals })); setOpenFilter(null) }}
-        onClear={() => { setFilters(f => ({ ...f, [col]: [] })); setOpenFilter(null) }}
-        onClose={() => setOpenFilter(null)}
-      />
-    )
   }
 
   return (
@@ -173,7 +131,7 @@ export default function Page() {
               onSelect={(r) => openViewModal(r.id)}
             />
           </div>
-          <ScrollTable filters={filters} onResetFilters={() => setFilters({})}>
+          <ScrollTable>
             <table>
               <thead>
                 <tr>
@@ -185,7 +143,7 @@ export default function Page() {
                   <th>Min. Credit Load</th>
                   {/* Not part of the confirmed GET /api/v1/academic/program-levels
                   response — kept for reference until/unless the backend adds it.
-                  {fth('No Internal Assessment', 'noIA', ['Yes', 'No'])}
+                  <th>No Internal Assessment</th>
                   <th>Linked Programmes</th>
                   */}
                 </tr>
@@ -193,8 +151,8 @@ export default function Page() {
               <tbody>
                 {(isLoading || searchPending)
                   ? <TableLoadingState colSpan={999} />
-                  : filteredRows.length === 0
-                    ? <EmptyState colSpan={999} hasFilters={!!search || Object.values(filters).some(v => v.length > 0)} onClearFilters={() => { setSearch(''); setFilters({}) }} />
+                  : pageItems.length === 0
+                    ? <EmptyState colSpan={999} hasFilters={!!search} onClearFilters={() => setSearch('')} />
                     : null}
                 {!(isLoading || searchPending) && pageItems.map((r) => (
                   <tr key={r.programLevelGuid}>

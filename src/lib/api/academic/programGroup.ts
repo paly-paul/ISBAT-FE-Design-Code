@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../client'
+import { fetchAllPages } from '@/lib/pagination'
 
 const MOCK_AUTH = process.env.NEXT_PUBLIC_AUTH_MOCK === 'true'
 
@@ -39,16 +40,18 @@ export interface ProgramGroupListResponse {
 
 // One server page (get-program-groups.md). search matches group code, group
 // name and the linked programme level's name, across all pages.
-export function getProgramGroupsPaged(page = 1, pageSize = 10, search = ''): Promise<ProgramGroupListResponse> {
+// programLevelGuid narrows to one programme level, also across all pages.
+export function getProgramGroupsPaged(page = 1, pageSize = 10, search = '', programLevelGuid = ''): Promise<ProgramGroupListResponse> {
   const q = search.trim()
   if (MOCK_AUTH) {
     const needle = q.toLowerCase()
-    const matches = mockProgramGroups.filter(g => g.groupCode.toLowerCase().includes(needle) || g.groupName.toLowerCase().includes(needle))
+    const matches = mockProgramGroups.filter(g => (!programLevelGuid || g.programLevelGuid === programLevelGuid) && (g.groupCode.toLowerCase().includes(needle) || g.groupName.toLowerCase().includes(needle)))
     const start = (page - 1) * pageSize
     return Promise.resolve({ items: matches.slice(start, start + pageSize), totalCount: matches.length, pageNumber: page, pageSize })
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (q) params.set('search', q)
+  if (programLevelGuid) params.set('programLevelGuid', programLevelGuid)
   return apiGet<ProgramGroupListResponse | null>(`/api/v1/academic/program-groups?${params.toString()}`)
     .then(data => data ?? { items: [], totalCount: 0, pageNumber: page, pageSize })
 }
@@ -60,6 +63,13 @@ export interface ProgramGroupDropdownItem {
   guid: string
   name: string
   programLevelGuid?: string | null
+}
+
+// One level's groups come from the paged list: the dropdown has no level
+// filter, and its doc says to use GET /program-groups for that.
+export function getProgramGroupsForLevel(programLevelGuid: string): Promise<ProgramGroupDropdownItem[]> {
+  return fetchAllPages((page, pageSize) => getProgramGroupsPaged(page, pageSize, '', programLevelGuid))
+    .then(groups => groups.map(g => ({ guid: g.programGroupGuid, name: g.groupName, programLevelGuid: g.programLevelGuid })))
 }
 
 export function getProgramGroupsDropdown(): Promise<ProgramGroupDropdownItem[]> {

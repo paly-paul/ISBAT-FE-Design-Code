@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ActionMenu } from '@/components/ActionMenu'
 import { Toast } from '@/components/Toast'
@@ -7,6 +7,7 @@ import { PageHelpButton } from '@/components/HelpPanel'
 import { EmptyState } from '@/components/EmptyState'
 import { TableLoadingState } from '@/components/TableLoadingState'
 import { usePagePermissions } from '@/hooks/users/usePagePermissions'
+import { useRecordPopups } from '@/hooks/useRecordPopups'
 import { useIntakesDropdown } from '@/hooks/academic/useIntakes'
 import { useBatchTimesDropdown } from '@/hooks/config/useBatchTimes'
 import {
@@ -143,6 +144,13 @@ export default function SchedulePage() {
   const [deleting, setDeleting] = useState<string | null>(null)
   const [rowDelete, setRowDelete] = useState<TimetableEntry | null>(null)
   const del = useDeleteTimetable()
+  // Edit reloads the calendar the entry came from, both before it opens and
+  // when it closes without a save. (Not GET /timetables/{guid}: that has GUIDs
+  // only, and the modal shows names and student counts.)
+  const [editFrom, setEditFrom] = useState<'lecturer' | 'room'>('lecturer')
+  const [editLoading, setEditLoading] = useState(false)
+  const editLoadRef = useRef(0)
+  const { openRecord, closeModal } = useRecordPopups(editFrom === 'room' ? roomTT : lecturerTT)
 
   function openAdd(day: Weekday, slot: TimeSlotDropdownItem) {
     // View-only is already explained by the info box above the scheduler.
@@ -161,9 +169,19 @@ export default function SchedulePage() {
   }
 
   // Edit pre-fills from the entry itself — it carries every GUID and name.
-  function openEdit(e: TimetableEntry) {
-    if (!isEditable) return
+  async function openEdit(row: TimetableEntry, from: 'lecturer' | 'room') {
+    if (!isEditable || editLoading) return
+    const load = ++editLoadRef.current
+    setEditFrom(from)
+    setEditLoading(true)
+    const fresh = await (from === 'room' ? roomTT : lecturerTT).refetch()
+    if (load !== editLoadRef.current) return // closed while loading
+    setEditLoading(false)
+    if (fresh.isError) { showToast(fresh.error.message || 'Could not load this slot.', 'error'); return }
+    const e = fresh.data?.entries.find(x => x.timetableGuid === row.timetableGuid)
+    if (!e) { showToast('This session is no longer on this timetable.', 'error'); return }
     const u = entryUnits(e)
+    openRecord('edit-slot')
     setModal({
       mode: 'edit',
       timetableGuid: e.timetableGuid,
@@ -210,7 +228,7 @@ export default function SchedulePage() {
       <>
         {(canEdit || canDelete) && (
           <div className="tt-card-actions">
-            {canEdit && <button type="button" className="tt-card-act" onClick={() => openEdit(e)} aria-label={`Edit ${u.code} on ${e.dayName}`} title="Edit"><i className="lni lni-pencil"></i></button>}
+            {canEdit && <button type="button" className="tt-card-act" onClick={() => openEdit(e, calView === 'room' ? 'room' : 'lecturer')} aria-label={`Edit ${u.code} on ${e.dayName}`} title="Edit"><i className="lni lni-pencil"></i></button>}
             {canDelete && <button type="button" className="tt-card-act del" onClick={() => setDeleting(e.timetableGuid)} aria-label={`Delete ${u.code} on ${e.dayName}`} title="Delete"><i className="lni lni-trash-can"></i></button>}
           </div>
         )}
@@ -528,7 +546,7 @@ export default function SchedulePage() {
                       <td className="tt-no-print">
                         {(permissions.edit || permissions.delete) && (
                           <ActionMenu>
-                            {permissions.edit && <button type="button" className="btn btn-neu btn-sm" disabled={!isEditable} onClick={() => openEdit(e)}><i className="lni lni-pencil"></i> Edit</button>}
+                            {permissions.edit && <button type="button" className="btn btn-neu btn-sm" disabled={!isEditable} onClick={() => openEdit(e, 'lecturer')}><i className="lni lni-pencil"></i> Edit</button>}
                             {permissions.delete && <button type="button" className="btn btn-neu btn-sm" disabled={!isEditable} onClick={() => setRowDelete(e)}><i className="lni lni-trash-can"></i> Delete</button>}
                           </ActionMenu>
                         )}
@@ -554,9 +572,23 @@ export default function SchedulePage() {
         </div>
       </div>
 
+      {editLoading && (
+        <div className="modal-overlay open">
+          <div className="modal" style={{ maxWidth: 640 }} role="dialog" aria-modal="true" aria-labelledby="tt-slot-loading-title">
+            <div className="modal-hdr modal-hdr-blue">
+              <div className="modal-title" id="tt-slot-loading-title">Edit Scheduled Slot</div>
+              <button type="button" className="modal-close" onClick={() => { editLoadRef.current++; setEditLoading(false) }} aria-label="Close"><i className="lni lni-close"></i></button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 240 }} role="status">
+              <i className="lni lni-spinner-arrow spin text-b500" aria-hidden="true" />
+              <span style={{ color: 'var(--g500)' }}>Loading slot details…</span>
+            </div>
+          </div>
+        </div>
+      )}
       <TimetableSlotModal
         state={modal}
-        onClose={() => setModal(null)}
+        onClose={() => { setModal(null); closeModal('edit-slot') }}
         intakeGuid={intakeGuid}
         term={termNo}
         days={days}
